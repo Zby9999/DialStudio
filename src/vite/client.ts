@@ -85,25 +85,33 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
   };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // Theirs, with this page's own changes not yet on disk laid over it, control by control. The page owns only
-  // values, defaults and declared; everything else (the structure: Sections, labels, hints) is theirs, since the
-  // page only writes back what it read.
+  // values, defaults, declared and retired; everything else (the structure: Sections, labels, hints) is theirs, since
+  // the page only writes back what it read.
   const merge = (subject, theirs) => {
     const mineText = texts.get(subject);
     if (mineText === undefined || mineText === disk.get(subject)) return theirs;
     const mine = JSON.parse(mineText);
     const base = disk.has(subject) ? JSON.parse(disk.get(subject)) : { values: {} };
-    const values = { ...theirs.values };
-    const mineValues = mine.values ?? {};
-    for (const [key, value] of Object.entries(mineValues)) {
-      if (!same(value, base.values?.[key])) values[key] = value;
-    }
-    // A value this page dropped (its control is no longer declared, Ticket #6) stays dropped.
-    for (const key of Object.keys(base.values ?? {})) {
-      if (!(key in mineValues)) delete values[key];
-    }
+    // Entry by entry: theirs, with the entries this page changed laid over it, and those it removed removed. A value
+    // this page dropped (its control is no longer declared, Ticket #6) stays dropped; a retired value this page
+    // took back (issue #74) stays taken back, and one an agent discarded stays discarded.
+    const entries = (key) => {
+      const merged = { ...(theirs[key] ?? {}) };
+      const mineEntries = mine[key] ?? {};
+      const baseEntries = base[key] ?? {};
+      for (const [entry, value] of Object.entries(mineEntries)) {
+        if (!same(value, baseEntries[entry])) merged[entry] = value;
+      }
+      for (const entry of Object.keys(baseEntries)) {
+        if (!(entry in mineEntries)) delete merged[entry];
+      }
+      return merged;
+    };
+    const { retired: _theirs, ...rest } = theirs;
+    const retired = entries('retired');
     const owned = {};
     for (const key of ['defaults', 'declared']) if (key in mine) owned[key] = mine[key];
-    return { ...theirs, ...owned, values };
+    return { ...rest, ...owned, values: entries('values'), ...(Object.keys(retired).length ? { retired } : {}) };
   };
   const bridge = {
     read(subject) {

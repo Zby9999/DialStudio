@@ -13,6 +13,7 @@ import { PlaybarStore } from '../playbar/store';
 /** How long unheld Transition changes must pause before the page replays (#58): longer than a key's repeat interval. */
 const TRANSITION_SETTLE_MS = 150;
 import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
+import { parseRetired, retireAndRestore, valueOwners, type Retired } from './retired';
 export type { SubjectStructure, SectionData, ControlWords } from './structure';
 import { REMOVED_PAD_AXIS, enforcePairLocks, isPairConfigValue, pairKeys, type LockedPair, type PairConfig, type PairMeta } from '../pair';
 export type { PairConfig, PairLock, PairMeta } from '../pair';
@@ -212,8 +213,13 @@ export type SubjectFile = {
    * exist (#9, #10), people edit it by hand; the page only reads it, and writes back what it read.
    */
   structure?: unknown;
-  /** What the code declares, mirrored for the command line; the page rewrites it, nothing reads it back. */
+  /**
+   * What the code declares, mirrored for the command line; the page rewrites it. The page reads it back only to
+   * know what a value that leaves the code was declared as, for `retired`.
+   */
   declared?: DeclaredSubject;
+  /** Tuned values of controls that left the code, until a control of that key and type comes back (issue #74). */
+  retired?: Retired;
 };
 
 /**
@@ -235,8 +241,6 @@ function subjectFileBridge(): SubjectFileBridge | null {
   return bridge && typeof (bridge as SubjectFileBridge).read === 'function' ? bridge as SubjectFileBridge : null;
 }
 
-/** Values with the defaults they were reconciled against, so an untouched one can follow a new default. */
-type ValuesWithDefaults = { values: Record<string, DialValue>; defaults: Record<string, DialValue> };
 
 /** An unregistered panel's state, kept for the rest of the task in case it comes straight back. */
 type ReleasedPanel = {
@@ -693,8 +697,10 @@ class DialStoreClass {
   private colorTokens = new Map<string, ColorToken[]>();
   private tokenListeners = new Set<Listener>();
   private tokensWatched = false;
-  /** Per Subject, the values (and defaults) of controls a hot update removed, in case one comes back (restoreAndRememberRemoved). */
-  private removedValues = new Map<string, ValuesWithDefaults>();
+  /** Per Subject, the tuned values of controls that left the code, as its file keeps them under `retired` (issue #74). */
+  private retired = new Map<string, Retired>();
+  /** Per Subject, the control each value key belonged to when it last registered: what `retired` records for a key that leaves. */
+  private owners = new Map<string, ReturnType<typeof valueOwners>>();
   private mirroredTokenNames = '';
   private controlsByPanel = new WeakMap<PanelConfig, Map<string, ControlMeta>>();
   /** Each Subject's controls as the code declares them, flat and in order, before its structure arranges them. */
@@ -779,7 +785,17 @@ class DialStoreClass {
     const previousValues = memory
       ? { state: memory, defaults: this.defaultValues.get(id) }
       : { state: file?.values, defaults: file?.defaults };
-    const values = this.reconciledValues(defaultValues, previousValues.state ?? {}, controlsByPath, previousValues.defaults);
+    // Tuned values of controls the code no longer declares are retired; those it declares again come back.
+    const moved = retireAndRestore(
+      { values: previousValues.state ?? {}, defaults: previousValues.defaults ?? {} },
+      memory ? this.owners.get(id) ?? new Map() : valueOwners(file?.declared?.controls),
+      (memory ? this.retired.get(id) : file?.retired) ?? {},
+      defaultValues,
+      (path) => controlsByPath.get(path)?.type,
+      sameDialValue,
+    );
+    this.retired.set(id, moved.retired);
+    const values = this.reconciledValues(defaultValues, moved.values, controlsByPath, moved.defaults);
 
     const memoryBase = this.baseValues.get(id);
     const baseValues = this.reconcileValues(defaultValues, memoryBase ?? previousValues.state ?? {}, controlsByPath, memoryBase ? this.defaultValues.get(id) : previousValues.defaults);
@@ -789,6 +805,7 @@ class DialStoreClass {
     this.panels.set(id, panel);
     this.controlsByPanel.set(panel, controlsByPath);
     this.declaredBySubject.set(panel, parsed.controls);
+    this.rememberOwners(id, panel, parsed.controls);
     this.snapshots.set(id, { ...values });
     this.baseValues.set(id, baseValues);
     this.defaultValues.set(id, defaultValues);
@@ -815,15 +832,25 @@ class DialStoreClass {
     const { controls, controlsByPath } = this.arrangeControls(id, parsed.controls, options.kind ?? existing.kind);
     this.configSignatures.set(id, configSignature(name, config));
     this.configurePanelRetention(id, options);
-    // Controls this update removes are remembered, and those it brings back take their values from there.
-    const { values: previousValues, defaults: previousDefaults } = this.restoreAndRememberRemoved(id, existing.values, this.defaultValues.get(id) ?? {}, defaultValues);
-    const nextValues = this.reconcileValues(defaultValues, previousValues, controlsByPath, previousDefaults);
+    // Tuned values of controls this update removes are retired, and controls it brings back take theirs from there.
+    const previousDefaults = this.defaultValues.get(id) ?? {};
+    const moved = retireAndRestore(
+      { values: existing.values, defaults: previousDefaults },
+      this.owners.get(id) ?? new Map(),
+      this.retired.get(id) ?? {},
+      defaultValues,
+      (path) => controlsByPath.get(path)?.type,
+      sameDialValue,
+    );
+    this.retired.set(id, moved.retired);
+    const nextValues = this.reconcileValues(defaultValues, moved.values, controlsByPath, moved.defaults);
     keepLockedPairsEqual(controlsByPath, nextValues);
 
     const nextPanel = this.withLabelErrors({ id, name, controls, values: nextValues, shortcuts: shortcuts ?? existing.shortcuts, kind: options.kind ?? existing.kind, ...this.archivedFlag(id) });
     this.panels.set(id, nextPanel);
     this.controlsByPanel.set(nextPanel, controlsByPath);
     this.declaredBySubject.set(nextPanel, parsed.controls);
+    this.rememberOwners(id, nextPanel, parsed.controls);
     this.snapshots.set(id, { ...nextValues });
 
     this.baseValues.set(id, this.reconcileValues(defaultValues, this.baseValues.get(id) ?? {}, controlsByPath, previousDefaults));
@@ -1096,11 +1123,20 @@ class DialStoreClass {
     try {
       file = parseSubjectFile(bridge?.read(id));
     } catch {}
-    const key = configSignature('', config) + '\n' + (file ? JSON.stringify([file.values, file.defaults]) : '');
+    const key = configSignature('', config) + '\n' + (file ? JSON.stringify([file.values, file.defaults, file.retired]) : '');
     const cached = this.initialValues.get(id);
     if (cached?.key === key) return cached.values;
     const { defaultValues, controlsByPath } = this.parseConfig(config);
-    const values = this.reconciledValues(defaultValues, file?.values ?? {}, controlsByPath, file?.defaults);
+    // As registering would: a retired value of a control declared again comes back.
+    const moved = retireAndRestore(
+      { values: file?.values ?? {}, defaults: file?.defaults ?? {} },
+      valueOwners(file?.declared?.controls),
+      file?.retired ?? {},
+      defaultValues,
+      (path) => controlsByPath.get(path)?.type,
+      sameDialValue,
+    );
+    const values = this.reconciledValues(defaultValues, moved.values, controlsByPath, moved.defaults);
     this.initialValues.set(id, { key, values });
     return values;
   }
@@ -1408,30 +1444,9 @@ class DialStoreClass {
     }
   }
 
-  /**
-   * A hot update's previous state with the values of controls removed earlier in this page's life added back, so
-   * a control removed and put back (an edit undone in the editor) gets its tuned value again; it is reconciled like
-   * any other, so a different type or a narrower range still applies. The values of controls `nextDefaults` no
-   * longer declares are remembered for that. The memory is the page's only: the Subject's file drops them at once
-   * (Ticket #6), so a reload, or another page, starts from the default.
-   */
-  private restoreAndRememberRemoved(
-    id: string,
-    values: Record<string, DialValue>,
-    defaults: Record<string, DialValue>,
-    nextDefaults: Record<string, DialValue>
-  ): ValuesWithDefaults {
-    const removed = this.removedValues.get(id) ?? { values: {}, defaults: {} };
-    const merged = { values: { ...removed.values, ...values }, defaults: { ...removed.defaults, ...defaults } };
-    const kept: ValuesWithDefaults = { values: {}, defaults: {} };
-    for (const [path, value] of Object.entries(merged.values)) {
-      if (path in nextDefaults) continue;
-      kept.values[path] = value;
-      if (path in merged.defaults) kept.defaults[path] = merged.defaults[path];
-    }
-    if (Object.keys(kept.values).length) this.removedValues.set(id, kept);
-    else this.removedValues.delete(id);
-    return merged;
+  /** What each value key of the panel's declaration belongs to, for `retired` when one leaves the code. */
+  private rememberOwners(id: string, panel: PanelConfig, declared: ControlMeta[]): void {
+    this.owners.set(id, valueOwners(declaredSubject(panel, declared, () => NO_TOKENS).controls));
   }
 
   /** `previousDefaults` are the defaults `previousValues` were reconciled against; without
@@ -1512,11 +1527,13 @@ class DialStoreClass {
     if (!bridge || !values || !panel) return;
     try {
       const structure = this.structures.get(id);
+      const retired = this.retired.get(id) ?? {};
       bridge.write(id, {
         values: cloneDialValue(values),
         defaults: cloneDialValue(this.defaultValues.get(id) ?? {}),
         ...(structure === undefined ? {} : { structure: cloneDialValue(structure) }),
         declared: declaredSubject(panel, this.declaredBySubject.get(panel) ?? [], (names) => this.getColorTokens(names)),
+        ...(Object.keys(retired).length ? { retired: cloneDialValue(retired) } : {}),
       });
     } catch (error) {
       warnOnce(`Couldn't keep "${id}" in dialstudio/: ${error instanceof Error ? error.message : error}`);
@@ -1545,10 +1562,23 @@ class DialStoreClass {
       this.snapshots.delete(id);
       this.baseValues.delete(id);
       this.structures.delete(id);
+      this.retired.delete(id);
       return;
     }
+    // A value of a control this page does not declare (an agent's `set` on the file as it was before this page retired
+    // it) is retired again; a retired value of a control it declares and the file has no value for comes back.
+    const moved = retireAndRestore(
+      { values: file?.values ?? {}, defaults: file?.defaults ?? {} },
+      valueOwners(file?.declared?.controls),
+      file?.retired ?? {},
+      defaults,
+      (path) => controls.get(path)?.type,
+      sameDialValue,
+    );
+    const retiredNow = Object.keys(file?.values ?? {}).some((path) => path in moved.retired && !(path in defaults));
+    this.retired.set(id, moved.retired);
     // Untouched values in the file follow this page's own defaults.
-    const values = this.reconcileValues(defaults, file?.values ?? {}, controls, file?.defaults);
+    const values = this.reconcileValues(defaults, moved.values, controls, moved.defaults);
     // ...but a value the file has as this page already shows it stays. A save (Ticket #15) writes the file with the
     // new defaults as the values are, and the hot update that brings them to this page may come after it: until then
     // the file's value is at its own default and this page's is not, and following would take it back for a moment.
@@ -1566,7 +1596,10 @@ class DialStoreClass {
       } else changed.push(path);
     }
     if (changed.length) {
-      this.history.record(changesBetween(id, panel.values, values), { from: 'file', writtenAt });
+      // A value coming back from `retired` is not a change of anyone's: no undo step.
+      const recorded = { ...values };
+      for (const path of moved.restored) recorded[path] = panel.values[path];
+      this.history.record(changesBetween(id, panel.values, recorded), { from: 'file', writtenAt });
       panel.values = values;
       this.snapshots.set(id, { ...values });
       this.notify(id);
@@ -1585,7 +1618,8 @@ class DialStoreClass {
       this.notify(id);
       this.notifyGlobal();
     }
-    if (kept) this.writeSubjectFile(id);
+    // Only retiring writes: a page restoring a value another page with other code retired leaves the file to that page.
+    if (kept || retiredNow) this.writeSubjectFile(id);
   }
 
   /**
@@ -1968,6 +2002,8 @@ function parseSubjectFile(file: unknown): SubjectFile | null {
     values: file.values as Record<string, DialValue>,
     defaults: isRecord(file.defaults) ? file.defaults as Record<string, DialValue> : undefined,
     structure: file.structure,
+    declared: isRecord(file.declared) && isRecord(file.declared.controls) ? file.declared as DeclaredSubject : undefined,
+    retired: parseRetired(file.retired),
   };
 }
 
