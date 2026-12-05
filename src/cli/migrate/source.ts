@@ -397,7 +397,7 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
       s.overwrite(read.node.start, read.node.end, site.callee.startsWith('create') ? `${base}.values.${key}` : `${base}.${key}`);
       if (read.alias) aliases.add(read.alias);
     }
-    for (const alias of aliases) removeDeclarator(s, mod, alias);
+    removeDeclarators(s, mod, aliases);
     for (const other of found.others) manual(lineOf(mod.text, other.start), `${mod.text.slice(other.start, other.end)} is used as a whole here; read each value by its new key instead`);
   }
   if (needsReplay) addImport(s, mod, needsReplay, str);
@@ -452,23 +452,35 @@ function afterComma(text: string, offset: number): number {
   return m ? offset + m[0].length : offset;
 }
 
-/** Take out `const shape = v.外形` once every read through it reads the values directly. */
-function removeDeclarator(s: MagicString, mod: Mod, alias: Binding): void {
-  const declarator = mod.parents.get(alias.id);
-  const declaration = declarator && mod.parents.get(declarator);
-  if (!declarator || declaration?.type !== 'VariableDeclaration') return;
-  const list = declaration.declarations as N[];
-  if (list.length === 1) {
-    const start = lineStartIfOwnLine(mod.text, declaration.start);
-    let end = declaration.end;
-    const rest = /^[ \t]*\r?\n/.exec(mod.text.slice(end));
-    if (start !== declaration.start && rest) end += rest[0].length;
-    s.remove(start, end);
-    return;
+/**
+ * Take out `const shape = v.外形` once every read through it reads the values directly: the declarator, or the whole
+ * statement when all its declarators go.
+ */
+function removeDeclarators(s: MagicString, mod: Mod, aliases: Set<Binding>): void {
+  const byDeclaration = new Map<N, N[]>();
+  for (const alias of aliases) {
+    const declarator = mod.parents.get(alias.id);
+    const declaration = declarator && mod.parents.get(declarator);
+    if (!declarator || declaration?.type !== 'VariableDeclaration') continue;
+    byDeclaration.set(declaration, [...(byDeclaration.get(declaration) ?? []), declarator]);
   }
-  const i = list.indexOf(declarator);
-  if (i < list.length - 1) s.remove(declarator.start, list[i + 1].start);
-  else s.remove(list[i - 1].end, declarator.end);
+  for (const [declaration, gone] of byDeclaration) {
+    const list = declaration.declarations as N[];
+    if (gone.length === list.length) {
+      const start = lineStartIfOwnLine(mod.text, declaration.start);
+      let end = declaration.end;
+      const rest = /^[ \t]*\r?\n/.exec(mod.text.slice(end));
+      if (start !== declaration.start && rest) end += rest[0].length;
+      s.remove(start, end);
+      continue;
+    }
+    // Each one from the comma before it, or for the first, up to the one after it (never the same text twice).
+    for (const declarator of gone) {
+      const i = list.indexOf(declarator);
+      if (i > 0) s.remove(list[i - 1].end, declarator.end);
+      else s.remove(declarator.start, list[i + 1].start);
+    }
+  }
 }
 
 /** Add `name` to the module's import from dialstudio (the one that was dialkit's). */

@@ -32,9 +32,9 @@ export function Card() {
       },
     },
   );
-  const shape = v.外形;
+  const shape = v.外形, colors = v.颜色;
   useEffect(() => {
-    Object.assign(cardFeel, { radius: shape.圆角, shadow: shape['阴影（模糊半径，像素）'], fill: v.颜色.底色 });
+    Object.assign(cardFeel, { radius: shape.圆角, shadow: shape['阴影（模糊半径，像素）'], fill: colors.底色 });
   });
   return <div style={{ opacity: v.显示 ? 1 : 0, borderColor: v.颜色.描边 }} />;
 }

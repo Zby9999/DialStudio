@@ -125,7 +125,7 @@ try {
     assert.ok(/id: 'card',\n    \},\n  \);/.test(code), `id is the Subject key, persist and onAction are gone: ${code}`);
     assert.ok(code.includes('const onCardAction = (action: string) => {'), code);
     assert.ok(code.includes("usePlaybarReplay(() => onCardAction('预览.replay'));"), code);
-    assert.ok(!code.includes('const shape'), 'the folder alias is gone');
+    assert.ok(!code.includes('const shape') && !code.includes('colors') && !/const\s*;/.test(code), `the folder aliases are gone, with their declaration: ${code}`);
     assert.ok(code.includes('Object.assign(cardFeel, { radius: v.radius, shadow: v.shadow, fill: v.fill });'), code);
     assert.ok(code.includes('opacity: v.visible ? 1 : 0, borderColor: v.borderColor'), code);
     assert.ok(!/dialkit/.test(code), 'no dialkit left');
