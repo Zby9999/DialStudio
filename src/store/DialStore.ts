@@ -4,7 +4,7 @@ import { readColorTokens, tokenNames, watchColorTokens, type ColorToken } from '
 import { referencedToken } from '../color-reference';
 import { callListeners, errorOnce, pageSingleton, warnOnce } from './shared';
 import { labelErrors } from './label-check';
-import { arrange } from './structure';
+import { arrange, isArchived, withArchived } from './structure';
 import { isDevDefault } from '../env';
 import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
 import { ValueHistory, type HistoryChange } from './history';
@@ -174,6 +174,8 @@ export type PanelConfig = {
   kind?: 'timeline';
   /** In development: each label of the Subject over its limit (Ticket #11), to show above its controls. */
   labelErrors?: string[];
+  /** Archived (Ticket #13, `structure.archived` in its file): its values apply, the workbench's sidebar leaves it out. */
+  archived?: true;
 };
 
 type Listener = () => void;
@@ -783,7 +785,7 @@ class DialStoreClass {
     const baseValues = this.reconcileValues(defaultValues, memoryBase ?? previousValues.state ?? {}, controlsByPath, memoryBase ? this.defaultValues.get(id) : previousValues.defaults);
     const existingPresets = { state: this.presets.get(id), defaults: this.defaultValues.get(id) };
 
-    const panel = this.withLabelErrors({ id, name, controls, values, shortcuts: shortcuts ?? {}, kind: options.kind });
+    const panel = this.withLabelErrors({ id, name, controls, values, shortcuts: shortcuts ?? {}, kind: options.kind, ...this.archivedFlag(id) });
     this.panels.set(id, panel);
     this.controlsByPanel.set(panel, controlsByPath);
     this.declaredBySubject.set(panel, parsed.controls);
@@ -818,7 +820,7 @@ class DialStoreClass {
     const nextValues = this.reconcileValues(defaultValues, previousValues, controlsByPath, previousDefaults);
     keepLockedPairsEqual(controlsByPath, nextValues);
 
-    const nextPanel = this.withLabelErrors({ id, name, controls, values: nextValues, shortcuts: shortcuts ?? existing.shortcuts, kind: options.kind ?? existing.kind });
+    const nextPanel = this.withLabelErrors({ id, name, controls, values: nextValues, shortcuts: shortcuts ?? existing.shortcuts, kind: options.kind ?? existing.kind, ...this.archivedFlag(id) });
     this.panels.set(id, nextPanel);
     this.controlsByPanel.set(nextPanel, controlsByPath);
     this.declaredBySubject.set(nextPanel, parsed.controls);
@@ -963,6 +965,32 @@ class DialStoreClass {
   subscribePanelOpen(listener: (panelId: string, open: boolean) => void): () => void {
     this.panelOpenListeners.add(listener);
     return () => { this.panelOpenListeners.delete(listener); };
+  }
+
+  /**
+   * Archive or restore a Subject from the sidebar (Ticket #13): `structure.archived` in its file, the one piece of
+   * structure the page writes itself (the command line has `dialstudio archive|restore`). Values, their history and
+   * the Subject's place in `getPanels` stay as they are, so a restored Subject comes back where it was.
+   */
+  setArchived(panelId: string, archived: boolean): void {
+    const panel = this.panels.get(panelId);
+    if (!panel || !!panel.archived === archived) return;
+    const current = this.structures.get(panelId);
+    this.structures.set(panelId, withArchived(isRecord(current) ? (cloneDialValue(current as DialValue) as Record<string, unknown>) : undefined, archived));
+    const { archived: _archived, ...rest } = panel;
+    const next: PanelConfig = archived ? { ...rest, archived: true } : rest;
+    this.panels.set(panelId, next);
+    const controlsByPath = this.controlsByPanel.get(panel);
+    if (controlsByPath) this.controlsByPanel.set(next, controlsByPath);
+    this.declaredBySubject.set(next, this.declaredBySubject.get(panel) ?? []);
+    this.notify(panelId);
+    this.notifyGlobal();
+    this.writeSubjectFile(panelId);
+  }
+
+  /** `{ archived: true }` when the Subject's structure marks it archived, else nothing. */
+  private archivedFlag(id: string): { archived?: true } {
+    return isArchived(this.structures.get(id)) ? { archived: true } : {};
   }
 
   setPanelOpen(panelId: string, open: boolean): void {
@@ -1564,7 +1592,8 @@ class DialStoreClass {
       this.structures.set(id, file?.structure === undefined ? undefined : cloneDialValue(file.structure));
       const declared = this.declaredBySubject.get(panel) ?? [];
       const { controls: arranged, controlsByPath } = this.arrangeControls(id, declared, panel.kind);
-      const next = this.withLabelErrors({ ...panel, controls: arranged });
+      const { archived: _archived, ...rest } = panel;
+      const next = this.withLabelErrors({ ...rest, controls: arranged, ...this.archivedFlag(id) });
       this.panels.set(id, next);
       this.controlsByPanel.set(next, controlsByPath);
       this.declaredBySubject.set(next, declared);
