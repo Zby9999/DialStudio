@@ -173,7 +173,7 @@ try {
 
     fails(['label', 'hero.size'], 'usage: dialstudio label <subject.control> <标签>', 2);
     fails(['label', 'hero.size', ' '], 'hero.size: the label is empty');
-    fails(['label', 'hero', '英雄'], 'a Subject\'s label is declared in the source with its key (useDialKit(\'<标签>\', …, { id })); change it there');
+    fails(['label', 'hero', 'Hero title'], 'a Subject\'s label is declared in the source with its key (useDialKit("Hero title", …, { id: "hero" })); change it there');
     fails(['hint', 'hero.nope', '说明'], 'hero has no control "nope" (see: dialstudio list hero)');
   });
 

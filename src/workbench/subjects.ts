@@ -17,22 +17,39 @@ function characters(text: string): string[] {
   return Array.from(text.trim());
 }
 
-/** What each Subject's button shows: the label's first character, or its first two when another Subject's
- * label starts with the same character. An empty label falls back to the key. */
+/** The first `count` characters of a label, the first as a capital (a Subject's label is English, #64). */
+function initial(label: readonly string[], count: number): string {
+  const [first = '', ...rest] = label.slice(0, count);
+  return first.toUpperCase() + rest.join('');
+}
+
+/** What each Subject's button shows: the label's first letter as a capital, or, when another Subject's initial
+ * is the same, one more letter each until they differ (two for "Title" and "Tag", three for "Title" and
+ * "Tiles"); a label used up shows whole. An empty label falls back to the key. */
 export function subjectInitials(subjects: readonly SidebarSubject[]): Map<string, string> {
   const chars = new Map<string, string[]>();
   for (const subject of subjects) {
     const label = characters(subject.label);
     chars.set(subject.id, label.length ? label : characters(subject.id));
   }
-  const sharing = new Map<string, number>();
-  for (const [first = ''] of chars.values()) sharing.set(first, (sharing.get(first) ?? 0) + 1);
-  const initials = new Map<string, string>();
-  for (const [id, label] of chars) {
-    const [first = ''] = label;
-    initials.set(id, label.slice(0, (sharing.get(first) ?? 0) > 1 ? 2 : 1).join(''));
+  const counts = new Map<string, number>([...chars.keys()].map((id) => [id, 1]));
+  for (let grown = true; grown;) {
+    grown = false;
+    const sharing = new Map<string, string[]>();
+    for (const [id, label] of chars) {
+      const shown = initial(label, counts.get(id)!);
+      sharing.set(shown, [...(sharing.get(shown) ?? []), id]);
+    }
+    for (const ids of sharing.values()) {
+      if (ids.length < 2) continue;
+      for (const id of ids) {
+        if (counts.get(id)! >= chars.get(id)!.length) continue;
+        counts.set(id, counts.get(id)! + 1);
+        grown = true;
+      }
+    }
   }
-  return initials;
+  return new Map([...chars].map(([id, label]) => [id, initial(label, counts.get(id)!)]));
 }
 
 /** The Subject the sidebar shows: the one last chosen while it is on the page, else the first. Undefined for none. */

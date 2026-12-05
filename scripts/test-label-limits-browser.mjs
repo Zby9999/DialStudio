@@ -1,7 +1,7 @@
 // Run after npm run build. Label limits, the second layer (Ticket #11): a label over its limit that got past the
 // command line (written by hand into a Subject file, or a Subject label or option label in the code) is reported in
-// development, on the page and in the console, naming the Subject and the control; in production nothing is
-// checked. The sidebar never cuts a label off with an ellipsis. The page measures with the real font, the command
+// development, on the page and in the console, naming the Subject and the control; so is a Subject label in the code
+// that is not English (Ticket #64), React and vanilla; in production nothing is checked. The sidebar never cuts a label off with an ellipsis. The page measures with the real font, the command
 // line estimates; both agree on mixed, full-width and English labels. A Vite dev server with dialstudio/vite serves
 // scripts/fixtures/label-limits, driven headlessly.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
@@ -74,15 +74,20 @@ const ERRORS = {
   section: `hero section "标题文字的排版设置": the label "标题文字的排版设置" is 9 wide, over the 6 a Section label may be ${RULE} shorten it`,
   shuffle: `hero.shuffle: the label "重新打乱颜色" is 6 wide, over the 4 a button label may be ${RULE}${hint('hero.shuffle', '重新打乱颜色')}`,
   option: `hero.shape option "b": the label "带圆角的长方形卡片" is 9 wide, over the 6 an option label may be ${RULE} shorten it`,
-  poster: `Subject "poster": the label "首页海报的大标题区域" is 10 wide, over the 6 a Subject label may be ${RULE} shorten it`,
+  // English letters are measured in the page's font, so the width is not a whole number known in advance.
+  poster: /Subject "poster": the label "Homepage poster headline" is \d+(\.\d)? wide, over the 6 a Subject label may be \(a CJK character counts 1\); shorten it/,
+  banner: `Subject "banner": the label "横幅" is not English, and a Subject label is English only (letters, digits, spaces and ASCII punctuation); write it in English, for example "Banner"`,
+  backdrop: `Subject "backdrop": the label "背景" is not English, and a Subject label is English only (letters, digits, spaces and ASCII punctuation); write it in English, for example "Backdrop"`,
   card: `card.radius: the label "卡片四个角的圆角半径" is 10 wide, over the 6 a control label may be ${RULE}${hint('card.radius', '卡片四个角的圆角半径')}`,
 };
 /** The label errors a document shows, one per line, in order. */
 const shownErrors = (frame) => frame.evaluate(() => [...document.querySelectorAll('[data-dialstudio-label-errors] li')].map((item) => item.textContent));
+/** Whether `text` is the error `expected` (a string, or a pattern for a width measured in the page). */
+const isError = (text, expected) => (expected instanceof RegExp ? expected.test(text) : text === expected);
 /** For until: true when a document shows exactly `expected`, else what it shows. */
 const showsErrors = async (frame, expected) => {
   const shown = await shownErrors(frame);
-  return JSON.stringify(shown) === JSON.stringify(expected) || shown;
+  return (shown.length === expected.length && shown.every((text, i) => isError(text, expected[i]))) || shown;
 };
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -96,12 +101,16 @@ try {
 
   await until(() => showsErrors(page, [ERRORS.shuffle, ERRORS.section, ERRORS.angle, ERRORS.option]),
     'the sidebar shows, in hero, each of its labels over the limit in the order it draws them: which control, the width and the limit');
-  for (const error of [ERRORS.angle, ERRORS.section, ERRORS.shuffle, ERRORS.option, ERRORS.poster]) {
-    assert.ok(consoleErrors.some((text) => text.includes(error)), `the console has it too: ${error} (console: ${JSON.stringify(consoleErrors)})`);
+  for (const error of [ERRORS.angle, ERRORS.section, ERRORS.shuffle, ERRORS.option, ERRORS.poster, ERRORS.banner]) {
+    const found = (text) => (error instanceof RegExp ? error.test(text) : text.includes(error));
+    assert.ok(consoleErrors.some(found), `the console has it too: ${error} (console: ${JSON.stringify(consoleErrors)})`);
   }
   // poster's own label, from the code, is shown with poster.
   await page.locator('[data-dialstudio-subjects] [data-subject="poster"]').click();
   await until(() => showsErrors(page, [ERRORS.poster]), 'poster shows its Subject label over the limit');
+  // banner's label, from the code, is not English: one error saying so, with an English example, and no width.
+  await page.locator('[data-dialstudio-subjects] [data-subject="banner"]').click();
+  await until(() => showsErrors(page, [ERRORS.banner]), 'banner shows its Subject label is not English');
   await page.locator('[data-dialstudio-subjects] [data-subject="hero"]').click();
   await page.locator('[data-dialstudio-sidebar] [data-dial-panel="hero"]').first().waitFor();
 
@@ -163,7 +172,7 @@ try {
   // ---------- vanilla, the page's own panel ----------
   const vanilla = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await vanilla.goto(new URL('vanilla.html', base).href);
-  await until(() => showsErrors(vanilla, [ERRORS.card]), 'the vanilla panel shows card.radius over its limit');
+  await until(() => showsErrors(vanilla, [ERRORS.card, ERRORS.backdrop]), 'the vanilla panels show card.radius over its limit and backdrop\'s label not English');
   await vanilla.close();
 
   // ---------- production: nothing is checked ----------
@@ -176,9 +185,10 @@ try {
   await quiet.locator('[data-dial-panel="card"]').first().waitFor();
   await quiet.waitForTimeout(300);
   assert.deepEqual(await shownErrors(quiet), [], 'in production the page shows no label errors');
-  assert.ok(!quietErrors.some((text) => text.includes('wide, over the')), `nor writes them to the console (${JSON.stringify(quietErrors)})`);
+  await quiet.locator('[data-dial-panel="backdrop"]').first().waitFor();
+  assert.ok(!quietErrors.some((text) => text.includes('wide, over the') || text.includes('is not English')), `nor writes them to the console (${JSON.stringify(quietErrors)})`);
 
-  console.log('Label limits at run time: labels over the limit reported in development (workbench, React, vanilla), live with the file, none in production; no label cut off; estimate and measurement agree');
+  console.log('Label limits at run time: labels over the limit and Subject labels not in English reported in development (workbench, React, vanilla), live with the file, none in production; no label cut off; estimate and measurement agree');
 } finally {
   await browser.close();
   await server.close();

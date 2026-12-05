@@ -87,11 +87,32 @@ try {
     ok(['add', 'hero.shuffle', 'action', '--label', '打乱', '--no-code']);
   });
 
+  test('a Subject label is English only (#64): a new Subject, a copy and a Subject relabel refuse any other character, with an English example, and write nothing', () => {
+    const notEnglish = (where, label, example) => `${where}: the label ${JSON.stringify(label)} is not English, and a Subject label is English only (letters, digits, spaces and ASCII punctuation); write it in English, for example ${JSON.stringify(example)}`;
+    // The example is the key in words.
+    fails(['add', 'footer', '--label', '页脚', '--beside', 'hero'], notEnglish('footer', '页脚', 'Footer'));
+    fails(['copy', 'hero', 'heroHover', '--label', '主视觉悬停'], notEnglish('heroHover', '主视觉悬停', 'Hero hover'));
+    fails(['label', 'hero', '主视觉'], notEnglish('hero', '主视觉', 'Hero'));
+    // One character is enough: mixed, full-width punctuation, kana, an accented letter.
+    fails(['add', 'footer', '--label', 'Footer 底部', '--beside', 'hero'], notEnglish('footer', 'Footer 底部', 'Footer'));
+    fails(['add', 'footer', '--label', 'Footer（v2）', '--beside', 'hero'], notEnglish('footer', 'Footer（v2）', 'Footer'));
+    fails(['add', 'footer', '--label', 'フッター', '--beside', 'hero'], notEnglish('footer', 'フッター', 'Footer'));
+    fails(['copy', 'hero', 'heroHover', '--label', 'Café'], notEnglish('heroHover', 'Café', 'Hero hover'));
+    // Printable ASCII is English: letters, digits, spaces, "-", "_", "&" and the other punctuation on the keyboard.
+    assert.match(ok(['add', 'footer', '--label', 'Links & co.', '--beside', 'hero']), /^added Subject footer "Links & co\." /);
+    assert.match(ok(['copy', 'hero', 'heroHover', '--label', 'Hover_2']), /^copied hero to heroHover "Hover_2" /);
+    // Controls, Sections and options keep Chinese labels.
+    ok(['label', 'hero.gap', '间距']);
+    ok(['move', 'hero.size', '--section', '排版']);
+    ok(['add', 'hero.shape', 'select', 'a=圆形', 'b=方形', '--label', '形状', '--no-code']);
+  });
+
   test('a new Subject, a copy, a move into a new Section and a Section rename are held to the same limits', () => {
-    fails(['add', 'footer', '--label', '页面底部的版权信息', '--beside', 'hero'],
-      'footer: the label "页面底部的版权信息" is 9 wide, over the 6 a Subject label may be (a CJK character counts 1); shorten it');
-    fails(['copy', 'hero', 'heroHover', '--label', '鼠标悬停时的主视觉'],
-      'heroHover: the label "鼠标悬停时的主视觉" is 9 wide, over the 6 a Subject label may be (a CJK character counts 1); shorten it');
+    // An English Subject label still has its width: about 11 letters.
+    fails(['add', 'banner', '--label', 'Footer with copyright notice', '--beside', 'hero'],
+      'banner: the label "Footer with copyright notice" is 13.5 wide, over the 6 a Subject label may be (a CJK character counts 1); shorten it');
+    fails(['copy', 'hero', 'heroActive', '--label', 'Hero while hovered over'],
+      'heroActive: the label "Hero while hovered over" is 11.6 wide, over the 6 a Subject label may be (a CJK character counts 1); shorten it');
     fails(['move', 'hero.size', '--section', '标题文字的排版设置'],
       'hero.size: the label "标题文字的排版设置" is 9 wide, over the 6 a Section label may be (a CJK character counts 1); shorten it');
     fails(['section', 'hero', '布局', '--rename', '标题文字的排版设置'],

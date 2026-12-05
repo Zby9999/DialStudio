@@ -1,0 +1,16 @@
+{
+  "values": {
+    "blur": 4
+  },
+  "defaults": {
+    "blur": 4
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "blur": {
+        "label": "模糊"
+      }
+    }
+  }
+}

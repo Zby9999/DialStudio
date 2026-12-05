@@ -1,7 +1,8 @@
 // The checks every command that names or places something runs before it writes anything. One place, so the
 // limits still to come plug in here and every command gets them at once:
 //
-//   - label width as rendered (Ticket #11): checkLabel, with the limits in src/label-limits.ts
+//   - label width as rendered (Ticket #11) and a Subject label in English (Ticket #64): checkLabel, with the rules in
+//     src/label-limits.ts
 //   - Section and Subject capacity, MAX_CONTROLS_PER_SECTION and MAX_SECTIONS_PER_SUBJECT (Ticket #10): checkPlacement,
 //     checkCapacity
 //   - no playback button: play, pause and replay belong in the play bar (Ticket #24): checkButton
@@ -10,21 +11,24 @@
 import { CommandError } from './subjects';
 import type { SectionData } from '../store/structure';
 import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
-import { estimateLabelWidth, isOverLimit, overLimitMessage, type LabelKind } from '../label-limits';
+import { charactersMessage, estimateLabelWidth, isOverLimit, overLimitMessage, type LabelKind } from '../label-limits';
 
 export type { LabelKind } from '../label-limits';
 
 const NAMES: Record<LabelKind, string> = { subject: 'the Subject label', section: 'the Section label', control: 'the label', button: 'the label', option: 'an option label', valueName: 'the name of the value' };
 
 /**
- * A label as people will see it: one line, not empty, and no wider than LABEL_LIMITS allows for its kind (by
- * estimateLabelWidth, since there is no browser here). `where` prefixes the message (`hero.gap`). `hint` says how
- * to put the explanation in the hint instead, for things that have one: given the label, it returns the command or
- * flag to write (`--hint "<label>"`).
+ * A label as people will see it: one line, not empty, in characters its kind allows (a Subject's in English), and no
+ * wider than LABEL_LIMITS allows for its kind (by estimateLabelWidth, since there is no browser here). `where`
+ * prefixes the message (`hero.gap`); for a Subject it is the Subject's key. `hint` says how to put the explanation
+ * in the hint instead, for things that have one: given the label, it returns the command or flag to write
+ * (`--hint "<label>"`).
  */
 export function checkLabel(kind: LabelKind, label: string, where: string, hint?: (label: string) => string): string {
   if (!label.trim()) throw new CommandError(`${where}: ${NAMES[kind]} is empty`);
   if (/[\r\n]/.test(label)) throw new CommandError(`${where}: ${NAMES[kind]} is on more than one line`);
+  const characters = charactersMessage(kind, label, where);
+  if (characters) throw new CommandError(`${where}: ${characters}`);
   const width = estimateLabelWidth(label);
   if (isOverLimit(kind, width)) throw new CommandError(`${where}: ${overLimitMessage(kind, label, width, hint?.(label))}`);
   return label;
