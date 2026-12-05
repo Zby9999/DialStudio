@@ -1,7 +1,6 @@
 import { inferStep, roundValue } from '../numeric';
 import { parseColor } from '../color';
 import { readColorTokens, tokenNames, watchColorTokens, type ColorToken } from '../color-tokens';
-import { normalizePadValue, type DialPadConfig, type DialPadValue } from '../dial-pad';
 import { callListeners, errorOnce, pageSingleton, warnOnce } from './shared';
 import { labelErrors } from './label-check';
 import { arrange } from './structure';
@@ -10,7 +9,6 @@ import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
 import { ValueHistory, type HistoryChange } from './history';
 import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 export type { SubjectStructure, SectionData, ControlWords } from './structure';
-export type { DialPadAxis, DialPadConfig, DialPadValue } from '../dial-pad';
 import { enforcePairLocks, isPairConfigValue, pairKeys, type LockedPair, type PairConfig, type PairMeta } from '../pair';
 export type { PairConfig, PairLock, PairMeta } from '../pair';
 
@@ -71,7 +69,7 @@ export type TextConfig = {
   placeholder?: string;
 };
 
-export type DialValue = number | boolean | string | SpringConfig | EasingConfig | ActionConfig | SelectConfig | ColorConfig | ImageConfig | TextConfig | DialPadConfig | DialPadValue | PairConfig;
+export type DialValue = number | boolean | string | SpringConfig | EasingConfig | ActionConfig | SelectConfig | ColorConfig | ImageConfig | TextConfig | PairConfig;
 
 export type DialConfig = {
   [key: string]: DialValue | [number, number, number, number?] | DialConfig;
@@ -105,11 +103,9 @@ export type ResolvedValues<T extends DialConfig> = PairValues<T> & {
             ? string
             : T[K] extends TextConfig
               ? string
-              : T[K] extends DialPadConfig
-                ? DialPadValue
-                : T[K] extends DialConfig
-                  ? ResolvedValues<T[K]>
-                  : T[K];
+              : T[K] extends DialConfig
+                ? ResolvedValues<T[K]>
+                : T[K];
 };
 
 export type DialKitValueUpdates<T extends DialConfig> = Partial<PairValues<T>> & {
@@ -123,11 +119,9 @@ export type DialKitValueUpdates<T extends DialConfig> = Partial<PairValues<T>> &
         ? never
         : T[K] extends SelectConfig | ColorConfig | ImageConfig | TextConfig
           ? string
-          : T[K] extends DialPadConfig
-            ? DialPadValue
-            : T[K] extends DialConfig
-              ? DialKitValueUpdates<T[K]>
-              : T[K];
+          : T[K] extends DialConfig
+            ? DialKitValueUpdates<T[K]>
+            : T[K];
 };
 
 export type ShortcutMode = 'fine' | 'normal' | 'coarse';
@@ -141,7 +135,7 @@ export type ShortcutConfig = {
 };
 
 export type ControlMeta = {
-  type: 'slider' | 'toggle' | 'transition' | 'folder' | 'action' | 'select' | 'color' | 'image' | 'text' | 'pad' | 'pair';
+  type: 'slider' | 'toggle' | 'transition' | 'folder' | 'action' | 'select' | 'color' | 'image' | 'text' | 'pair';
   path: string;
   label: string;
   min?: number;
@@ -153,7 +147,6 @@ export type ControlMeta = {
   placeholder?: string;
   /** color: the token names its config lists, when it lists them. */
   tokens?: string[];
-  pad?: DialPadConfig;
   /**
    * A paired control's value keys and lock (src/pair.ts). Its two values are its `children`, as sliders each with
    * its range, whose paths are their keys; the pair's own path holds the lock's state when a lock is declared.
@@ -344,7 +337,6 @@ export function isLeafConfigValue(value: unknown): boolean {
     isColorConfigValue(value) ||
     isImageConfigValue(value) ||
     isTextConfigValue(value) ||
-    isPadConfigValue(value) ||
     isPairConfigValue(value)
   );
 }
@@ -369,7 +361,6 @@ function configDefaultValue(value: DialConfig[string]): DialValue {
   if (isColorConfigValue(value)) return value.default ?? '#000000';
   if (isImageConfigValue(value)) return value.default ?? getFirstOptionValue(value.options ?? []);
   if (isTextConfigValue(value)) return value.default ?? '';
-  if (isPadConfigValue(value)) return normalizePadValue(undefined, value);
   // The lock's state; a pair without a lock is never locked.
   if (isPairConfigValue(value)) return value.lock === 'locked';
   return value as DialValue;
@@ -512,7 +503,6 @@ const CONTROL_FIELDS: Record<string, readonly string[]> = {
   color: ['default', 'tokens'],
   image: ['options', 'default'],
   text: ['default', 'placeholder'],
-  pad: ['x', 'y', 'labels'],
   pair: ['of', 'range', 'lock'],
 };
 
@@ -529,8 +519,6 @@ function coerceControlValue(value: unknown, control: ControlMeta): DialValue | u
     case 'toggle':
     case 'pair':
       return typeof value === 'boolean' ? value : undefined;
-    case 'pad':
-      return normalizePadValue(value, control.pad);
     case 'select': {
       if (typeof value !== 'string') return undefined;
       const options = control.options ?? [];
@@ -565,10 +553,6 @@ function isImageConfigValue(value: unknown): value is ImageConfig {
 
 function isTextConfigValue(value: unknown): value is TextConfig {
   return hasType(value, 'text');
-}
-
-function isPadConfigValue(value: unknown): value is DialPadConfig {
-  return hasType(value, 'pad');
 }
 
 /** Thrown in development when a Subject's declaration breaks a rule of docs/adr/0003. */
@@ -607,11 +591,25 @@ export function checkSubjectDeclaration(call: string, label: unknown, config: Di
     if (isActionConfigValue(value) && (isPlaybackName(control) || (typeof value.label === 'string' && isPlaybackName(value.label)))) {
       throw new SubjectDeclarationError(`${key}.${control}: ${PLAYBACK_BUTTON_REFUSAL}.`);
     }
+    if (hasType(value, 'pad')) throw new SubjectDeclarationError(removedPadMessage(key, control, value as unknown as Record<string, unknown>));
     if (control === '_collapsed' || (isRecord(value) && !isLeafConfigValue(value))) {
       throw new SubjectDeclarationError(`${key}.${control} is a group of controls in code. Sections are data, not code (docs/adr/0003): declare its controls directly in ${call}, then put them in a Section with dialstudio move ${key}.<control> --section <Section> (it writes "structure" in dialstudio/works/default/${key}.json).`);
     }
     if (isPairConfigValue(value)) checkPairDeclaration(key, control, value, config);
   }
+}
+
+/**
+ * The XY pad (`type: 'pad'`) was removed (#56): a position is a pair of two values read by their own keys. The
+ * error writes out the pair that declares the same two axes, so a person or an agent can paste it.
+ */
+function removedPadMessage(subject: string, control: string, pad: Record<string, unknown>): string {
+  const axis = (raw: unknown) => {
+    const tuple = Array.isArray(raw) && raw.length >= 3 ? raw : [0, -1, 1, 0.01];
+    return `[${tuple.map((part) => JSON.stringify(part)).join(', ')}]`;
+  };
+  const [x, y] = [`${control}X`, `${control}Y`];
+  return `${subject}.${control}: the XY pad (type: 'pad') was removed. Use a pair: ${control}: { type: 'pair', of: { ${x}: ${axis(pad.x)}, ${y}: ${axis(pad.y)} } }, read as ${subject}.${x} and ${subject}.${y}. Name the two values with dialstudio label ${subject}.${x} <name> (and ${y}).`;
 }
 
 /** A pair names exactly two values, each a key of its own that nothing else in the Subject uses, over a numeric range. */
@@ -1714,8 +1712,6 @@ class DialStoreClass {
           control = { type: 'image', path, label, options: value.options };
         } else if (isTextConfigValue(value)) {
           control = { type: 'text', path, label, placeholder: value.placeholder };
-        } else if (isPadConfigValue(value)) {
-          control = { type: 'pad', path, label, pad: value };
         } else if (isPairConfigValue(value)) {
           const members = pairValueRanges(value, (key, problem) => warnOnce(`Pair "${path}", value "${key}", ${problem}.`)).map(({ key, initial, min, max, step }): ControlMeta => {
             defaultValues[key] = initial;
@@ -1834,10 +1830,6 @@ function declaredControl(control: ControlMeta): DeclaredControl {
     if (control.pair.lock) declared.lock = control.pair.lock;
   }
   if (control.options) declared.options = cloneDialValue(control.options);
-  if (control.type === 'pad') {
-    if (control.pad?.x) declared.x = [...control.pad.x];
-    if (control.pad?.y) declared.y = [...control.pad.y];
-  }
   return declared;
 }
 

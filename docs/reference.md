@@ -6,7 +6,7 @@ Import APIs and types from the entry for your adapter: `dialstudio` (React) or `
 
 ## Controls
 
-A Subject's controls are a flat object of control keys to definitions (`SubjectConfig`). A value's path is the Subject key and the control key, `card.radius`. Code declares only keys, types, ranges and defaults: Sections, labels and hints are data in the Subject's file ([Sections, labels and hints](#sections-labels-and-hints), docs/adr/0003). In development, `useDialKit` and `createDialKit` throw a `SubjectDeclarationError` where they are called when the Subject has no label or no key, when a control is a nested group, or when a control key contains `.`. A control with no label shows its key, converted from camelCase to words, and warns in development.
+A Subject's controls are a flat object of control keys to definitions (`SubjectConfig`). A value's path is the Subject key and the control key, `card.radius`. Code declares only keys, types, ranges and defaults: Sections, labels and hints are data in the Subject's file ([Sections, labels and hints](#sections-labels-and-hints), docs/adr/0003). In development, `useDialKit` and `createDialKit` throw a `SubjectDeclarationError` where they are called when the Subject has no label or no key, when a control is a nested group, when a control key contains `.`, or when a control is the removed XY pad (`type: "pad"`; the error gives the [pair](#positions) to use instead). A control with no label shows its key, converted from camelCase to words, and warns in development.
 
 ### Sliders
 
@@ -36,7 +36,7 @@ A dot on the track marks the slider's default. A drag that crosses it holds ther
 
 ### Back to the default
 
-Controls without a track (checkboxes, text, selects, colors, images, XY pads, transitions) show a reset button beside them while their value differs from the default, and none when it equals it. Clicking it sets the default as an ordinary change: it is kept in the Subject file like any other.
+Controls without a track (checkboxes, text, selects, colors, images, transitions) show a reset button beside them while their value differs from the default, and none when it equals it. Clicking it sets the default as an ordinary change: it is kept in the Subject file like any other.
 
 ### Text and selects
 
@@ -126,27 +126,22 @@ const config = {
 // values.padLeft, values.padRight, values.padding (true while locked), values.x, values.y
 ```
 
-`of` names the two values in the order they are drawn: a default, using the pair's `range` (`[min, max, step?]`), or `[default, min, max, step?]` with a range of its own. Each value is a short slider with the default dot and the detent. `lock` adds a lock button; its value is the starting state. While locked the two values are equal: dragging either moves both, and turning the lock on gives the second value the first one's. The lock's state is a value under the pair's own key, kept in the Subject file like any other. A pair with a lock has one range for both; one that starts locked has equal defaults. In a Section a pair takes one place. It replaces the XY pad below, which goes in #56.
+`of` names the two values in the order they are drawn: a default, using the pair's `range` (`[min, max, step?]`), or `[default, min, max, step?]` with a range of its own. Each value is a short slider with the default dot and the detent. `lock` adds a lock button; its value is the starting state. While locked the two values are equal: dragging either moves both, and turning the lock on gives the second value the first one's. The lock's state is a value under the pair's own key, kept in the Subject file like any other. A pair with a lock has one range for both; one that starts locked has equal defaults. In a Section a pair takes one place.
 
-### XY pads
+### Positions
+
+A position is a pair whose two values each have a range of their own. Upstream DialKit's XY pad (`type: "pad"`) was removed (#56): declaring one throws in development, with the pair that declares the same axes.
 
 ```ts
-import type { DialConfig } from "dialstudio";
+import type { SubjectConfig } from "dialstudio";
 
 const config = {
-  position: { type: "pad" },
-  timing: {
-    type: "pad",
-    x: [0.3, 0.1, 1, 0.01],
-    y: [0.2, 0, 1, 0.01],
-    labels: { x: "Duration", y: "Bounce" },
-  },
-} satisfies DialConfig;
+  offset: { type: "pair", of: { offsetX: [0, -1, 1, 0.01], offsetY: [0, -1, 1, 0.01] } },
+} satisfies SubjectConfig;
+// values.offsetX, values.offsetY
 ```
 
-Each axis uses `[default, min, max, step?]`. Omitted axes default to `[0, -1, 1, 0.01]`; an explicit tuple without a step divides its range into 200 intervals. Values are clamped and snapped to the step. Labels do not change the returned `{ x, y }` keys.
-
-X increases to the right; Y increases upward. Clicks near grid intersections snap to them. Hold Shift while dragging to lock an axis. Home or a double-click restores the configured defaults; Escape cancels an active drag.
+Name the two values so each says on its own what it is, for example `dialstudio label hero.offsetX 水平` and `dialstudio label hero.offsetY 垂直`, or add the whole pair with `dialstudio add hero.offset pair offsetX=0,-1,1,0.01 offsetY=0,-1,1,0.01 --names 水平,垂直 --label 偏移`. A Subject file that still holds a pad's `{ x, y }` value loads as before: the value belongs to nothing declared, so it is left out, and the next write drops it.
 
 ### Transitions
 
@@ -204,7 +199,7 @@ Use `useDialKitController` in React and `createDialKitController` in vanilla. Va
 | `setOpen(open)` | Open or close this panel; opening also reveals its containing root |
 | `getOpen()` | Read open state; `undefined` means the root default has not been initialized |
 
-Programmatic edits update the active preset, or the base values when V1 is selected. Values follow the same rules as the controls: sliders clamp to their range and snap to their step, and a value of the wrong type is ignored with a console warning. Configs are plain data, and a change is detected when a new config object serializes differently, so pass a new object rather than mutating one in place. When a default changes, values still at the old default take the new one and tuned values are kept; this applies to hot updates, `updateConfig`, and values read from a Subject file. Saved versions follow the same rule, so a version whose value equals the old default takes the new one. `setValues` does not trigger actions. Update an XY pad as a pair: `setValue("position", { x: 0.5, y: -0.25 })`.
+Programmatic edits update the active preset, or the base values when V1 is selected. Values follow the same rules as the controls: sliders clamp to their range and snap to their step, and a value of the wrong type is ignored with a console warning. Configs are plain data, and a change is detected when a new config object serializes differently, so pass a new object rather than mutating one in place. When a default changes, values still at the old default take the new one and tuned values are kept; this applies to hot updates, `updateConfig`, and values read from a Subject file. Saved versions follow the same rule, so a version whose value equals the old default takes the new one. `setValues` does not trigger actions.
 
 ### Vanilla lifecycle
 
@@ -314,7 +309,6 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 | `color` | `[<default>]` (`#000000`) | `'#223344'` |
 | `select` | `<option>...`, each `value` or `value=标签`; `--default <value>` (the first) | `{ type: 'select', options: [...] }` |
 | `image` | `[<url>...]`; `--default <url>` | `{ type: 'image', options: [...] }` |
-| `pad` | `[<x>] [<y>]`, each `<default>,<min>,<max>[,<step>]` (0,-1,1) | `{ type: 'pad', x: [0, -1, 1] }` |
 | `pair` | `<key>=<default> <key>=<default> <min> <max> [<step>]`, or `<key>=<default>,<min>,<max>[,<step>]` twice; `--names <名字>,<名字>` (required); `--lock` or `--locked` | `{ type: 'pair', of: { padLeft: 16, padRight: 16 }, range: [0, 64], lock: 'unlocked' }` |
 | `transition` | `[<json>]` (a spring, 0.3 s, bounce 0.2) | `{ type: 'spring', visualDuration: 0.3, bounce: 0.2 }` |
 | `action` | none | `{ type: 'action' }` |
@@ -513,7 +507,7 @@ Save changes writes only the values that differ from your code. Each one is chan
 | A number computed with a name, such as `BASE * 2` | Keeps the expression and writes the difference, such as `BASE * 2 + 1` |
 | Any other expression, such as a ternary or a template string | Replaces it with a literal, unless that would remove a name other code reads; then the value goes to Copy prompt |
 | A value supplied by a spread | Edits the spread object when only this config reads it; otherwise adds an explicit key after the spread |
-| A key the source leaves out | Adds it, such as a select's `default`, a pad axis, or a step's `transition` in a timeline. The key stays even if you later set the value back |
+| A key the source leaves out | Adds it, such as a select's `default` or a step's `transition` in a timeline. The key stays even if you later set the value back |
 
 A config object used by several declarations is edited once, which changes all of them. Bare numbers stay bare, such as `scale: 1.2`, so after a save their inferred slider range centres on the saved value.
 
@@ -584,7 +578,6 @@ DialStore.getPanelOpen("card");
 | Panel or folder | Enter or Space toggles the focused header |
 | Slider | Arrows adjust one step; Shift + Arrow or Page Up/Down adjusts ten; Home/End goes to the bounds |
 | Numeric editor | Enter opens it from a slider; Enter commits, Escape cancels, Tab commits and advances |
-| XY pad | Arrows adjust axes; Shift + Arrow adjusts ten steps; Home resets; Escape cancels a drag |
 | Select or preset menu | Enter, Space, or Up/Down opens; arrows, Home/End, and typing navigate; Enter/Space selects; Escape closes |
 | Toggle (checkbox) | Space toggles the focused checkbox; a click anywhere on its row toggles too |
 | Segmented control | Arrows select a segment; Home/End selects the first/last |
@@ -622,7 +615,7 @@ For sliders, hold the key and scroll, drag horizontally, or move the pointer acc
 
 ## Custom layouts
 
-Adapters export individual controls, including `Slider`, `Toggle`, `TextControl`, `SelectControl`, `ColorControl`, `ImageControl`, `DialPad`, `TransitionControl`, `Folder`, and `ButtonGroup`. `ControlRenderer` renders a control metadata tree. Keep custom controls inside an element with `class="dialkit-root"` and set `data-theme` to `"system"`, `"light"`, or `"dark"`.
+Adapters export individual controls, including `Slider`, `Toggle`, `TextControl`, `SelectControl`, `ColorControl`, `ImageControl`, `TransitionControl`, `Folder`, and `ButtonGroup`. `ControlRenderer` renders a control metadata tree. Keep custom controls inside an element with `class="dialkit-root"` and set `data-theme` to `"system"`, `"light"`, or `"dark"`.
 
 The interface font, Chakra Petch (400, 500, 600), is loaded from Google Fonts for now: the workbench's host page links it, and a React page adds the link once when a `DialRoot` or `DialTimeline` mounts. Vanilla adds nothing, so plain HTML still runs offline, and falls back to `system-ui`; so does a custom layout with neither component. To use the font there, link `https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&display=swap` in the page.
 
@@ -655,7 +648,7 @@ import type { DialConfig, ResolvedValues } from "dialstudio";
 
 const config = {
   radius: [24, 0, 64],
-  position: { type: "pad" },
+  position: { type: "pair", of: { x: [0, -100, 100], y: [0, -50, 50] } },
 } satisfies DialConfig;
 
 type Values = ResolvedValues<typeof config>;

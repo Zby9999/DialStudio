@@ -30,9 +30,9 @@ try {
   await page.getByRole('button', { name: 'Choice' }).click();
   await page.getByRole('option', { name: 'Left', exact: true }).click();
   assert.equal((await values()).choice, 'left');
-  await page.getByRole('group', { name: /^Position:/ }).focus();
+  await page.getByRole('slider', { name: 'Position X', exact: true }).focus();
   await page.keyboard.press('ArrowRight');
-  assert.equal((await values()).position.x, .01);
+  assert.equal((await values()).x, .01);
   await page.getByRole('button', { name: 'Pick accent color' }).click();
   await page.getByRole('textbox', { name: 'CSS color', exact: true }).fill('oklch(0.65 0.18 285 / 0.6)');
   await page.keyboard.press('Enter');
@@ -56,7 +56,7 @@ try {
   assert.equal((await values()).transition.ease[0], .26);
   await page.getByRole('button', { name: 'Center', exact: true }).click();
   assert.equal(await page.getByRole('status', { name: 'Last action' }).textContent(), 'center');
-  assert.deepEqual((await values()).position, { x: 0, y: 0 });
+  assert.deepEqual([(await values()).x, (await values()).y], [0, 0]);
   await page.evaluate(() => window.demo.timeline.pause());
   await page.evaluate(() => window.demo.kit.setValue('radius', 50));
   await page.getByRole('button', { name: 'Close panel', exact: true }).click();

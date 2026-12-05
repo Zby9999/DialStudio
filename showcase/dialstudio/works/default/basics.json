@@ -12,10 +12,8 @@
     "surface": "oklch(0.32 0.02 255)",
     "shape": "square",
     "cover": "/images/dunes.svg",
-    "offset": {
-      "x": 0,
-      "y": 0
-    }
+    "offsetX": 0,
+    "offsetY": 0
   },
   "defaults": {
     "size": 64,
@@ -30,10 +28,8 @@
     "surface": "oklch(0.32 0.02 255)",
     "shape": "square",
     "cover": "/images/dunes.svg",
-    "offset": {
-      "x": 0,
-      "y": 0
-    }
+    "offsetX": 0,
+    "offsetY": 0
   },
   "structure": {
     "sections": [
@@ -89,7 +85,7 @@
       },
       "offset": {
         "label": "偏移",
-        "hint": "二维拖拽：X 向右、Y 向上"
+        "hint": "水平向右为正，垂直向上为正"
       },
       "opacity": {
         "label": "不透明度"
@@ -118,6 +114,12 @@
       },
       "cover": {
         "label": "封面"
+      },
+      "offsetX": {
+        "label": "水平"
+      },
+      "offsetY": {
+        "label": "垂直"
       }
     }
   },
@@ -213,18 +215,22 @@
         ]
       },
       "offset": {
-        "type": "pad",
-        "x": [
-          0,
-          -1,
-          1,
-          0.01
+        "type": "pair",
+        "keys": [
+          "offsetX",
+          "offsetY"
         ],
-        "y": [
-          0,
-          -1,
-          1,
-          0.01
+        "ranges": [
+          [
+            -1,
+            1,
+            0.01
+          ],
+          [
+            -1,
+            1,
+            0.01
+          ]
         ]
       }
     }

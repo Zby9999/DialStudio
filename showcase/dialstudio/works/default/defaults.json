@@ -7,10 +7,6 @@
     "tint": "#7c8aa5",
     "mode": "auto",
     "picture": "/images/dunes.svg",
-    "anchor": {
-      "x": 0,
-      "y": 0
-    },
     "ease": {
       "type": "spring",
       "visualDuration": 0.3,
@@ -25,10 +21,6 @@
     "tint": "#7c8aa5",
     "mode": "auto",
     "picture": "/images/dunes.svg",
-    "anchor": {
-      "x": 0,
-      "y": 0
-    },
     "ease": {
       "type": "spring",
       "visualDuration": 0.3,
@@ -58,9 +50,6 @@
       },
       "picture": {
         "label": "图片"
-      },
-      "anchor": {
-        "label": "锚点"
       },
       "ease": {
         "label": "缓动"
@@ -120,21 +109,6 @@
             "value": "/images/ember.svg",
             "label": "Ember"
           }
-        ]
-      },
-      "anchor": {
-        "type": "pad",
-        "x": [
-          0,
-          -1,
-          1,
-          0.01
-        ],
-        "y": [
-          0,
-          -1,
-          1,
-          0.01
         ]
       },
       "ease": {

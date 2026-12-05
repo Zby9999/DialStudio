@@ -3,7 +3,6 @@ import { Plan, skip, fmtNumber, fmtString, fmtLiteral, fmtKey, quoteOf, objectQu
 import { derefNode, evalStatic, findKey, hasUnknown, keyName, unwrap, UNKNOWN, children, lookupBinding, refIndex, isTopLevel, enclosingBindings, keyPathTo, memberPathOf, lineOf, type Binding, type CallSite, type Loader, type Mod, type N, type Ref, type Static } from './module';
 import { isNum, isObj } from './guards';
 import type { ApplyEdit, Strategy, WireControl } from './types';
-import { snapPadAxis } from '../dial-pad';
 
 export interface Outcome { strategy: Strategy; note?: string }
 
@@ -122,7 +121,7 @@ export function usersFrom(uses: Use[]) {
 
 // ---------- DialKit semantics needed for `expected` checks ----------
 // Copies of DialStore's private inferRange / sliderRange / configDefaultValue, kept here so the Node bundle does
-// not pull in the store. The pad's snap comes from src/dial-pad.ts, which has no imports.
+// not pull in the store.
 
 function inferRange(v: number) {
   if (v >= 0 && v <= 1) return { min: 0, max: 1 };
@@ -132,12 +131,6 @@ function inferRange(v: number) {
   return { min: v * 3, max: -v * 3 };
 }
 
-function padAxis(a: unknown): { d: number; min: number; max: number; step: number } | typeof UNKNOWN {
-  const [d, min, max, step] = (Array.isArray(a) ? a : [0, -1, 1, 0.01]) as unknown[];
-  if (![d, min, max].every(isNum) || (step !== undefined && !isNum(step))) return UNKNOWN;
-  return { d: d as number, min: min as number, max: max as number, step: (step as number | undefined) ?? ((max as number) - (min as number)) / 200 };
-}
-const snap = (v: number, a: { min: number; max: number; step: number }) => snapPadAxis(v, { default: v, ...a });
 const firstOption = (o: unknown) => Array.isArray(o) ? (o.length ? (isObj(o[0]) ? o[0].value : o[0]) : '') : UNKNOWN;
 
 /** DialStore's default for a statically evaluated control declaration (configDefaultValue + sliderRange). */
@@ -161,10 +154,6 @@ export function controlDefault(v: Static): Static {
     case 'color': return pick('default', '#000000');
     case 'image': return pick('default', v.options === undefined ? '' : firstOption(v.options));
     case 'text': return pick('default', '');
-    case 'pad': {
-      const x = padAxis(v.x), y = padAxis(v.y);
-      return x === UNKNOWN || y === UNKNOWN ? UNKNOWN : { x: snap(x.d, x), y: snap(y.d, y) };
-    }
     default: return hasUnknown(v) ? UNKNOWN : v;
   }
 }
@@ -234,7 +223,7 @@ export function validTransition(v: unknown, needEasingDuration: boolean): Record
 const isOption = (o: unknown) => typeof o === 'string' || (isObj(o) && typeof o.value === 'string' && (o.label === undefined || typeof o.label === 'string'));
 
 /** Every control type the page may send; validate() decides what each accepts. The plugin defers to this list. */
-export const CONTROL_TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pad', 'transition', 'action', 'folder'] as const;
+export const CONTROL_TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'transition', 'action', 'folder'] as const;
 
 export function validate(edit: ApplyEdit): void {
   const { value: v, control: c } = edit;
@@ -243,11 +232,6 @@ export function validate(edit: ApplyEdit): void {
   if (c.options !== undefined && (!Array.isArray(c.options) || !c.options.every(isOption))) skip('malformed control options');
   if (c.placeholder !== undefined && typeof c.placeholder !== 'string') skip('malformed control placeholder');
   for (const k of ['min', 'max', 'step'] as const) if (c[k] !== undefined && !isNum(c[k])) skip(`malformed control ${k}`);
-  if (c.pad !== undefined) {
-    const axis = (a: unknown) => a === undefined || (Array.isArray(a) && a.length >= 3 && a.length <= 4 && a.every(isNum));
-    const labels = c.pad.labels;
-    if (!isObj(c.pad) || !axis(c.pad.x) || !axis(c.pad.y) || (labels !== undefined && (!isObj(labels) || Object.entries(labels).some(([k, x]) => !['x', 'y'].includes(k) || typeof x !== 'string')))) skip('malformed pad config');
-  }
   switch (c.type) {
     case 'slider': if (!isNum(v)) skip('the value is not a finite number'); break;
     case 'toggle': if (typeof v !== 'boolean') skip('the value is not a boolean'); break;
@@ -256,7 +240,6 @@ export function validate(edit: ApplyEdit): void {
       if (c.type === 'image' && /^\s*data:/i.test(v as string)) skip('uploaded images (data: URLs) are not written into source');
       if (c.type === 'select' && Array.isArray(c.options) && !c.options.some((o) => (isObj(o) ? o.value : o) === v)) skip('the value is not one of the select options');
       break;
-    case 'pad': if (!isObj(v) || !isNum(v.x) || !isNum(v.y)) skip('the value is not an {x, y} pair'); break;
     case 'transition': validTransition(v, true); break;
     case 'action': skip('actions are not values');
     case 'folder': skip('folders are not values');
@@ -281,13 +264,6 @@ export function fmtTransition(t: Record<string, unknown>, q: string, typeText?: 
   return '{ ' + transitionParts(t, q, typeText).join(', ') + ' }';
 }
 
-function padAxisText(axis: unknown, v: number, q: string): string {
-  const a = padAxis(axis);
-  const [min, max, step] = a === UNKNOWN ? [-1, 1, 0.01] : [a.min, a.max, Array.isArray(axis) && axis[3] !== undefined ? a.step : undefined];
-  const d = decimalsForStep((step ?? (max - min) / 200), min, max);
-  return fmtLiteral([Number(v.toFixed(d)), min, max, ...(step === undefined && Array.isArray(axis) ? [] : [step ?? 0.01])], q);
-}
-
 /** A complete declaration for a control, from the metadata the page sends (spread overrides and shared definitions). */
 export function synthDecl(c: WireControl, v: unknown, q: string, asConst: boolean): string {
   const type = (t: string) => `type: ${fmtString(t, q)}${asConst ? ' as const' : ''}`;
@@ -307,12 +283,6 @@ export function synthDecl(c: WireControl, v: unknown, q: string, asConst: boolea
       if (!Array.isArray(c.options)) return skip('the page did not send the select options');
       return obj('select', { options: c.options, default: v });
     case 'image': return obj('image', { options: c.options, default: v });
-    case 'pad': {
-      const p = (c.pad ?? {}) as Record<string, unknown>, pv = v as { x: number; y: number };
-      const parts = [type('pad'), `x: ${padAxisText(p.x, pv.x, q)}`, `y: ${padAxisText(p.y, pv.y, q)}`];
-      if (p.labels !== undefined) parts.push(`labels: ${fmtLiteral(p.labels, q)}`);
-      return `{ ${parts.join(', ')} }`;
-    }
     case 'transition': return fmtTransition(v as Record<string, unknown>, q, type((v as { type: string }).type));
     default: return skip(`cannot declare a ${c.type} control`);
   }
@@ -607,7 +577,7 @@ function declare(ctx: Ctx, plan: Plan, pos: Ref, edit: ApplyEdit, chain: Ref[], 
   const c = edit.control, v = edit.value;
   const q = ctx.quote;
   if (isShared(comp)) {
-    // The declaration is a name other code sees (a shared transition, slider tuple, colour or select object, pad):
+    // The declaration is a name other code sees (a shared transition, slider tuple, colour or select object):
     // left alone. (A transition's changed fields could become overrides after a spread of it: not built yet.)
     return keptName(`${defName({ mod: comp.mod, node: comp.node })}, which is ${sharedWhy(comp)}`);
   }
@@ -635,10 +605,6 @@ function declare(ctx: Ctx, plan: Plan, pos: Ref, edit: ApplyEdit, chain: Ref[], 
       }
       return writeScalar(ctx, plan, pos, v as string, chain, str(v as string));
     }
-    case 'pad': {
-      if (node.type !== 'ObjectExpression') return skip(CHANGED);
-      return writePad(ctx, plan, { mod, node }, edit, comp.chain);
-    }
     case 'transition': {
       if (node.type === 'ObjectExpression') return writeTransition(ctx, plan, { mod, node }, v as Record<string, unknown>, comp.chain, false);
       guardNames(pos.mod, unwrap(pos.node)!);
@@ -660,39 +626,6 @@ function writeDefault(ctx: Ctx, plan: Plan, obj: Ref, v: string, chain: Ref[]): 
   }
   plan.insert(obj.mod, obj.node, 'default', fmtString(v, q), lastPropOf(obj.mod, obj.node, ['type', 'options']));
   return { strategy: 'insert', note: 'inserted default' };
-}
-
-function writePad(ctx: Ctx, plan: Plan, obj: Ref, edit: ApplyEdit, chain: Ref[]): Outcome {
-  const v = edit.value as { x: number; y: number };
-  const exp = isObj(edit.expected) ? edit.expected : {};
-  const cfg = (edit.control.pad ?? {}) as Record<string, unknown>;
-  const outcomes: Outcome[] = [];
-  const q = objectQuote(obj.node, ctx.quote);
-  for (const axis of ['x', 'y'] as const) {
-    if (near(v[axis], exp[axis])) continue;
-    const hit = findKey(ctx.loader, obj.mod, obj.node, axis);
-    const stat = padAxis(evalStatic(ctx.loader, obj.mod, hit.where === 'prop' ? hit.prop.value : null));
-    const decimals = stat === UNKNOWN ? 2 : decimalsForStep(stat.step, stat.min, stat.max);
-    if (hit.where === 'prop' && hit.prop.type === 'ObjectProperty') {
-      const comp = composite(ctx, { mod: obj.mod, node: hit.prop.value }, chain);
-      const el = comp.node.type === 'ArrayExpression' ? comp.node.elements[0] : null;
-      if (!isShared(comp) && el && el.type !== 'SpreadElement') {
-        outcomes.push(writeScalar(ctx, plan, { mod: comp.mod, node: el }, v[axis], comp.chain, (raw) => fmtNumber(v[axis], decimals, raw)));
-        continue;
-      }
-      if (isShared(comp)) keptName(`${defName({ mod: comp.mod, node: comp.node })}, which is ${sharedWhy(comp)}`);
-      guardNames(obj.mod, unwrap(hit.prop.value)!);
-      plan.replace(obj.mod, unwrap(hit.prop.value)!, padAxisText(stat === UNKNOWN ? cfg[axis] : [stat.d, stat.min, stat.max, stat.step], v[axis], q));
-      outcomes.push({ strategy: isShared(comp) ? 'use-site' : 'expression', note: `replaced the ${axis} axis` });
-      continue;
-    }
-    const anchor = axis === 'y' && findKey(ctx.loader, obj.mod, obj.node, 'x').where === 'prop' ? lastPropOf(obj.mod, obj.node, ['x']) : lastPropOf(obj.mod, obj.node, ['type']);
-    plan.insert(obj.mod, obj.node, axis, padAxisText(cfg[axis], v[axis], q), anchor);
-    outcomes.push({ strategy: 'insert', note: `inserted the ${axis} axis` });
-  }
-  if (!outcomes.length) return skip('the pad value did not change');
-  const main = outcomes.find((o) => o.strategy !== 'literal') ?? outcomes[0];
-  return { strategy: main.strategy, note: outcomes.map((o) => o.note).filter(Boolean).join('; ') || undefined };
 }
 
 // ---------- transitions ----------

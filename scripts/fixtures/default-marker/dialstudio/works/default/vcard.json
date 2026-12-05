@@ -6,10 +6,6 @@
     "visible": false,
     "outline": false,
     "title": "Hi",
-    "offset": {
-      "x": 0.5,
-      "y": 0.5
-    },
     "enter": {
       "type": "spring",
       "visualDuration": 0.8,
@@ -24,10 +20,6 @@
     "visible": true,
     "outline": false,
     "title": "Hello",
-    "offset": {
-      "x": 0,
-      "y": 0
-    },
     "enter": {
       "type": "spring",
       "visualDuration": 0.4,
@@ -54,9 +46,6 @@
       },
       "title": {
         "label": "Title"
-      },
-      "offset": {
-        "label": "Offset"
       },
       "enter": {
         "label": "Enter"

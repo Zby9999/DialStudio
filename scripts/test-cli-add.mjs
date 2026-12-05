@@ -131,8 +131,8 @@ try {
     ok(['add', 'backdrop.blend', 'select', 'normal', 'multiply=正片叠底', '--default', 'multiply', '--label', '混合']);
     ok(['add', 'backdrop.photo', 'image', 'a.jpg', 'b.jpg', '--label', '图片']);
     ok(['add', 'backdrop.upload', 'image', '--label', '上传']);
-    ok(['add', 'backdrop.focus', 'pad', '0,-1,1', '0.5,0,1,0.1', '--label', '焦点']);
-    ok(['add', 'backdrop.center', 'pad', '--label', '中心']);
+    // The command the refusal of `pad` suggests (#56) adds the position as a pair.
+    ok(['add', 'backdrop.focus', 'pair', 'focusX=0,-1,1,0.01', 'focusY=0,-1,1,0.01', '--names', 'X,Y', '--label', '焦点']);
     ok(['add', 'backdrop.enter', 'transition', '--label', '入场']);
     ok(['add', 'backdrop.exit', 'transition', '{"type":"easing","duration":0.2,"ease":[0.4,0,1,1]}', '--label', '退场']);
     ok(['add', 'backdrop.shuffle', 'action', '--label', '打乱']);
@@ -145,8 +145,7 @@ try {
       "blend: { type: 'select', options: ['normal', { value: 'multiply', label: '正片叠底' }], default: 'multiply' }",
       "photo: { type: 'image', options: ['a.jpg', 'b.jpg'] }",
       "upload: { type: 'image' }",
-      "focus: { type: 'pad', x: [0, -1, 1], y: [0.5, 0, 1, 0.1] }",
-      "center: { type: 'pad' }",
+      "focus: { type: 'pair', of: { focusX: [0, -1, 1, 0.01], focusY: [0, -1, 1, 0.01] } }",
       "enter: { type: 'spring', visualDuration: 0.3, bounce: 0.2 }",
       "exit: { type: 'easing', duration: 0.2, ease: [0.4, 0, 1, 1] }",
       "shuffle: { type: 'action' }",
@@ -156,11 +155,10 @@ try {
     const { values, declared, structure } = file('backdrop');
     assert.deepEqual(values, {
       blur: 4, tint: '#223344', caption: '你好', code: '#fff', blend: 'multiply', photo: 'a.jpg', upload: '',
-      focus: { x: 0, y: 0.5 }, center: { x: 0, y: 0 }, enter: { type: 'spring', visualDuration: 0.3, bounce: 0.2 },
+      focusX: 0, focusY: 0, enter: { type: 'spring', visualDuration: 0.3, bounce: 0.2 },
       exit: { type: 'easing', duration: 0.2, ease: [0.4, 0, 1, 1] }, dim: false, fill: '#000000',
     }, 'a button holds no value');
     assert.deepEqual(declared.controls.blend, { type: 'select', options: ['normal', { value: 'multiply', label: '正片叠底' }] });
-    assert.deepEqual(declared.controls.focus, { type: 'pad', x: [0, -1, 1], y: [0.5, 0, 1, 0.1] });
     assert.deepEqual(declared.controls.upload, { type: 'image' });
     assert.equal(declared.controls.shuffle, undefined, 'a button is not in the declaration the commands check values against');
     assert.equal(structure.controls.shuffle.label, '打乱', 'but it has a label');
@@ -177,7 +175,7 @@ try {
     fails(['add', 'backdrop.tint', 'toggle', '--label', '色'], 'error: backdrop already has a control "tint" (src/scene.js:3)');
     fails(['add', 'hero.Gap 2', 'toggle', '--label', '间'], 'error: control key "Gap 2" must be letters, digits and "_", starting with a letter');
     fails(['add', 'hero.2x', 'toggle', '--label', '间'], 'error: control key "2x" must be letters, digits and "_", starting with a letter');
-    fails(['add', 'hero.x', 'dial', '--label', '间'], 'error: unknown control type "dial"; use slider, toggle, text, color, select, image, pad, pair, transition or action', 2);
+    fails(['add', 'hero.x', 'dial', '--label', '间'], 'error: unknown control type "dial"; use slider, toggle, text, color, select, image, pair, transition or action', 2);
     fails(['add', 'hero.x', 'slider', '120', '0', '100', '--label', '间'], 'error: hero.x: default 120 is outside 0..100');
     fails(['add', 'hero.x', 'slider', '5', '10', '0', '--label', '间'], 'error: hero.x: min 10 is not below max 0');
     fails(['add', 'hero.x', 'slider', '5', '0', '10', '-1', '--label', '间'], 'error: hero.x: step -1 must be a number above 0');
@@ -188,8 +186,8 @@ try {
     fails(['add', 'hero.x', 'select', '--label', '间'], 'error: hero.x: select needs at least one option: select <option> [<option>...], each value or value=标签');
     fails(['add', 'hero.x', 'select', 'a', 'a', '--label', '间'], 'error: hero.x: option "a" is listed twice');
     fails(['add', 'hero.x', 'select', 'a', 'b', '--default', 'c', '--label', '间'], 'error: hero.x: default "c" is not an option (a, b)');
-    fails(['add', 'hero.x', 'pad', '0,1', '--label', '间'], 'error: hero.x: a pad axis is <default>,<min>,<max>[,<step>], got "0,1"');
-    fails(['add', 'hero.x', 'pad', '2,-1,1', '--label', '间'], 'error: hero.x: x default 2 is outside -1..1');
+    // The XY pad was removed (#56): the refusal gives the pair that adds the same position.
+    fails(['add', 'hero.offset', 'pad', '--label', '偏移'], 'error: the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add hero.offset pair offsetX=0,-1,1,0.01 offsetY=0,-1,1,0.01 --names X,Y --label <标签>', 2);
     fails(['add', 'hero.x', 'transition', 'fast', '--label', '间'], 'error: hero.x: a transition is JSON, e.g. {"type":"spring","visualDuration":0.3,"bounce":0.2}');
     fails(['add', 'hero.x', 'action', 'go', '--label', '间'], 'error: hero.x: action takes no value, got go');
     // Playback is the play bar's (Ticket #24): a button named for it is refused by its key or by its label.

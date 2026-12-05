@@ -6,7 +6,8 @@
     "tint": "#ff0000",
     "title": "你好",
     "gap": 8,
-    "origin": { "x": 0, "y": 0 },
+    "originX": 0,
+    "originY": 0,
     "enter": { "type": "spring", "visualDuration": 0.3, "bounce": 0.2 }
   },
   "defaults": {
@@ -16,7 +17,8 @@
     "tint": "#ff0000",
     "title": "Hello",
     "gap": 8,
-    "origin": { "x": 0, "y": 0 },
+    "originX": 0,
+    "originY": 0,
     "enter": { "type": "spring", "visualDuration": 0.3, "bounce": 0.2 }
   },
   "structure": {
@@ -32,6 +34,8 @@
       "title": { "label": "标题" },
       "gap": { "label": "间距" },
       "origin": { "label": "原点" },
+      "originX": { "label": "X" },
+      "originY": { "label": "Y" },
       "enter": { "label": "入场" }
     }
   },
@@ -44,7 +48,7 @@
       "tint": { "type": "color" },
       "title": { "type": "text" },
       "gap": { "type": "slider", "min": 0, "max": 32, "step": 1 },
-      "origin": { "type": "pad", "x": [0, -1, 1, 0.1], "y": [0, -1, 1, 0.1] },
+      "origin": { "type": "pair", "keys": ["originX", "originY"], "ranges": [[-1, 1, 0.1], [-1, 1, 0.1]] },
       "enter": { "type": "transition" }
     }
   }

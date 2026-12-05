@@ -20,7 +20,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import MagicString from 'magic-string';
 import { parseColor } from '../color';
-import { normalizePadValue, type DialPadAxis } from '../dial-pad';
 import { inferStep } from '../numeric';
 import { DECLARING, Loader, derefNode, findCallSites, findKey, lineOf, unwrap, type CallSite, type Mod, type N } from '../source/module';
 import { Plan, Session, Skip, fmtKey, fmtLiteral, fmtNumber, fmtString, objectQuote, ownLineIndent, quoteOf, usesAsConst } from '../source/emit';
@@ -37,7 +36,6 @@ export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...]
                                                       text [<default>]   color [<default>]   transition [<json>]   action
                                                       select <option>... [--default <option>]  (option: value or value=标签)
                                                       image [<url>...] [--default <url>]
-                                                      pad [<x default,min,max[,step]>] [<y ...>]
                                                       pair <key>=<default> <key>=<default> <min> <max> [<step>]
                                                         or pair <key>=<default>,<min>,<max>[,<step>] (twice: a range each)
                                                         --names <名字>,<名字> [--lock | --locked]
@@ -47,7 +45,7 @@ export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...]
                                                     add a Subject next to another, or in a vanilla module`;
 
 const CONTROL_USAGE = 'dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>]';
-const TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pad', 'pair', 'transition', 'action'] as const;
+const TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pair', 'transition', 'action'] as const;
 type ControlType = (typeof TYPES)[number];
 const CONTROL_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
 const DEFAULT_TRANSITION = { type: 'spring', visualDuration: 0.3, bounce: 0.2 };
@@ -109,6 +107,8 @@ async function addControl(project: string, target: string, type: string | undefi
   const key = target.slice(dot + 1);
   if (!CONTROL_KEY.test(key)) throw new CommandError(`control key ${JSON.stringify(key)} must be letters, digits and "_", starting with a letter`);
   if (!type) throw new CommandError(`${target} needs a type; usage: ${CONTROL_USAGE}`, 2);
+  // The XY pad was removed (#56); the pair that takes its place, with the pad's default axes.
+  if (type === 'pad') throw new CommandError(`the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add ${target} pair ${key}X=0,-1,1,0.01 ${key}Y=0,-1,1,0.01 --names X,Y --label <标签>`, 2);
   if (!(TYPES as readonly string[]).includes(type)) throw new CommandError(`unknown control type ${JSON.stringify(type)}; use ${TYPES.slice(0, -1).join(', ')} or ${TYPES[TYPES.length - 1]}`, 2);
   if (options.label === undefined) throw new CommandError(`${target} needs --label <标签>: the name people see in the sidebar`, 2);
   const spec = parseSpec(target, type as ControlType, values, options);
@@ -359,18 +359,6 @@ function parseSpec(name: string, type: ControlType, values: string[], options: O
         summary: `image ${JSON.stringify(chosen)}`,
       };
     }
-    case 'pad': {
-      if (values.length > 2) fail(`pad takes at most two axes, x then y; got ${values.join(' ')}`);
-      const [x, y] = values.map((text, i) => padAxis(text, i ? 'y' : 'x', fail));
-      const value = normalizePadValue(undefined, { x, y });
-      return {
-        type,
-        code: (quote, asConst) => typed(quote, asConst, 'pad', { x, y }),
-        declared: { type, ...(x ? { x } : {}), ...(y ? { y } : {}) },
-        value,
-        summary: `pad ${JSON.stringify(value)}`,
-      };
-    }
     case 'pair': {
       // Two forms: `a=16 b=16 <min> <max> [<step>]` (one range for both), or `x=0,-100,100[,step] y=0,-50,50[,step]`
       // (each its own, like a slider's), for a position.
@@ -445,20 +433,6 @@ function valueNames(target: string, subjectKey: string, members: { key: string }
   const names = text.split(',');
   if (names.length !== members.length) throw new CommandError(`${target}: --names takes ${members.length} names separated by ",", one per value; got ${JSON.stringify(text)}`, 2);
   return names.map((name, i) => checkLabel('valueName', name, `${subjectKey}.${members[i].key}`));
-}
-
-/** `0,-1,1` or `0.5,0,1,0.1`, checked the way the pad itself checks its axes. */
-function padAxis(text: string, axis: 'x' | 'y', fail: (message: string) => never): DialPadAxis {
-  const parts = text.split(',').map((part) => part.trim());
-  const numbers = parts.map(Number);
-  if ((parts.length !== 3 && parts.length !== 4) || parts.some((part, i) => part === '' || !Number.isFinite(numbers[i]))) {
-    fail(`a pad axis is <default>,<min>,<max>[,<step>], got ${JSON.stringify(text)}`);
-  }
-  const [initial, min, max, step] = numbers;
-  if (min >= max) fail(`${axis} min ${min} is not below max ${max}`);
-  if (step !== undefined && !(step > 0)) fail(`${axis} step ${step} must be a number above 0`);
-  if (initial < min || initial > max) fail(`${axis} default ${initial} is outside ${min}..${max}`);
-  return step === undefined ? [initial, min, max] : [initial, min, max, step];
 }
 
 // ---------- add a Subject ----------

@@ -70,15 +70,12 @@ export const MAX_SUBJECT_FILE = 1_000_000;
  * they are data, in the file's `structure` (src/store/structure.ts, docs/adr/0003).
  */
 export type DeclaredControl = {
-  type: 'slider' | 'toggle' | 'transition' | 'select' | 'color' | 'image' | 'text' | 'pad' | 'pair';
+  type: 'slider' | 'toggle' | 'transition' | 'select' | 'color' | 'image' | 'text' | 'pair';
   min?: number;
   max?: number;
   step?: number;
   /** select and image. */
   options?: (string | { value: string; label: string })[];
-  /** pad: the [default, min, max, step?] of each axis, as declared. */
-  x?: [number, number, number, number?];
-  y?: [number, number, number, number?];
   /**
    * pair: its two value keys, in order (their values and defaults are under those keys in the file), and each one's
    * [min, max, step]; `lock` when a lock is declared, its starting state (the lock's current state is the pair's own

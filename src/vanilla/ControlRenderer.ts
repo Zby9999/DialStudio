@@ -1,8 +1,6 @@
 import { DialStore, type ControlMeta, type DialValue, type TransitionConfig } from '../store/DialStore';
 import { mountColorControl } from '../color-control';
 import { mountImageControl } from '../image-control';
-import { mountDialPad } from '../dial-pad-control';
-import type { DialPadValue } from '../dial-pad';
 import { mountFolder, mountSlider, mountTextControl, mountToggle } from './controls';
 import { mountSelectControl } from './menus';
 import { mountPairControl } from './pair';
@@ -109,9 +107,6 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           break;
         case 'image':
           mount(mountImageControl, () => ({ label: control.label, value: value() as string, options: control.options, onChange: change }));
-          break;
-        case 'pad':
-          mount(mountDialPad, () => ({ ...control.pad, label: control.label, value: value() as DialPadValue, onChange: change }));
           break;
         case 'pair':
           mount(mountPairControl, () => ({ panelId: props.panelId, control, values: props.values }));
