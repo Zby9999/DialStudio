@@ -7,8 +7,10 @@ import { mountFolder, mountSlider, mountTextControl, mountToggle } from './contr
 import { mountSelectControl } from './menus';
 import { mountTransitionControl, type TransitionControlProps } from './transitions';
 import { subscribeShortcut, type ActiveShortcut } from './shortcuts';
-import { element, type Mounted } from './dom';
+import { element, svg, type Mounted } from './dom';
 import { controlAttributes } from '../control-presence';
+import { RESETTABLE_ROW_CLASS, RESET_BUTTON_CLASS, resetButtonLabel, resetTarget } from '../default-marker';
+import { ICON_RESET } from '../icons';
 export interface ControlRendererProps {
   panelId: string;
   controls: ControlMeta[];
@@ -38,11 +40,44 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
         target.append(wrapper);
         return wrapper;
       };
+      // A control without a track that is off its default gets a reset button after it, in its row
+      // (default-marker.ts). Kept in step with the value on every update.
+      const resetButton = (wrapper: HTMLElement) => {
+        const target = () => resetTarget(control, props.values[control.path], DialStore.getDefaults(props.panelId));
+        let button: HTMLButtonElement | undefined;
+        return () => {
+          const off = target() !== undefined;
+          wrapper.classList.toggle(RESETTABLE_ROW_CLASS, off);
+          if (!off) {
+            button?.remove();
+            button = undefined;
+            return;
+          }
+          if (button) return;
+          button = element('button', RESET_BUTTON_CLASS);
+          button.setAttribute('aria-label', resetButtonLabel(control.label));
+          button.title = resetButtonLabel(control.label);
+          const glyph = svg('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' });
+          glyph.append(svg('path', { d: ICON_RESET }));
+          button.append(glyph);
+          button.addEventListener('click', () => {
+            const value = target();
+            if (value !== undefined) DialStore.updateValue(props.panelId, control.path, value);
+          });
+          wrapper.append(button);
+        };
+      };
       function mount<P>(factory: (host: HTMLElement, props: P) => Mounted<P>, getProps: () => P) {
         const wrapper = row();
         const instance = factory(wrapper, getProps());
-        mounted.push({ update: () => instance.update(getProps()), destroy() { instance.destroy(); wrapper.remove(); } });
+        const syncReset = resetButton(wrapper);
+        syncReset();
+        mounted.push({ update() { instance.update(getProps()); syncReset(); }, destroy() { instance.destroy(); wrapper.remove(); } });
       }
+      const defaultNumber = () => {
+        const value = DialStore.getDefaults(props.panelId)?.[control.path];
+        return typeof value === 'number' ? value : undefined;
+      };
       switch (control.type) {
         case 'folder': {
           const folder = mountFolder(target, { title: control.label, defaultOpen: control.defaultOpen });
@@ -54,7 +89,7 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           break;
         }
         case 'slider':
-          mount(mountSlider, () => ({ label: control.label, value: value() as number, min: control.min, max: control.max, step: control.step, onChange: change, ...shortcut() }));
+          mount(mountSlider, () => ({ label: control.label, value: value() as number, min: control.min, max: control.max, step: control.step, defaultValue: defaultNumber(), onChange: change, ...shortcut() }));
           break;
         case 'toggle':
           mount(mountToggle, () => ({ label: control.label, checked: value() as boolean, onChange: change, ...shortcut() }));

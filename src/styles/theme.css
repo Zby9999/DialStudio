@@ -550,6 +550,18 @@
   background: var(--dial-border-hover);
 }
 
+/* The default value's dot on the track (Ticket #14). Plain for now; its look belongs to the visual line. */
+.dialkit-slider-default {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: var(--dial-text-tertiary);
+  pointer-events: none;
+}
+
 .dialkit-slider-handle {
   position: absolute;
   top: 50%;
@@ -3050,6 +3062,48 @@
 /* One control row: no box of its own, so the panel's layout and spacing see the control itself. */
 .dialkit-control {
   display: contents;
+}
+
+/* A control without a track that is off its default: the control and its reset button side by side (Ticket #14). */
+.dialkit-control.dialkit-control-resettable {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.dialkit-control-resettable > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.dialkit-reset {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: var(--dial-row-height);
+  padding: 0;
+  border: none;
+  border-radius: var(--dial-radius);
+  background: var(--dial-surface);
+  color: var(--dial-text-tertiary);
+  cursor: pointer;
+}
+
+.dialkit-reset:hover {
+  background: var(--dial-surface-hover);
+  color: var(--dial-text-focus);
+}
+
+.dialkit-reset:focus-visible {
+  outline: 2px solid var(--dial-focus-ring);
+  outline-offset: -2px;
+}
+
+.dialkit-reset svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* A value that came from elsewhere (an agent's `dialstudio set`): a short ring on the control. */
