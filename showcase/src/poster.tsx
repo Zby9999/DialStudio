@@ -1,6 +1,6 @@
 // A 3:4 poster (Ticket #18): the page declares a fixed aspect with useStageAspect, so in the workbench the stage is
-// 3:4, centred on the 四周底色, whatever the window, the sidebar or a play bar leave for it. The poster is laid out in
-// viewport units, so it scales with the stage. Opened directly, the page fills the window as any page does.
+// 3:4, centred on the surround colour, whatever the window, the sidebar or a play bar leave for it. The poster is laid
+// out in viewport units, so it scales with the stage. Opened directly, the page fills the window as any page does.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DialRoot, useDialKit, useStageAspect } from 'dialstudio';

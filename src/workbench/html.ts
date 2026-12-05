@@ -21,8 +21,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
 .dialstudio-stage-area { flex: 1 1 auto; min-width: 0; height: 100%; position: relative; display: flex; flex-direction: column; background: var(--dialstudio-stage-bg); }
 .dialstudio-stage-frame { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
 .dialstudio-stage { display: block; flex: none; width: 100%; height: 100%; border: 0; }
-/* A page with a fixed aspect (Ticket #18): the stage is the largest box of that aspect that fits the frame, centred,
-   on the 四周底色; the stage keeps the stage's own background. */
+/* A page with a fixed aspect (Ticket #18): the stage is the largest box of that aspect that fits the frame, centred.
+   The surround colour fills the rest of the stage area; --dialstudio-stage-bg moves onto the iframe. */
 .dialstudio-stage-area[data-aspect] { background: var(--dialstudio-surround); }
 .dialstudio-stage-area[data-aspect] .dialstudio-stage { width: min(100cqw, 100cqh * var(--dialstudio-stage-aspect)); height: min(100cqh, 100cqw / var(--dialstudio-stage-aspect)); background: var(--dialstudio-stage-bg); }
 .dialstudio-stage-area > .dialstudio-playbar { flex: 0 0 auto; }

@@ -226,7 +226,7 @@ Snapshots are plain objects. Read them again after updates or use a subscription
 
 ## Stage aspect
 
-A page made for a fixed aspect, such as a 3:4 poster, declares it, and the workbench sizes the stage to it: the stage is the largest box of that aspect that fits the stage area (above the play bar, if the page has one), centred, with the 四周底色 (`--dialstudio-surround` in theme.css) around it. The stage is the page's viewport, so the page sees a 3:4 window, and `vw`, `vh`, `position: fixed` and media queries follow it. The aspect holds as the window, the sidebar (collapsed, expanded, a new width) or the play bar change the room. It is the page's, not a Subject's value: it is not in any Subject file and the command line does not see it.
+A page made for a fixed aspect, such as a 3:4 poster, declares it, and the workbench sizes the stage to it: the stage is the largest box of that aspect that fits the stage area (above the play bar, if the page has one), centred, with the surround colour (`--dialstudio-surround` in theme.css) around it. The stage is the page's viewport, so the page sees a 3:4 window, and `vw`, `vh`, `position: fixed` and media queries follow it. The aspect holds as the window, the sidebar (collapsed, expanded, a new width) or the play bar change the room. It is the page's, not a Subject's value: it is not in any Subject file and the command line does not see it.
 
 ```tsx
 import { useStageAspect } from "dialstudio";
@@ -246,7 +246,7 @@ aspect.destroy(); // take it back
 
 Both write the declaration on the page's root element, which a page can also do in its HTML, with no script: `<html data-dialstudio-aspect="3:4">`. The workbench reads it each time the stage loads a page and follows changes to it while the page runs.
 
-- **Form**: width and height, `"3:4"` or `"3/4"` (decimals allowed, `"1.91:1"`), or width / height as a number (`0.75`). Anything else warns once in development and leaves the stage as it is.
+- **Form**: width:height, `"3:4"`; decimals are allowed (`"1.91:1"`). Anything else is no declaration: it warns once in development (from the page for `useStageAspect` and `setStageAspect`, from the workbench for the attribute), and the stage fills the stage area unless an earlier declaration is still in place.
 - **Several**: the latest declaration wins; taking it back restores the one before, and the last one taken back restores what the HTML said.
 - **No declaration**: the stage fills the stage area, as without this feature.
 - **Opened directly**: the page fills its window as any page does; the declaration does nothing outside the workbench.

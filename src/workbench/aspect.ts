@@ -5,33 +5,35 @@
 import { warnOnce } from '../store/shared';
 import { STAGE_ASPECT_ATTRIBUTE } from './protocol';
 
-/** Width:height, as `"3:4"` or `"3/4"`, or width / height as a number (`0.75`). */
-export type StageAspect = string | number;
+const ASPECT = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/;
 
-/** Width / height of an aspect as written in the attribute, or null when it is not one. */
+/** Width / height of an aspect written width:height (`"3:4"`, `"1.91:1"`), or null when the text is not one. */
 export function parseStageAspect(text: string | null | undefined): number | null {
-  if (text == null) return null;
-  const parts = text.split(/[:/]/);
-  if (parts.length > 2 || parts.some((part) => part.trim() === '')) return null;
-  const [width, height = 1] = parts.map(Number);
-  const ratio = width / height;
-  return width > 0 && height > 0 && Number.isFinite(ratio) ? ratio : null;
+  const match = text == null ? null : ASPECT.exec(text);
+  if (!match) return null;
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  return width > 0 && height > 0 ? width / height : null;
 }
 
-// What code declared, in order; the latest is on the root. `before` is what the HTML said before the first one.
+/** What is not an aspect is said so, and declares none. */
+export function notAnAspect(text: string): string {
+  return `the stage aspect is width:height, such as "3:4"; ${JSON.stringify(text)} is not one, so it declares none`;
+}
+
+// What code declared, in order; the latest is on the root. `htmlAspect` is what the HTML said before the first one.
 const declared: { value: string }[] = [];
-let before: string | null = null;
+let htmlAspect: string | null = null;
 
 /** Declare the stage's aspect until the returned function runs. With several, the latest wins; once all are taken back, the root says what the HTML said. */
-export function declareStageAspect(aspect: StageAspect | null | undefined): () => void {
+export function declareStageAspect(aspect: string | null | undefined): () => void {
   if (aspect == null || typeof document === 'undefined') return () => {};
-  const value = String(aspect).trim();
-  if (parseStageAspect(value) === null) {
-    warnOnce(`the stage aspect is width:height, such as "3:4", or a number above 0; got ${JSON.stringify(aspect)}, so the stage keeps its size`);
+  if (parseStageAspect(aspect) === null) {
+    warnOnce(notAnAspect(String(aspect)));
     return () => {};
   }
-  const entry = { value };
-  if (!declared.length) before = document.documentElement.getAttribute(STAGE_ASPECT_ATTRIBUTE);
+  const entry = { value: aspect.trim() };
+  if (!declared.length) htmlAspect = document.documentElement.getAttribute(STAGE_ASPECT_ATTRIBUTE);
   declared.push(entry);
   writeRoot();
   return () => {
@@ -44,7 +46,7 @@ export function declareStageAspect(aspect: StageAspect | null | undefined): () =
 
 function writeRoot(): void {
   const root = document.documentElement;
-  const value = declared.length ? declared[declared.length - 1].value : before;
+  const value = declared.length ? declared[declared.length - 1].value : htmlAspect;
   if (value === null) root.removeAttribute(STAGE_ASPECT_ATTRIBUTE);
   else root.setAttribute(STAGE_ASPECT_ATTRIBUTE, value);
 }

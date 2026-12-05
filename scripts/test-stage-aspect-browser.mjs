@@ -1,6 +1,6 @@
 // Run after npm run build. A fixed aspect for the stage (Ticket #18): a page declares one (React `useStageAspect`,
 // vanilla `setStageAspect`, or `data-dialstudio-aspect` on its root element) and the workbench sizes the stage to
-// it, centred in the stage area with the 四周底色 around it. Vite pages (scripts/fixtures/stage-aspect) opened at
+// it, centred in the stage area with the surround colour around it. Vite pages (scripts/fixtures/stage-aspect) opened at
 // /__dialstudio and driven headlessly.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
@@ -104,7 +104,7 @@ async function assertFillsArea({ page, frame }, label) {
   near(seen.width, stage.width, 1, `${label}: the page's viewport is the stage area's width`);
   near(seen.height, stage.height, 1, `${label}: the page's viewport is the stage area's height`);
   assert.equal(await page.locator('.dialstudio-stage-area').getAttribute('data-aspect'), null, `${label}: no aspect on the stage area`);
-  assert.deepEqual(await pixel(page, area.x + 4, area.y + area.height / 2), await hostColor(page, '--dialstudio-stage-bg'), `${label}: the stage's own background, no 四周底色`);
+  assert.deepEqual(await pixel(page, area.x + 4, area.y + area.height / 2), await hostColor(page, '--dialstudio-stage-bg'), `${label}: the stage's own background, no surround colour`);
 }
 
 /** assertFitted once the layout has settled (after a resize, a collapse, a new declaration). */
@@ -152,24 +152,24 @@ try {
     console.log('  ✓ a declared 3:4 sizes the stage to 3:4, as large as fits and centred');
   }
 
-  // ---- 2. The 四周底色 around the stage; the aspect holds as the window, the sidebar and the play bar change the room ----
+  // ---- 2. The surround colour around the stage; the aspect holds as the window, the sidebar and the play bar change the room ----
   {
     const bench = await workbench('', { colorScheme: 'dark' });
     const { page, frame } = bench;
     let stage = await fitted(bench, 3 / 4, 'dark');
     let area = await available(page);
     const surround = await hostColor(page, '--dialstudio-surround');
-    assert.deepEqual(surround, [17, 17, 17], 'dark: the 四周底色 is dark grey');
+    assert.deepEqual(surround, [17, 17, 17], 'dark: the surround colour is dark grey');
     const middle = area.y + area.height / 2;
-    assert.deepEqual(await pixel(page, area.x + (stage.x - area.x) / 2, middle), surround, 'the 四周底色 left of the stage');
-    assert.deepEqual(await pixel(page, (stage.x + stage.width + area.x + area.width) / 2, middle), surround, 'the 四周底色 right of the stage');
+    assert.deepEqual(await pixel(page, area.x + (stage.x - area.x) / 2, middle), surround, 'the surround colour left of the stage');
+    assert.deepEqual(await pixel(page, (stage.x + stage.width + area.x + area.width) / 2, middle), surround, 'the surround colour right of the stage');
 
     // A narrower window: 3:4 is now limited by the width.
     await page.setViewportSize({ width: 700, height: HEIGHT });
     stage = await fitted(bench, 3 / 4, 'narrow window');
     area = await available(page);
     near(stage.width, area.width, 1, 'narrow window: the stage is as wide as the stage area');
-    assert.deepEqual(await pixel(page, area.x + area.width / 2, area.y + (stage.y - area.y) / 2), surround, 'the 四周底色 above the stage');
+    assert.deepEqual(await pixel(page, area.x + area.width / 2, area.y + (stage.y - area.y) / 2), surround, 'the surround colour above the stage');
     await page.setViewportSize({ width: WIDTH, height: HEIGHT });
     await fitted(bench, 3 / 4, 'window back to its size');
 
@@ -198,15 +198,15 @@ try {
     assert.ok(stage.y + stage.height <= bar.y + 0.5, 'the play bar covers none of the stage');
     near(stage.height, bar.y - (await page.locator('.dialstudio-stage-area').boundingBox()).y, 1, 'with a play bar: the stage is as tall as the room above it');
 
-    // Light: the 四周底色 is the light theme's (theme.css), the same variable.
+    // Light: the surround colour is the light theme's (theme.css), the same variable.
     await page.emulateMedia({ colorScheme: 'light' });
     const light = await hostColor(page, '--dialstudio-surround');
-    assert.notDeepEqual(light, surround, 'the light theme has its own 四周底色');
+    assert.notDeepEqual(light, surround, 'the light theme has its own surround colour');
     stage = await fitted(bench, 3 / 4, 'light');
     area = await available(page);
-    assert.deepEqual(await pixel(page, area.x + (stage.x - area.x) / 2, area.y + area.height / 2), light, 'light: the 四周底色 beside the stage');
+    assert.deepEqual(await pixel(page, area.x + (stage.x - area.x) / 2, area.y + area.height / 2), light, 'light: the surround colour beside the stage');
     await page.close();
-    console.log('  ✓ the 四周底色 around it; the aspect holds through window, sidebar and play bar changes');
+    console.log('  ✓ the surround colour around it; the aspect holds through window, sidebar and play bar changes');
   }
 
   // ---- 3. A page that declares no aspect: the stage fills the stage area, as before ----
@@ -262,13 +262,19 @@ try {
     await frame().evaluate(() => window.__aspect.destroy());
     await until(async () => (await page.locator('.dialstudio-stage-area').getAttribute('data-aspect')) === null, 'destroy() takes the declaration back');
     await assertFillsArea(bench, 'vanilla, declaration destroyed');
-    await frame().evaluate(() => { window.__aspect = window.__setStageAspect(1); });
-    await fitted(bench, 1, 'vanilla, a number (width / height)');
+    await frame().evaluate(() => { window.__aspect = window.__setStageAspect('1.91:1'); });
+    await fitted(bench, 1.91, 'vanilla, declared again with decimals');
 
     // Only the HTML says it: <html data-dialstudio-aspect="1:1">, no script.
     await frame().evaluate(() => { location.href = '/static.html'; });
     await until(async () => (await frame().evaluate(() => location.pathname)) === '/static.html', 'the stage went to the static page');
     await fitted(bench, 1, 'declared in the HTML');
+    // An attribute that is not an aspect: the workbench says so, and the stage fills the stage area.
+    const hostMessages = [];
+    page.on('console', (message) => hostMessages.push(message.text()));
+    await frame().evaluate(() => document.documentElement.setAttribute('data-dialstudio-aspect', 'wide'));
+    await until(() => hostMessages.some((text) => text.includes('[dialstudio] the stage aspect is width:height') && text.includes('"wide"')), 'an attribute that is not an aspect warns');
+    await assertFillsArea(bench, 'an attribute that is not an aspect');
     await page.close();
 
     // Not an aspect: a warning in development, and the stage is left as it is.
@@ -301,7 +307,7 @@ try {
     assert.deepEqual(widths.filter((width) => Math.abs(width - poster) > 1), [], 'every frame of the reload shows the stage at 3:4');
     await fitted(again, 3 / 4, 'after a reload');
     await again.page.close();
-    console.log('  ✓ vanilla setStageAspect, the HTML attribute alone, a warning for what is not an aspect, and a reload that keeps it');
+    console.log('  ✓ vanilla setStageAspect, the HTML attribute alone, warnings for what is not an aspect, and a reload that keeps it');
   }
 
   assert.deepEqual(errors, [], 'no page errors');

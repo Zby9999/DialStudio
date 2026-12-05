@@ -12,7 +12,6 @@ export type { UsePlaybarOptions } from './hooks/usePlaybar';
 
 // The stage's fixed aspect in the workbench (Ticket #18)
 export { useStageAspect } from './hooks/useStageAspect';
-export type { StageAspect } from './workbench/aspect';
 
 // Timeline (prototype)
 export { useDialTimeline } from './hooks/useDialTimeline';

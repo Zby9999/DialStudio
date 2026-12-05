@@ -10,7 +10,8 @@ import { SOURCE_WRITER_EVENT } from '../writer/protocol';
 import { createWorkbenchKeys, isRedo, isToggleSidebar, isUndo } from './keys';
 import { DialStore } from '../store/DialStore';
 import { PLAYBAR_STORE_KEY, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE } from './protocol';
-import { parseStageAspect } from './aspect';
+import { notAnAspect, parseStageAspect } from './aspect';
+import { warnOnce } from '../store/shared';
 import { createPlaybarView } from '../playbar/bar';
 import { playbarShortcuts } from '../playbar/keys';
 import { PLAYBAR_READY_EVENT, type PlaybarStoreType } from '../playbar/store';
@@ -218,6 +219,8 @@ function followAspect(win: Window, stageArea: HTMLElement): void {
 function showAspect(stageArea: HTMLElement, declared: string | null): void {
   const ratio = parseStageAspect(declared);
   if (ratio === null || declared === null) {
+    // The functions never write one that is not an aspect; the HTML may.
+    if (declared !== null) warnOnce(notAnAspect(declared));
     delete stageArea.dataset.aspect;
     stageArea.style.removeProperty(ASPECT_PROPERTY);
   } else {

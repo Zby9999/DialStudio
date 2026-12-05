@@ -5,7 +5,6 @@ export type { DialRootOptions, DialPosition, DialMode, DialTheme } from './DialR
 export { createPlaybar, createPlaybarReplay } from './createPlaybar';
 export type { CreatePlaybarOptions, PlaybarController } from './createPlaybar';
 export { setStageAspect } from './setStageAspect';
-export type { StageAspect } from '../workbench/aspect';
 export { createDialTimeline } from './createDialTimeline';
 export type { CreateDialTimelineOptions, DialTimelineController, DialTimelineUpdateOptions } from './createDialTimeline';
 export { mountControlRenderer, mountControlRenderer as ControlRenderer } from './ControlRenderer';
