@@ -1,0 +1,388 @@
+{
+  "values": {
+    "slate50": "#f9fafb",
+    "slate100": "#f3f4f5",
+    "slate200": "#e6e8e9",
+    "slate300": "#d2d4d7",
+    "slate400": "#9ca0a6",
+    "slate500": "#6d737c",
+    "slate600": "#4e555f",
+    "slate700": "#3a414b",
+    "slate800": "#242932",
+    "slate900": "#131820",
+    "slate950": "#04070e",
+    "font": "chakra",
+    "tabularValues": true,
+    "sizeLabel": 13,
+    "sizeTitle": 15,
+    "weightLabel": 400,
+    "weightValue": 500,
+    "weightTitle": 600,
+    "rowHeight": 28,
+    "rowGap": 4,
+    "radius": 4,
+    "radiusPanel": 14,
+    "radiusSegment": 3,
+    "radiusSwatch": 99,
+    "controlPaddingX": 8,
+    "sliderPaddingLeft": 8,
+    "labelGap": 8,
+    "inlineGap": 8,
+    "panelPaddingX": 12,
+    "panelPaddingY": 10,
+    "segmentedPadding": 2
+  },
+  "defaults": {
+    "slate50": "#f9fafb",
+    "slate100": "#f3f4f5",
+    "slate200": "#e6e8e9",
+    "slate300": "#d2d4d7",
+    "slate400": "#9ca0a6",
+    "slate500": "#6d737c",
+    "slate600": "#4e555f",
+    "slate700": "#3a414b",
+    "slate800": "#242932",
+    "slate900": "#131820",
+    "slate950": "#04070e",
+    "font": "chakra",
+    "tabularValues": true,
+    "sizeLabel": 13,
+    "sizeTitle": 15,
+    "weightLabel": 400,
+    "weightValue": 500,
+    "weightTitle": 600,
+    "rowHeight": 28,
+    "rowGap": 4,
+    "radius": 4,
+    "radiusPanel": 14,
+    "radiusSegment": 3,
+    "radiusSwatch": 99,
+    "controlPaddingX": 8,
+    "sliderPaddingLeft": 8,
+    "labelGap": 8,
+    "inlineGap": 8,
+    "panelPaddingX": 12,
+    "panelPaddingY": 10,
+    "segmentedPadding": 2
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "色板",
+        "controls": [
+          "slate50",
+          "slate100",
+          "slate200",
+          "slate300",
+          "slate400",
+          "slate500",
+          "slate600",
+          "slate700",
+          "slate800",
+          "slate900",
+          "slate950"
+        ]
+      },
+      {
+        "label": "文字",
+        "controls": [
+          "font",
+          "tabularValues",
+          "sizeLabel",
+          "sizeTitle",
+          "weightLabel",
+          "weightValue",
+          "weightTitle"
+        ]
+      },
+      {
+        "label": "尺寸",
+        "controls": [
+          "rowHeight",
+          "rowGap",
+          "controlPaddingX",
+          "sliderPaddingLeft",
+          "labelGap",
+          "inlineGap",
+          "panelPaddingX",
+          "panelPaddingY",
+          "segmentedPadding"
+        ]
+      },
+      {
+        "label": "圆角",
+        "controls": [
+          "radius",
+          "radiusPanel",
+          "radiusSegment",
+          "radiusSwatch"
+        ]
+      }
+    ],
+    "controls": {
+      "slate50": {
+        "label": "50",
+        "hint": "Slate 色板最浅一级。深色里用作标题和焦点文字，浅色里用作面板背景"
+      },
+      "slate100": {
+        "label": "100"
+      },
+      "slate200": {
+        "label": "200"
+      },
+      "slate300": {
+        "label": "300",
+        "hint": "深色里的标签和分组标题文字"
+      },
+      "slate400": {
+        "label": "400"
+      },
+      "slate500": {
+        "label": "500"
+      },
+      "slate600": {
+        "label": "600"
+      },
+      "slate700": {
+        "label": "700"
+      },
+      "slate800": {
+        "label": "800",
+        "hint": "深色里的控件底色、边框"
+      },
+      "slate900": {
+        "label": "900",
+        "hint": "深色里的面板背景"
+      },
+      "slate950": {
+        "label": "950"
+      },
+      "font": {
+        "label": "字体",
+        "hint": "英文和数字的字体；中文字体还没定"
+      },
+      "tabularValues": {
+        "label": "等宽数字",
+        "hint": "数值用等宽数字（tabular-nums），拖动时数字不跳动"
+      },
+      "sizeLabel": {
+        "label": "标签字号"
+      },
+      "sizeTitle": {
+        "label": "标题字号"
+      },
+      "weightLabel": {
+        "label": "标签字重"
+      },
+      "weightValue": {
+        "label": "数值字重"
+      },
+      "weightTitle": {
+        "label": "标题字重"
+      },
+      "rowHeight": {
+        "label": "行高",
+        "hint": "每个控件行的高度"
+      },
+      "rowGap": {
+        "label": "行间距"
+      },
+      "radius": {
+        "label": "控件圆角"
+      },
+      "radiusPanel": {
+        "label": "面板圆角"
+      },
+      "radiusSegment": {
+        "label": "分段圆角"
+      },
+      "radiusSwatch": {
+        "label": "色块圆角",
+        "hint": "99 即圆形"
+      },
+      "controlPaddingX": {
+        "label": "控件左右内边距"
+      },
+      "sliderPaddingLeft": {
+        "label": "滑杆左内边距"
+      },
+      "labelGap": {
+        "label": "标签与值间距"
+      },
+      "inlineGap": {
+        "label": "值内部间距"
+      },
+      "panelPaddingX": {
+        "label": "面板左右内边距"
+      },
+      "panelPaddingY": {
+        "label": "面板上下内边距"
+      },
+      "segmentedPadding": {
+        "label": "分段内边距"
+      }
+    }
+  },
+  "declared": {
+    "label": "主题",
+    "controls": {
+      "slate50": {
+        "type": "color"
+      },
+      "slate100": {
+        "type": "color"
+      },
+      "slate200": {
+        "type": "color"
+      },
+      "slate300": {
+        "type": "color"
+      },
+      "slate400": {
+        "type": "color"
+      },
+      "slate500": {
+        "type": "color"
+      },
+      "slate600": {
+        "type": "color"
+      },
+      "slate700": {
+        "type": "color"
+      },
+      "slate800": {
+        "type": "color"
+      },
+      "slate900": {
+        "type": "color"
+      },
+      "slate950": {
+        "type": "color"
+      },
+      "font": {
+        "type": "select",
+        "options": [
+          {
+            "value": "chakra",
+            "label": "Chakra Petch"
+          },
+          {
+            "value": "system",
+            "label": "System"
+          }
+        ]
+      },
+      "tabularValues": {
+        "type": "toggle"
+      },
+      "sizeLabel": {
+        "type": "slider",
+        "min": 10,
+        "max": 16,
+        "step": 0.5
+      },
+      "sizeTitle": {
+        "type": "slider",
+        "min": 11,
+        "max": 20,
+        "step": 0.5
+      },
+      "weightLabel": {
+        "type": "slider",
+        "min": 300,
+        "max": 700,
+        "step": 100
+      },
+      "weightValue": {
+        "type": "slider",
+        "min": 300,
+        "max": 700,
+        "step": 100
+      },
+      "weightTitle": {
+        "type": "slider",
+        "min": 300,
+        "max": 700,
+        "step": 100
+      },
+      "rowHeight": {
+        "type": "slider",
+        "min": 20,
+        "max": 44,
+        "step": 1
+      },
+      "rowGap": {
+        "type": "slider",
+        "min": 0,
+        "max": 12,
+        "step": 1
+      },
+      "radius": {
+        "type": "slider",
+        "min": 0,
+        "max": 16,
+        "step": 1
+      },
+      "radiusPanel": {
+        "type": "slider",
+        "min": 0,
+        "max": 24,
+        "step": 1
+      },
+      "radiusSegment": {
+        "type": "slider",
+        "min": 0,
+        "max": 12,
+        "step": 1
+      },
+      "radiusSwatch": {
+        "type": "slider",
+        "min": 0,
+        "max": 99,
+        "step": 1
+      },
+      "controlPaddingX": {
+        "type": "slider",
+        "min": 0,
+        "max": 20,
+        "step": 1
+      },
+      "sliderPaddingLeft": {
+        "type": "slider",
+        "min": 0,
+        "max": 20,
+        "step": 1
+      },
+      "labelGap": {
+        "type": "slider",
+        "min": 0,
+        "max": 24,
+        "step": 1
+      },
+      "inlineGap": {
+        "type": "slider",
+        "min": 0,
+        "max": 24,
+        "step": 1
+      },
+      "panelPaddingX": {
+        "type": "slider",
+        "min": 0,
+        "max": 24,
+        "step": 1
+      },
+      "panelPaddingY": {
+        "type": "slider",
+        "min": 0,
+        "max": 24,
+        "step": 1
+      },
+      "segmentedPadding": {
+        "type": "slider",
+        "min": 0,
+        "max": 8,
+        "step": 1
+      }
+    }
+  }
+}

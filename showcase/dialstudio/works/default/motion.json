@@ -1,0 +1,76 @@
+{
+  "values": {
+    "enter": {
+      "type": "spring",
+      "visualDuration": 0.4,
+      "bounce": 0.25
+    },
+    "settle": {
+      "type": "spring",
+      "stiffness": 220,
+      "damping": 22,
+      "mass": 1
+    },
+    "fade": {
+      "type": "easing",
+      "duration": 0.3,
+      "ease": [
+        0.25,
+        0.1,
+        0.25,
+        1
+      ]
+    }
+  },
+  "defaults": {
+    "enter": {
+      "type": "spring",
+      "visualDuration": 0.4,
+      "bounce": 0.25
+    },
+    "settle": {
+      "type": "spring",
+      "stiffness": 220,
+      "damping": 22,
+      "mass": 1
+    },
+    "fade": {
+      "type": "easing",
+      "duration": 0.3,
+      "ease": [
+        0.25,
+        0.1,
+        0.25,
+        1
+      ]
+    }
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "enter": {
+        "label": "Enter"
+      },
+      "settle": {
+        "label": "Settle"
+      },
+      "fade": {
+        "label": "Fade"
+      }
+    }
+  },
+  "declared": {
+    "label": "Motion",
+    "controls": {
+      "enter": {
+        "type": "transition"
+      },
+      "settle": {
+        "type": "transition"
+      },
+      "fade": {
+        "type": "transition"
+      }
+    }
+  }
+}

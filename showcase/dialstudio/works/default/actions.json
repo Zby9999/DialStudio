@@ -1,0 +1,68 @@
+{
+  "values": {
+    "shuffle": {
+      "type": "action",
+      "label": "Shuffle"
+    },
+    "replay": {
+      "type": "action",
+      "label": "Replay"
+    },
+    "randomize": {
+      "type": "action",
+      "label": "Randomize"
+    },
+    "reset": {
+      "type": "action",
+      "label": "Reset values"
+    }
+  },
+  "defaults": {
+    "shuffle": {
+      "type": "action",
+      "label": "Shuffle"
+    },
+    "replay": {
+      "type": "action",
+      "label": "Replay"
+    },
+    "randomize": {
+      "type": "action",
+      "label": "Randomize"
+    },
+    "reset": {
+      "type": "action",
+      "label": "Reset values"
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "Button group",
+        "controls": [
+          "replay",
+          "randomize",
+          "reset"
+        ]
+      }
+    ],
+    "controls": {
+      "shuffle": {
+        "label": "Shuffle"
+      },
+      "replay": {
+        "label": "Replay"
+      },
+      "randomize": {
+        "label": "Randomize"
+      },
+      "reset": {
+        "label": "Reset values"
+      }
+    }
+  },
+  "declared": {
+    "label": "Actions",
+    "controls": {}
+  }
+}

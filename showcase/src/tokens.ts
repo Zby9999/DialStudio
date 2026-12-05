@@ -147,7 +147,7 @@ function apply(doc: Document, css: string): void {
 
 /** Registers the Theme Subject and lays its values over theme.css, here and in the workbench's host page. */
 export function useThemeTokens(): void {
-  const t = useDialKit('Theme', themeTokens, { id: 'theme' }) as unknown as Tokens;
+  const t = useDialKit('主题', themeTokens, { id: 'theme' }) as unknown as Tokens;
   const css = tokensCss(t);
   useEffect(() => {
     apply(document, css);

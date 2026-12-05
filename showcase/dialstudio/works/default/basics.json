@@ -1,0 +1,178 @@
+{
+  "values": {
+    "size": 64,
+    "radius": 12,
+    "opacity": 0.9,
+    "rotate": 0,
+    "visible": true,
+    "outline": false,
+    "title": "Compact Slate",
+    "caption": "",
+    "accent": "#7c8aa5",
+    "surface": "oklch(0.32 0.02 255)",
+    "shape": "square",
+    "cover": "/images/dunes.svg",
+    "offset": {
+      "x": 0,
+      "y": 0
+    }
+  },
+  "defaults": {
+    "size": 64,
+    "radius": 12,
+    "opacity": 0.9,
+    "rotate": 0,
+    "visible": true,
+    "outline": false,
+    "title": "Compact Slate",
+    "caption": "",
+    "accent": "#7c8aa5",
+    "surface": "oklch(0.32 0.02 255)",
+    "shape": "square",
+    "cover": "/images/dunes.svg",
+    "offset": {
+      "x": 0,
+      "y": 0
+    }
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "size": {
+        "label": "Size"
+      },
+      "radius": {
+        "label": "Radius"
+      },
+      "opacity": {
+        "label": "Opacity"
+      },
+      "rotate": {
+        "label": "Rotate"
+      },
+      "visible": {
+        "label": "Visible"
+      },
+      "outline": {
+        "label": "Outline"
+      },
+      "title": {
+        "label": "Title"
+      },
+      "caption": {
+        "label": "Caption"
+      },
+      "accent": {
+        "label": "Accent"
+      },
+      "surface": {
+        "label": "Surface"
+      },
+      "shape": {
+        "label": "Shape"
+      },
+      "cover": {
+        "label": "Cover"
+      },
+      "offset": {
+        "label": "Offset"
+      }
+    }
+  },
+  "declared": {
+    "label": "Basics",
+    "controls": {
+      "size": {
+        "type": "slider",
+        "min": 16,
+        "max": 160,
+        "step": 1
+      },
+      "radius": {
+        "type": "slider",
+        "min": 0,
+        "max": 48,
+        "step": 1
+      },
+      "opacity": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "rotate": {
+        "type": "slider",
+        "min": -180,
+        "max": 180,
+        "step": 1
+      },
+      "visible": {
+        "type": "toggle"
+      },
+      "outline": {
+        "type": "toggle"
+      },
+      "title": {
+        "type": "text"
+      },
+      "caption": {
+        "type": "text"
+      },
+      "accent": {
+        "type": "color"
+      },
+      "surface": {
+        "type": "color"
+      },
+      "shape": {
+        "type": "select",
+        "options": [
+          {
+            "value": "square",
+            "label": "Square"
+          },
+          {
+            "value": "circle",
+            "label": "Circle"
+          },
+          {
+            "value": "pill",
+            "label": "Pill"
+          }
+        ]
+      },
+      "cover": {
+        "type": "image",
+        "options": [
+          {
+            "value": "/images/dunes.svg",
+            "label": "Dunes"
+          },
+          {
+            "value": "/images/lagoon.svg",
+            "label": "Lagoon"
+          },
+          {
+            "value": "/images/ember.svg",
+            "label": "Ember"
+          }
+        ]
+      },
+      "offset": {
+        "type": "pad",
+        "x": [
+          0,
+          -1,
+          1,
+          0.01
+        ],
+        "y": [
+          0,
+          -1,
+          1,
+          0.01
+        ]
+      }
+    }
+  }
+}
