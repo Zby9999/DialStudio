@@ -249,13 +249,13 @@ function Showcase() {
             </div>
           </div>
           <h2>默认值</h2>
-          <p>Subject「默认值」（<code>defaults</code>）：滑杆上的点标出默认值，拖过它时停顿一下；其余控件偏离默认值时出现 reset 按钮。</p>
+          <p>Subject「Defaults」（<code>defaults</code>）：滑杆上的点标出默认值，拖过它时停顿一下；其余控件偏离默认值时出现 reset 按钮。</p>
           <div className="showcase-defaults">
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('defaults', OFF_DEFAULTS)}>偏离默认</button>
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('defaults', { ...DialStore.getDefaults('defaults') })}>回到默认</button>
           </div>
           <h2>成对控件</h2>
-          <p>Subject「成对」（<code>pairs</code>）：一行调两个值，各有键名（<code>p.l</code>、<code>p.r</code>）。内边距未锁，外边距已锁（拖任意一个两个一起动），间隔没有锁，位置的两个值各有范围，可为负。</p>
+          <p>Subject「Pairs」（<code>pairs</code>）：一行调两个值，各有键名（<code>p.l</code>、<code>p.r</code>）。内边距未锁，外边距已锁（拖任意一个两个一起动），间隔没有锁，位置的两个值各有范围，可为负。</p>
           <div className="showcase-defaults">
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('pairs', { ...PAIRS_OFF_DEFAULTS, inner: false, outer: true })}>偏离默认</button>
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('pairs', { ...DialStore.getDefaults('pairs') })}>回到默认</button>
