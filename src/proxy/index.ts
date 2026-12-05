@@ -1,0 +1,525 @@
+// The dev proxy (docs/adr/0004): the workbench and current-value files for projects whose dev server is
+// not Vite. One small HTTP server on this computer that
+//   - serves the workbench's host page at /__dialstudio, the same files the Vite plugin serves;
+//   - keeps every Subject's file under `dialstudio/` (../vite/subject-files.ts, shared with Vite): pages
+//     write through it and hear about changes made elsewhere (`dialstudio set`, a person, git) through it;
+//   - puts the page half of that (client.ts) at the top of every HTML page it passes on;
+//   - and for everything else either forwards the request, WebSocket upgrades included, to the project's
+//     own dev server (Next.js: withDialKit starts it next to `next dev`), or serves the folder's files
+//     itself (a site with no bundler: `dialstudio serve`).
+// The host page and the page then come from one origin, so the host page reaches the page's store directly.
+//
+// Who may use it: the server listens on loopback only, refuses a peer that is not this computer and a Host
+// that is not a loopback name (DNS rebinding), and takes a write only from a page of its own origin.
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { consoleLogger, isLoopback, type Logger } from '../host/shared';
+import { createSubjectFiles, type SubjectFiles } from '../vite/subject-files';
+import { WORKBENCH_SCRIPT, WORKBENCH_STYLES, workbenchHtml } from '../workbench/html';
+import { WORKBENCH_PATH } from '../workbench/protocol';
+import { DEFAULT_WORK, MAX_SUBJECT_FILE, SUBJECT_CHANGED_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
+import { EVENTS_PATH, WRITE_PATH, proxyClientCode } from './client';
+
+export interface DevProxyOptions {
+  /** Project root: the Subject files are in its `dialstudio/` folder. */
+  root: string;
+  /** Port on this computer's loopback addresses. 0 or unset: a free one. A busy port is an error. */
+  port?: number;
+  /** Forward everything that is not the workbench's to this dev server (on 127.0.0.1, else ::1). */
+  target?: { port: number };
+  /** Or serve this folder's files (a site with no bundler). Exactly one of `target` and `serve`. */
+  serve?: string;
+  logger?: Logger;
+}
+
+export interface DevProxy {
+  port: number;
+  /** http://localhost:<port> */
+  origin: string;
+  /** The workbench's address. */
+  workbench: string;
+  close(): Promise<void>;
+}
+
+const PREFIX = `/${WORKBENCH_PATH}`;
+/** The workbench's own files, from this package's dist/ (the same table as the Vite plugin's). */
+const WORKBENCH_FILES: Record<string, [file: string, type: string]> = {
+  [WORKBENCH_SCRIPT]: ['workbench/browser.js', 'text/javascript'],
+  [`${WORKBENCH_SCRIPT}.map`]: ['workbench/browser.js.map', 'application/json'],
+  [WORKBENCH_STYLES]: ['styles.css', 'text/css'],
+};
+/** How much of an HTML response is held back looking for <head> before it passes through unchanged. */
+const HEAD_WINDOW = 64 * 1024;
+const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'proxy-connection', 'transfer-encoding', 'upgrade', 'te', 'trailer']);
+const TYPES: Record<string, string> = {
+  '.html': 'text/html', '.htm': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.cjs': 'text/javascript',
+  '.css': 'text/css', '.json': 'application/json', '.map': 'application/json', '.txt': 'text/plain', '.xml': 'application/xml',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
+  '.webp': 'image/webp', '.avif': 'image/avif', '.ico': 'image/x-icon', '.bmp': 'image/bmp',
+  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg',
+  '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.riv': 'application/octet-stream',
+};
+
+declare const __dirname: string | undefined;
+/** This package's dist/, in either module format (this file is built into dist/host/). */
+const distDir = () => path.resolve(typeof __dirname === 'string' ? __dirname : path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Where the page half goes: after <head ...>, else after <html ...>, else after the doctype, else first. */
+export function injectionPoint(html: string): number {
+  for (const pattern of [/<head(?:\s[^>]*)?>/i, /<html(?:\s[^>]*)?>/i, /<!doctype[^>]*>/i]) {
+    const m = pattern.exec(html);
+    if (m) return m.index + m[0].length;
+  }
+  return 0;
+}
+
+export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy> {
+  if (!options.target === !options.serve) throw new Error('dialstudio proxy: give either target or serve');
+  const logger = options.logger ?? consoleLogger;
+  const root = path.resolve(options.root);
+  const files = createSubjectFiles(root);
+  const served = options.serve ? fs.realpathSync(path.resolve(options.serve)) : null;
+  const streams = new Set<http.ServerResponse>();
+  let port = 0;
+
+  const broadcast = (event: string, data: unknown) => {
+    const line = `data: ${JSON.stringify({ event, data })}\n\n`;
+    for (const stream of streams) stream.write(line);
+  };
+  const stopWatching = watchSubjectFiles(files, (change) => broadcast(SUBJECT_CHANGED_EVENT, { work: DEFAULT_WORK, from: null, ...change }));
+  const keepAlive = setInterval(() => {
+    for (const stream of streams) stream.write(': keep-alive\n\n');
+  }, 25_000);
+  keepAlive.unref();
+
+  /** A loopback peer asking for a loopback name of this server; anything else is refused before it is read. */
+  const allowed = (req: http.IncomingMessage): boolean => {
+    if (!isLoopback(req.socket.remoteAddress)) return false;
+    const host = req.headers.host;
+    if (!host) return false;
+    let url: URL;
+    try {
+      url = new URL(`http://${host}`);
+    } catch {
+      return false;
+    }
+    return isLoopbackHostname(url.hostname) && Number(url.port || 80) === port;
+  };
+
+  const htmlPrelude = () => `<script>${proxyClientCode(files.read())}</script>`;
+
+  const server = http.createServer((req, res) => {
+    if (!allowed(req)) {
+      res.writeHead(421, { 'content-type': 'text/plain' }).end('dialstudio: only this computer, by a local address, may use this server\n');
+      req.resume();
+      return;
+    }
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const pathname = url.pathname;
+    if (pathname === PREFIX || pathname.startsWith(PREFIX + '/')) {
+      handleOwn(req, res, pathname);
+      return;
+    }
+    if (served) serveFile(req, res, served, pathname, url.search, htmlPrelude, logger);
+    else forward(req, res, options.target!.port, htmlPrelude, logger);
+  });
+
+  const handleOwn = (req: http.IncomingMessage, res: http.ServerResponse, pathname: string) => {
+    const send = (status: number, type: string, body: string | Buffer) => {
+      res.writeHead(status, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-cache' });
+      res.end(req.method === 'HEAD' ? undefined : body);
+    };
+    if (pathname === EVENTS_PATH && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+      res.write(': connected\n\n');
+      streams.add(res);
+      res.on('close', () => streams.delete(res));
+      return;
+    }
+    if (pathname === WRITE_PATH) {
+      receiveWrite(req, res);
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405).end();
+      return;
+    }
+    if (pathname === PREFIX || pathname === PREFIX + '/') {
+      send(200, 'text/html', workbenchHtml('/'));
+      return;
+    }
+    const name = pathname.slice(PREFIX.length + 1);
+    const entry = Object.hasOwn(WORKBENCH_FILES, name) ? WORKBENCH_FILES[name] : undefined;
+    if (!entry) {
+      res.writeHead(404).end();
+      return;
+    }
+    fs.promises.readFile(path.join(distDir(), entry[0])).then((body) => send(200, entry[1], body), (error) => {
+      logger.error(`[dialstudio] couldn't serve the workbench's ${entry[0]}: ${error instanceof Error ? error.message : error}`);
+      res.writeHead(500).end();
+    });
+  };
+
+  /** A page keeps a Subject's file: only a JSON POST from a page of this origin (a cross-site form or fetch is refused). */
+  const receiveWrite = (req: http.IncomingMessage, res: http.ServerResponse) => {
+    const origin = req.headers.origin;
+    if (req.method !== 'POST' || !/^application\/json\b/i.test(req.headers['content-type'] ?? '') || !origin || origin !== `http://${req.headers.host}`) {
+      logger.warn(`[dialstudio] refused a Subject write from ${origin ?? 'a request without an Origin'}`);
+      res.writeHead(403).end();
+      req.resume();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let aborted = false;
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_SUBJECT_FILE * 2 + 4096 && !aborted) {
+        aborted = true;
+        res.writeHead(413, { connection: 'close' }).end();
+        req.destroy();
+      } else if (!aborted) chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (aborted) return;
+      res.writeHead(204).end();
+      let message: unknown;
+      try {
+        message = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      } catch {
+        return;
+      }
+      const { event, data } = (message ?? {}) as { event?: unknown; data?: Record<string, unknown> };
+      if (event !== SUBJECT_WRITE_EVENT || !data || data.work !== DEFAULT_WORK || typeof data.subject !== 'string' || typeof data.text !== 'string') return;
+      const subject = data.subject;
+      const from = typeof data.from === 'string' ? data.from : null;
+      const base = typeof data.base === 'string' || data.base === null ? data.base : undefined;
+      // As on Vite's socket (writeSubject in ../vite/index.ts): every page hears about it, the sender skips its own;
+      // a file someone else changed in between goes to every page, the sender included, as a change from outside.
+      files.write(subject, data.text, base).then((written) => {
+        if (written) broadcast(SUBJECT_CHANGED_EVENT, { work: DEFAULT_WORK, from: written.external ? null : from, subject, text: written.text });
+      }, (error) => {
+        logger.error(`[dialstudio] couldn't keep the values of "${subject}": ${error instanceof Error ? error.message : error}`);
+      });
+    });
+  };
+
+  // WebSocket upgrades (Next's hot updates) go to the dev server as raw bytes.
+  server.on('upgrade', (req: http.IncomingMessage, socket: net.Socket, head: Buffer) => {
+    if (!allowed(req) || !options.target || (req.url ?? '').startsWith(PREFIX)) {
+      socket.destroy();
+      return;
+    }
+    connectTarget(options.target.port, (error, upstream) => {
+      if (error || !upstream) {
+        socket.destroy();
+        return;
+      }
+      const lines = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];
+      for (let i = 0; i < req.rawHeaders.length; i += 2) lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
+      upstream.write(lines.join('\r\n') + '\r\n\r\n');
+      if (head.length) upstream.write(head);
+      upstream.pipe(socket).pipe(upstream);
+      const end = () => {
+        upstream.destroy();
+        socket.destroy();
+      };
+      upstream.on('error', end);
+      socket.on('error', end);
+      upstream.on('close', end);
+      socket.on('close', end);
+    });
+  });
+
+  const extra = await listenLoopback(server, options.port ?? 0);
+  port = (server.address() as net.AddressInfo).port;
+  const origin = `http://localhost:${port}`;
+  return {
+    port,
+    origin,
+    workbench: `${origin}${PREFIX}`,
+    close: async () => {
+      clearInterval(keepAlive);
+      stopWatching();
+      for (const stream of streams) stream.end();
+      streams.clear();
+      await Promise.all([server, ...extra].map((s) => new Promise<void>((resolve) => {
+        s.close(() => resolve());
+        s.closeAllConnections?.();
+      })));
+    },
+  };
+}
+
+/**
+ * Listen on 127.0.0.1 and, on the same port, ::1, so `localhost` reaches this server whichever address the browser
+ * tries first (and never another server that holds the same port on the other one). With port 0, a port free on both.
+ */
+async function listenLoopback(server: http.Server, wanted: number): Promise<http.Server[]> {
+  const listen = (s: http.Server, port: number, host: string) => new Promise<void>((resolve, reject) => {
+    s.once('error', reject);
+    s.listen(port, host, () => {
+      s.off('error', reject);
+      resolve();
+    });
+  });
+  for (let attempt = 0; ; attempt++) {
+    await listen(server, wanted, '127.0.0.1');
+    const port = (server.address() as net.AddressInfo).port;
+    const v6 = http.createServer();
+    for (const event of ['request', 'upgrade'] as const) v6.on(event, (...args: unknown[]) => server.emit(event, ...args));
+    try {
+      await listen(v6, port, '::1');
+      return [v6];
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      // No IPv6 loopback on this machine: 127.0.0.1 alone is localhost.
+      if (code === 'EADDRNOTAVAIL' || code === 'EAFNOSUPPORT') return [];
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      if (wanted || attempt >= 5) throw error;
+    }
+  }
+}
+
+/** A connection to the dev server: 127.0.0.1, else ::1 (a dev server bound to `localhost` may have only that). */
+function connectTarget(port: number, done: (error: Error | null, socket?: net.Socket) => void): void {
+  const attempt = (hosts: string[]) => {
+    const socket = net.connect({ port, host: hosts[0] });
+    socket.once('connect', () => done(null, socket));
+    socket.once('error', (error) => {
+      if (hosts.length > 1) attempt(hosts.slice(1));
+      else done(error);
+    });
+  };
+  attempt(['127.0.0.1', '::1']);
+}
+
+/** Whether this response is a page the browser shows (a navigation or the stage), as opposed to data fetched by a script. */
+function isDocument(req: http.IncomingMessage, type: string | undefined): boolean {
+  if (!/^text\/html\b/i.test(type ?? '')) return false;
+  const dest = req.headers['sec-fetch-dest'];
+  return !dest || dest === 'document' || dest === 'iframe' || dest === 'frame';
+}
+
+/** Pass `body` on, with `prelude` inserted at the injection point of its first HEAD_WINDOW bytes. */
+function injectInto(body: NodeJS.ReadableStream, res: http.ServerResponse, prelude: () => string): void {
+  let held: Buffer[] = [];
+  let heldSize = 0;
+  let done = false;
+  const release = (inject: boolean) => {
+    done = true;
+    const bytes = Buffer.concat(held);
+    held = [];
+    if (!inject) {
+      res.write(bytes);
+      return;
+    }
+    // latin1 keeps one character per byte, so the offset found is a byte offset: a character split across chunks stays whole.
+    const at = injectionPoint(bytes.toString('latin1'));
+    res.write(Buffer.concat([bytes.subarray(0, at), Buffer.from(prelude(), 'utf8'), bytes.subarray(at)]));
+  };
+  body.on('data', (chunk: Buffer) => {
+    if (done) {
+      res.write(chunk);
+      return;
+    }
+    held.push(chunk);
+    heldSize += chunk.length;
+    const text = Buffer.concat(held).toString('latin1');
+    if (/<head(?:\s[^>]*)?>/i.test(text) || /<body[\s>]/i.test(text)) release(true);
+    else if (heldSize > HEAD_WINDOW) release(false);
+  });
+  body.on('end', () => {
+    if (!done) release(true);
+    res.end();
+  });
+  body.on('error', () => res.destroy());
+}
+
+function forward(req: http.IncomingMessage, res: http.ServerResponse, port: number, prelude: () => string, logger: Logger): void {
+  const headers: http.OutgoingHttpHeaders = {};
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (!HOP_BY_HOP.has(name)) headers[name] = value;
+  }
+  // Uncompressed, so a page can take the page half; this is a dev server on this computer.
+  headers['accept-encoding'] = 'identity';
+  const send = (hosts: string[]) => {
+    const upstream = http.request({ host: hosts[0], port, method: req.method, path: req.url, headers }, (reply) => {
+      const out: http.OutgoingHttpHeaders = {};
+      for (const [name, value] of Object.entries(reply.headers)) {
+        if (!HOP_BY_HOP.has(name)) out[name] = value;
+      }
+      const type = reply.headers['content-type'];
+      if (req.method !== 'HEAD' && isDocument(req, type) && !reply.headers['content-encoding']) {
+        delete out['content-length'];
+        res.writeHead(reply.statusCode ?? 502, reply.statusMessage, out);
+        injectInto(reply, res, prelude);
+        return;
+      }
+      res.writeHead(reply.statusCode ?? 502, reply.statusMessage, out);
+      reply.pipe(res);
+    });
+    upstream.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ECONNREFUSED' && hosts.length > 1 && !res.headersSent) {
+        send(hosts.slice(1));
+        return;
+      }
+      if (!res.headersSent) {
+        res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end(`dialstudio: the dev server on port ${port} did not answer (${error.code ?? error.message})\n`);
+      } else res.destroy();
+      if (error.code !== 'ECONNRESET') logger.warn(`[dialstudio] could not reach the dev server on port ${port}: ${error.message}`);
+    });
+    req.pipe(upstream);
+  };
+  send(['127.0.0.1', '::1']);
+}
+
+/** A file of the served folder; a folder answers with its index.html. Dot-files and anything outside the folder are not served. */
+function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: string, pathname: string, search: string, prelude: () => string, logger: Logger): void {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { allow: 'GET, HEAD' }).end();
+    return;
+  }
+  const notFound = () => {
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end(req.method === 'HEAD' ? undefined : 'Not found\n');
+  };
+  let relative: string;
+  try {
+    relative = decodeURIComponent(pathname);
+  } catch {
+    notFound();
+    return;
+  }
+  const segments = relative.split('/').filter(Boolean);
+  if (segments.some((segment) => segment.startsWith('.') || segment.includes('\\') || segment.includes('\0'))) {
+    notFound();
+    return;
+  }
+  let file = path.join(dir, ...segments);
+  let stat: fs.Stats;
+  try {
+    file = fs.realpathSync(file);
+    if (file !== dir && !file.startsWith(dir + path.sep)) return notFound();
+    stat = fs.statSync(file);
+    if (stat.isDirectory()) {
+      if (!pathname.endsWith('/')) {
+        res.writeHead(301, { location: pathname + '/' + search }).end();
+        return;
+      }
+      file = path.join(file, 'index.html');
+      stat = fs.statSync(file);
+    }
+  } catch {
+    notFound();
+    return;
+  }
+  if (!stat.isFile()) return notFound();
+  const type = TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+  const textual = /^text\/|javascript|json|xml|svg/.test(type);
+  const headers: http.OutgoingHttpHeaders = { 'content-type': textual ? `${type}; charset=utf-8` : type, 'cache-control': 'no-cache' };
+  if (req.method !== 'HEAD' && isDocument(req, type)) {
+    res.writeHead(200, headers);
+    injectInto(fs.createReadStream(file), res, prelude);
+    return;
+  }
+  res.writeHead(200, { ...headers, 'content-length': stat.size });
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+  fs.createReadStream(file).on('error', (error) => {
+    logger.warn(`[dialstudio] couldn't read ${file}: ${error.message}`);
+    res.destroy();
+  }).pipe(res);
+}
+
+/**
+ * Follow the work's folder for changes made outside any page. The folder may not exist yet (no Subject kept so far)
+ * or go away (a git checkout): it is looked for again every half second until it can be watched.
+ */
+function watchSubjectFiles(files: SubjectFiles, onChange: (change: { subject: string; text: string | null }) => void): () => void {
+  let watcher: fs.FSWatcher | null = null;
+  let timer: NodeJS.Timeout | null = null;
+  let stopped = false;
+  const scan = () => {
+    // Everything there now, against what was last known: covers events missed while not watching.
+    let names: string[] = [];
+    try {
+      names = fs.readdirSync(files.dir);
+    } catch {
+      return;
+    }
+    for (const name of names) report(path.join(files.dir, name));
+  };
+  const report = (file: string) => {
+    const change = files.changed(file);
+    if (change) onChange(change);
+  };
+  const start = () => {
+    if (stopped) return;
+    try {
+      watcher = fs.watch(files.dir, (_event, name) => {
+        if (name) report(path.join(files.dir, name.toString()));
+        else scan();
+      });
+    } catch {
+      timer = setTimeout(start, 500);
+      timer.unref();
+      return;
+    }
+    watcher.on('error', () => {
+      watcher?.close();
+      watcher = null;
+      timer = setTimeout(start, 500);
+      timer.unref();
+    });
+    scan();
+  };
+  files.read();
+  start();
+  return () => {
+    stopped = true;
+    watcher?.close();
+    if (timer) clearTimeout(timer);
+  };
+}
+
+/**
+ * startDevProxy on the port this project's proxy used last (node_modules/.cache/dialstudio/workbench.json), so the
+ * workbench keeps its address across restarts (Next restarts its server when next.config changes). A port given in
+ * `options` wins; with neither, or when the saved one stays busy for ~1.5s, a free one.
+ */
+export async function startSavedDevProxy(options: DevProxyOptions): Promise<DevProxy> {
+  const modules = path.join(path.resolve(options.root), 'node_modules');
+  const file = fs.existsSync(modules) ? path.join(modules, '.cache', 'dialstudio', 'workbench.json') : null;
+  let saved: number | undefined;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file ?? '', 'utf8')) as { port?: unknown };
+    if (typeof parsed.port === 'number' && Number.isInteger(parsed.port) && parsed.port > 0 && parsed.port < 65536) saved = parsed.port;
+  } catch { /* none yet */ }
+  let proxy: DevProxy | null = null;
+  if (!options.port && saved) {
+    for (let attempt = 0; !proxy && attempt < 10; attempt++) {
+      try {
+        proxy = await startDevProxy({ ...options, port: saved });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+    }
+  }
+  proxy ??= await startDevProxy(options);
+  if (file) {
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ port: proxy.port }) + '\n');
+    } catch { /* read-only node_modules: another port next time */ }
+  }
+  return proxy;
+}

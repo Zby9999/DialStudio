@@ -8,3 +8,4 @@ export { createFsHost, type FsHostOptions } from '../writer/host';
 export { startWriter, loopbackOrigin, type Writer, type WriterOptions } from '../writer/server';
 export { startSavedWriter } from '../writer/state';
 export { WRITER_ENV, parseWriterConfig, formatWriterConfig, type WriterConfig } from '../writer/protocol';
+export { startDevProxy, startSavedDevProxy, type DevProxy, type DevProxyOptions } from '../proxy';

@@ -10,6 +10,7 @@ import { mountFolder } from './controls';
 import { mountShortcutListener } from './shortcuts';
 import { button, element, svg } from './dom';
 import { mountSourceActions } from '../source-actions';
+import { isInStage } from '../workbench/stage';
 export type DialPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
 export type DialMode = 'popover' | 'inline';
 export type DialTheme = 'light' | 'dark' | 'system';
@@ -40,8 +41,9 @@ export function createDialRoot(options: DialRootOptions = {}) {
   const inline = options.mode === 'inline';
   root.dataset.mode = inline ? 'inline' : 'popover';
   root.dataset.theme = options.theme ?? 'system';
-  // Off means off: nothing subscribes and nothing fires.
-  if (options.productionEnabled === false)
+  // Off means off: nothing subscribes and nothing fires. In a workbench's stage the controls are in the
+  // sidebar, so the page draws no panel of its own.
+  if (options.productionEnabled === false || isInStage())
     return { element: root, destroy() { root.remove(); } };
   const shell = element('div', 'dialkit-panel');
   root.append(shell);

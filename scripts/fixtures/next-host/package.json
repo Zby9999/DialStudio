@@ -1,0 +1,11 @@
+{
+  "name": "dialstudio-next-host-fixture",
+  "private": true,
+  "description": "A minimal Next.js app for scripts/test-next-host-browser.mjs. The test installs these into its scratch copy and puts the built dialstudio package beside them.",
+  "dependencies": {
+    "motion": "12.29.0",
+    "next": "16.5.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  }
+}

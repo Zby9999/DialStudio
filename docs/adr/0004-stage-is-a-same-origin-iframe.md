@@ -13,10 +13,12 @@
 | 宿主页经代理提供 | 通过 | 通过 | 通过 |
 | 热更新 | 改服务端组件后原地更新，宿主页、页面状态和 store 都保留 | 改组件后同上 | 无热更新；只重载 iframe 时宿主页不受影响，重载后重新取到 store |
 | 键盘 | 焦点在舞台时宿主页收到空格、Cmd+Z；焦点在侧栏时派发进 iframe 的按键页面收到 | 同左 | 同左 |
-| agent 浏览器工具 | 快照含 iframe 内容；按 ref 点击超时，直接打开页面同样超时，与 iframe 无关（原因未查）；坐标点击生效 | 快照含 iframe 内容，按 ref 点击生效 | 同 Vite |
+| agent 浏览器工具 | 快照含 iframe 内容；按 ref 点击超时，直接打开页面同样超时，与 iframe 无关（原因见下）；坐标点击生效 | 快照含 iframe 内容，按 ref 点击生效 | 同 Vite |
 | store 直连 | 同一对象，双向读写和订阅都生效 | 同左 | 同左 |
 
 agent 工具指 Playwright MCP 使用的 AI 快照：iframe 内元素带 `f1e…` 形式的 ref，可以从顶层页面直接定位和操作。
+
+Next.js 一列的按 ref 点击超时，在 #19 里查清了：与 Next.js 无关，是页面自己的浮动面板挡住了目标。Playwright 按 ref 点击前要确认点击点上最上层的元素就是目标；那个项目的导航链接在右上角，正好在 DialKit 浮动面板（`.dialkit-root`）底下，Playwright 报"`.dialkit-root` 的子元素拦截了指针事件"并一直重试到超时。把面板隐藏后同样的 ref 点击立即成功；坐标点击不做这项检查，所以"生效"。在最小的 Next.js 夹具上（直接打开、经代理、在舞台里，Playwright 1.64 与 1.65）按 ref 点击都正常。工作台里页面不画浮动面板，这个问题在舞台里不会出现；直接打开页面时，被面板盖住的元素仍会这样超时。
 
 ## Considered Options
 
@@ -41,3 +43,12 @@ agent 工具指 Playwright MCP 使用的 AI 快照：iframe 内元素带 `f1e…
 - **侧栏沿用 DialKit 的组件。** 组件通过页面单例（`Symbol.for('dialkit.v2.DialStore')` 等，见 `src/workbench/protocol.ts`）取 store。宿主页在任何 store 代码运行之前，在这些键上放一个转发对象，把每次调用原样交给舞台里那一个 store 对象（仍是普通函数调用）。舞台每次整页加载后换成新的 store，并重新挂载侧栏；页面离开（`pagehide`）时先卸下侧栏。Save changes 用的 source writer 同样从舞台里取。
 - **页面在舞台里不画浮动面板。** `DialRoot` 发现自己所在的 iframe 带 `data-dialstudio-stage` 时返回空；直接打开页面时照旧。
 - **键盘。** 工作台快捷键（目前是 `Cmd/Ctrl+\` 收起与展开侧栏）在宿主页和舞台两边的 `window` 捕获阶段监听，按下和松开都先于页面截下。控件自己的快捷键（按住某键滚动或拖动）也在两边都监听：舞台每次整页加载后，宿主页在舞台的 `window` 上挂一套。焦点在宿主页、且没有被侧栏的控件或快捷键用掉的按键，以 `isTrusted` 为 false 的副本派发给舞台里的焦点元素。
+
+## 实现说明（Ticket #19）
+
+- **开发代理在 `src/proxy/`。** Next.js 由 `withDialKit`（`dialstudio/next`）在 `next dev` 的服务器进程里启动，端口与 Next 分开，优先沿用上次的端口（`node_modules/.cache/dialstudio/workbench.json`）；其余请求转发给 `next dev`（先试 127.0.0.1，再试 ::1），WebSocket 升级原样转发，所以 Next 的热更新照常。无打包器站点由 `dialstudio serve [<目录>]` 启动，代理自己当静态服务器，不提供以 `.` 开头的文件，也不提供目录之外的文件。
+- **文件留存与 Vite 走同一套。** 写盘、冲突判断（`base`）和监视用的都是 `src/vite/subject-files.ts`；页面端是同一段桥接代码（`subjectBridgeCode`），Vite 下经 HMR 套接字，代理下经 HTTP：`POST /__dialstudio/write` 写入（逐个发送，保持顺序），`EventSource /__dialstudio/events` 接收改动。三种宿主写出的文件逐字相同（三个浏览器测试都对同一段文本断言）。
+- **页面端怎么到页面里。** 代理把桥接脚本（带上当时磁盘上的全部 Subject 文件）内联插到每个经它返回的 HTML 页面的 `<head>` 开头，在页面自己的脚本之前运行，运行后把自己从 DOM 里移除，不影响 React 的水合。内联而不是外链，是为了别的网站不能用 `<script src>` 读到这些值。所以 Next.js 页面要从代理的端口打开才留存；直接开 `next dev` 的端口时值只在内存里。
+- **只给本机。** 代理只监听回环地址（127.0.0.1 和同端口的 ::1，避免 `localhost` 解析到占着同端口的别的服务），拒绝 Host 不是回环名的请求（DNS 重绑定），写入只接受同源页面发来的 JSON。
+- **宿主页等 store 出现。** Next.js 开发模式在舞台 `load` 之后才加载客户端代码块，那时 store 还不存在。宿主页因此在 `load` 后继续查找 store，找到再挂侧栏；3 秒后仍没有才显示"没有加载 Dialstudio"，并继续等，直到页面离开。
+- **vanilla 页面在舞台里也不画浮动面板**，与 React 的 `DialRoot` 相同。
