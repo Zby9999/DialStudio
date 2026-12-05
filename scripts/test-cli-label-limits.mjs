@@ -78,13 +78,13 @@ try {
     fails(['add', 'hero.angle', 'slider', '0', '0', '90', '--label', '静止时的上下角度（度）'],
       'hero.angle: the label "静止时的上下角度（度）" is 11 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <短标签> --hint "静止时的上下角度（度）"');
     // An action's label is a button's: 4.
-    fails(['add', 'hero.replay', 'action', '--label', '重新播放动画'],
-      'hero.replay: the label "重新播放动画" is 6 wide, over the 4 a button label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <短标签> --hint "重新播放动画"');
+    fails(['add', 'hero.shuffle', 'action', '--label', '重新打乱颜色'],
+      'hero.shuffle: the label "重新打乱颜色" is 6 wide, over the 4 a button label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <短标签> --hint "重新打乱颜色"');
     fails(['add', 'hero.angle', 'slider', '0', '0', '90', '--label', '角度', '--section', '静止时候的姿态角度'],
       'hero.angle: the label "静止时候的姿态角度" is 9 wide, over the 6 a Section label may be (a CJK character counts 1); shorten it');
     fails(['add', 'hero.shape', 'select', 'a=圆形', 'b=带圆角的长方形卡片', '--label', '形状'],
       'hero.shape: the label "带圆角的长方形卡片" is 9 wide, over the 6 an option label may be (a CJK character counts 1); shorten it');
-    ok(['add', 'hero.replay', 'action', '--label', '重播', '--no-code']);
+    ok(['add', 'hero.shuffle', 'action', '--label', '打乱', '--no-code']);
   });
 
   test('a new Subject, a copy, a move into a new Section and a Section rename are held to the same limits', () => {

@@ -10,7 +10,7 @@ function App() {
   const hero = useDialKit('主视觉', {
     angle: [10, 0, 90, 1],
     shape: { type: 'select', options: [{ value: 'a', label: '圆形' }, { value: 'b', label: '带圆角的长方形卡片' }], default: 'a' },
-    replay: { type: 'action' },
+    shuffle: { type: 'action' },
     visible: true,
     tint: '#ff0000',
     title: { type: 'text', default: 'Hi' },

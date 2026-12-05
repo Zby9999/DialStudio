@@ -30,8 +30,8 @@
       "shape": {
         "label": "形状"
       },
-      "replay": {
-        "label": "重新播放动画"
+      "shuffle": {
+        "label": "重新打乱颜色"
       },
       "visible": {
         "label": "显示"
