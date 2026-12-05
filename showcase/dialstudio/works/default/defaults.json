@@ -1,0 +1,139 @@
+{
+  "values": {
+    "level": 50,
+    "fine": 0.25,
+    "enabled": true,
+    "name": "Default",
+    "tint": "#7c8aa5",
+    "mode": "auto",
+    "picture": "/images/dunes.svg",
+    "anchor": {
+      "x": 0,
+      "y": 0
+    },
+    "ease": {
+      "type": "spring",
+      "visualDuration": 0.3,
+      "bounce": 0.2
+    }
+  },
+  "defaults": {
+    "level": 50,
+    "fine": 0.25,
+    "enabled": true,
+    "name": "Default",
+    "tint": "#7c8aa5",
+    "mode": "auto",
+    "picture": "/images/dunes.svg",
+    "anchor": {
+      "x": 0,
+      "y": 0
+    },
+    "ease": {
+      "type": "spring",
+      "visualDuration": 0.3,
+      "bounce": 0.2
+    }
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "level": {
+        "label": "强度"
+      },
+      "fine": {
+        "label": "微调"
+      },
+      "enabled": {
+        "label": "启用"
+      },
+      "name": {
+        "label": "名称"
+      },
+      "tint": {
+        "label": "色调"
+      },
+      "mode": {
+        "label": "模式"
+      },
+      "picture": {
+        "label": "图片"
+      },
+      "anchor": {
+        "label": "锚点"
+      },
+      "ease": {
+        "label": "缓动"
+      }
+    }
+  },
+  "declared": {
+    "label": "默认值",
+    "controls": {
+      "level": {
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "fine": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "enabled": {
+        "type": "toggle"
+      },
+      "name": {
+        "type": "text"
+      },
+      "tint": {
+        "type": "color"
+      },
+      "mode": {
+        "type": "select",
+        "options": [
+          "auto",
+          "manual",
+          "off"
+        ]
+      },
+      "picture": {
+        "type": "image",
+        "options": [
+          {
+            "value": "/images/dunes.svg",
+            "label": "Dunes"
+          },
+          {
+            "value": "/images/lagoon.svg",
+            "label": "Lagoon"
+          },
+          {
+            "value": "/images/ember.svg",
+            "label": "Ember"
+          }
+        ]
+      },
+      "anchor": {
+        "type": "pad",
+        "x": [
+          0,
+          -1,
+          1,
+          0.01
+        ],
+        "y": [
+          0,
+          -1,
+          1,
+          0.01
+        ]
+      },
+      "ease": {
+        "type": "transition"
+      }
+    }
+  }
+}

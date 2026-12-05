@@ -19,7 +19,7 @@ export default defineConfig({
     dedupe: ['react', 'react-dom', 'motion'],
   },
   server: {
-    // Values the showcase writes stay out of git (see showcase/.gitignore); a rebuilt dist/ is picked up on reload.
+    // Values the showcase writes are not watched (they are committed, see README); a rebuilt dist/ is picked up on reload.
     watch: { ignored: ['**/dialstudio/works/**'] },
     fs: { allow: ['..'] },
   },

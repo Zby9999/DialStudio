@@ -1,0 +1,123 @@
+{
+  "values": {
+    "gap": 12,
+    "columns": 3,
+    "shadowBlur": 16,
+    "spread": 0,
+    "shadowTint": "#000000",
+    "jitter": 0.2,
+    "depth": 2,
+    "wrap": true
+  },
+  "defaults": {
+    "gap": 12,
+    "columns": 3,
+    "shadowBlur": 16,
+    "spread": 0,
+    "shadowTint": "#000000",
+    "jitter": 0.2,
+    "depth": 2,
+    "wrap": true
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "布局",
+        "controls": [
+          "gap",
+          "columns"
+        ]
+      },
+      {
+        "label": "阴影",
+        "controls": [
+          "shadowBlur",
+          "spread",
+          "shadowTint"
+        ]
+      },
+      {
+        "label": "高级",
+        "controls": [
+          "jitter",
+          "depth",
+          "wrap"
+        ],
+        "collapsed": true
+      }
+    ],
+    "controls": {
+      "gap": {
+        "label": "间距"
+      },
+      "columns": {
+        "label": "列数"
+      },
+      "shadowBlur": {
+        "label": "模糊"
+      },
+      "spread": {
+        "label": "扩散"
+      },
+      "shadowTint": {
+        "label": "颜色"
+      },
+      "jitter": {
+        "label": "抖动"
+      },
+      "depth": {
+        "label": "层数"
+      },
+      "wrap": {
+        "label": "换行"
+      }
+    }
+  },
+  "declared": {
+    "label": "分组",
+    "controls": {
+      "gap": {
+        "type": "slider",
+        "min": 0,
+        "max": 48,
+        "step": 1
+      },
+      "columns": {
+        "type": "slider",
+        "min": 1,
+        "max": 6,
+        "step": 1
+      },
+      "shadowBlur": {
+        "type": "slider",
+        "min": 0,
+        "max": 64,
+        "step": 1
+      },
+      "spread": {
+        "type": "slider",
+        "min": -16,
+        "max": 16,
+        "step": 1
+      },
+      "shadowTint": {
+        "type": "color"
+      },
+      "jitter": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "depth": {
+        "type": "slider",
+        "min": 0,
+        "max": 8,
+        "step": 1
+      },
+      "wrap": {
+        "type": "toggle"
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@ import 'dialstudio/styles.css';
 import './showcase.css';
 
 function ReplayOnly() {
-  const v = useDialKit('Drop', { size: [72, 24, 160, 1], duration: [0.8, 0.2, 3, 0.1] }, { id: 'drop' });
+  const v = useDialKit('落下', { size: [72, 24, 160, 1], duration: [0.8, 0.2, 3, 0.1] }, { id: 'drop' });
   const [run, setRun] = useState(0);
   usePlaybarReplay(() => setRun((n) => n + 1));
   return (
