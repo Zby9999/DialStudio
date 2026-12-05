@@ -3128,6 +3128,11 @@
   gap: 4px;
 }
 
+.dialkit-pair-lock-space {
+  flex-shrink: 0;
+  width: 24px;
+}
+
 .dialkit-pair-lock {
   flex-shrink: 0;
   display: flex;

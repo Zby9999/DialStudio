@@ -38,6 +38,8 @@ export function PairControl({ panelId, control, values, defaults }: PairControlP
     <div className="dialkit-pair">
       <span className="dialkit-labeled-control-label dialkit-pair-label">{control.label}</span>
       {part(first)}
+      {/* Without a lock its place stays empty, so the values line up with those of a pair that has one. */}
+      {!control.pair?.lock && <span className="dialkit-pair-lock-space" aria-hidden="true" />}
       {control.pair?.lock && (
         <button
           type="button"

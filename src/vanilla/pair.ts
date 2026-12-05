@@ -46,7 +46,8 @@ export function mountPairControl(host: HTMLElement, initial: PairControlProps): 
     lock.addEventListener('click', () => DialStore.updateValue(props.panelId, props.control.path, props.values[props.control.path] !== true));
   }
   if (parts[0]) row.append(parts[0].wrapper);
-  if (lock) row.append(lock);
+  // Without a lock its place stays empty, so the values line up with those of a pair that has one.
+  row.append(lock ?? element('span', 'dialkit-pair-lock-space'));
   if (parts[1]) row.append(parts[1].wrapper);
   host.append(row);
 
