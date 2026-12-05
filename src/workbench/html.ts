@@ -35,9 +35,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
 .dialstudio-subject:hover { background: var(--dial-surface-hover); color: var(--dial-text-primary); }
 .dialstudio-subject[aria-pressed="true"] { background: var(--dial-surface-active); border-color: var(--dial-border-hover); color: var(--dial-text-focus); }
 .dialstudio-subject:focus-visible { outline: 1px solid var(--dial-focus-ring); outline-offset: 1px; }
-.dialstudio-archived-entry { margin-top: 4px; }
-.dialstudio-archived-entry[aria-expanded="true"] { background: var(--dial-surface-active); color: var(--dial-text-focus); }
-.dialstudio-archived-subject { border-style: dashed; color: var(--dial-text-label); }
 .dialstudio-sidebar-note { margin: 8px 4px; color: var(--dialstudio-note-text); }
 .dialstudio-sidebar-toggle, .dialstudio-sidebar-expand { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; font: 14px/24px system-ui, sans-serif; cursor: pointer; }
 .dialstudio-sidebar-toggle { background: var(--dialstudio-toggle-bg); color: var(--dialstudio-toggle-text); }

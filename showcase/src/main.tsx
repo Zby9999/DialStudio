@@ -126,8 +126,8 @@ const pairsConfig = {
 } satisfies SubjectConfig;
 
 // Subject 8: archived (Ticket #13), with `"archived": true` in showcase/dialstudio/works/default/shelved.json. It is
-// not in the initials bar; its value still tilts the grid's tiles. The bar's last button lists it to restore; the
-// title bar's archive button (or `dialstudio archive <subject>`) archives another.
+// not in the initials bar; its value still tilts the grid's tiles. `dialstudio restore shelved` brings it back and
+// `dialstudio archive <subject>` archives another; the sidebar has no button for either (#77).
 const shelved = {
   tilt: [6, 0, 20, 1],
 } satisfies SubjectConfig;
