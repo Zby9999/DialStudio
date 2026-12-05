@@ -1,7 +1,7 @@
 // Color tokens (Ticket #23): the page's root has color variables (tokens.html), and a color control offers them beside
 // its picker. Its Subject shows the four states: `pick` offers the tokens and holds a color of its own (pick a token,
 // or a new color, in its picker); `chosen` holds a token, kept as `var(--brand)`; `none` names no tokens in its
-// config, so it has the picker only, as on a page without color variables. "换品牌色" changes --brand on the page: the
+// config, so it has the picker only, as on a page without color variables (tokens-bare.html is such a page). "换品牌色" changes --brand on the page: the
 // chosen control and the card follow, the value stays the reference. Linked from the showcase's top bar.
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -28,6 +28,7 @@ function Tokens() {
       <header className="showcase-bar">
         <strong>颜色 token</strong>
         <button type="button" className="showcase-link" onClick={switchBrand}>换品牌色</button>
+        <a className="showcase-link" href="/tokens-bare.html">没有 token 的页面</a>
         <a className="showcase-link" href="/">回到组件展示</a>
       </header>
       <main className="showcase-stage">

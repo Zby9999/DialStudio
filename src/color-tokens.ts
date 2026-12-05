@@ -7,11 +7,26 @@ import { parseColor } from './color';
 export type ColorToken = { name: string; value: string };
 
 /** Dialstudio's own variables, never offered. */
-const OWN_PREFIX = '--dial';
+const OWN_PREFIX = '--dial-';
 function isColor(value: string): boolean {
   if (!value) return false;
   if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') return CSS.supports('color', value);
   return parseColor(value) !== null;
+}
+
+/**
+ * A color the picker can read: as declared when it can, else as the browser computes it (`rebeccapurple`,
+ * `color-mix(…)` → `rgb(…)`), through a probe on the root that is removed at once.
+ */
+function readable(doc: Document, value: string): string {
+  if (parseColor(value)) return value;
+  const probe = doc.createElement('span');
+  probe.style.color = value;
+  probe.style.display = 'none';
+  doc.documentElement.append(probe);
+  const computed = doc.defaultView?.getComputedStyle(probe).color ?? '';
+  probe.remove();
+  return parseColor(computed) ? computed : value;
 }
 
 /** Whether a style rule's selector targets the root element itself (`:root`, `html`, `:root[data-theme="dark"]`). */
@@ -60,7 +75,7 @@ export function readColorTokens(doc: Document, names?: readonly string[]): Color
   for (const name of names ?? rootVariableNames(doc)) {
     if (!names && name.startsWith(OWN_PREFIX)) continue;
     const value = computed.getPropertyValue(name).trim();
-    if (isColor(value)) tokens.push({ name, value });
+    if (isColor(value)) tokens.push({ name, value: readable(doc, value) });
   }
   return tokens;
 }
@@ -81,19 +96,24 @@ export function watchColorTokens(doc: Document, onChange: () => void): () => voi
     });
   };
   const observer = new view.MutationObserver(schedule);
-  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+  // Any attribute of the root: style, class, data-theme and the like switch themes.
+  observer.observe(doc.documentElement, { attributes: true });
   if (doc.head) observer.observe(doc.head, { subtree: true, childList: true, characterData: true, attributes: true });
   // A <link> finishing its load, wherever it is.
   const loaded = (event: Event) => { if ((event.target as Element | null)?.tagName === 'LINK') schedule(); };
   doc.addEventListener('load', loaded, true);
+  // The system's light or dark mode, for tokens set in a prefers-color-scheme query.
+  const scheme = view.matchMedia?.('(prefers-color-scheme: dark)');
+  scheme?.addEventListener?.('change', schedule);
   return () => {
+    scheme?.removeEventListener?.('change', schedule);
     observer.disconnect();
     doc.removeEventListener('load', loaded, true);
     if (frame) view.cancelAnimationFrame(frame);
   };
 }
 
-/** The tokens as a record, as the Subject file mirrors them for the command line. */
-export function tokenRecord(tokens: readonly ColorToken[]): Record<string, string> {
-  return Object.fromEntries(tokens.map((token) => [token.name, token.value]));
+/** The tokens' names, as the Subject file mirrors them for the command line: names only, so a theme switch on the page does not rewrite the file. */
+export function tokenNames(tokens: readonly ColorToken[]): string[] {
+  return tokens.map((token) => token.name);
 }

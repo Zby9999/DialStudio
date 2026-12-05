@@ -235,7 +235,7 @@ function declarationText(control: Control): string {
     }
     case 'color': {
       // The page's color tokens it offers, as the page last listed them (Ticket #23).
-      const tokens = declared.tokens && typeof declared.tokens === 'object' ? Object.keys(declared.tokens) : [];
+      const tokens = Array.isArray(declared.tokens) ? declared.tokens : [];
       return tokens.length ? `color tokens ${tokens.join('|')}` : 'color';
     }
     default:

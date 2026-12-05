@@ -1,6 +1,6 @@
 import { inferStep, roundValue } from '../numeric';
 import { parseColor } from '../color';
-import { readColorTokens, tokenRecord, watchColorTokens, type ColorToken } from '../color-tokens';
+import { readColorTokens, tokenNames, watchColorTokens, type ColorToken } from '../color-tokens';
 import { normalizePadValue, type DialPadConfig, type DialPadValue } from '../dial-pad';
 import { callListeners, errorOnce, pageSingleton, warnOnce } from './shared';
 import { labelErrors } from './label-check';
@@ -669,6 +669,7 @@ class DialStoreClass {
   private colorTokens = new Map<string, ColorToken[]>();
   private tokenListeners = new Set<Listener>();
   private tokensWatched = false;
+  private mirroredTokenNames = '';
   private controlsByPanel = new WeakMap<PanelConfig, Map<string, ControlMeta>>();
   /** Each Subject's controls as the code declares them, flat and in order, before its structure arranges them. */
   private declaredBySubject = new WeakMap<PanelConfig, ControlMeta[]>();
@@ -1562,7 +1563,10 @@ class DialStoreClass {
       }
       if (!changed) return;
       for (const listener of this.tokenListeners) listener();
-      // Keep the command line's copy of the tokens current.
+      // Keep the command line's copy of the token names current: only when the names change, not their values.
+      const names = JSON.stringify([...this.colorTokens.values()].map(tokenNames));
+      if (names === this.mirroredTokenNames) return;
+      this.mirroredTokenNames = names;
       for (const [id, panel] of this.panels) {
         if (hasColorControl(this.declaredBySubject.get(panel) ?? [])) this.writeSubjectFile(id);
       }
@@ -1750,7 +1754,7 @@ function declaredSubject(panel: PanelConfig, declared: ControlMeta[], tokens: (n
       else if (control.type !== 'action') {
         controls[control.path] = declaredControl(control);
         // The tokens it offers, as the page has them now: what `dialstudio set` checks a token against.
-        if (control.type === 'color') controls[control.path].tokens = tokenRecord(tokens(control.tokens));
+        if (control.type === 'color') controls[control.path].tokens = tokenNames(tokens(control.tokens));
       }
     }
   };

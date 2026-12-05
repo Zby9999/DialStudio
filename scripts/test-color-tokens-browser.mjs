@@ -106,9 +106,21 @@ async function check({ name, page, panel, popovers, inPage, subject, reload }) {
   await until(async () => (await shownColor(swatch('tint'))) === '#10b981', `${name}: the row's swatch follows the token`);
   await until(async () => (await shownColor(token('主色', '--brand').locator('.dialkit-color-token-swatch'))) === '#10b981', `${name}: the token list follows the token`);
   assert.equal(subjectFile(subject).values.tint, 'var(--brand)', `${name}: the file still holds the reference`);
-  await until(() => subjectFile(subject).declared?.controls?.tint?.tokens?.['--brand'] === '#10b981', `${name}: the token list mirrored for the command line follows`);
-  assert.deepEqual(Object.keys(subjectFile(subject).declared.controls.tint.tokens), ['--brand', '--ink', '--paper'], `${name}: every token is mirrored`);
-  assert.deepEqual(Object.keys(subjectFile(subject).declared.controls.accent.tokens), ['--ink'], `${name}: the config's tokens are mirrored for its control`);
+  // The names, not the values, are mirrored for the command line: a token's new value does not rewrite the file.
+  await until(() => JSON.stringify(subjectFile(subject).declared?.controls?.tint?.tokens) === '["--brand","--ink","--paper"]', `${name}: every token's name is mirrored`);
+  assert.deepEqual(subjectFile(subject).declared.controls.accent.tokens, ['--ink'], `${name}: the config's tokens are mirrored for its control`);
+  // A theme attribute on the root switches a token: the control follows too.
+  await inPage(() => document.documentElement.style.removeProperty('--brand'));
+  await until(async () => (await shownColor(swatch('tint'))) === '#2563eb', `${name}: back to the style sheet's value`);
+  await inPage(() => document.documentElement.setAttribute('data-theme', 'night'));
+  await until(async () => (await shownColor(swatch('tint'))) === '#000080', `${name}: the control follows a theme switch on the root`);
+  await inPage(() => document.documentElement.removeAttribute('data-theme'));
+  await until(async () => (await shownColor(swatch('tint'))) === '#2563eb', `${name}: and back`);
+  // A named color is offered in a form the picker reads.
+  await inPage(() => document.documentElement.style.setProperty('--named', 'rebeccapurple'));
+  await until(async () => (await shownColor(token('主色', '--named').locator('.dialkit-color-token-swatch'))) === 'rgb(102, 51, 153)', `${name}: a named color token is offered as the browser computes it`);
+  await inPage(() => document.documentElement.style.removeProperty('--named'));
+  await token('主色', '--named').waitFor({ state: 'detached' });
 
   // 4. A new color is still picked as before: in the CSS field, or by dragging the field, and no token is chosen then.
   const css = picker('主色').getByRole('textbox', { name: 'CSS color' });
@@ -201,7 +213,7 @@ try {
   assert.equal(await picker.getByRole('group', { name: '主色 color tokens' }).count(), 0, 'no tokens: no token list');
   assert.equal(await picker.getByRole('radio', { name: 'Hex' }).count(), 1, 'no tokens: the picker is there');
   await until(() => subjectFile('ppaint').declared?.controls?.tint !== undefined, 'no tokens: the declaration is mirrored');
-  assert.deepEqual(subjectFile('ppaint').declared.controls.tint.tokens, {}, 'no tokens: the mirror says the page has none');
+  assert.deepEqual(subjectFile('ppaint').declared.controls.tint.tokens, [], 'no tokens: the mirror says the page has none');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Color tokens: the root\'s color variables listed with swatch and name (not lengths, not --dial-*), a chosen token kept as var(--name) and used as is, the control and page follow a changed token, own colors as before, references typed in the row, config tokens, reset and reload, the list mirrored for the command line — React and vanilla passed; a page without tokens has only the picker');

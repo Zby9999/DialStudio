@@ -209,19 +209,18 @@ function editDistance(a: string, b: string): number {
  * ones the page last mirrored into the file (`declared.controls.<key>.tokens`): the command line has no browser.
  */
 function parseToken(control: Control, name: string): { value: Json; note?: string } {
-  const tokens = control.declared?.tokens;
-  if (!tokens || typeof tokens !== 'object') {
+  const names = control.declared?.tokens;
+  if (!Array.isArray(names)) {
     throw new CommandError(`${control.path}: no color tokens known yet; open the page with the dev server once so it lists them`);
   }
-  const names = Object.keys(tokens);
   if (!names.length) throw new CommandError(`${control.path}: the page has no color tokens (no color variables on its root element)`);
-  if (!(name in tokens)) {
+  if (!names.includes(name)) {
     const near = nearest(name, names);
     throw new CommandError(near
       ? `${control.path}: the page has no color token ${name}; did you mean ${near}?`
       : `${control.path}: the page has no color token ${name} (tokens: ${names.join(', ')})`);
   }
-  return { value: tokenReference(name), note: `token ${tokens[name]}` };
+  return { value: tokenReference(name) };
 }
 
 /** The value a command-line argument means for a control, checked; `note` says how it was adjusted. */

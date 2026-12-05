@@ -49,15 +49,15 @@ function test(name, body) {
 }
 
 try {
-  setTokens({ '--brand': '#2563eb', '--ink': 'oklch(0.3 0.05 260)' });
+  setTokens(['--brand', '--ink']);
 
   test('set: a color takes a token by its name, and the file keeps the reference', () => {
-    assert.equal(ok(['set', 'hero.tint', '--brand']), 'hero.tint "#ff0000" → "var(--brand)" (token #2563eb)\n');
+    assert.equal(ok(['set', 'hero.tint', '--brand']), 'hero.tint "#ff0000" → "var(--brand)"\n');
     assert.equal(hero().values.tint, 'var(--brand)');
   });
 
   test('set: the reference itself is taken too', () => {
-    assert.equal(ok(['set', 'hero.tint', 'var(--ink)']), 'hero.tint "var(--brand)" → "var(--ink)" (token oklch(0.3 0.05 260))\n');
+    assert.equal(ok(['set', 'hero.tint', 'var(--ink)']), 'hero.tint "var(--brand)" → "var(--ink)"\n');
     assert.equal(hero().values.tint, 'var(--ink)');
   });
 
@@ -77,7 +77,7 @@ try {
   });
 
   test('set: a page without color tokens, and a file the page never listed them in, are refused', () => {
-    setTokens({});
+    setTokens([]);
     fails(['set', 'hero.tint', '--brand'], 'hero.tint: the page has no color tokens (no color variables on its root element)');
     setTokens(undefined);
     fails(['set', 'hero.tint', '--brand'], 'hero.tint: no color tokens known yet; open the page with the dev server once so it lists them');

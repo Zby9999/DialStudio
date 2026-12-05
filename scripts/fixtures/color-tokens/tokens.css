@@ -5,6 +5,8 @@
   --space: 12px;
   --dial-fake: #ff00ff;
 }
+/* A theme switch on the root: the same token, another value (the token stays listed, not doubled). */
+:root[data-theme="night"] { --brand: #000080; }
 @media (min-width: 1px) {
   :root { --paper: rgb(250 248 240); }
 }

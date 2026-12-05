@@ -24,7 +24,7 @@ npm run showcase          # 在仓库根目录：先构建，再在 5180 端口�
 
 顶栏的"播放条：可拖动"打开 `playbar.html`：页面按播放条给的时间渲染（`usePlaybar`），舞台底部的播放条可以播放、暂停、重播、拖动和点击跳转，空格和左右方向键也能用。"播放条：只有重播"打开 `replay.html`：页面是 CSS 动画，只给重播回调（`usePlaybarReplay`），播放条只有重播按钮，没有进度。
 
-顶栏的"颜色 token"打开 `tokens.html`（#23）：页面根元素上有几个颜色变量（`--brand`、`--accent`、`--ink`，`--space` 是长度，不列出）。Subject `Tokens` 有三个颜色控件，对应四种状态：`pick` 的弹层里列出页面的 token（有 token），当前是自选的颜色，在弹层里可以点选 token 或自选新色；`chosen` 选中了 `--brand`，值是引用 `var(--brand)`（选中 token）；`none` 在配置里写了 `tokens: []`，只有取色器（没有 token 时退回）。顶栏的"换品牌色"改页面上 `--brand` 的值，`chosen` 的色块和舞台里的方块跟着变，值仍是引用。
+顶栏的"颜色 token"打开 `tokens.html`（#23）：页面根元素上有几个颜色变量（`--brand`、`--accent`、`--ink`，`--space` 是长度，不列出）。Subject `Tokens` 有三个颜色控件，对应四种状态：`pick` 的弹层里列出页面的 token（有 token），当前是自选的颜色，在弹层里可以点选 token 或自选新色；`chosen` 选中了 `--brand`，值是引用 `var(--brand)`（选中 token）；`none` 在配置里写了 `tokens: []`，只有取色器；顶栏的"没有 token 的页面"打开 `tokens-bare.html`，页面根元素上没有颜色变量，颜色控件退回只有取色器（没有 token 时退回）。顶栏的"换品牌色"改页面上 `--brand` 的值，`chosen` 的色块和舞台里的方块跟着变，值仍是引用。
 
 主页舞台底部是时间轴 dock（`Intro`）。舞台右侧用真实的 `ButtonGroup` 组件渲染一组按钮，因为侧栏只渲染配置里的控件。
 
