@@ -25,8 +25,12 @@ fs.copyFileSync(path.join(root, 'dist/vanilla/browser.global.js'), path.join(ven
 fs.copyFileSync(path.join(root, 'dist/vanilla/styles.css'), path.join(vendor, 'styles.css'));
 // Nothing to build with: no package.json, no node_modules, no bundler config.
 assert.deepEqual(fs.readdirSync(project).sort(), ['app.js', 'index.html', 'vendor']);
-// Something the server must not hand out.
+// Things the server must not hand out: a dot-file, and a folder whose index.html links outside the site.
 fs.writeFileSync(path.join(project, '.env'), 'SECRET=1\n');
+const outside = fs.mkdtempSync(path.join(scratch, 'outside-'));
+fs.writeFileSync(path.join(outside, 'secret.html'), '<p>secret</p>');
+fs.mkdirSync(path.join(project, 'escape'));
+fs.symlinkSync(path.join(outside, 'secret.html'), path.join(project, 'escape/index.html'));
 
 const server = spawn(process.execPath, [cli, 'serve'], { cwd: project, stdio: ['ignore', 'pipe', 'pipe'] });
 let output = '';
@@ -35,19 +39,24 @@ server.stderr.on('data', (chunk) => { output += chunk; });
 const exited = new Promise((resolve) => server.on('exit', resolve));
 
 /** A raw request, with the headers a browser would not let a page set. */
-function request(url, { method = 'GET', headers = {}, body } = {}) {
+function request(url, { method = 'GET', headers = {}, body, full = false } = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request(url, { method, headers }, (res) => {
       res.resume();
-      res.on('end', () => resolve(res.statusCode));
+      res.on('end', () => resolve(full ? res : res.statusCode));
+    });
+    req.on('upgrade', (res, socket) => {
+      socket.destroy();
+      resolve(full ? res : res.statusCode);
     });
     req.on('error', reject);
     req.end(body);
   });
 }
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+let browser;
 try {
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
   const start = Date.now();
   while (!/Workbench: (\S+)/.test(output)) {
     if (server.exitCode !== null || Date.now() - start > 10_000) assert.fail(`dialstudio serve did not start:\n${output}`);
@@ -68,13 +77,17 @@ try {
   assert.equal(await request(`http://127.0.0.1:${port}/__dialstudio/write`, { method: 'POST', headers: { host: `localhost:${port}`, origin, 'content-type': 'text/plain' }, body: write }), 403, 'a write that is not JSON (a simple cross-site request) is refused');
   assert.equal(await request(`${origin}/.env`), 404, 'dot-files are not served');
   assert.equal(await request(`${origin}/%2e%2e/package.json`), 404, 'nothing outside the folder is served');
-  assert.equal(await request(`${origin}/vendor`), 301, 'a folder without its slash is redirected');
+  const redirect = await request(`${origin}/vendor`, { full: true });
+  assert.deepEqual([redirect.statusCode, redirect.headers.location], [301, 'vendor/'], 'a folder without its slash is redirected, relative to itself');
+  assert.equal(await request(`${origin}/escape/`), 404, 'an index.html that links outside the folder is not served');
   assert.equal(JSON.parse(fs.readFileSync(path.join(project, 'dialstudio/works/default/hero.json'), 'utf8')).values.size, 70, 'the refused writes changed nothing');
 
   console.log(`Bundler-free site: dialstudio serve gives the workbench and Subject files; a drag is kept, set reaches the page in ${latency} ms without a reload, values survive a reload, the file matches the other hosts, foreign requests are refused`);
 } finally {
-  await browser.close();
+  await browser?.close();
   server.kill('SIGTERM');
-  await exited;
+  await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
+  if (server.exitCode === null) server.kill('SIGKILL');
   fs.rmSync(project, { recursive: true, force: true });
+  fs.rmSync(outside, { recursive: true, force: true });
 }

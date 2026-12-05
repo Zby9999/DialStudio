@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { checkHost, until } from './lib/host-checks.mjs';
@@ -66,8 +67,9 @@ next.stdout.on('data', (chunk) => { output += chunk; });
 next.stderr.on('data', (chunk) => { output += chunk; });
 const exited = new Promise((resolve) => next.on('exit', resolve));
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+let browser;
 try {
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
   await until(() => /Workbench: (\S+)/.test(output) || next.exitCode !== null, 'next dev printed the workbench address', 60_000).catch(() => {
     assert.fail(`next dev did not start the workbench:\n${output}`);
   });
@@ -78,6 +80,18 @@ try {
   assert.notEqual(Number(new URL(origin).port), nextPort, 'the workbench has a port of its own beside next dev');
 
   const { bench, latency } = await checkHost({ browser, origin, project, cli, host: 'Next.js' });
+
+  // A WebSocket through the proxy only from a page of the proxy's own origin: another site's is cut at once (the
+  // page's own reaches Next, as the hot update below shows).
+  const wsStatus = (origin) => new Promise((resolve) => {
+    const req = http.request(`${new URL(workbench).origin}/_next/webpack-hmr`, { headers: { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==', origin } });
+    req.on('upgrade', (res, socket) => { socket.destroy(); resolve(res.statusCode); });
+    req.on('response', (res) => { res.resume(); resolve(res.statusCode); });
+    req.on('error', () => resolve('refused'));
+    req.setTimeout(10_000, () => { req.destroy(); resolve('no answer'); });
+    req.end();
+  });
+  assert.equal(await wsStatus('https://evil.example'), 'refused', 'another site cannot open a socket through the proxy');
 
   // A hot update through the proxy: edit the server component; the stage updates in place, no reload, values kept.
   const stage = bench.frameLocator('iframe[data-dialstudio-stage]');
@@ -92,7 +106,7 @@ try {
 
   console.log(`Next.js: withDialKit gives the workbench and Subject files beside next dev; a drag is kept, set reaches the page in ${latency} ms without a reload, values survive a reload, the file matches the other hosts, hot updates pass through`);
 } finally {
-  await browser.close();
+  await browser?.close();
   // next dev starts worker processes of its own: stop the whole group.
   try {
     process.kill(-next.pid, 'SIGTERM');

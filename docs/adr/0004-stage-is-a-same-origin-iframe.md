@@ -18,7 +18,7 @@
 
 agent 工具指 Playwright MCP 使用的 AI 快照：iframe 内元素带 `f1e…` 形式的 ref，可以从顶层页面直接定位和操作。
 
-Next.js 一列的按 ref 点击超时，在 #19 里查清了：与 Next.js 无关，是页面自己的浮动面板挡住了目标。Playwright 按 ref 点击前要确认点击点上最上层的元素就是目标；那个项目的导航链接在右上角，正好在 DialKit 浮动面板（`.dialkit-root`）底下，Playwright 报"`.dialkit-root` 的子元素拦截了指针事件"并一直重试到超时。把面板隐藏后同样的 ref 点击立即成功；坐标点击不做这项检查，所以"生效"。在最小的 Next.js 夹具上（直接打开、经代理、在舞台里，Playwright 1.64 与 1.65）按 ref 点击都正常。工作台里页面不画浮动面板，这个问题在舞台里不会出现；直接打开页面时，被面板盖住的元素仍会这样超时。
+Next.js 一列的按 ref 点击超时，在 #19 里查清了：与 Next.js 无关，是页面自己的浮动面板挡住了目标。Playwright 按 ref 点击前要确认点击点上最上层的元素就是目标；那个项目的导航链接在右上角，正好在浮动的 `DialRoot`（`.dialkit-root`）底下，Playwright 报"`.dialkit-root` 的子元素拦截了指针事件"并一直重试到超时。把它隐藏后同样的 ref 点击立即成功；坐标点击不做这项检查，所以"生效"。在最小的 Next.js 夹具上（直接打开、经代理、在舞台里，Playwright 1.64 与 1.65）按 ref 点击都正常。工作台里页面不画浮动的 `DialRoot`，这个问题在舞台里不会出现；直接打开页面时，被它盖住的元素仍会这样超时。
 
 ## Considered Options
 

@@ -17,10 +17,13 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { consoleLogger, isLoopback, type Logger } from '../host/shared';
-import { createSubjectFiles, type SubjectFiles } from '../vite/subject-files';
-import { WORKBENCH_SCRIPT, WORKBENCH_STYLES, workbenchHtml } from '../workbench/html';
+import { createSubjectFiles, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from '../vite/subject-files';
+import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { WORKBENCH_PATH } from '../workbench/protocol';
 import { DEFAULT_WORK, MAX_SUBJECT_FILE, SUBJECT_CHANGED_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
+
+/** The largest write body: a Subject file as a JSON string inside the message (escaping can double it), plus the envelope. */
+const MAX_WRITE_BODY = MAX_SUBJECT_FILE * 2 + 4096;
 import { EVENTS_PATH, WRITE_PATH, proxyClientCode } from './client';
 
 export interface DevProxyOptions {
@@ -45,12 +48,6 @@ export interface DevProxy {
 }
 
 const PREFIX = `/${WORKBENCH_PATH}`;
-/** The workbench's own files, from this package's dist/ (the same table as the Vite plugin's). */
-const WORKBENCH_FILES: Record<string, [file: string, type: string]> = {
-  [WORKBENCH_SCRIPT]: ['workbench/browser.js', 'text/javascript'],
-  [`${WORKBENCH_SCRIPT}.map`]: ['workbench/browser.js.map', 'application/json'],
-  [WORKBENCH_STYLES]: ['styles.css', 'text/css'],
-};
 /** How much of an HTML response is held back looking for <head> before it passes through unchanged. */
 const HEAD_WINDOW = 64 * 1024;
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'proxy-connection', 'transfer-encoding', 'upgrade', 'te', 'trailer']);
@@ -178,7 +175,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     let aborted = false;
     req.on('data', (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_SUBJECT_FILE * 2 + 4096 && !aborted) {
+      if (size > MAX_WRITE_BODY && !aborted) {
         aborted = true;
         res.writeHead(413, { connection: 'close' }).end();
         req.destroy();
@@ -191,26 +188,25 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       try {
         message = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       } catch {
+        logger.warn('[dialstudio] ignored a Subject write that is not JSON');
         return;
       }
-      const { event, data } = (message ?? {}) as { event?: unknown; data?: Record<string, unknown> };
-      if (event !== SUBJECT_WRITE_EVENT || !data || data.work !== DEFAULT_WORK || typeof data.subject !== 'string' || typeof data.text !== 'string') return;
-      const subject = data.subject;
-      const from = typeof data.from === 'string' ? data.from : null;
-      const base = typeof data.base === 'string' || data.base === null ? data.base : undefined;
-      // As on Vite's socket (writeSubject in ../vite/index.ts): every page hears about it, the sender skips its own;
-      // a file someone else changed in between goes to every page, the sender included, as a change from outside.
-      files.write(subject, data.text, base).then((written) => {
-        if (written) broadcast(SUBJECT_CHANGED_EVENT, { work: DEFAULT_WORK, from: written.external ? null : from, subject, text: written.text });
-      }, (error) => {
-        logger.error(`[dialstudio] couldn't keep the values of "${subject}": ${error instanceof Error ? error.message : error}`);
-      });
+      const { event, data } = (message ?? {}) as { event?: unknown; data?: unknown };
+      const write = event === SUBJECT_WRITE_EVENT ? parseSubjectWrite(data) : `unknown event ${JSON.stringify(event)}`;
+      if (typeof write === 'string') {
+        logger.warn(`[dialstudio] ignored a Subject write: ${write}`);
+        return;
+      }
+      keepSubjectWrite(files, write, (change) => broadcast(SUBJECT_CHANGED_EVENT, change), (text) => logger.error(`[dialstudio] ${text}`));
     });
   };
 
   // WebSocket upgrades (Next's hot updates) go to the dev server as raw bytes.
   server.on('upgrade', (req: http.IncomingMessage, socket: net.Socket, head: Buffer) => {
-    if (!allowed(req) || !options.target || (req.url ?? '').startsWith(PREFIX)) {
+    // A browser always sends Origin with a WebSocket: only this origin's pages may open one (another site's page
+    // could otherwise reach the dev server's socket through here). Next checks its own origins too.
+    const origin = req.headers.origin;
+    if (!allowed(req) || !options.target || (req.url ?? '').startsWith(PREFIX) || (origin !== undefined && origin !== `http://${req.headers.host}`)) {
       socket.destroy();
       return;
     }
@@ -306,7 +302,7 @@ function isDocument(req: http.IncomingMessage, type: string | undefined): boolea
 }
 
 /** Pass `body` on, with `prelude` inserted at the injection point of its first HEAD_WINDOW bytes. */
-function injectInto(body: NodeJS.ReadableStream, res: http.ServerResponse, prelude: () => string): void {
+function injectInto(body: NodeJS.ReadableStream & { destroy?(): void }, res: http.ServerResponse, prelude: () => string, logger: Logger): void {
   let held: Buffer[] = [];
   let heldSize = 0;
   let done = false;
@@ -322,9 +318,12 @@ function injectInto(body: NodeJS.ReadableStream, res: http.ServerResponse, prelu
     const at = injectionPoint(bytes.toString('latin1'));
     res.write(Buffer.concat([bytes.subarray(0, at), Buffer.from(prelude(), 'utf8'), bytes.subarray(at)]));
   };
+  // The browser went away: stop reading.
+  res.on('close', () => body.destroy?.());
+  res.on('drain', () => body.resume());
   body.on('data', (chunk: Buffer) => {
     if (done) {
-      res.write(chunk);
+      if (!res.write(chunk)) body.pause();
       return;
     }
     held.push(chunk);
@@ -337,7 +336,10 @@ function injectInto(body: NodeJS.ReadableStream, res: http.ServerResponse, prelu
     if (!done) release(true);
     res.end();
   });
-  body.on('error', () => res.destroy());
+  body.on('error', (error: Error) => {
+    logger.warn(`[dialstudio] a page broke off while passing it on: ${error.message}`);
+    res.destroy();
+  });
 }
 
 function forward(req: http.IncomingMessage, res: http.ServerResponse, port: number, prelude: () => string, logger: Logger): void {
@@ -357,7 +359,7 @@ function forward(req: http.IncomingMessage, res: http.ServerResponse, port: numb
       if (req.method !== 'HEAD' && isDocument(req, type) && !reply.headers['content-encoding']) {
         delete out['content-length'];
         res.writeHead(reply.statusCode ?? 502, reply.statusMessage, out);
-        injectInto(reply, res, prelude);
+        injectInto(reply, res, prelude, logger);
         return;
       }
       res.writeHead(reply.statusCode ?? 502, reply.statusMessage, out);
@@ -409,10 +411,12 @@ function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: str
     stat = fs.statSync(file);
     if (stat.isDirectory()) {
       if (!pathname.endsWith('/')) {
-        res.writeHead(301, { location: pathname + '/' + search }).end();
+        // Relative to the folder's own address: never a path that could read as another host (`//evil.example`).
+        res.writeHead(301, { location: `${encodeURIComponent(segments[segments.length - 1] ?? '')}/${search}` }).end();
         return;
       }
-      file = path.join(file, 'index.html');
+      file = fs.realpathSync(path.join(file, 'index.html'));
+      if (!file.startsWith(dir + path.sep)) return notFound();
       stat = fs.statSync(file);
     }
   } catch {
@@ -425,7 +429,7 @@ function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: str
   const headers: http.OutgoingHttpHeaders = { 'content-type': textual ? `${type}; charset=utf-8` : type, 'cache-control': 'no-cache' };
   if (req.method !== 'HEAD' && isDocument(req, type)) {
     res.writeHead(200, headers);
-    injectInto(fs.createReadStream(file), res, prelude);
+    injectInto(fs.createReadStream(file), res, prelude, logger);
     return;
   }
   res.writeHead(200, { ...headers, 'content-length': stat.size });
