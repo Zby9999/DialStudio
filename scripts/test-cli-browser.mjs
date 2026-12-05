@@ -161,8 +161,28 @@ try {
   assert.deepEqual(await vanilla.evaluate(() => [window.__load, window.__hmr]), [vanillaLoad, []], 'no reload and no hot update');
   assert.equal(await vanilla.getByRole('slider', { name: 'Radius', exact: true }).getAttribute('aria-valuenow'), '30');
 
+  // The workbench: the controls are in the sidebar (the host page), the page in the stage; set reaches both.
+  const bench = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  bench.on('pageerror', (error) => errors.push(error.message));
+  await bench.goto(new URL('__dialstudio', base).href);
+  const stage = bench.frameLocator('iframe');
+  await stage.locator('#size').waitFor();
+  await bench.locator('.dialkit-control[data-dial-panel="hero"][data-dial-path="gap"]').waitFor();
+  await bench.evaluate(() => {
+    window.__flashes = [];
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.target.hasAttribute('data-dial-flash')) window.__flashes.push(record.target.getAttribute('data-dial-path'));
+      }
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-dial-flash'] });
+  });
+  dialstudio('set', 'hero.gap', '17');
+  await until(async () => (await stage.locator('#gap').innerText()) === '17', 'the page in the stage follows the command');
+  await until(() => bench.evaluate(() => window.__flashes.includes('gap')), 'the sidebar control flashed');
+  assert.equal(await bench.getByRole('slider', { name: 'Gap', exact: true }).getAttribute('aria-valuenow'), '17');
+
   assert.deepEqual(errors, [], 'no page errors');
-  console.log(`Command line, live: set reaches the page in ${latency} ms with no reload or hot update, flashes the control, the user wins a drag, React and vanilla passed`);
+  console.log(`Command line, live: set reaches the page in ${latency} ms with no reload or hot update, flashes the control, the user wins a drag, React, vanilla and the workbench passed`);
 } finally {
   await browser.close();
   await server.close();
