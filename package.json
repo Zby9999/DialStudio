@@ -107,7 +107,8 @@
     "test": "node scripts/test.mjs",
     "prepack": "npm run build",
     "prepublishOnly": "npm run typecheck && npm test",
-    "showcase": "npm run build && vite --config showcase/vite.config.ts --port 5180"
+    "showcase": "npm run build && vite --config showcase/vite.config.ts --port 5180",
+    "appearance:save": "tsx showcase/save-appearance.ts"
   },
   "peerDependencies": {
     "motion": ">=11.0.0",

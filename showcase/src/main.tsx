@@ -19,6 +19,7 @@ import {
 import 'dialstudio/styles.css';
 import './showcase.css';
 import { hostDocument, useShowcaseTheme } from './theme';
+import { useAppearanceSubject } from './use-appearance';
 
 const IMAGES = [
   { value: '/images/dunes.svg', label: 'Dunes' },
@@ -167,6 +168,8 @@ function Showcase() {
   const p = useDialKit('成对', pairsConfig, { id: 'pairs' });
   // `?still` keeps the timeline paused at 0, so screenshots of the page are repeatable.
   const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true, autoplay: !STILL });
+  // Last, so its initials button is last: the workbench's own look (#50).
+  useAppearanceSubject();
 
   const card = t.card.current;
   const radius = b.shape === 'circle' ? '50%' : b.shape === 'pill' ? '999px' : `${b.radius}px`;

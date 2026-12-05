@@ -5,8 +5,10 @@ import { createRoot } from 'react-dom/client';
 import { DialRoot, useDialKit, usePlaybarReplay } from 'dialstudio';
 import 'dialstudio/styles.css';
 import './showcase.css';
+import { useKeptAppearance } from './use-appearance';
 
 function ReplayOnly() {
+  useKeptAppearance();
   const v = useDialKit('落下', { size: [72, 24, 160, 1], duration: [0.8, 0.2, 3, 0.1] }, { id: 'drop' });
   const [run, setRun] = useState(0);
   usePlaybarReplay(() => setRun((n) => n + 1));

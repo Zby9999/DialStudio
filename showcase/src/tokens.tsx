@@ -8,10 +8,12 @@ import { createRoot } from 'react-dom/client';
 import { DialRoot, useDialKit } from 'dialstudio';
 import 'dialstudio/styles.css';
 import './showcase.css';
+import { useKeptAppearance } from './use-appearance';
 
 const BRANDS = ['#2563eb', '#10b981'];
 
 function Tokens() {
+  useKeptAppearance();
   const v = useDialKit('颜色 token', {
     pick: { type: 'color', default: '#e11d48' },
     chosen: { type: 'color', default: 'var(--brand)' },
