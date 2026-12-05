@@ -26,7 +26,8 @@
     "src/components/**/*",
     "src/hooks/**/*",
     "src/store/**/*",
-    "src/vanilla/**/*"
+    "src/vanilla/**/*",
+    "src/workbench/**/*"
   ],
   "exclude": ["node_modules", "dist", "example"]
 }

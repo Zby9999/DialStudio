@@ -1,0 +1,54 @@
+// The host page the dev server returns at <base>__dialstudio. It loads the workbench bundle and the
+// control styles from beside it; the page itself goes in the stage. Shared by every way of serving it.
+import { WORKBENCH_PATH } from './protocol';
+
+export const WORKBENCH_SCRIPT = 'browser.js';
+export const WORKBENCH_STYLES = 'styles.css';
+
+const LAYOUT = `
+html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
+.dialstudio-workbench { position: fixed; inset: 0; display: flex; }
+.dialstudio-stage-area { flex: 1 1 auto; min-width: 0; height: 100%; position: relative; background: #fff; }
+.dialstudio-stage { display: block; width: 100%; height: 100%; border: 0; }
+.dialstudio-sidebar { flex: 0 0 296px; width: 296px; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: #161616; border-left: 1px solid rgba(255,255,255,0.08); color: rgba(255,255,255,0.85); font: 12px/1.4 system-ui, sans-serif; }
+.dialstudio-sidebar[hidden] { display: none; }
+.dialstudio-sidebar-header { display: flex; justify-content: flex-start; padding: 6px 8px 0; }
+.dialstudio-sidebar-content { padding: 0 8px 8px; }
+.dialstudio-sidebar-note { margin: 8px 4px; color: rgba(255,255,255,0.6); }
+.dialstudio-sidebar-toggle, .dialstudio-sidebar-expand { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.7); font: 14px/24px system-ui, sans-serif; cursor: pointer; }
+.dialstudio-sidebar-toggle:hover, .dialstudio-sidebar-expand:hover { background: rgba(255,255,255,0.14); color: #fff; }
+.dialstudio-sidebar-expand { position: fixed; top: 8px; right: 8px; z-index: 1; background: rgba(22,22,22,0.85); box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+.dialstudio-sidebar-expand[hidden] { display: none; }
+@media (prefers-color-scheme: light) {
+  html, body { background: #eee; }
+  .dialstudio-sidebar { background: #f2f2f2; border-left-color: rgba(0,0,0,0.08); color: rgba(0,0,0,0.8); }
+  .dialstudio-sidebar-note { color: rgba(0,0,0,0.55); }
+  .dialstudio-sidebar-toggle { background: rgba(0,0,0,0.05); color: rgba(0,0,0,0.6); }
+  .dialstudio-sidebar-toggle:hover { background: rgba(0,0,0,0.1); color: #000; }
+}
+`;
+
+function attr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+/** The host page. `base` is the dev server's base path, ending in `/`. */
+export function workbenchHtml(base: string): string {
+  const dir = `${base}${WORKBENCH_PATH}/`;
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dialstudio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="${attr(dir + WORKBENCH_STYLES)}">
+<style>${LAYOUT}</style>
+<script type="module" src="${attr(dir + WORKBENCH_SCRIPT)}"></script>
+</head>
+<body>
+<div id="dialstudio-workbench" data-base="${attr(base)}"></div>
+</body>
+</html>
+`;
+}
