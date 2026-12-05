@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, useRef, useCallback, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import type { ReactNode } from 'react';
 import { DialStore, PanelConfig } from '../store/DialStore';
 import { TimelineStore } from '../store/TimelineStore';
 import { TimelineUiStore } from '../store/TimelineUiStore';
@@ -30,8 +29,6 @@ interface DialRootProps {
   onOpenChange?: (open: boolean) => void;
   /** Show only the Subject with this key (the workbench's initials bar picks it). Omit to show every Subject. */
   subject?: string;
-  /** More buttons for the title bar's toolbar, after the panel's own (the workbench's archive button, Ticket #13). */
-  titleBarExtra?: ReactNode;
 }
 
 // The production gate is a hook-free wrapper, so flipping the prop can never
@@ -42,7 +39,7 @@ export function DialRoot({ productionEnabled = isDevDefault, ...props }: DialRoo
   return <DialRootContent {...props} />;
 }
 
-function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'popover', theme = 'system', onOpenChange, subject, titleBarExtra }: Omit<DialRootProps, 'productionEnabled'>) {
+function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'popover', theme = 'system', onOpenChange, subject }: Omit<DialRootProps, 'productionEnabled'>) {
   const [allPanels, setPanels] = useState<PanelConfig[]>([]);
   const panels = useMemo(
     () => (subject === undefined ? allPanels : allPanels.filter((panel) => panel.id === subject)),
@@ -226,8 +223,8 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
   const hasMultiplePanels = panels.length > 1;
   // The title bar's tools: replay for a page with replay only (#58), and the timeline's toggle.
   // Null when there is neither, so the title bar draws no empty toolbar row.
-  const titleBarTools = replayStore || timelineCount > 0 || titleBarExtra
-    ? <>{replayStore ? <ReplayButton store={replayStore} /> : null}{timelineCount > 0 ? <TimelineToggleButton /> : null}{titleBarExtra}</>
+  const titleBarTools = replayStore || timelineCount > 0
+    ? <>{replayStore ? <ReplayButton store={replayStore} /> : null}{timelineCount > 0 ? <TimelineToggleButton /> : null}</>
     : null;
 
   const content = (
