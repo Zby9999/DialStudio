@@ -1,0 +1,29 @@
+{
+  "values": {
+    "tilt": 6
+  },
+  "defaults": {
+    "tilt": 6
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "tilt": {
+        "label": "倾斜",
+        "hint": "网格里每个方块的旋转角度"
+      }
+    },
+    "archived": true
+  },
+  "declared": {
+    "label": "已归档",
+    "controls": {
+      "tilt": {
+        "type": "slider",
+        "min": 0,
+        "max": 20,
+        "step": 1
+      }
+    }
+  }
+}

@@ -3,8 +3,12 @@
 //
 //   "structure": {
 //     "sections": [{ "label": "布局", "controls": ["gap", "origin"] }, { "label": "动效", "controls": ["enter"], "collapsed": true }],
-//     "controls": { "size": { "label": "大小", "hint": "主标题的字号" }, "gap": { "label": "间距" } }
+//     "controls": { "size": { "label": "大小", "hint": "主标题的字号" }, "gap": { "label": "间距" } },
+//     "archived": true
 //   }
+//
+// `archived` (Ticket #13): the Subject's values apply as always, but the workbench's sidebar leaves it out until it is
+// restored. Absent means not archived.
 //
 // The code declares only keys, types, ranges and defaults; nothing here changes how a value is reached
 // (`hero.gap` stays `hero.gap` whichever Section it is in). Sections are one level: a Section holds control keys,
@@ -24,7 +28,13 @@ export type SectionData = { label: string; controls: string[]; collapsed?: true 
 export type SubjectStructure = {
   sections?: SectionData[];
   controls?: Record<string, ControlWords>;
+  archived?: true;
 };
+
+/** Whether the structure marks its Subject archived (Ticket #13). Only `true` counts; anything else is not archived. */
+export function isArchived(structure: unknown): boolean {
+  return isRecord(structure) && structure.archived === true;
+}
 
 /** What the structure says about the controls the code declares, cleaned up, with what was wrong in it. */
 export type Arrangement = {

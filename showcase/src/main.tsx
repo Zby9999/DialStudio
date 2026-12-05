@@ -126,6 +126,13 @@ const pairsConfig = {
   spot: { type: 'pair', of: { h: [0, -60, 60, 1], v: [0, -30, 30, 1] } },
 } satisfies SubjectConfig;
 
+// Subject 8: archived (Ticket #13), with `"archived": true` in showcase/dialstudio/works/default/shelved.json. It is
+// not in the initials bar; its value still tilts the grid's tiles. The bar's last button lists it to restore; the
+// title bar's archive button (or `dialstudio archive <subject>`) archives another.
+const shelved = {
+  tilt: [6, 0, 20, 1],
+} satisfies SubjectConfig;
+
 const PAIRS_OFF_DEFAULTS: Record<string, DialValue> = { l: 4, r: 28, t: 20, b: 20, x: 12, y: 2, h: -40, v: 18 };
 
 const timelineConfig = {
@@ -166,6 +173,7 @@ function Showcase() {
   const sp = useDialKit('分隔', spacing, { id: 'spacing' });
   useDialKit('默认值', defaultsConfig, { id: 'defaults' });
   const p = useDialKit('成对', pairsConfig, { id: 'pairs' });
+  const sh = useDialKit('已归档', shelved, { id: 'shelved' });
   // `?still` keeps the timeline paused at 0, so screenshots of the page are repeatable.
   const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true, autoplay: !STILL });
   // Last, so its initials button is last: the workbench's own look (#50).
@@ -224,7 +232,7 @@ function Showcase() {
 
         <section className="showcase-grid" style={{ gap: s.gap, gridTemplateColumns: `repeat(${s.columns}, 56px)`, padding: sp.padding, margin: sp.inset }}>
           {Array.from({ length: s.columns * 2 }, (_, i) => (
-            <span key={i} style={{ background: b.accent, borderRadius: radius, opacity: 0.25 + (i % 4) * 0.15 }} />
+            <span key={i} style={{ background: b.accent, borderRadius: radius, opacity: 0.25 + (i % 4) * 0.15, transform: `rotate(${sh.tilt}deg)` }} />
           ))}
         </section>
 

@@ -7,11 +7,12 @@
 // simply there for the next page load.
 import { resolvePadAxis } from '../dial-pad';
 import { ADD_USAGE, COPY_USAGE, add, copy } from './add';
+import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
 import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize, type OrganizeCommand } from './organize';
 import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT, capacity } from './rules';
 import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
 
-export const COMMANDS = ['list', 'get', 'set', 'add', ...ORGANIZE_COMMANDS, 'copy'] as const;
+export const COMMANDS = ['list', 'get', 'set', 'add', ...ORGANIZE_COMMANDS, 'copy', ...ARCHIVE_COMMANDS] as const;
 
 export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]                 every Subject, Section and control: key "label" = value (default) type and range;
                                                     <text> keeps the ones whose label, key or Section contains it
@@ -20,6 +21,7 @@ export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]               
 ${ADD_USAGE}
 ${ORGANIZE_USAGE}
 ${COPY_USAGE}
+${ARCHIVE_USAGE}
   options: --root <project> (default: the nearest folder with dialstudio/works)`;
 
 export type CommandResult = { code: number; out: string; err: string };
@@ -35,6 +37,7 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
       : command === 'set' ? set(subjects, args, json)
       : command === 'add' ? await add(project, cwd, args, json, subjects)
       : command === 'copy' ? await copy(project, args, json, subjects)
+      : (ARCHIVE_COMMANDS as readonly string[]).includes(command) ? archive(command as ArchiveCommand, subjects, args, json)
       : organize(command as OrganizeCommand, subjects, args, json);
     return { code: 0, out, err: '' };
   } catch (error) {
@@ -161,8 +164,8 @@ function keepPairsLocked(subject: Subject, values: Record<string, Control['value
 /** The Subject's line, then a line per control; controls in a Section come under a `section "<label>"` line. */
 function subjectText(subject: Subject, controls: Control[]): string {
   const head = subject.label === null
-    ? `${subject.key} (no declaration yet: open the page once to record types and ranges)${limitText(subject.sections.length, MAX_SECTIONS_PER_SUBJECT, 'Sections')}\n`
-    : `${subject.key} ${JSON.stringify(subject.label)}${limitText(subject.sections.length, MAX_SECTIONS_PER_SUBJECT, 'Sections')}\n`;
+    ? `${subject.key} (no declaration yet: open the page once to record types and ranges)${subject.archived ? ' archived' : ''}${limitText(subject.sections.length, MAX_SECTIONS_PER_SUBJECT, 'Sections')}\n`
+    : `${subject.key} ${JSON.stringify(subject.label)}${subject.archived ? ' archived' : ''}${limitText(subject.sections.length, MAX_SECTIONS_PER_SUBJECT, 'Sections')}\n`;
   const byLabel = new Map(subject.sections.map((entry) => [entry.label, entry]));
   let section: string | null = null;
   return head + controls.map((control) => {
@@ -185,6 +188,7 @@ function subjectJson(subject: Subject, controls: Control[]) {
   return {
     key: subject.key,
     label: subject.label,
+    archived: subject.archived,
     capacity: capacity(subject.sections.length, MAX_SECTIONS_PER_SUBJECT),
     sections: subject.sections.map((section) => ({ ...section, capacity: capacity(section.controls.length, MAX_CONTROLS_PER_SECTION) })),
     controls: controls.map((control) => {

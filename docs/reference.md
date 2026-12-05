@@ -259,6 +259,7 @@ The proxy listens on `localhost` only and answers only requests addressed to `lo
 
 - `sections`: a list of `{ "label", "controls" }`, in the order shown; `controls` lists control keys in their order. Sections are one level: a Section lists control keys, never another Section. `"collapsed": true` makes the sidebar start with that Section closed (all start open otherwise). People can still open and close it; when the field itself changes (`dialstudio section … --collapsed` or `--expanded`), an open page closes or opens the Section at once, and other changes to the structure leave it as the person set it.
 - `controls`: by control key, its `label` (shown in the sidebar, Chinese by default) and `hint` (shown when the pointer rests on the control).
+- `archived`: `true` when the Subject is archived (see [Archiving](#archiving)). Absent otherwise.
 
 Controls in no Section come first, in the order the code declares them, then each Section. A key the code does not declare is ignored; a key listed in two Sections stays in the first, and a Section without a label is skipped, each with a warning. Empty Sections are not shown. A control with no label shows its key and, in development with the plugin running, warns once.
 
@@ -366,6 +367,20 @@ dialstudio copy hero heroHover --label 主视觉悬停
 ```
 
 It declares the new key right after the original's declaration, in the same component or scope, with the same config (the same text: a config kept in a constant is named, so both declare the same controls) and options with the new `id`. Its Subject file starts as a copy of the original's, values, defaults, declaration, Sections, labels and hints; from then on its values are its own.
+
+### Archiving
+
+An archived Subject's values apply as always, but the workbench's sidebar leaves it out: it has no button in the initials bar and its controls are not shown. It is `"archived": true` under `structure` in its file, so it is kept with the values in git, and nothing else changes: restoring puts it back where it was, with the values it has.
+
+```sh
+dialstudio archive card            # card "卡片" archived
+dialstudio restore card            # card "卡片" restored
+dialstudio archive card hero       # several at once; --json reports each
+```
+
+`list` still lists an archived Subject, with `archived` after its label (`card "卡片" archived`; `--json` has `archived` on each Subject), and `get` and `set` work on it as on any other; a running page follows at once.
+
+In the workbench, the title bar's archive button archives the Subject shown, and the sidebar moves to the first one left. While anything is archived, the initials bar ends with an archived entry: clicking it lists the archived Subjects below it, and clicking one restores and shows it. The bar stays while anything is archived, even with one Subject left (otherwise a lone Subject has no bar); with every Subject archived the sidebar says so. Archiving and restoring are structure, so undo (Cmd+Z) does not take them back. The floating panel of a page opened directly shows every Subject, archived or not.
 
 ## Save changes
 
