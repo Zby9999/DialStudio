@@ -1448,6 +1448,15 @@
 .dialkit-color-format:hover { color: var(--dial-text-primary); }
 .dialkit-color-css-input { display: block; width: 100%; height: var(--dial-row-height); padding: 0 12px; border: 0; border-radius: var(--dial-radius); background: var(--dial-surface); outline: none; color: var(--dial-text-label); font: 500 13px 'Geist Mono', monospace; }
 .dialkit-color-css-input:focus { color: var(--dial-text-focus); }
+/* Color tokens (Ticket #23): the page's own colors, a swatch and a name each. Plain styles; the look is the visual line's. */
+.dialkit-color-tokens { display: grid; gap: 2px; }
+.dialkit-color-tokens[hidden] { display: none; }
+.dialkit-color-token { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 4px 8px; border: 0; border-radius: var(--dial-radius); background: transparent; color: var(--dial-text-label); font: 500 12px 'Geist Mono', monospace; text-align: left; cursor: pointer; }
+.dialkit-color-token:hover { background: var(--dial-surface-hover); color: var(--dial-text-primary); }
+.dialkit-color-token[aria-pressed="true"] { background: var(--dial-surface-active); color: var(--dial-text-primary); }
+.dialkit-color-token:focus-visible { outline: 1px solid var(--dial-focus-ring); }
+.dialkit-color-token-swatch { flex: 0 0 16px; height: 16px; border-radius: 4px; border: 1px solid var(--dial-border-hover); background: linear-gradient(var(--dial-color), var(--dial-color)), repeating-conic-gradient(#aaa 0% 25%, #eee 0% 50%) 0 / 8px 8px; }
+.dialkit-color-token-name { min-width: 0; overflow-wrap: anywhere; }
 .dialkit-color-popover input[aria-invalid="true"], .dialkit-color-value[aria-invalid="true"] { color: #ef7777; }
 @keyframes dialkit-color-enter { from { opacity: 0; transform: translateY(3px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {

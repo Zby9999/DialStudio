@@ -1,0 +1,10 @@
+/* The page's own design tokens on its root. Only the colors among them are offered; --dial-* is Dialstudio's own. */
+:root {
+  --brand: #2563eb;
+  --ink: oklch(0.3 0.05 260);
+  --space: 12px;
+  --dial-fake: #ff00ff;
+}
+@media (min-width: 1px) {
+  :root { --paper: rgb(250 248 240); }
+}

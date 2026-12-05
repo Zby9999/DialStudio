@@ -1,5 +1,6 @@
 import { inferStep, roundValue } from '../numeric';
 import { parseColor } from '../color';
+import { readColorTokens, tokenRecord, watchColorTokens, type ColorToken } from '../color-tokens';
 import { normalizePadValue, type DialPadConfig, type DialPadValue } from '../dial-pad';
 import { callListeners, errorOnce, pageSingleton, warnOnce } from './shared';
 import { labelErrors } from './label-check';
@@ -44,7 +45,13 @@ export type SelectConfig = {
 
 export type ColorConfig = {
   type: 'color';
+  /** A color, or a token reference such as `var(--brand)`. */
   default?: string;
+  /**
+   * The page's color tokens this control offers, by name (`['--brand', '--ink']`). Without it, every color variable
+   * on the page's root element (src/color-tokens.ts).
+   */
+  tokens?: string[];
 };
 
 export type ImageOption = string | { value: string; label: string };
@@ -143,6 +150,8 @@ export type ControlMeta = {
   defaultOpen?: boolean;
   options?: (string | { value: string; label: string })[];
   placeholder?: string;
+  /** color: the token names its config lists, when it lists them. */
+  tokens?: string[];
   pad?: DialPadConfig;
   /**
    * A paired control's value keys and lock (src/pair.ts). Its two values are its `children`, as sliders each with
@@ -499,7 +508,7 @@ function sliderRange(
 const CONTROL_FIELDS: Record<string, readonly string[]> = {
   action: ['label'],
   select: ['options', 'default'],
-  color: ['default'],
+  color: ['default', 'tokens'],
   image: ['options', 'default'],
   text: ['default', 'placeholder'],
   pad: ['x', 'y', 'labels'],
@@ -656,6 +665,10 @@ class DialStoreClass {
   private panelOpenListeners = new Set<(panelId: string, open: boolean) => void>();
   private panelOpenStates = new Map<string, boolean>();
   private panels: Map<string, PanelConfig> = new Map();
+  /** The page's color tokens by the names asked for (`*`: all of them), read once per change. */
+  private colorTokens = new Map<string, ColorToken[]>();
+  private tokenListeners = new Set<Listener>();
+  private tokensWatched = false;
   private controlsByPanel = new WeakMap<PanelConfig, Map<string, ControlMeta>>();
   /** Each Subject's controls as the code declares them, flat and in order, before its structure arranges them. */
   private declaredBySubject = new WeakMap<PanelConfig, ControlMeta[]>();
@@ -1382,7 +1395,7 @@ class DialStoreClass {
         values: cloneDialValue(values),
         defaults: cloneDialValue(this.defaultValues.get(id) ?? {}),
         ...(structure === undefined ? {} : { structure: cloneDialValue(structure) }),
-        declared: declaredSubject(panel, this.declaredBySubject.get(panel) ?? []),
+        declared: declaredSubject(panel, this.declaredBySubject.get(panel) ?? [], (names) => this.getColorTokens(names)),
       });
     } catch (error) {
       warnOnce(`Couldn't keep "${id}" in dialstudio/: ${error instanceof Error ? error.message : error}`);
@@ -1520,6 +1533,46 @@ class DialStoreClass {
    * The user has a control in hand (pointer down on it) until the returned function runs. While held, a change
    * to the Subject's file from elsewhere leaves that control alone: the user wins.
    */
+  /**
+   * The page's color tokens (src/color-tokens.ts): every color variable on its root, or those of `names`. The same
+   * array until they change, for `useSyncExternalStore`. Empty without a document (server rendering).
+   */
+  getColorTokens(names?: readonly string[]): ColorToken[] {
+    if (typeof document === 'undefined') return NO_TOKENS;
+    this.watchTokens();
+    const key = names ? names.join('\n') : '*';
+    let tokens = this.colorTokens.get(key);
+    if (!tokens) this.colorTokens.set(key, (tokens = readColorTokens(document, names)));
+    return tokens;
+  }
+
+  /** Called when the page's color tokens change: a token's value, or which ones there are. */
+  subscribeColorTokens(listener: Listener): () => void {
+    this.tokenListeners.add(listener);
+    this.watchTokens();
+    return () => this.tokenListeners.delete(listener);
+  }
+
+  private watchTokens(): void {
+    if (this.tokensWatched || typeof document === 'undefined') return;
+    this.tokensWatched = true;
+    watchColorTokens(document, () => {
+      let changed = false;
+      for (const [key, tokens] of this.colorTokens) {
+        const next = readColorTokens(document, key === '*' ? undefined : key.split('\n'));
+        if (JSON.stringify(next) === JSON.stringify(tokens)) continue;
+        this.colorTokens.set(key, next);
+        changed = true;
+      }
+      if (!changed) return;
+      for (const listener of this.tokenListeners) listener();
+      // Keep the command line's copy of the tokens current.
+      for (const [id, panel] of this.panels) {
+        if (hasColorControl(this.declaredBySubject.get(panel) ?? [])) this.writeSubjectFile(id);
+      }
+    });
+  }
+
   holdControl(panelId: string, path: string): () => void {
     const key = `${panelId}\0${path}`;
     this.heldControls.set(key, (this.heldControls.get(key) ?? 0) + 1);
@@ -1589,6 +1642,7 @@ class DialStoreClass {
           control = { type: 'select', path, label, options: value.options };
         } else if (isColorConfigValue(value)) {
           control = { type: 'color', path, label };
+          if (Array.isArray(value.tokens)) control.tokens = value.tokens.filter((name): name is string => typeof name === 'string');
         } else if (isImageConfigValue(value)) {
           control = { type: 'image', path, label, options: value.options };
         } else if (isTextConfigValue(value)) {
@@ -1688,12 +1742,16 @@ function sameDeclaration(released: Map<string, ControlMeta['type']> | undefined,
 }
 
 /** The panel's declaration as the command line reads it: every control that holds a value, by path, in declaration order. */
-function declaredSubject(panel: PanelConfig, declared: ControlMeta[]): DeclaredSubject {
+function declaredSubject(panel: PanelConfig, declared: ControlMeta[], tokens: (names?: string[]) => ColorToken[]): DeclaredSubject {
   const controls: Record<string, DeclaredControl> = {};
   const visit = (list: ControlMeta[]) => {
     for (const control of list) {
       if (control.type === 'folder') visit(control.children ?? []);
-      else if (control.type !== 'action') controls[control.path] = declaredControl(control);
+      else if (control.type !== 'action') {
+        controls[control.path] = declaredControl(control);
+        // The tokens it offers, as the page has them now: what `dialstudio set` checks a token against.
+        if (control.type === 'color') controls[control.path].tokens = tokenRecord(tokens(control.tokens));
+      }
     }
   };
   visit(declared);
@@ -1714,6 +1772,12 @@ function declaredControl(control: ControlMeta): DeclaredControl {
     if (control.pad?.y) declared.y = [...control.pad.y];
   }
   return declared;
+}
+
+const NO_TOKENS: ColorToken[] = [];
+
+function hasColorControl(controls: ControlMeta[]): boolean {
+  return controls.some((control) => control.type === 'color' || hasColorControl(control.children ?? []));
 }
 
 /** A Subject file's contents, or null when they are not one. */

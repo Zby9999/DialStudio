@@ -101,9 +101,15 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
         case 'select':
           mount(mountSelectControl, () => ({ label: control.label, value: value() as string, options: control.options ?? [], onChange: change }));
           break;
-        case 'color':
-          mount(mountColorControl, () => ({ label: control.label, value: value() as string, onChange: change }));
+        case 'color': {
+          // The page's color tokens (Ticket #23), kept current as they change.
+          const props = () => ({ label: control.label, value: value() as string, tokens: DialStore.getColorTokens(control.tokens), onChange: change });
+          mount(mountColorControl, props);
+          const instance = mounted[mounted.length - 1];
+          const stop = DialStore.subscribeColorTokens(() => instance.update());
+          mounted[mounted.length - 1] = { update: instance.update, destroy() { stop(); instance.destroy(); } };
           break;
+        }
         case 'image':
           mount(mountImageControl, () => ({ label: control.label, value: value() as string, options: control.options, onChange: change }));
           break;
