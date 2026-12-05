@@ -527,7 +527,7 @@ function watchSubjectFiles(files: SubjectFiles, onChange: (change: { subject: st
     });
     scan();
   };
-  files.read();
+  files.baseline();
   start();
   return () => {
     stopped = true;
