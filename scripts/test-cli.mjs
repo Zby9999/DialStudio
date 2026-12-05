@@ -55,7 +55,9 @@ try {
       '  enter "入场" = {"type":"spring","visualDuration":0.3,"bounce":0.2} (default) transition',
       '  section "布局"',
       '    gap "间距" = 8 (default) slider 0..32 step 1',
-      '    origin "原点" = {"x":0,"y":0} (default) pad x -1..1 step 0.1, y -1..1 step 0.1',
+      '    origin "原点" pair originX, originY -1..1 step 0.1',
+      '      originX "X" = 0 (default) value of origin',
+      '      originY "Y" = 0 (default) value of origin',
       '  section "外观"',
       '    tint "色调" = "#ff0000" (default) color',
       '    visible "显示" = true (default) toggle',
@@ -69,7 +71,7 @@ try {
   test('list <text>: filters by label, key or Section, case-insensitively; a Subject or Section match keeps all its controls', () => {
     assert.equal(ok(['list', 'size']), 'hero "主视觉"\n  size "大小" = 60 (default 40) slider 0..100 step 0.5 hint "主标题的字号"\n');
     assert.equal(ok(['list', '间距']), 'hero "主视觉"\n  section "布局"\n    gap "间距" = 8 (default) slider 0..32 step 1\n');
-    assert.equal(ok(['list', 'ORIGIN']), 'hero "主视觉"\n  section "布局"\n    origin "原点" = {"x":0,"y":0} (default) pad x -1..1 step 0.1, y -1..1 step 0.1\n');
+    assert.equal(ok(['list', 'ORIGIN']), 'hero "主视觉"\n  section "布局"\n    origin "原点" pair originX, originY -1..1 step 0.1\n      originX "X" = 0 (default) value of origin\n      originY "Y" = 0 (default) value of origin\n');
     assert.equal(ok(['list', '外观']), 'hero "主视觉"\n  section "外观"\n    tint "色调" = "#ff0000" (default) color\n    visible "显示" = true (default) toggle\n');
     assert.equal(ok(['list', 'backdrop']), 'backdrop "背景"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
     assert.equal(ok(['list', 'nothing-like-this']), 'no control matches "nothing-like-this"\n');
@@ -81,7 +83,7 @@ try {
     const hero = list.subjects[1];
     assert.equal(hero.label, '主视觉');
     assert.deepEqual(hero.sections, [{ label: '布局', controls: ['gap', 'origin'], capacity: null }, { label: '外观', controls: ['tint', 'visible'], capacity: null }]);
-    assert.deepEqual(hero.controls.map((control) => control.key), ['size', 'mode', 'title', 'enter', 'gap', 'origin', 'tint', 'visible'], 'in the order the sidebar shows them');
+    assert.deepEqual(hero.controls.map((control) => control.key), ['size', 'mode', 'title', 'enter', 'gap', 'origin', 'originX', 'originY', 'tint', 'visible'], 'in the order the sidebar shows them');
     assert.deepEqual(hero.controls[0], { key: 'size', path: 'hero.size', label: '大小', hint: '主标题的字号', section: null, type: 'slider', value: 60, default: 40, min: 0, max: 100, step: 0.5 });
     assert.deepEqual(hero.controls[4], { key: 'gap', path: 'hero.gap', label: '间距', hint: null, section: '布局', type: 'slider', value: 8, default: 8, min: 0, max: 32, step: 1 });
     assert.deepEqual(hero.controls[1].options, ['a', 'b', { value: 'c', label: 'Cee' }]);
@@ -134,11 +136,13 @@ try {
     assert.equal(ok(['set', 'hero.size', '72.5']), 'hero.size = 72.5 (unchanged)\n');
   });
 
-  test('set: pads and transitions take JSON (a pad also "x,y")', () => {
-    assert.equal(ok(['set', 'hero.origin', '0.5,-0.2']), 'hero.origin {"x":0,"y":0} → {"x":0.5,"y":-0.2}\n');
+  test('set: transitions take JSON; a position is set one value at a time', () => {
+    assert.equal(ok(['set', 'hero.originX', '0.5']), 'hero.originX 0 → 0.5\n');
     assert.equal(ok(['set', 'hero.enter', '{"type":"easing","duration":0.4,"ease":[0.2,0,0,1]}']),
       'hero.enter {"type":"spring","visualDuration":0.3,"bounce":0.2} → {"type":"easing","duration":0.4,"ease":[0.2,0,0,1]}\n');
-    assert.deepEqual(file('hero').values.origin, { x: 0.5, y: -0.2 });
+    assert.equal(file('hero').values.originX, 0.5);
+    // The XY pad's "x,y" (#56) is no value of anything any more.
+    fails(['set', 'hero.originX', '0.5,-0.2'], 'error: hero.originX expects a number, got "0.5,-0.2"');
   });
 
   test('set: a Subject with no declaration yet checks the type against its default', () => {
@@ -152,7 +156,7 @@ try {
     fails(['set', 'hero.visible', 'yes'], 'error: hero.visible expects true or false, got "yes"');
     fails(['set', 'hero.mode', 'd'], 'error: hero.mode: "d" is not an option (a, b, c)');
     fails(['set', 'hero.tint', 'bluish'], 'error: hero.tint: "bluish" is not a color (use #rrggbb, rgb(), hsl() or oklch())');
-    fails(['set', 'hero.origin', '2,0'], 'error: hero.origin: x 2 is outside -1..1');
+    fails(['set', 'hero.originX', '2'], 'error: hero.originX: 2 is outside -1..1');
     fails(['set', 'hero.enter', 'fast'], 'error: hero.enter expects a transition as JSON, e.g. {"type":"spring","visualDuration":0.3,"bounce":0.2}');
     fails(['set', 'hero.sise', '3'], 'error: hero has no control "sise"; did you mean hero.size?');
     fails(['set', 'hero.zzz', '3'], 'error: hero has no control "zzz" (see: dialstudio list hero)');

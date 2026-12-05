@@ -72,8 +72,8 @@ function controlsByPath(controls: ControlMeta[], into = new Map<string, ControlM
 
 function wireControl(control: ControlMeta | undefined): WireControl {
   if (!control) return { type: 'unknown' };
-  const { type, min, max, step, options, pad, placeholder } = control;
-  return { type, min, max, step, options, pad, placeholder };
+  const { type, min, max, step, options, placeholder } = control;
+  return { type, min, max, step, options, placeholder };
 }
 
 /** Sends the values as they are now. Save ignores clicks while a request is out (see createSourceApplyControl). */

@@ -16,8 +16,6 @@ export interface WireControl {
   max?: number;
   step?: number;
   options?: unknown[];
-  /** The pad's own config: { type: 'pad', x?, y?, labels? }. */
-  pad?: { x?: unknown; y?: unknown; labels?: unknown };
   placeholder?: string;
 }
 

@@ -63,11 +63,10 @@ const DEFAULTS = {
   visible: true,
   outline: false,
   title: 'Hello',
-  offset: { x: 0, y: 0 },
   enter: { type: 'spring', visualDuration: 0.4, bounce: 0.2 },
 };
 // Controls without a track, by label; the file starts all but Outline off their default.
-const RESETTABLE = { Accent: 'accent', Shape: 'shape', Visible: 'visible', Title: 'title', Offset: 'offset', Enter: 'enter', Cover: 'cover' };
+const RESETTABLE = { Accent: 'accent', Shape: 'shape', Visible: 'visible', Title: 'title', Enter: 'enter', Cover: 'cover' };
 
 /**
  * One renderer's run. `panel` is where the controls are, `store()` evaluates in the document that holds the store.

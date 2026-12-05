@@ -310,10 +310,9 @@ function parseControl(value: unknown): ApplyEdit['control'] | string {
   if (!isObj(value) || typeof value.type !== 'string' || value.type.length > LIMITS.type) return 'control type is not a string';
   if (![value.min, value.max, value.step].every(isOptionalNumber)) return 'control range is not numeric';
   if (value.options !== undefined && (!Array.isArray(value.options) || value.options.length > LIMITS.options)) return 'control options are not a list';
-  if (value.pad !== undefined && !isObj(value.pad)) return 'pad config is not an object';
   if (value.placeholder !== undefined && typeof value.placeholder !== 'string') return 'placeholder is not a string';
-  const { type, min, max, step, options, pad, placeholder } = value;
-  return { type, min, max, step, options, pad, placeholder } as ApplyEdit['control'];
+  const { type, min, max, step, options, placeholder } = value;
+  return { type, min, max, step, options, placeholder } as ApplyEdit['control'];
 }
 
 /** The page's request, or why it is refused. */

@@ -10,11 +10,17 @@
 // row gets a lock button, and the lock's state is itself a value, kept under the pair's own key (`hero.padding`, true
 // while locked) so it is kept in the Subject file like any other value; `'locked'` or `'unlocked'` is its default. While locked the two values are equal, so a pair with
 // a lock has one range for both. A pair without a lock has no value under its own key. It replaces the pad, the
-// two-dimensional drag inherited from DialKit, for positions too (the pad goes in #56).
+// two-dimensional drag inherited from DialKit, for positions too (the pad was removed in #56).
 //
 // Shared by the store, both renderers and the command line; imports nothing from either.
 
 export type PairLock = 'locked' | 'unlocked';
+
+/**
+ * The axis the removed XY pad (#56) gave a value it declared no range for, `[default, min, max, step]`: what the
+ * errors that refuse a pad write into the pair they suggest.
+ */
+export const REMOVED_PAD_AXIS: readonly [number, number, number, number] = [0, -1, 1, 0.01];
 
 export type PairConfig = {
   type: 'pair';
