@@ -593,6 +593,8 @@ For sliders, hold the key and scroll, drag horizontally, or move the pointer acc
 
 Adapters export individual controls, including `Slider`, `Toggle`, `TextControl`, `SelectControl`, `ColorControl`, `ImageControl`, `DialPad`, `TransitionControl`, `Folder`, and `ButtonGroup`. `ControlRenderer` renders a control metadata tree. Keep custom controls inside an element with `class="dialkit-root"` and set `data-theme` to `"system"`, `"light"`, or `"dark"`.
 
+The interface font, Chakra Petch (400, 500, 600), is loaded from Google Fonts for now: the workbench's host page links it, and a page adds the link once when a `DialRoot`, `DialTimeline` or floating play bar mounts. A custom layout with none of these falls back to `system-ui` unless the page links `https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&display=swap` itself.
+
 In vanilla, each control takes a host element and props:
 
 ```js

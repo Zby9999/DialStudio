@@ -14,6 +14,7 @@ import { mountPresetManager } from './menus';
 import { mountSourceActions } from '../source-actions';
 import { element, icon, button } from './dom';
 import type { DialTheme } from './DialRoot';
+import { loadUiFont } from '../load-ui-font';
 const DRAG_THRESHOLD_PX = 3;
 const MAJOR_TICK_TARGET_PX = 140;
 const MILLISECOND_STEP = 0.001;
@@ -45,6 +46,7 @@ export function createDialTimelineRoot(initial: DialTimelineOptions = {}): DialT
   // Off means off: no subscriptions, no controller, nothing mounted.
   if (options.productionEnabled === false)
     return { element: root, setVisible() {}, update() {}, destroy() { root.remove(); } };
+  loadUiFont();
   const resize = element('div', 'dialkit-timeline-resize-handle');
   resize.setAttribute('role', 'separator');
   resize.setAttribute('aria-label', 'Resize timeline height');
