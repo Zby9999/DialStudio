@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { checkChangeBeforeConnect, checkHost } from './lib/host-checks.mjs';
+import { checkChangeBeforeConnect, checkHost, checkRetired } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -84,6 +84,15 @@ try {
 
   // A change to the file before the page's EventSource connects (#54).
   await checkChangeBeforeConnect({ browser, url: `${origin}/`, file: path.join(project, 'dialstudio/works/default/hero.json'), host: 'bundler-free', kind: 'events' });
+
+  // A control removed from the code and put back (issue #74).
+  await checkRetired({
+    browser, url: `${origin}/`, project, cli, host: 'bundler-free',
+    code: path.join(project, 'app.js'),
+    withoutSize: (code) => code.replace('size: [40, 0, 100, 1], ', ''),
+    narrowed: (code) => code.replace('size: [40, 0, 100, 1]', 'size: [40, 0, 60, 1]'),
+    other: { key: 'gap', value: 12 },
+  });
 
   console.log(`Bundler-free site: dialstudio serve gives the workbench and Subject files; a drag is kept, set reaches the page in ${latency} ms without a reload, values survive a reload, the file matches the other hosts, foreign requests are refused`);
 } finally {
