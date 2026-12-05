@@ -1,0 +1,169 @@
+// Run after npm run build. The command line's seam (Spec, Testing Decisions): `dialstudio list|get|set` on a copy
+// of a fixture project (scripts/fixtures/cli-project), asserting what it prints and what the Subject files hold.
+// No dev server runs here: this is the "page not running" case, where `set` writes the file itself.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const cli = path.join(root, 'dist/writer/cli.js');
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-cli-')));
+const project = path.join(scratch, 'project');
+fs.cpSync(path.join(root, 'scripts/fixtures/cli-project'), project, { recursive: true });
+const works = path.join(project, 'dialstudio/works/default');
+const fileText = (subject) => fs.readFileSync(path.join(works, `${subject}.json`), 'utf8');
+const file = (subject) => JSON.parse(fileText(subject));
+
+function run(args, cwd = project) {
+  const result = spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
+  return { code: result.status, out: result.stdout, err: result.stderr };
+}
+function ok(args, cwd) {
+  const result = run(args, cwd);
+  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
+  assert.equal(result.err, '', `dialstudio ${args.join(' ')} prints nothing to stderr`);
+  return result.out;
+}
+function fails(args, message, code = 1) {
+  const before = fs.readdirSync(works).map((name) => fs.readFileSync(path.join(works, name), 'utf8'));
+  const result = run(args);
+  assert.equal(result.code, code, `dialstudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.out, '', `dialstudio ${args.join(' ')} prints nothing to stdout`);
+  assert.equal(result.err, message + '\n', `dialstudio ${args.join(' ')} says why in one line`);
+  const after = fs.readdirSync(works).map((name) => fs.readFileSync(path.join(works, name), 'utf8'));
+  assert.deepEqual(after, before, `dialstudio ${args.join(' ')} leaves every file as it was`);
+}
+
+let passed = 0;
+function test(name, body) {
+  body();
+  passed++;
+  console.log(`  ✓ ${name}`);
+}
+
+try {
+  test('list: every Subject and control with key, label, current value, default value and declaration', () => {
+    assert.equal(ok(['list']), [
+      'backdrop "Backdrop"',
+      '  blur "Blur" = 4 (default) slider 0..20 step 1',
+      'hero "Hero"',
+      '  size "Size" = 60 (default 40) slider 0..100 step 0.5',
+      '  visible "Visible" = true (default) toggle',
+      '  mode "Mode" = "b" (default "a") select a|b|c',
+      '  tint "Tint" = "#ff0000" (default) color',
+      '  title "Title" = "你好" (default "Hello") text',
+      '  layout.gap "Gap" = 8 (default) slider 0..32 step 1',
+      '  layout.origin "Origin" = {"x":0,"y":0} (default) pad x -1..1 step 0.1, y -1..1 step 0.1',
+      '  enter "Enter" = {"type":"spring","visualDuration":0.3,"bounce":0.2} (default) transition',
+      'legacy (no declaration yet: open the page once to record labels and ranges)',
+      '  speed = 2 (default 1) number',
+      '  loop = false (default) boolean',
+      '',
+    ].join('\n'));
+  });
+
+  test('list <text>: filters by label or key, case-insensitively; a Subject match keeps all its controls', () => {
+    assert.equal(ok(['list', 'size']), 'hero "Hero"\n  size "Size" = 60 (default 40) slider 0..100 step 0.5\n');
+    assert.equal(ok(['list', 'ORIGIN']), 'hero "Hero"\n  layout.origin "Origin" = {"x":0,"y":0} (default) pad x -1..1 step 0.1, y -1..1 step 0.1\n');
+    assert.equal(ok(['list', 'backdrop']), 'backdrop "Backdrop"\n  blur "Blur" = 4 (default) slider 0..20 step 1\n');
+    assert.equal(ok(['list', 'nothing-like-this']), 'no control matches "nothing-like-this"\n');
+  });
+
+  test('list --json: the same, structured', () => {
+    const list = JSON.parse(ok(['list', '--json']));
+    assert.deepEqual(list.subjects.map((subject) => subject.key), ['backdrop', 'hero', 'legacy']);
+    const hero = list.subjects[1];
+    assert.equal(hero.label, 'Hero');
+    assert.deepEqual(hero.controls[0], { key: 'size', path: 'hero.size', label: 'Size', type: 'slider', value: 60, default: 40, min: 0, max: 100, step: 0.5 });
+    assert.deepEqual(hero.controls[2].options, ['a', 'b', { value: 'c', label: 'Cee' }]);
+    assert.deepEqual(list.subjects[2].controls[0], { key: 'speed', path: 'legacy.speed', label: null, type: 'number', value: 2, default: 1 });
+  });
+
+  test('list finds the project from a folder inside it, or from --root', () => {
+    assert.equal(ok(['list', 'blur'], path.join(project, 'src')), 'backdrop "Backdrop"\n  blur "Blur" = 4 (default) slider 0..20 step 1\n');
+    assert.equal(ok(['list', 'blur', '--root', project], scratch), 'backdrop "Backdrop"\n  blur "Blur" = 4 (default) slider 0..20 step 1\n');
+    const result = run(['list'], scratch);
+    assert.equal(result.code, 1);
+    assert.equal(result.err, `error: no dialstudio/works folder in ${scratch} or above it; open the page with the dev server once, or pass --root <project>\n`);
+  });
+
+  test('get: one value per line, or a whole Subject', () => {
+    assert.equal(ok(['get', 'hero.size']), 'hero.size = 60 (default 40)\n');
+    assert.equal(ok(['get', 'hero.size', 'hero.mode', 'legacy.loop']), 'hero.size = 60 (default 40)\nhero.mode = "b" (default "a")\nlegacy.loop = false (default)\n');
+    assert.equal(ok(['get', 'backdrop']), 'backdrop "Backdrop"\n  blur "Blur" = 4 (default) slider 0..20 step 1\n');
+    assert.deepEqual(JSON.parse(ok(['get', 'hero.size', '--json'])), [{ path: 'hero.size', value: 60, default: 40 }]);
+  });
+
+  test('set: writes the file when no page is running, and reports old → new', () => {
+    assert.equal(ok(['set', 'hero.size', '72']), 'hero.size 60 → 72\n');
+    const hero = file('hero');
+    assert.equal(hero.values.size, 72);
+    assert.equal(hero.defaults.size, 40, 'the default is untouched');
+    assert.equal(hero.declared.label, 'Hero', 'the rest of the file is kept');
+    assert.ok(fileText('hero').endsWith('}\n') && fileText('hero').includes('\n  "values": {'), 'pretty JSON with a trailing newline');
+    assert.deepEqual(fs.readdirSync(works).sort(), ['backdrop.json', 'hero.json', 'legacy.json'], 'no temporary file is left');
+  });
+
+  test('set: several values at once, each parsed for its control', () => {
+    const out = ok(['set', 'hero.visible', 'false', 'hero.mode', 'c', 'hero.tint', 'oklch(0.7 0.1 200)', 'hero.title', '123', 'hero.layout.gap', '12']);
+    assert.equal(out, [
+      'hero.visible true → false',
+      'hero.mode "b" → "c"',
+      'hero.tint "#ff0000" → "oklch(0.7 0.1 200)"',
+      'hero.title "你好" → "123"',
+      'hero.layout.gap 8 → 12',
+      '',
+    ].join('\n'));
+    const { values } = file('hero');
+    assert.deepEqual([values.visible, values.mode, values.tint, values.title, values['layout.gap']], [false, 'c', 'oklch(0.7 0.1 200)', '123', 12]);
+  });
+
+  test('set: a slider value off its step is rounded, and says so; an equal value is reported unchanged', () => {
+    assert.equal(ok(['set', 'hero.size', '72.4']), 'hero.size 72 → 72.5 (rounded to step 0.5)\n');
+    assert.equal(ok(['set', 'hero.size', '72.5']), 'hero.size = 72.5 (unchanged)\n');
+  });
+
+  test('set: pads and transitions take JSON (a pad also "x,y")', () => {
+    assert.equal(ok(['set', 'hero.layout.origin', '0.5,-0.2']), 'hero.layout.origin {"x":0,"y":0} → {"x":0.5,"y":-0.2}\n');
+    assert.equal(ok(['set', 'hero.enter', '{"type":"easing","duration":0.4,"ease":[0.2,0,0,1]}']),
+      'hero.enter {"type":"spring","visualDuration":0.3,"bounce":0.2} → {"type":"easing","duration":0.4,"ease":[0.2,0,0,1]}\n');
+    assert.deepEqual(file('hero').values['layout.origin'], { x: 0.5, y: -0.2 });
+  });
+
+  test('set: a Subject with no declaration yet checks the type against its default', () => {
+    assert.equal(ok(['set', 'legacy.speed', '3']), 'legacy.speed 2 → 3\n');
+    fails(['set', 'legacy.loop', 'maybe'], 'error: legacy.loop expects true or false, got "maybe"');
+  });
+
+  test('set: out of range, wrong type, unknown key: refused with one actionable line, nothing written', () => {
+    fails(['set', 'hero.size', '120'], 'error: hero.size: 120 is outside 0..100');
+    fails(['set', 'hero.size', 'big'], 'error: hero.size expects a number, got "big"');
+    fails(['set', 'hero.visible', 'yes'], 'error: hero.visible expects true or false, got "yes"');
+    fails(['set', 'hero.mode', 'd'], 'error: hero.mode: "d" is not an option (a, b, c)');
+    fails(['set', 'hero.tint', 'bluish'], 'error: hero.tint: "bluish" is not a color (use #rrggbb, rgb(), hsl() or oklch())');
+    fails(['set', 'hero.layout.origin', '2,0'], 'error: hero.layout.origin: x 2 is outside -1..1');
+    fails(['set', 'hero.enter', 'fast'], 'error: hero.enter expects a transition as JSON, e.g. {"type":"spring","visualDuration":0.3,"bounce":0.2}');
+    fails(['set', 'hero.sise', '3'], 'error: hero has no control "sise"; did you mean hero.size?');
+    fails(['set', 'hero.zzz', '3'], 'error: hero has no control "zzz" (see: dialstudio list hero)');
+    fails(['set', 'heor.size', '3'], 'error: no Subject "heor"; did you mean hero?');
+    fails(['set', 'zzz.size', '3'], 'error: no Subject "zzz" (Subjects: backdrop, hero, legacy)');
+    fails(['set', 'hero', '3'], 'error: "hero" is a Subject; name a control, e.g. hero.size');
+    fails(['get', 'hero.sise'], 'error: hero has no control "sise"; did you mean hero.size?');
+    // All or nothing: a bad pair stops the good one too.
+    fails(['set', 'hero.size', '10', 'hero.size', '120'], 'error: hero.size: 120 is outside 0..100');
+    fails(['set', 'hero.size'], 'error: hero.size has no value; usage: dialstudio set <subject.control> <value> [<subject.control> <value>...]', 2);
+  });
+
+  test('the existing forms still work: --help lists the subcommands, and `-- <command>` runs it', () => {
+    const help = ok(['--help']);
+    for (const form of ['dialstudio list', 'dialstudio get', 'dialstudio set', 'dialstudio [--no-save]']) assert.ok(help.includes(form), `--help mentions ${form}`);
+    const wrapped = run(['--no-save', '--', process.execPath, '-e', 'process.exit(3)']);
+    assert.equal(wrapped.code, 3, 'the wrapped command runs and its exit code passes through');
+  });
+
+  console.log(`✓ ${passed} command-line tests passed`);
+} finally {
+  fs.rmSync(scratch, { recursive: true, force: true });
+}

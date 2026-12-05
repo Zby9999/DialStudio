@@ -72,8 +72,10 @@ function filesCode(subjects: Record<string, string>): string {
   hot.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
     if (!change || change.work !== ${JSON.stringify(DEFAULT_WORK)} || change.from === page || typeof change.subject !== 'string') return;
     const text = typeof change.text === 'string' ? change.text : null;
-    // A write of this page's still on its way wins over an older file.
-    if (pending.has(change.subject) || (texts.get(change.subject) ?? null) === text) return;
+    if ((texts.get(change.subject) ?? null) === text) return;
+    // A change made elsewhere (an agent's \`dialstudio set\`) replaces this page's write still waiting: the store
+    // merges it control by control, keeps the controls the user holds, and writes again if anything differs.
+    pending.delete(change.subject);
     if (text === null) texts.delete(change.subject);
     else texts.set(change.subject, text);
     const file = text === null ? null : JSON.parse(text);

@@ -59,3 +59,27 @@ export const DEFAULT_WORK = 'default';
 export const FILE_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 /** The largest Subject file the dev server writes. */
 export const MAX_SUBJECT_FILE = 1_000_000;
+
+/**
+ * One control as the page's code declares it, mirrored into the Subject file (`declared.controls`) every time
+ * the page writes it, so `dialstudio list|get|set` can check values without the page. The code stays the
+ * source: the page rewrites this whenever the declaration changes. Folders and buttons have no entry.
+ */
+export type DeclaredControl = {
+  type: 'slider' | 'toggle' | 'transition' | 'select' | 'color' | 'image' | 'text' | 'pad';
+  label: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  /** select and image. */
+  options?: (string | { value: string; label: string })[];
+  /** pad: the [default, min, max, step?] of each axis, as declared. */
+  x?: [number, number, number, number?];
+  y?: [number, number, number, number?];
+};
+
+/** `declared` in a Subject file: the Subject's label and its controls by path, in declaration order. */
+export type DeclaredSubject = {
+  label: string;
+  controls: Record<string, DeclaredControl>;
+};

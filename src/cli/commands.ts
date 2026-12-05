@@ -1,0 +1,159 @@
+// `dialstudio list|get|set`: read and change current values (Ticket #7). Output is short, one line per
+// control, so an agent reads a whole answer in one go; `--json` gives the same structured.
+//
+// `set` writes the Subject's file. When the page is running, its dev server sees the file change and pushes
+// it to the page, which shows the new value without a reload or a hot update and highlights the control
+// (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
+// simply there for the next page load.
+import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
+
+export const COMMANDS = ['list', 'get', 'set'] as const;
+
+export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]                 every Subject and control: key "label" = value (default) type and range;
+                                                    <text> keeps the ones whose label or key contains it
+  dialstudio get <subject[.control]>... [--json]    current and default values
+  dialstudio set <subject.control> <value>...       change values (all or none); a running page follows at once
+  options: --root <project> (default: the nearest folder with dialstudio/works)`;
+
+export type CommandResult = { code: number; out: string; err: string };
+
+/** Run one of COMMANDS. Never throws: failures come back as one `error: …` line and a non-zero code. */
+export function runCommand(command: (typeof COMMANDS)[number], argv: string[], cwd: string): CommandResult {
+  try {
+    const { args, json, root } = parseOptions(argv);
+    const project = findProject(cwd, root);
+    const subjects = readSubjects(project);
+    const out = command === 'list' ? list(subjects, args, json) : command === 'get' ? get(subjects, args, json) : set(subjects, args, json);
+    return { code: 0, out, err: '' };
+  } catch (error) {
+    if (error instanceof CommandError) return { code: error.code, out: '', err: `error: ${error.message}\n` };
+    return { code: 1, out: '', err: `error: ${error instanceof Error ? error.message : String(error)}\n` };
+  }
+}
+
+function parseOptions(argv: string[]) {
+  const args: string[] = [];
+  let json = false;
+  let root: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--json') json = true;
+    else if (arg === '--root') {
+      root = argv[++i];
+      if (root === undefined) throw new CommandError('--root needs a folder', 2);
+    } else if (arg.startsWith('--root=')) root = arg.slice(7);
+    else args.push(arg);
+  }
+  return { args, json, root };
+}
+
+function list(subjects: Subject[], args: string[], json: boolean): string {
+  if (args.length > 1) throw new CommandError(`list takes at most one filter text; quote it if it has spaces`, 2);
+  const filter = args[0]?.toLowerCase();
+  const matches = (text: string | null) => !!text && text.toLowerCase().includes(filter!);
+  const shown = subjects
+    .map((subject) => ({
+      subject,
+      controls: !filter || matches(subject.key) || matches(subject.label)
+        ? subject.controls
+        : subject.controls.filter((control) => matches(control.key) || matches(control.label)),
+    }))
+    .filter(({ controls }) => controls.length > 0 || !filter);
+  if (json) return JSON.stringify({ subjects: shown.map(({ subject, controls }) => subjectJson(subject, controls)) }) + '\n';
+  if (!subjects.length) return 'no Subjects yet: open the page with the dev server once so they get files\n';
+  if (!shown.length) return `no control matches ${JSON.stringify(args[0])}\n`;
+  return shown.map(({ subject, controls }) => subjectText(subject, controls)).join('');
+}
+
+function get(subjects: Subject[], args: string[], json: boolean): string {
+  if (!args.length) throw new CommandError('get needs <subject> or <subject.control>; see: dialstudio list', 2);
+  const lines: string[] = [];
+  const items: unknown[] = [];
+  for (const name of args) {
+    if (!name.includes('.')) {
+      const subject = findSubject(subjects, name);
+      lines.push(subjectText(subject, subject.controls));
+      items.push(subjectJson(subject, subject.controls));
+      continue;
+    }
+    const { control } = resolveControl(subjects, name);
+    lines.push(`${control.path} = ${valueText(control)}\n`);
+    items.push({ path: control.path, value: control.value, default: control.default });
+  }
+  return json ? JSON.stringify(items) + '\n' : lines.join('');
+}
+
+function set(subjects: Subject[], args: string[], json: boolean): string {
+  const usage = 'usage: dialstudio set <subject.control> <value> [<subject.control> <value>...]';
+  if (!args.length) throw new CommandError(usage, 2);
+  if (args.length % 2) throw new CommandError(`${args[args.length - 1]} has no value; ${usage}`, 2);
+  // Check everything before writing anything.
+  const changes: { subject: Subject; control: Control; value: Control['value']; note?: string }[] = [];
+  for (let i = 0; i < args.length; i += 2) {
+    const { subject, control } = resolveControl(subjects, args[i]);
+    changes.push({ subject, control, ...parseValue(control, args[i + 1]) });
+  }
+  const bySubject = new Map<Subject, Record<string, Control['value']>>();
+  for (const change of changes) {
+    const values = bySubject.get(change.subject) ?? {};
+    values[change.control.key] = change.value;
+    bySubject.set(change.subject, values);
+  }
+  for (const [subject, values] of bySubject) {
+    if (Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) writeValues(subject, values);
+  }
+  if (json) return JSON.stringify(changes.map(({ control, value }) => ({ path: control.path, from: control.value, to: value }))) + '\n';
+  return changes.map(({ control, value, note }) => sameJson(control.value, value)
+    ? `${control.path} = ${show(value)} (unchanged)\n`
+    : `${control.path} ${show(control.value)} → ${show(value)}${note ? ` (${note})` : ''}\n`).join('');
+}
+
+function subjectText(subject: Subject, controls: Control[]): string {
+  const head = subject.label === null
+    ? `${subject.key} (no declaration yet: open the page once to record labels and ranges)\n`
+    : `${subject.key} ${JSON.stringify(subject.label)}\n`;
+  return head + controls.map((control) => {
+    const label = control.label === null ? '' : ` ${JSON.stringify(control.label)}`;
+    return `  ${control.key}${label} = ${valueText(control)} ${declarationText(control)}\n`;
+  }).join('');
+}
+
+function subjectJson(subject: Subject, controls: Control[]) {
+  return {
+    key: subject.key,
+    label: subject.label,
+    controls: controls.map((control) => {
+      const { declared } = control;
+      const extra: Record<string, unknown> = {};
+      for (const field of ['min', 'max', 'step', 'options', 'x', 'y'] as const) if (declared?.[field] !== undefined) extra[field] = declared[field];
+      return { key: control.key, path: control.path, label: control.label, type: control.type, value: control.value, default: control.default, ...extra };
+    }),
+  };
+}
+
+/** `60 (default 40)`, or `true (default)` when they are equal. */
+function valueText(control: Control): string {
+  return sameJson(control.value, control.default) ? `${show(control.value)} (default)` : `${show(control.value)} (default ${show(control.default)})`;
+}
+
+function declarationText(control: Control): string {
+  const declared = control.declared;
+  if (!declared) return control.type;
+  const range = (min?: number, max?: number, step?: number) => `${min}..${max}${step === undefined ? '' : ` step ${step}`}`;
+  switch (declared.type) {
+    case 'slider':
+      return `slider ${range(declared.min, declared.max, declared.step)}`;
+    case 'select':
+      return `select ${(declared.options ?? []).map((option) => (typeof option === 'string' ? option : option.value)).join('|')}`;
+    case 'pad': {
+      const axis = (value?: [number, number, number, number?]) => (value ? range(value[1], value[2], value[3]) : range(-1, 1, 0.01));
+      return `pad x ${axis(declared.x)}, y ${axis(declared.y)}`;
+    }
+    default:
+      return declared.type;
+  }
+}
+
+function show(value: Control['value']): string {
+  return JSON.stringify(value);
+}

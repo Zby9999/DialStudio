@@ -8,6 +8,7 @@ import { mountSelectControl } from './menus';
 import { mountTransitionControl, type TransitionControlProps } from './transitions';
 import { subscribeShortcut, type ActiveShortcut } from './shortcuts';
 import { element, type Mounted } from './dom';
+import { controlAttributes } from '../control-presence';
 export interface ControlRendererProps {
   panelId: string;
   controls: ControlMeta[];
@@ -28,9 +29,18 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
       const value = () => props.values[control.path];
       const change = (v: DialValue) => DialStore.updateValue(props.panelId, control.path, v);
       const shortcut = () => ({ shortcut: control.shortcut, shortcutActive: active?.panelId === props.panelId && active?.path === control.path });
+      // Every control but a folder sits in a `display: contents` row carrying its panel and path, for the
+      // highlight and the hold in control-presence.ts.
+      const row = () => {
+        const wrapper = element('div', 'dialkit-control');
+        for (const [name, value] of Object.entries(controlAttributes(props.panelId, control.path))) wrapper.setAttribute(name, value);
+        target.append(wrapper);
+        return wrapper;
+      };
       function mount<P>(factory: (host: HTMLElement, props: P) => Mounted<P>, getProps: () => P) {
-        const instance = factory(target, getProps());
-        mounted.push({ update: () => instance.update(getProps()), destroy: instance.destroy });
+        const wrapper = row();
+        const instance = factory(wrapper, getProps());
+        mounted.push({ update: () => instance.update(getProps()), destroy() { instance.destroy(); wrapper.remove(); } });
       }
       switch (control.type) {
         case 'folder': {
@@ -67,13 +77,14 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           mount(mountTransitionControl, () => ({ panelId: props.panelId, path: control.path, label: control.label, value: value() as TransitionConfig, durationControl: props.transitionDuration, onChange: change }));
           break;
         case 'action': {
+          const wrapper = row();
           const b = element('button', 'dialkit-button', control.label);
           b.addEventListener('click', () => DialStore.triggerAction(props.panelId, control.path));
-          target.append(b);
+          wrapper.append(b);
           mounted.push({
             update() {
             }, destroy() {
-              b.remove();
+              wrapper.remove();
             }
           });
           break;

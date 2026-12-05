@@ -3046,3 +3046,23 @@
     transition-delay: 0s !important;
   }
 }
+
+/* One control row: no box of its own, so the panel's layout and spacing see the control itself. */
+.dialkit-control {
+  display: contents;
+}
+
+/* A value that came from elsewhere (an agent's `dialstudio set`): a short ring on the control. */
+.dialkit-control[data-dial-flash] > * {
+  animation: dialkit-flash 900ms ease-out;
+  border-radius: var(--dial-radius);
+}
+
+@keyframes dialkit-flash {
+  0%, 30% { box-shadow: 0 0 0 2px var(--dial-focus-ring); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialkit-control[data-dial-flash] > * { animation: none; box-shadow: 0 0 0 2px var(--dial-focus-ring); }
+}

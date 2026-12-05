@@ -154,7 +154,7 @@ useDialKit("Card", { radius: [24, 0, 64] }, { id: "card" });
 // dragging Radius writes dialstudio/works/default/card.json
 ```
 
-Reloads and dev server restarts read the file back, and an edit to the file (by you, an agent, or a checkout) shows up in the open page. Commit the `dialstudio/` folder to keep values with the code. See [current values](docs/reference.md#current-values).
+Reloads and dev server restarts read the file back, and an edit to the file (by you, an agent, or a checkout) shows up in the open page. Agents read and change values with `dialstudio list`, `dialstudio get card.radius` and `dialstudio set card.radius 40`, which checks the value, writes the file and makes the open page follow with a brief highlight on the control. Commit the `dialstudio/` folder to keep values with the code. See [current values](docs/reference.md#current-values).
 
 ## Panel layout
 
