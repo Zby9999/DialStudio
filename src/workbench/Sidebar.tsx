@@ -5,6 +5,8 @@ import { DialRoot } from '../components/DialRoot';
 import { DialStore, type PanelConfig } from '../store/DialStore';
 import { keepChosenSubject, readChosenSubject, shownSubject, subjectInitials, type SidebarSubject } from './subjects';
 
+/** The host page follows the system theme; the bar sits in a `.dialkit-root` of the same theme for the `--dial-*` variables. */
+const THEME = 'system';
 const subscribe = (listener: () => void) => DialStore.subscribeGlobal(listener);
 const getPanels = () => DialStore.getPanels('panel');
 
@@ -31,13 +33,15 @@ export function WorkbenchSidebar() {
 
   const choose = (id: string) => {
     setChosen(id);
+    // A Subject collapsed earlier opens with the click that picks it, so its controls are one click away.
+    DialStore.setPanelOpen(id, true);
     keepChosenSubject(storage(), id);
   };
 
   return (
     <div className="dialstudio-sidebar-body">
       {subjects.length > 1 && (
-        <nav className="dialkit-root dialstudio-subjects" data-theme="system" data-dialstudio-subjects="" aria-label="Subject">
+        <nav className="dialkit-root dialstudio-subjects" data-theme={THEME} data-dialstudio-subjects="" aria-label="Subject">
           {subjects.map((subject) => (
             <button
               key={subject.id}
@@ -55,7 +59,7 @@ export function WorkbenchSidebar() {
         </nav>
       )}
       <div className="dialstudio-sidebar-panel">
-        <DialRoot mode="inline" theme="system" productionEnabled subject={shown} />
+        <DialRoot mode="inline" theme={THEME} productionEnabled subject={shown} />
       </div>
     </div>
   );

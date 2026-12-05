@@ -101,8 +101,10 @@ try {
   await until(async () => (await stage.locator('#count').innerText()) === '51', 'the shown Subject\'s controls drive the page');
   await button('tag').click();
   await until(async () => (await sliders()).join() === '间距', 'clicking 标签 shows the tag Subject');
+  // A Subject collapsed earlier opens with the click that picks it.
+  await frame().evaluate(() => globalThis[Symbol.for('dialkit.v2.DialStore')].setPanelOpen('particles', false));
   await button('particles').click();
-  await until(async () => (await sliders()).join() === '数量', 'and back to particles');
+  await until(async () => (await sliders()).join() === '数量', 'and back to particles, open');
 
   // 3. The choice is interface state, kept in the browser's storage, so a reload comes back to it.
   assert.equal(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY), 'particles');

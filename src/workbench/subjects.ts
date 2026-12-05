@@ -20,11 +20,18 @@ function characters(text: string): string[] {
 /** What each Subject's button shows: the label's first character, or its first two when another Subject's
  * label starts with the same character. An empty label falls back to the key. */
 export function subjectInitials(subjects: readonly SidebarSubject[]): Map<string, string> {
-  const chars = new Map(subjects.map((s) => [s.id, characters(s.label).length ? characters(s.label) : characters(s.id)]));
-  const firsts = new Map<string, number>();
-  for (const c of chars.values()) firsts.set(c[0] ?? '', (firsts.get(c[0] ?? '') ?? 0) + 1);
+  const chars = new Map<string, string[]>();
+  for (const subject of subjects) {
+    const label = characters(subject.label);
+    chars.set(subject.id, label.length ? label : characters(subject.id));
+  }
+  const sharing = new Map<string, number>();
+  for (const [first = ''] of chars.values()) sharing.set(first, (sharing.get(first) ?? 0) + 1);
   const initials = new Map<string, string>();
-  for (const [id, c] of chars) initials.set(id, c.slice(0, (firsts.get(c[0] ?? '') ?? 0) > 1 ? 2 : 1).join(''));
+  for (const [id, label] of chars) {
+    const [first = ''] = label;
+    initials.set(id, label.slice(0, (sharing.get(first) ?? 0) > 1 ? 2 : 1).join(''));
+  }
   return initials;
 }
 
