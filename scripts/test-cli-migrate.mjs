@@ -144,6 +144,16 @@ try {
     assert.equal(read('src/Scene.tsx'), scene.replace('from "dialkit"', 'from "dialstudio"'), 'only the import changes');
   });
 
+  test('--write: a config also read elsewhere, or values handed on without a name, is reported and left as it was', () => {
+    run(['dialkit-export.json']);
+    fillKeys();
+    const lamp = read('src/Lamp.tsx');
+    const out = run(['dialkit-export.json', '--write']).out;
+    assert.ok(out.includes("src/Lamp.tsx:9: lamp's values are handed on without a name to read them by, so its config is not changed"), out);
+    assert.equal(read('src/Lamp.tsx'), lamp.replace('from "dialkit"', 'from "dialstudio"'));
+    assert.deepEqual(subject('lamp').values, { power: 1 }, 'its Subject file is written all the same');
+  });
+
   test('a second run refuses to write over the Subjects it wrote', () => {
     run(['dialkit-export.json']);
     fillKeys();

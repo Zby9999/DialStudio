@@ -15,7 +15,7 @@ import { DEFAULT_WORK, STUDIO_DIR, type DeclaredControl } from '../../writer/pro
 import { CommandError, writeFiles, type Json } from '../subjects';
 import { EXPORT_SCRIPT, leaves, readExports, type ExportedControl, type ExportedPanel } from './export';
 import { checkPlan, isPlaced, makePlan, PLAN_FILE, type Notes, type Plan } from './plan';
-import { rewriteModule, reads, scan, suggestedKeys, configValue, type Site, type SiteEdit } from './source';
+import { rewriteModule, reads, scan, suggestedKeys, configValue, untouchable, type Site, type SiteEdit } from './source';
 
 export const MIGRATE_USAGE = `  dialstudio migrate --export-script               the script to run in a DialKit page's console: saves its panels and stored values
   dialstudio migrate <export.json>... [--write]     plan moving a DialKit project to Dialstudio (${PLAN_FILE}); --write does it`;
@@ -155,6 +155,11 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     if (!site.config || ordered.some(([from]) => !configValue(site.config!, from))) {
       manual.push(`${where}: ${panel.id}'s config is built at run time, so it is not changed: give it flat English keys (${keyMap.slice(0, 3).join(', ')}${keyMap.length > 3 ? `, … ${keyMap.length} in all, in ${PLAN_FILE}` : ''}), name the Subject ${JSON.stringify(planned.subjects[subjectKeys[0]])} with id ${JSON.stringify(subjectKeys[0])}, and drop persist`);
       if (replay.length) manual.push(`${where}: the replay button ${replay.join(', ')} goes to the title bar: call usePlaybarReplay(() => …) (createPlaybarReplay without React) with what it did`);
+      continue;
+    }
+    const why = untouchable(site, panel.id);
+    if (why) {
+      manual.push(`${where}: ${why}: give it flat English keys (${keyMap.slice(0, 3).join(', ')}${keyMap.length > 3 ? `, … ${keyMap.length} in all, in ${PLAN_FILE}` : ''}), read the values by them, name the Subject ${JSON.stringify(planned.subjects[subjectKeys[0]])} with id ${JSON.stringify(subjectKeys[0])}, and drop persist`);
       continue;
     }
     editsByMod.get(site.mod)!.set(site, { key: subjectKeys[0], label: planned.subjects[subjectKeys[0]], controls: ordered, replay });

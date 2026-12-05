@@ -455,6 +455,34 @@
         "边框.强度1": 1,
         "边框.强度2": 1
       }
+    },
+    {
+      "id": "lamp",
+      "name": "Lamp",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "light",
+          "label": "Light",
+          "children": [
+            {
+              "type": "slider",
+              "path": "light.power",
+              "label": "Power",
+              "min": 0,
+              "max": 2,
+              "step": 0.1
+            }
+          ]
+        }
+      ],
+      "values": {
+        "light.power": 1
+      },
+      "defaults": {
+        "light.power": 1
+      }
     }
   ],
   "storage": {

@@ -31,6 +31,8 @@ export type Site = {
   name: string | null;
   /** The config object when it is a literal (inline, or a const of the same file); null when built at run time. */
   config: N | null;
+  /** The const holding the config, when it is not written inline. */
+  configBinding: Binding | null;
   options: N | null;
   /** The variable holding the result (`const v = useDialKit(...)`), when there is one. */
   result: Binding | null;
@@ -144,6 +146,7 @@ function findSites(mod: Mod, imports: Map<string, string>): Site[] {
           id: idValue?.type === 'StringLiteral' ? idValue.value : null,
           name: nameNode?.type === 'StringLiteral' ? nameNode.value : null,
           config: literalConfig(mod, configArg),
+          configBinding: unwrap(configArg)?.type === 'Identifier' ? lookupBinding(mod, unwrap(configArg)!) : null,
           options: options?.type === 'ObjectExpression' ? options : null,
           result,
           line: lineOf(mod.text, n.start),
@@ -163,6 +166,15 @@ function literalConfig(mod: Mod, arg: N | undefined): N | null {
     node = binding?.kind === 'const' ? unwrap(binding.init) : null;
   }
   return node?.type === 'ObjectExpression' && !(node.properties as N[]).some((p) => p.type !== 'ObjectProperty' || keyName(p) === null) ? node : null;
+}
+
+/** Why the command leaves a literal config as it is, or null when it can change it and every read of it. */
+export function untouchable(site: Site, id: string): string | null {
+  if (!site.result) return `${id}'s values are handed on without a name to read them by, so its config is not changed`;
+  const uses = site.configBinding ? (refIndex(site.mod).refs.get(site.configBinding) ?? []).filter((ref) => ref !== unwrap(site.call.arguments[1])) : [];
+  if (uses.length) return `${id}'s config ${site.configBinding!.id.name} is read elsewhere too (line ${lineOf(site.mod.text, uses[0].start)}), so it is not changed`;
+  if (site.configBinding && refIndex(site.mod).exported.has(site.configBinding)) return `${id}'s config ${site.configBinding.id.name} is exported, so it is not changed`;
+  return null;
 }
 
 /** The value node of `path` in a literal config, or null when it is not written out there. */
