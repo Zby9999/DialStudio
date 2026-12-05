@@ -74,6 +74,18 @@ export default defineConfig([
     },
     onSuccess: 'node scripts/copy-styles.mjs',
   },
+  // The workbench's host page script: self-contained, React included, so the dev server can serve it
+  // whatever the project's bundler (src/workbench/host.tsx). Dev only; loaded by /__dialstudio.
+  {
+    entry: { 'workbench/browser': 'src/workbench/host.tsx' },
+    format: ['esm'],
+    platform: 'browser',
+    splitting: false,
+    sourcemap: true,
+    noExternal: [/.*/],
+    define: { 'process.env.NODE_ENV': '"production"' },
+    minify: true,
+  },
   // Save changes, Node side. dist/host holds the source rewriter (with the parser bundled, so users
   // install nothing more), the shared host rules and the standalone writer, once. The entries users
   // import (dialstudio/vite, dialstudio/next, dialstudio/webpack, dialstudio/writer) and the `dialstudio` CLI are

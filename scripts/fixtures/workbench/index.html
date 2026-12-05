@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Workbench fixture</title>
+    <style>
+      html, body { margin: 0; }
+      /* Sized by the viewport: half its width, a quarter of its height. */
+      #vw { width: 50vw; height: 25vh; background: #cde; }
+      /* Pinned to the viewport's top-right corner. */
+      #fixed { position: fixed; top: 0; right: 0; width: 40px; height: 40px; background: #e88; }
+      /* A width breakpoint. */
+      #bp::after { content: 'wide'; }
+      @media (max-width: 1000px) { #bp::after { content: 'narrow'; } }
+      #box { height: 20px; background: #8c8; }
+    </style>
+  </head>
+  <body>
+    <div id="vw"></div>
+    <div id="fixed"></div>
+    <div id="bp"></div>
+    <div id="app"></div>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

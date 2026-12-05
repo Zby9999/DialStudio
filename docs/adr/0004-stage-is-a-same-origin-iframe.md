@@ -32,3 +32,11 @@ agent 工具指 Playwright MCP 使用的 AI 快照：iframe 内元素带 `f1e…
 - 两个文档各有一套全局对象，跨文档传递的对象不能用 `instanceof` 判断类型（数组用 `Array.isArray`）。
 - 键盘转发要写明：工作台的快捷键在宿主页和 iframe 两边都监听；焦点在侧栏时属于页面的按键要显式派发进 iframe，派发的事件 `isTrusted` 为 false，不会触发浏览器默认行为。
 - agent 在快照里看到的舞台内元素 ref 带 frame 前缀，Skill 里关于浏览器验证的说明要提到这一点。
+
+## 实现说明（Ticket #17）
+
+- **Vite 不另起代理。** `dialstudio/vite` 插件在 Vite 开发服务器自己的中间件里返回 `<base>__dialstudio` 及其脚本和样式，其余请求本来就由 Vite 处理，所以同源、热更新的 WebSocket 都不需要转发，也不用多开一个端口。这是代理角色在 Vite 上的落地，不是退回"每种框架各写一套"：宿主页本身（`src/workbench/html.ts`）和它的脚本是与宿主无关的同一份，Next.js 和无打包器站点（#19）由独立代理提供同样的文件。
+- **宿主页的脚本自带 React。** `dist/workbench/browser.js` 打包了 React 和侧栏用到的全部代码，不经过项目的打包器，也不依赖项目里的 React 版本。
+- **侧栏沿用 DialKit 的组件。** 组件通过页面单例（`Symbol.for('dialkit.v2.DialStore')` 等，见 `src/workbench/protocol.ts`）取 store。宿主页在任何 store 代码运行之前，在这些键上放一个转发对象，把每次调用原样交给舞台里那一个 store 对象（仍是普通函数调用）。舞台每次整页加载后换成新的 store，并重新挂载侧栏；页面离开（`pagehide`）时先卸下侧栏。Save changes 用的 source writer 同样从舞台里取。
+- **页面在舞台里不画浮动面板。** `DialRoot` 发现自己所在的 iframe 带 `data-dialstudio-stage` 时返回空；直接打开页面时照旧。
+- **键盘。** 工作台快捷键（目前是 `Cmd/Ctrl+\` 收起与展开侧栏）在宿主页和舞台两边的 `window` 捕获阶段监听，在舞台里先于页面截下。焦点在宿主页、且没有被侧栏的控件或快捷键用掉的按键，以 `isTrusted` 为 false 的副本派发给舞台里的焦点元素。
