@@ -106,6 +106,8 @@ const timelineConfig = {
   pulse: { at: 1.6, duration: 0.8 },
 } satisfies TimelineConfig;
 
+const STILL = new URLSearchParams(window.location.search).has('still');
+
 const THEMES: Array<{ value: DialTheme; label: string }> = [
   { value: 'light', label: '浅色' },
   { value: 'dark', label: '深色' },
@@ -121,7 +123,8 @@ function Showcase() {
   const m = useDialKit('Motion', motionConfig, { id: 'motion' });
   const s = useDialKit('Sections', sections, { id: 'sections' });
   useDialKit('Actions', actions, { id: 'actions', onAction: (path) => setLog(path) });
-  const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true });
+  // `?still` keeps the timeline paused at 0, so screenshots of the page are repeatable.
+  const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true, autoplay: !STILL });
 
   const card = t.card.current;
   const radius = b.shape === 'circle' ? '50%' : b.shape === 'pill' ? '999px' : `${b.radius}px`;
