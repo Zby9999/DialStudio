@@ -3,7 +3,7 @@ import { DialStore } from '../store/DialStore';
 import { Slider } from './Slider';
 import { controlAttributes } from '../control-presence';
 import { ICON_LOCK_CLOSED, ICON_LOCK_OPEN } from '../icons';
-import { lockButtonLabel, pairPartLabel } from '../pair';
+import { lockButtonLabel, pairValueLabel } from '../pair';
 
 interface PairControlProps {
   panelId: string;
@@ -21,10 +21,10 @@ export function PairControl({ panelId, control, values, defaults }: PairControlP
   const [first, second] = control.children ?? [];
   const locked = values[control.path] === true;
   const part = (member: ControlMeta | undefined) => member && (
-    <div className="dialkit-pair-part" {...controlAttributes(panelId, member.path)} title={member.hint}>
+    <div className="dialkit-pair-value" {...controlAttributes(panelId, member.path)} title={member.hint}>
       <Slider
         label={member.label}
-        ariaLabel={pairPartLabel(control.label, member.label)}
+        ariaLabel={pairValueLabel(control.label, member.label)}
         value={values[member.path] as number}
         onChange={(v) => DialStore.updateValue(panelId, member.path, v)}
         min={member.min}

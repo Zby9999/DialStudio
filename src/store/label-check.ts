@@ -45,7 +45,7 @@ export function labelErrors(id: string, name: string, controls: readonly Control
       check(labelKindOf(control.type), control.label, where, true);
       // A pair's values each show a name of their own, in a short track.
       for (const member of control.type === 'pair' ? control.children ?? [] : []) {
-        check('part', member.label, `${id}.${member.path}`);
+        check('valueName', member.label, `${id}.${member.path}`);
       }
       for (const option of control.type === 'select' ? control.options ?? [] : []) {
         const [value, label] = typeof option === 'string' ? [option, option] : [option.value, option.label];

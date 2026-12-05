@@ -3118,12 +3118,12 @@
   white-space: nowrap;
 }
 
-.dialkit-pair-part {
+.dialkit-pair-value {
   flex: 1;
   min-width: 0;
 }
 
-.dialkit-pair-part .dialkit-slider {
+.dialkit-pair-value .dialkit-slider {
   padding: 0 8px;
   gap: 4px;
 }
@@ -3161,7 +3161,7 @@
   height: 14px;
 }
 
-.dialkit-pair-part[data-dial-flash] > *,
+.dialkit-pair-value[data-dial-flash] > *,
 .dialkit-control[data-dial-flash] > * {
   animation: dialkit-flash 900ms ease-out;
   border-radius: var(--dial-radius);
@@ -3173,7 +3173,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialkit-pair-part[data-dial-flash] > *,
+  .dialkit-pair-value[data-dial-flash] > *,
   .dialkit-control[data-dial-flash] > * { animation: none; box-shadow: 0 0 0 2px var(--dial-focus-ring); }
 }
 

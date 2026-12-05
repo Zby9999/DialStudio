@@ -14,7 +14,7 @@ import { estimateLabelWidth, isOverLimit, overLimitMessage, type LabelKind } fro
 
 export type { LabelKind } from '../label-limits';
 
-const NAMES: Record<LabelKind, string> = { subject: 'the Subject label', section: 'the Section label', control: 'the label', button: 'the label', option: 'an option label', part: 'the name of the value' };
+const NAMES: Record<LabelKind, string> = { subject: 'the Subject label', section: 'the Section label', control: 'the label', button: 'the label', option: 'an option label', valueName: 'the name of the value' };
 
 /**
  * A label as people will see it: one line, not empty, and no wider than LABEL_LIMITS allows for its kind (by

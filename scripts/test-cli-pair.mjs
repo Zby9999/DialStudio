@@ -56,7 +56,7 @@ function test(name, body) {
 
 try {
   test('add: a pair is declared in the source with its two value keys, its range and its lock', () => {
-    const out = ok(['add', 'hero.padding', 'pair', 'padLeft=16', 'padRight=24', '0', '64', '--label', '内边距', '--parts', '左,右', '--lock', '--section', '布局']);
+    const out = ok(['add', 'hero.padding', 'pair', 'padLeft=16', 'padRight=24', '0', '64', '--label', '内边距', '--names', '左,右', '--lock', '--section', '布局']);
     assert.equal(out, 'added hero.padding pair padLeft 16, padRight 24 (0..64 step 1, lock unlocked) "内边距" in section "布局" (src/App.tsx:10)\nin code: hero.padLeft, hero.padRight; hero.padding is true while locked\n');
     assert.ok(source('App.tsx').includes("    padding: { type: 'pair', of: { padLeft: 16, padRight: 24 }, range: [0, 64], lock: 'unlocked' },\n"), source('App.tsx'));
   });
@@ -65,7 +65,7 @@ try {
     const hero = file('hero');
     assert.deepEqual([hero.values.padLeft, hero.values.padRight, hero.values.padding], [16, 24, false]);
     assert.deepEqual([hero.defaults.padLeft, hero.defaults.padRight, hero.defaults.padding], [16, 24, false]);
-    assert.deepEqual(hero.declared.controls.padding, { type: 'pair', min: 0, max: 64, step: 1, keys: ['padLeft', 'padRight'], lock: 'unlocked' });
+    assert.deepEqual(hero.declared.controls.padding, { type: 'pair', keys: ['padLeft', 'padRight'], ranges: [[0, 64, 1], [0, 64, 1]], lock: 'unlocked' });
     assert.deepEqual(hero.structure.controls.padding, { label: '内边距' });
     assert.deepEqual(hero.structure.controls.padLeft, { label: '左' });
     assert.deepEqual(hero.structure.controls.padRight, { label: '右' });
@@ -73,21 +73,35 @@ try {
   });
 
   test('add: a pair without a lock holds no value under its own key, and a step is written when given', () => {
-    ok(['add', 'hero.margin', 'pair', 'marginTop=8', 'marginBottom=8', '0', '40', '2', '--label', '外边距', '--parts', '上,下']);
+    ok(['add', 'hero.margin', 'pair', 'marginTop=8', 'marginBottom=8', '0', '40', '2', '--label', '外边距', '--names', '上,下']);
     assert.ok(source('App.tsx').includes("    margin: { type: 'pair', of: { marginTop: 8, marginBottom: 8 }, range: [0, 40, 2] },\n"), source('App.tsx'));
     const hero = file('hero');
     assert.equal('margin' in hero.values, false);
     assert.equal(hero.declared.controls.margin.lock, undefined);
   });
 
+  test('add: a position is a pair whose values each have their own range, negative allowed, with no lock', () => {
+    const out = ok(['add', 'hero.position', 'pair', 'x=0,-100,100', 'y=-10,-50,50,5', '--label', '位置', '--names', 'X,Y']);
+    assert.equal(out, 'added hero.position pair x 0 (-100..100 step 10), y -10 (-50..50 step 5) "位置" (src/App.tsx:12)\nin code: hero.x, hero.y\n');
+    assert.ok(source('App.tsx').includes("    position: { type: 'pair', of: { x: [0, -100, 100], y: [-10, -50, 50, 5] } },\n"), source('App.tsx'));
+    const hero = file('hero');
+    assert.deepEqual(hero.declared.controls.position, { type: 'pair', keys: ['x', 'y'], ranges: [[-100, 100, 10], [-50, 50, 5]] });
+    assert.deepEqual([hero.values.x, hero.values.y], [0, -10]);
+    assert.ok(ok(['list', 'hero']).includes('  position "位置" pair x -100..100 step 10, y -50..50 step 5\n    x "X" = 0 (default) value of position\n    y "Y" = -10 (default) value of position\n'), ok(['list', 'hero']));
+    assert.equal(ok(['set', 'hero.x', '-80', 'hero.y', '45']), 'hero.x 0 → -80\nhero.y -10 → 45\n');
+    fails(['set', 'hero.y', '-60'], 'hero.y: -60 is outside -50..50');
+  });
+
   test('add: names and keys are checked before anything is written', () => {
-    fails(['add', 'hero.inset', 'pair', 'a=1', 'b=1', '0', '9', '--label', '内缩'], 'hero.inset needs --parts <名字>,<名字>: the name shown on each of its two values', 2);
-    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '内缩', '--parts', '左边距,右'], 'hero.insetA: the label "左边距" is 3 wide, over the 2 the name of one value of a pair may be (a CJK character counts 1); shorten it');
-    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '四周留白的内缩距离', '--parts', '左,右'], 'hero.inset: the label "四周留白的内缩距离" is 9 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <短标签> --hint "四周留白的内缩距离"');
-    fails(['add', 'hero.inset', 'pair', 'size=1', 'insetB=1', '0', '9', '--label', '内缩', '--parts', '左,右'], 'hero already has a control "size" (src/App.tsx:9)');
-    fails(['add', 'hero.inset', 'pair', 'padLeft=1', 'insetB=1', '0', '9', '--label', '内缩', '--parts', '左,右'], 'hero already has a value "padLeft" (in the pair hero.padding)');
-    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetA=2', '0', '9', '--label', '内缩', '--parts', '左,右'], 'hero.inset: a pair takes <key>=<default> <key>=<default> <min> <max> [<step>] with two different keys; got insetA=1 insetA=2 0 9');
-    fails(['add', 'hero.inset', 'pair', 'insetA=10', 'insetB=1', '0', '9', '--label', '内缩', '--parts', '左,右'], 'hero.inset: insetA default 10 is outside 0..9');
+    fails(['add', 'hero.inset', 'pair', 'insetA=0,0,10', 'insetB=0,0,20', '--label', '内缩', '--names', '左,右', '--lock'], 'hero.inset: a pair with a lock keeps its two values equal while locked, so they need one range; give both the same range');
+    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=2', '0', '9', '--label', '内缩', '--names', '左,右', '--locked'], 'hero.inset: it starts locked, so its two defaults must be equal (insetA 1, insetB 2)');
+    fails(['add', 'hero.inset', 'pair', 'a=1', 'b=1', '0', '9', '--label', '内缩'], 'hero.inset needs --names <名字>,<名字>: the name shown on each of its two values', 2);
+    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左边距,右'], 'hero.insetA: the label "左边距" is 3 wide, over the 2 the name of one value of a pair may be (a CJK character counts 1); shorten it');
+    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '四周留白的内缩距离', '--names', '左,右'], 'hero.inset: the label "四周留白的内缩距离" is 9 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <短标签> --hint "四周留白的内缩距离"');
+    fails(['add', 'hero.inset', 'pair', 'size=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero already has a control "size" (src/App.tsx:9)');
+    fails(['add', 'hero.inset', 'pair', 'padLeft=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero already has a value "padLeft" (in the pair hero.padding)');
+    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetA=2', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero.inset: a pair takes <key>=<default> <key>=<default> <min> <max> [<step>], or <key>=<default>,<min>,<max>[,<step>] twice, with two different keys; got insetA=1 insetA=2 0 9');
+    fails(['add', 'hero.inset', 'pair', 'insetA=10', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero.inset: insetA default 10 is outside 0..9');
   });
 
   test('list and get: the pair, then each of its values by its own path', () => {

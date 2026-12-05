@@ -80,11 +80,12 @@ export type DeclaredControl = {
   x?: [number, number, number, number?];
   y?: [number, number, number, number?];
   /**
-   * pair: its two value keys, in order (their values and defaults are under those keys in the file), with `min`,
-   * `max` and `step` shared by both; `lock` when a lock is declared, its starting state (the lock's current state is
-   * the pair's own value).
+   * pair: its two value keys, in order (their values and defaults are under those keys in the file), and each one's
+   * [min, max, step]; `lock` when a lock is declared, its starting state (the lock's current state is the pair's own
+   * value).
    */
   keys?: [string, string];
+  ranges?: [number, number, number][];
   lock?: 'locked' | 'unlocked';
 };
 

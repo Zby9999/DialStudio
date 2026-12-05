@@ -190,7 +190,7 @@ function subjectJson(subject: Subject, controls: Control[]) {
     controls: controls.map((control) => {
       const { declared } = control;
       const extra: Record<string, unknown> = {};
-      for (const field of ['min', 'max', 'step', 'options', 'x', 'y', 'keys', 'lock'] as const) if (declared?.[field] !== undefined) extra[field] = declared[field];
+      for (const field of ['min', 'max', 'step', 'options', 'x', 'y', 'keys', 'ranges', 'lock'] as const) if (declared?.[field] !== undefined) extra[field] = declared[field];
       if (control.pair !== null) extra.pair = control.pair;
       return { key: control.key, path: control.path, label: control.label, hint: control.hint, section: control.section, type: control.type, value: control.value, default: control.default, ...extra };
     }),
@@ -225,8 +225,14 @@ function declarationText(control: Control): string {
       };
       return `pad x ${axis(declared.x)}, y ${axis(declared.y)}`;
     }
-    case 'pair':
-      return `pair ${(declared.keys ?? []).join(', ')} ${range(declared.min, declared.max, declared.step)}${declared.lock ? ', lock' : ''}`;
+    case 'pair': {
+      // One range for both (a locked pair has), or each value's own: `pair x -100..100 step 1, y -50..50 step 1`.
+      const keys = declared.keys ?? [];
+      const ranges = (declared.ranges ?? []).map(([min, max, step]) => range(min, max, step));
+      const shared = ranges.length === 2 && ranges[0] === ranges[1];
+      const body = shared ? `${keys.join(', ')} ${ranges[0]}` : keys.map((key, i) => `${key} ${ranges[i] ?? ''}`.trim()).join(', ');
+      return `pair ${body}${declared.lock ? ', lock' : ''}`;
+    }
     default:
       return declared.type;
   }

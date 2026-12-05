@@ -85,7 +85,15 @@ async function check({ name, page, panel, out, store, subject, reload }) {
   assert.ok(a.x + a.width <= b.x, `${name}: left before right`);
   assert.ok(await left().getByText('左', { exact: true }).isVisible(), `${name}: the first value shows its own name`);
   assert.ok(await right().getByText('右', { exact: true }).isVisible(), `${name}: the second value shows its own name`);
-  assert.deepEqual(JSON.parse(await out()), { padLeft: 30, padRight: 16, marginTop: 8, marginBottom: 24, padding: false }, `${name}: the component reads each value by its own key`);
+  assert.deepEqual(JSON.parse(await out()), { padLeft: 30, padRight: 16, marginTop: 8, marginBottom: 24, padding: false, x: 0, y: 0 }, `${name}: the component reads each value by its own key`);
+
+  // A position: each value has its own range, both reach their negative ends; no lock.
+  const x = panel().getByRole('slider', { name: '位置 X', exact: true });
+  const y = panel().getByRole('slider', { name: '位置 Y', exact: true });
+  await drag(page, x, 0.5, -0.1);
+  await drag(page, y, 0.5, 1.1);
+  assert.deepEqual([(await values()).x, (await values()).y], [-100, 50], `${name}: X and Y each follow their own range`);
+  assert.equal(await row('position').getByRole('button').count(), 0, `${name}: a position has no lock`);
 
   // 2. Each value is adjusted on its own while unlocked.
   await drag(page, right(), 0.25, 0.75);
@@ -127,6 +135,15 @@ async function check({ name, page, panel, out, store, subject, reload }) {
   await drag(page, left(), 0.5, 0.9);
   now = await values();
   assert.equal(now.padLeft, now.padRight, `${name}: and still moves both together`);
+
+  // A locked pair whose file holds two different values (edited by hand) is shown equal: the second takes the first.
+  // First let the page's own write from the drag land, so the edit is not one the page has not seen.
+  await until(async () => subjectFile(subject).values.padLeft === (await values()).padLeft, `${name}: the drag is kept in the file`);
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const edited = subjectFile(subject);
+  Object.assign(edited.values, { padLeft: 10, padRight: 40 });
+  fs.writeFileSync(path.join(project, `dialstudio/works/default/${subject}.json`), JSON.stringify(edited, null, 2) + '\n');
+  await until(async () => { const v = await values(); return v.padLeft === 10 && v.padRight === 10; }, `${name}: a locked pair read unequal from the file is shown equal`);
 
   // 6. Unlocking is kept too, and the values go their own ways again.
   await lock().click();
@@ -183,7 +200,7 @@ try {
   errors.splice(errors.indexOf(reported[0]), 1);
 
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('Pair: one row, two values read by their own keys, default dots and detent, no reset button, lock only where declared, locked drags keep both equal, lock kept in the file across a reload — React and vanilla passed; a value name over its limit is reported');
+  console.log('Pair: one row, two values read by their own keys, default dots and detent, no reset button, lock only where declared, locked drags keep both equal, lock kept in the file across a reload, a hand-edited locked pair shown equal, a position with its own negative ranges — React and vanilla passed; a value name over its limit is reported');
 } finally {
   await browser.close();
   await server.close();

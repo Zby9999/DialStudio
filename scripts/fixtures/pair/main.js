@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 
 function Box() {
   const v = useDialKit('盒子', CONFIG, { id: 'box' });
-  const out = { padLeft: v.padLeft, padRight: v.padRight, marginTop: v.marginTop, marginBottom: v.marginBottom, padding: v.padding };
+  const out = { padLeft: v.padLeft, padRight: v.padRight, marginTop: v.marginTop, marginBottom: v.marginBottom, padding: v.padding, x: v.x, y: v.y };
   return React.createElement('output', { id: 'out' }, JSON.stringify(out));
 }
 

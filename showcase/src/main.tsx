@@ -122,9 +122,11 @@ const pairsConfig = {
   inner: { type: 'pair', of: { l: 12, r: 12 }, range: [0, 48, 1], lock: 'unlocked' },
   outer: { type: 'pair', of: { t: 8, b: 8 }, range: [0, 48, 1], lock: 'locked' },
   gaps: { type: 'pair', of: { x: 4, y: 16 }, range: [0, 32, 1] },
+  // A position, which the pair takes over from the pad (#56): each value with its own range, negative allowed.
+  spot: { type: 'pair', of: { h: [0, -60, 60, 1], v: [0, -30, 30, 1] } },
 } satisfies SubjectConfig;
 
-const PAIRS_OFF_DEFAULTS: Record<string, DialValue> = { l: 4, r: 28, t: 20, b: 20, x: 12, y: 2 };
+const PAIRS_OFF_DEFAULTS: Record<string, DialValue> = { l: 4, r: 28, t: 20, b: 20, x: 12, y: 2, h: -40, v: 18 };
 
 const timelineConfig = {
   card: {
@@ -240,7 +242,7 @@ function Showcase() {
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('defaults', { ...DialStore.getDefaults('defaults') })}>回到默认</button>
           </div>
           <h2>成对控件</h2>
-          <p>Subject <code>Pairs</code>：一行调两个值，各有键名（<code>p.l</code>、<code>p.r</code>）。Inner 未锁，Outer 已锁（拖任意一个两个一起动），Gaps 没有锁。</p>
+          <p>Subject <code>Pairs</code>：一行调两个值，各有键名（<code>p.l</code>、<code>p.r</code>）。Inner 未锁，Outer 已锁（拖任意一个两个一起动），Gaps 没有锁，Spot 是位置（两个值各有范围，可为负）。</p>
           <div className="showcase-defaults">
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('pairs', { ...PAIRS_OFF_DEFAULTS, inner: false, outer: true })}>偏离默认</button>
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('pairs', { ...DialStore.getDefaults('pairs') })}>回到默认</button>
@@ -249,7 +251,7 @@ function Showcase() {
             className="showcase-pair-box"
             style={{ padding: `${p.t}px ${p.r}px ${p.b}px ${p.l}px`, columnGap: p.x, rowGap: p.y, border: `1px solid ${b.accent}`, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}
           >
-            {Array.from({ length: 6 }, (_, i) => <span key={i} style={{ height: 12, background: b.accent, opacity: 0.4 }} />)}
+            {Array.from({ length: 6 }, (_, i) => <span key={i} style={{ height: 12, background: b.accent, opacity: i === 0 ? 1 : 0.4, transform: i === 0 ? `translate(${p.h}px, ${-p.v}px)` : undefined }} />)}
           </div>
         </aside>
       </main>

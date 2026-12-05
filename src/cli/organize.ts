@@ -197,7 +197,7 @@ function label(subjects: Subject[], args: string[], json: boolean): string {
   if (positional.length !== 2) throw new CommandError(`usage: ${usage}`, 2);
   const { subject, control } = resolveControl(subjects, positional[0]);
   // One value of a pair shows its name in a short track: the limit of a value's name.
-  const text = checkLabel(control.pair === null ? labelKindOf(control.type) : 'part', positional[1], control.path, (said) => `dialstudio hint ${control.path} ${JSON.stringify(said)}`);
+  const text = checkLabel(control.pair === null ? labelKindOf(control.type) : 'valueName', positional[1], control.path, (said) => `dialstudio hint ${control.path} ${JSON.stringify(said)}`);
   setWords(subject, control, { label: text }, `relabelling ${control.path}`);
   if (json) return JSON.stringify({ path: control.path, label: text, from: control.label }) + '\n';
   return `${control.path} ${control.label === null ? '(no label)' : JSON.stringify(control.label)} → ${JSON.stringify(text)}\n`;

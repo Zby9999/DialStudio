@@ -2,7 +2,7 @@
 import { DialStore, type ControlMeta, type DialValue } from '../store/DialStore';
 import { controlAttributes } from '../control-presence';
 import { ICON_LOCK_CLOSED, ICON_LOCK_OPEN } from '../icons';
-import { lockButtonLabel, pairPartLabel } from '../pair';
+import { lockButtonLabel, pairValueLabel } from '../pair';
 import { mountSlider } from './controls';
 import { element, icon, type Mounted } from './dom';
 
@@ -21,13 +21,13 @@ export function mountPairControl(host: HTMLElement, initial: PairControlProps): 
     const value = DialStore.getDefaults(props.panelId)?.[path];
     return typeof value === 'number' ? value : undefined;
   };
-  const parts = (props.control.children ?? []).slice(0, 2).map((member) => {
-    const wrapper = element('div', 'dialkit-pair-part');
+  const valueSliders = (props.control.children ?? []).slice(0, 2).map((member) => {
+    const wrapper = element('div', 'dialkit-pair-value');
     for (const [name, value] of Object.entries(controlAttributes(props.panelId, member.path))) wrapper.setAttribute(name, value);
     if (member.hint) wrapper.title = member.hint;
     const sliderProps = () => ({
       label: member.label,
-      ariaLabel: pairPartLabel(props.control.label, member.label),
+      ariaLabel: pairValueLabel(props.control.label, member.label),
       value: props.values[member.path] as number,
       min: member.min,
       max: member.max,
@@ -45,10 +45,10 @@ export function mountPairControl(host: HTMLElement, initial: PairControlProps): 
     lock.type = 'button';
     lock.addEventListener('click', () => DialStore.updateValue(props.panelId, props.control.path, props.values[props.control.path] !== true));
   }
-  if (parts[0]) row.append(parts[0].wrapper);
+  if (valueSliders[0]) row.append(valueSliders[0].wrapper);
   // Without a lock its place stays empty, so the values line up with those of a pair that has one.
   row.append(lock ?? element('span', 'dialkit-pair-lock-space'));
-  if (parts[1]) row.append(parts[1].wrapper);
+  if (valueSliders[1]) row.append(valueSliders[1].wrapper);
   host.append(row);
 
   function render() {
@@ -68,10 +68,10 @@ export function mountPairControl(host: HTMLElement, initial: PairControlProps): 
     update(next) {
       props = next;
       render();
-      for (const part of parts) part.update();
+      for (const slider of valueSliders) slider.update();
     },
     destroy() {
-      for (const part of parts) part.destroy();
+      for (const slider of valueSliders) slider.destroy();
       row.remove();
     },
   };

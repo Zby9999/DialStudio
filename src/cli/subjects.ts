@@ -103,7 +103,7 @@ function toSubject(key: string, file: Subject['file'], filePath: string): Subjec
   const defaults = isRecord(file.defaults) ? file.defaults : {};
   const declared = readDeclared(file.declared);
   const keys = declared ? Object.keys(declared.controls) : Object.keys(file.values);
-  const members = keys.flatMap((control) => pairMembersOf(declared?.controls[control]));
+  const members = keys.flatMap((control) => pairValueKeys(declared?.controls[control]));
   const arrangement = arrange(keys, file.structure, members);
   const sections = sectionByKey(arrangement);
   const ordered = [...arrangement.loose, ...arrangement.sections.flatMap((section) => section.controls)];
@@ -130,14 +130,16 @@ function toSubject(key: string, file: Subject['file'], filePath: string): Subjec
     const section = sections.get(control) ?? null;
     const own = toControl(control, meta, section, null);
     if (meta?.type !== 'pair') return [own];
-    const range: DeclaredControl = { type: 'slider', min: meta.min, max: meta.max, step: meta.step };
-    return [own, ...pairMembersOf(meta).map((member) => toControl(member, range, section, control))];
+    return [own, ...pairValueKeys(meta).map((member, i) => {
+      const [min, max, step] = meta.ranges?.[i] ?? [];
+      return toControl(member, { type: 'slider', min, max, step }, section, control);
+    })];
   });
   return { key, label: declared?.label ?? null, controls, keys, sections: arrangement.sections, file, filePath };
 }
 
 /** The value keys of a declared pair; none for anything else. */
-function pairMembersOf(meta: DeclaredControl | undefined | null): string[] {
+function pairValueKeys(meta: DeclaredControl | undefined | null): string[] {
   return meta?.type === 'pair' && Array.isArray(meta.keys) ? meta.keys.filter((key) => typeof key === 'string') : [];
 }
 
@@ -241,7 +243,7 @@ export function parseValue(control: Control, text: string): { value: Json; note?
       return parsePad(control, text);
     case 'pair': {
       // A pair's own value is its lock; its two values are set by their own keys.
-      const members = pairMembersOf(control.declared).map((member) => `${control.path.slice(0, -control.key.length)}${member}`);
+      const members = pairValueKeys(control.declared).map((member) => `${control.path.slice(0, -control.key.length)}${member}`);
       if (!control.declared?.lock) throw new CommandError(`${name} has no lock; set its values: ${members.join(', ')}`);
       if (text === 'locked' || text === 'true') return { value: true };
       if (text === 'unlocked' || text === 'false') return { value: false };
