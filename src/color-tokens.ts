@@ -3,9 +3,6 @@
 // component as is, so it follows the token wherever the page uses it. Reading happens in the page's document: in the
 // workbench the store runs in the stage iframe, and the sidebar asks it (docs/adr/0004).
 import { parseColor } from './color';
-import { referencedToken, tokenNameOf, tokenReference } from './color-reference';
-
-export { referencedToken, tokenNameOf, tokenReference };
 
 export type ColorToken = { name: string; value: string };
 

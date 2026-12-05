@@ -2,7 +2,8 @@ import { clamp, colorFormat, colorToRgb, fitGamut, formatColor, maxChroma, parse
 import { getDialKitPortalRoot, getDropdownPosition, observeDropdownPosition } from './dropdown-position';
 import { handleSegmentKey } from './control-keyboard';
 import { eventWithin, getActiveElement, onFocusOutside } from './dom-root';
-import { referencedToken, tokenNameOf, tokenReference, type ColorToken } from './color-tokens';
+import type { ColorToken } from './color-tokens';
+import { referencedToken, tokenNameOf, tokenReference } from './color-reference';
 
 export type ColorControlProps = {
   label: string;
@@ -13,11 +14,15 @@ export type ColorControlProps = {
   tokens?: readonly ColorToken[];
 };
 
+function findToken(tokens: readonly ColorToken[] | undefined, name: string): ColorToken | undefined {
+  return tokens?.find((token) => token.name === name);
+}
+
 /** The color a value shows: its own, or for a reference the token's; '' for a reference to no token. */
 function shownColor(value: string, tokens: readonly ColorToken[] | undefined): string {
   const name = referencedToken(value);
   if (!name) return value;
-  return tokens?.find((token) => token.name === name)?.value ?? '';
+  return findToken(tokens, name)?.value ?? '';
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
@@ -86,7 +91,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
   const acceptText = (input: HTMLInputElement) => {
     const name = tokenNameOf(input.value);
     if (name) {
-      const token = props.tokens?.find((candidate) => candidate.name === name);
+      const token = findToken(props.tokens, name);
       if (!token) {
         input.setAttribute('aria-invalid', 'true');
         input.title = props.tokens?.length ? `No color token ${name} (tokens: ${props.tokens.map((t) => t.name).join(', ')})` : 'This page has no color tokens';
@@ -200,7 +205,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
           button.title = token.name;
           button.append(element('span', 'dialkit-color-token-swatch'), element('span', 'dialkit-color-token-name', token.name));
           button.addEventListener('click', () => {
-            const current = props.tokens?.find((candidate) => candidate.name === token.name);
+            const current = findToken(props.tokens, token.name);
             if (current) choose(current);
           });
           return button;

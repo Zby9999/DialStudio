@@ -1530,10 +1530,6 @@ class DialStoreClass {
   }
 
   /**
-   * The user has a control in hand (pointer down on it) until the returned function runs. While held, a change
-   * to the Subject's file from elsewhere leaves that control alone: the user wins.
-   */
-  /**
    * The page's color tokens (src/color-tokens.ts): every color variable on its root, or those of `names`. The same
    * array until they change, for `useSyncExternalStore`. Empty without a document (server rendering).
    */
@@ -1573,6 +1569,10 @@ class DialStoreClass {
     });
   }
 
+  /**
+   * The user has a control in hand (pointer down on it) until the returned function runs. While held, a change
+   * to the Subject's file from elsewhere leaves that control alone: the user wins.
+   */
   holdControl(panelId: string, path: string): () => void {
     const key = `${panelId}\0${path}`;
     this.heldControls.set(key, (this.heldControls.get(key) ?? 0) + 1);
