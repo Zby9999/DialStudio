@@ -719,6 +719,64 @@
   background: var(--dial-text-primary);
 }
 
+/* Checkbox (boolean controls): the row is the label, the box sits where a segmented control would. */
+.dialkit-checkbox-row {
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.dialkit-checkbox-row:hover {
+  background: var(--dial-surface-hover);
+}
+
+.dialkit-checkbox {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+/* The native input stays on top, invisible, so clicks, focus and the space bar are the browser's own. */
+.dialkit-checkbox-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dialkit-checkbox-box {
+  width: 16px;
+  height: 16px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--dial-surface-active);
+  box-shadow: inset 0 0 0 1px var(--dial-border-hover);
+  color: transparent;
+  transition: background 0.15s, box-shadow 0.15s, color 0.15s;
+}
+
+.dialkit-checkbox-row:hover .dialkit-checkbox-input:not(:checked) + .dialkit-checkbox-box {
+  box-shadow: inset 0 0 0 1px var(--dial-text-tertiary);
+}
+
+.dialkit-checkbox-input:checked + .dialkit-checkbox-box {
+  background: var(--dial-text-primary);
+  box-shadow: none;
+  color: var(--dial-glass-bg);
+}
+
+.dialkit-checkbox-input:focus-visible + .dialkit-checkbox-box {
+  outline: 2px solid var(--dial-focus-ring);
+  outline-offset: 2px;
+}
+
 /* Button Group */
 .dialkit-button-group {
   display: flex;

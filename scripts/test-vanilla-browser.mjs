@@ -25,7 +25,7 @@ try {
   assert.equal((await values()).radius, 42);
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('A\nmultiline title');
   assert.equal((await values()).title, 'A\nmultiline title');
-  await page.getByRole('radio', { name: 'Off', exact: true }).click();
+  await page.getByRole('checkbox', { name: /^Visible/ }).click();
   assert.equal((await values()).visible, false);
   await page.getByRole('button', { name: 'Choice' }).click();
   await page.getByRole('option', { name: 'Left', exact: true }).click();
