@@ -5,7 +5,6 @@
 // it to the page, which shows the new value without a reload or a hot update and highlights the control
 // (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
 // simply there for the next page load.
-import { resolvePadAxis } from '../dial-pad';
 import { ADD_USAGE, COPY_USAGE, add, copy } from './add';
 import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
 import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize, type OrganizeCommand } from './organize';
@@ -195,7 +194,7 @@ function subjectJson(subject: Subject, controls: Control[]) {
     controls: controls.map((control) => {
       const { declared } = control;
       const extra: Record<string, unknown> = {};
-      for (const field of ['min', 'max', 'step', 'options', 'x', 'y', 'keys', 'ranges', 'lock'] as const) if (declared?.[field] !== undefined) extra[field] = declared[field];
+      for (const field of ['min', 'max', 'step', 'options', 'keys', 'ranges', 'lock'] as const) if (declared?.[field] !== undefined) extra[field] = declared[field];
       if (control.pair !== null) extra.pair = control.pair;
       return { key: control.key, path: control.path, label: control.label, hint: control.hint, section: control.section, type: control.type, value: control.value, default: control.default, ...extra };
     }),
@@ -223,13 +222,6 @@ function declarationText(control: Control): string {
       return `slider ${range(declared.min, declared.max, declared.step)}`;
     case 'select':
       return `select ${(declared.options ?? []).map((option) => (typeof option === 'string' ? option : option.value)).join('|')}`;
-    case 'pad': {
-      const axis = (value?: [number, number, number, number?]) => {
-        const { min, max, step } = resolvePadAxis(value);
-        return range(min, max, step);
-      };
-      return `pad x ${axis(declared.x)}, y ${axis(declared.y)}`;
-    }
     case 'pair': {
       // One range for both (a locked pair has), or each value's own: `pair x -100..100 step 1, y -50..50 step 1`.
       const keys = declared.keys ?? [];

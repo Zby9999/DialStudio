@@ -49,7 +49,8 @@ const basics = {
     default: 'square',
   },
   cover: { type: 'image', options: IMAGES },
-  offset: { type: 'pad', x: [0, -1, 1, 0.01], y: [0, -1, 1, 0.01], labels: { x: 'Offset X', y: 'Offset Y' } },
+  // A position: a pair, each value read by its own key (b.offsetX, b.offsetY), with its own range (#56).
+  offset: { type: 'pair', of: { offsetX: [0, -1, 1, 0.01], offsetY: [0, -1, 1, 0.01] } },
 } satisfies SubjectConfig;
 
 // Subject 2: the transition editor, both spring forms and an easing curve.
@@ -99,7 +100,6 @@ const defaultsConfig = {
   tint: '#7c8aa5',
   mode: { type: 'select', options: ['auto', 'manual', 'off'], default: 'auto' },
   picture: { type: 'image', options: IMAGES },
-  anchor: { type: 'pad', x: [0, -1, 1, 0.01], y: [0, -1, 1, 0.01] },
   ease: { type: 'spring', visualDuration: 0.3, bounce: 0.2 },
 } satisfies SubjectConfig;
 
@@ -111,7 +111,6 @@ const OFF_DEFAULTS: Record<string, DialValue> = {
   tint: '#d9534f',
   mode: 'manual',
   picture: IMAGES[1].value,
-  anchor: { x: 0.5, y: -0.4 },
   ease: { type: 'spring', visualDuration: 0.6, bounce: 0.5 },
 };
 
@@ -214,7 +213,7 @@ function Showcase() {
           className="showcase-card"
           style={{
             opacity: (b.visible ? b.opacity : 0) * card.opacity,
-            transform: `translate(${b.offset.x * 80}px, ${-b.offset.y * 80 + card.y}px) rotate(${b.rotate}deg) scale(${card.scale})`,
+            transform: `translate(${b.offsetX * 80}px, ${-b.offsetY * 80 + card.y}px) rotate(${b.rotate}deg) scale(${card.scale})`,
             borderRadius: radius,
             outline: b.outline ? `2px solid ${b.accent}` : 'none',
             background: b.surface,

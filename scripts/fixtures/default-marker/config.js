@@ -9,7 +9,6 @@ export const CONFIG = {
   visible: true,
   outline: false,
   title: 'Hello',
-  offset: { type: 'pad', x: [0, -1, 1, 0.01], y: [0, -1, 1, 0.01] },
   enter: { type: 'spring', visualDuration: 0.4, bounce: 0.2 },
   cover: { type: 'image', options: [{ value: swatch('#888'), label: 'Grey' }, { value: swatch('#08f'), label: 'Blue' }] },
 };

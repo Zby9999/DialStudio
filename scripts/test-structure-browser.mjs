@@ -190,6 +190,8 @@ try {
     dot: /broken\.layout\.gap: a control key can't contain "\."/,
     duplicate: /Subject key "broken" is declared twice with different controls or labels \("主视觉" and "背景"\)/,
     'duplicate-later': /Subject key "broken" is declared twice with different controls or labels \("主视觉" and "背景"\)/,
+    pad: /broken\.offset: the XY pad \(type: 'pad'\) was removed\. Use a pair: offset: \{ type: 'pair', of: \{ offsetX: \[0\.5, 0, 1, 0\.1\], offsetY: \[0, -1, 1, 0\.01\] \} \}, read as broken\.offsetX and broken\.offsetY/,
+    'vanilla-pad': /brokenCard\.anchor: the XY pad \(type: 'pad'\) was removed\. Use a pair: anchor: \{ type: 'pair', of: \{ anchorX: \[0, -1, 1, 0\.01\], anchorY: \[0, -1, 1, 0\.01\] \} \}, read as brokenCard\.anchorX and brokenCard\.anchorY/,
     'vanilla-no-key': /createDialKit\("卡片", …\): the Subject has no key/,
     'vanilla-nested': /brokenCard\.shadow is a group of controls in code/,
     'vanilla-duplicate': /Subject key "brokenCard" is declared twice with different controls or labels \("卡片" and "另一张卡片"\)/,
@@ -206,7 +208,7 @@ try {
     await broken.close();
   }
 
-  console.log('Structure as data: Sections, labels and hints from the file, live, with values untouched; one Subject in two places; React, vanilla and the workbench; 9 broken declarations refused');
+  console.log('Structure as data: Sections, labels and hints from the file, live, with values untouched; one Subject in two places; React, vanilla and the workbench; 11 broken declarations refused');
 } finally {
   await browser.close();
   await server.close();

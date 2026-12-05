@@ -62,7 +62,7 @@ export function defaultDotLeft(fraction: number): string {
 }
 
 /** Controls that show a reset button: those with a value and no track to mark the default on. */
-const RESETTABLE = new Set<ControlMeta['type']>(['toggle', 'text', 'select', 'color', 'image', 'pad', 'transition']);
+const RESETTABLE = new Set<ControlMeta['type']>(['toggle', 'text', 'select', 'color', 'image', 'transition']);
 
 /**
  * The value a control's reset button would set, or undefined when it shows none: the control has a track (or

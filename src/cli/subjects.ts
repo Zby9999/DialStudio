@@ -6,7 +6,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseColor } from '../color';
 import { tokenNameOf, tokenReference } from '../color-reference';
-import { normalizePadValue, resolvePadAxis } from '../dial-pad';
 import { roundValue } from '../numeric';
 import { arrange, isArchived, sectionByKey, type SectionData } from '../store/structure';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
@@ -263,8 +262,6 @@ export function parseValue(control: Control, text: string): { value: Json; note?
     case 'image':
     case 'string':
       return { value: text };
-    case 'pad':
-      return parsePad(control, text);
     case 'pair': {
       // A pair's own value is its lock; its two values are set by their own keys.
       const members = pairValueKeys(control.declared).map((member) => `${control.path.slice(0, -control.key.length)}${member}`);
@@ -286,23 +283,6 @@ export function parseValue(control: Control, text: string): { value: Json; note?
       return { value };
     }
   }
-}
-
-function parsePad(control: Control, text: string): { value: Json; note?: string } {
-  const name = control.path;
-  const pair = /^\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*$/.exec(text);
-  const raw = pair ? { x: Number(pair[1]), y: Number(pair[2]) } : parseJson(text);
-  if (!isRecord(raw) || typeof raw.x !== 'number' || typeof raw.y !== 'number' || !Number.isFinite(raw.x) || !Number.isFinite(raw.y)) {
-    throw new CommandError(`${name} expects "x,y" or {"x":…,"y":…}, got ${JSON.stringify(text)}`);
-  }
-  const parsed = { x: raw.x, y: raw.y };
-  const config = { x: control.declared?.x, y: control.declared?.y };
-  for (const axis of ['x', 'y'] as const) {
-    const { min, max } = resolvePadAxis(config[axis]);
-    if (parsed[axis] < min || parsed[axis] > max) throw new CommandError(`${name}: ${axis} ${parsed[axis]} is outside ${min}..${max}`);
-  }
-  const value = normalizePadValue(parsed, config);
-  return value.x === parsed.x && value.y === parsed.y ? { value } : { value, note: 'rounded to step' };
 }
 
 function parseJson(text: string): Json | undefined {

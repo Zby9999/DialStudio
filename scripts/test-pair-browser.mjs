@@ -201,6 +201,31 @@ try {
     reload: async () => { await page.reload(); await page.locator('#out').waitFor(); },
   });
 
+  // A Subject file still holding values of the removed XY pad (#56): `{ x, y }` under the pair's own key, and under
+  // a key nothing declares any more. The page does not break; both are values nothing declares, so they are left
+  // out of the Subject's values, and the file the page writes back no longer has them.
+  for (const { subject, open, store } of [
+    { subject: 'box', open: async () => { await page.goto(`${origin}/__dialstudio`); await page.frameLocator('iframe[data-dialstudio-stage]').locator('#out').waitFor(); }, store: (fn, arg) => page.frames().find((f) => f !== page.mainFrame()).evaluate(fn, arg) },
+    { subject: 'vbox', open: async () => { await page.goto(`${origin}/vanilla.html`); await page.locator('#out').waitFor(); }, store: (fn, arg) => page.evaluate(fn, arg) },
+  ]) {
+    const stale = path.join(project, `dialstudio/works/default/${subject}.json`);
+    const before = JSON.parse(fs.readFileSync(stale, 'utf8'));
+    const old = structuredClone(before);
+    Object.assign(old.values, { position: { x: 40, y: -10 }, offset: { x: 0.5, y: -0.5 } });
+    Object.assign(old.defaults, { position: { x: 0, y: 0 }, offset: { x: 0, y: 0 } });
+    old.declared.controls.offset = { type: 'pad', x: [0, -1, 1, 0.01], y: [0, -1, 1, 0.01] };
+    fs.writeFileSync(stale, JSON.stringify(old, null, 2) + '\n');
+    await open();
+    const values = await store((id) => globalThis[Symbol.for('dialkit.v2.DialStore')].getValues(id), subject);
+    assert.equal('position' in values, false, `${subject}: a pad value under the pair's key is not a value`);
+    assert.equal('offset' in values, false, `${subject}: nor one under a key nothing declares`);
+    assert.deepEqual([values.x, values.y], [before.values.x, before.values.y], `${subject}: the position's own values are untouched`);
+    await until(() => {
+      const written = JSON.parse(fs.readFileSync(stale, 'utf8'));
+      return !('offset' in written.values) && !('position' in written.values) && !('offset' in written.declared.controls);
+    }, `${subject}: the file the page writes back has no pad values left`);
+  }
+
   // The runtime check behind the command line (Ticket #11): a value's name over its limit (#63: three CJK characters
   // fit, as the fixture's names show without an error; four do not), written into the file by hand, is listed above
   // the controls in development and reported once on the console. The pair's own label, not drawn, is still checked
@@ -222,7 +247,7 @@ try {
   errors.splice(errors.indexOf(reported[0]), 1);
 
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('Pair: one row, two values read by their own keys, default dots and detent, no reset button, lock only where declared, locked drags keep both equal, lock kept in the file across a reload, a hand-edited locked pair shown equal, a position with its own negative ranges — React and vanilla passed; a value name over its limit is reported');
+  console.log('Pair: one row, two values read by their own keys, default dots and detent, no reset button, lock only where declared, locked drags keep both equal, lock kept in the file across a reload, a hand-edited locked pair shown equal, a position with its own negative ranges — React and vanilla passed; a value name over its limit is reported; values left by the removed XY pad are dropped');
 } finally {
   await browser.close();
   await server.close();

@@ -10,8 +10,11 @@ const react = {
   'no-label': () => useDialKit('', { size: [40, 0, 100] }, { id: 'broken' }),
   nested: () => useDialKit('主视觉', { size: [40, 0, 100], layout: { gap: [8, 0, 32] } }, { id: 'broken' }),
   dot: () => useDialKit('主视觉', { 'layout.gap': [8, 0, 32] }, { id: 'broken' }),
+  // The XY pad was removed (#56): the old way of writing a position.
+  pad: () => useDialKit('主视觉', { offset: { type: 'pad', x: [0.5, 0, 1, 0.1] } }, { id: 'broken' }),
 };
 const vanilla = {
+  'vanilla-pad': () => createDialKit('卡片', { anchor: { type: 'pad' } }, { id: 'brokenCard' }),
   'vanilla-no-key': () => createDialKit('卡片', { radius: [12, 0, 48] }),
   'vanilla-nested': () => createDialKit('卡片', { radius: [12, 0, 48], shadow: { _collapsed: true, blur: [4, 0, 20] } }, { id: 'brokenCard' }),
   'vanilla-duplicate': () => {
