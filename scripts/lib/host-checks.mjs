@@ -167,7 +167,8 @@ export async function checkChangeBeforeConnect({ browser, url, file, host, kind 
 
   // The file changes while the page is not connected yet.
   const { page, release } = await openPage(true);
-  assert.equal(await shown(page), start, `${host}: the held page read the file on load`);
+  // Next.js renders the defaults on the server first; the page shows the file once it has hydrated.
+  await until(async () => (await shown(page)) === start, `${host}: the held page read the file on load`, 30_000);
   // Any value other than the one the page read.
   const changed = start === 33 ? 34 : 33;
   setOnDisk(changed);
@@ -182,6 +183,7 @@ export async function checkChangeBeforeConnect({ browser, url, file, host, kind 
   // The file changes, and the page, not connected yet, changes the value itself from what it read: the page's change
   // is the newer one and stays, on the page and in the file.
   const second = await openPage(true);
+  await until(async () => (await shown(second.page)) === changed, `${host}: the second held page read the file on load`, 30_000);
   const theirs = 7;
   setOnDisk(theirs);
   await until(async () => (await shown(observer)) === theirs, `${host}: the second change event went out`);
