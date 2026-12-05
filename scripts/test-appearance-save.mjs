@@ -1,4 +1,4 @@
-// `npm run appearance:write` (#50): the 工作台外观 Subject's current values go into theme.css as the design
+// `npm run appearance:save` (#50): the 工作台外观 Subject's current values go into theme.css as the design
 // variables' values, in every block that sets them (a light value is set twice: by data-theme and by the system
 // setting), and nothing else in theme.css changes. Runs on copies; the real theme.css is only read.
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ function write(values) {
   fs.writeFileSync(theme, original);
   const file = path.join(scratch, 'appearance.json');
   fs.writeFileSync(file, JSON.stringify({ values }));
-  const result = spawnSync(process.execPath, [tsx, path.join(root, 'showcase/write-appearance.ts'), '--values', file, '--theme', theme], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [tsx, path.join(root, 'showcase/save-appearance.ts'), '--values', file, '--theme', theme], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   return fs.readFileSync(theme, 'utf8');
 }

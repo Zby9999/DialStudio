@@ -3,7 +3,7 @@
 // scratch copy of the showcase in a real workbench, headless, and checks that dragging changes the sidebar, the
 // initials bar, the play bar and the stage at once, in light and dark; that the values are kept in
 // showcase/dialstudio/ across a reload and a restart; that at its defaults the Subject changes nothing; and that
-// after `npm run appearance:write` theme.css alone gives the look the Subject gave.
+// after `npm run appearance:save` theme.css alone gives the look the Subject gave.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -77,6 +77,7 @@ const host = (page) => page.evaluate(() => {
     subjectHeight: subject?.getBoundingClientRect().height,
     playbarHeight: playbar.hidden ? null : playbar.getBoundingClientRect().height,
     surround: css(document.body, 'background-color'),
+    stageBg: css(document.querySelector('.dialstudio-stage-area'), 'background-color'),
     rowHeight: css(sidebar.querySelector('.dialkit-root'), '--dial-row-height').trim(),
   };
 });
@@ -170,15 +171,22 @@ try {
       await page.mouse.up();
       await until(async () => (await host(page)).sidebarWidth > 296, 'dragging 侧栏宽 widens the sidebar');
 
-      dialstudio(copy, 'set', 'appearance.subjectSize', '36', 'appearance.rowHeight', '40', 'appearance.darkSurround', '#ff0000', 'appearance.darkSidebarBg', '#0000ff', 'appearance.lightSidebarBg', '#00ff00', 'appearance.playbarHeight', '52');
+      dialstudio(copy, 'set', 'appearance.subjectSize', '36', 'appearance.rowHeight', '40', 'appearance.darkSurround', '#ff0000', 'appearance.darkSidebarBg', '#0000ff', 'appearance.lightSidebarBg', '#00ff00', 'appearance.playbarHeight', '52', 'appearance.stageBg', '#00ffff');
       await until(async () => {
         const now = await host(page);
-        return now.subjectHeight === 36 && now.rowHeight === '40px' && now.surround === 'rgb(255, 0, 0)' && now.sidebarBg === 'rgb(0, 0, 255)';
-      }, 'the initials bar, the rows, the surround and the sidebar follow the values');
+        return now.subjectHeight === 36 && now.rowHeight === '40px' && now.surround === 'rgb(255, 0, 0)' && now.sidebarBg === 'rgb(0, 0, 255)' && now.stageBg === 'rgb(0, 255, 255)';
+      }, 'the initials bar, the rows, the surround, the stage and the sidebar follow the values');
       assert.equal(await page.evaluate(() => window.__notReloaded), true, 'without a reload');
 
       await page.emulateMedia({ colorScheme: 'light' });
       await until(async () => (await host(page)).sidebarBg === 'rgb(0, 255, 0)', 'light takes the light values');
+      // The showcase's own switch overrides the system, both ways.
+      const stage = page.frameLocator('iframe[data-dialstudio-stage]');
+      await stage.getByRole('radio', { name: '深色' }).click();
+      await until(async () => (await host(page)).sidebarBg === 'rgb(0, 0, 255)', 'dark chosen in the showcase, system light: the dark values');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await stage.getByRole('radio', { name: '浅色' }).click();
+      await until(async () => (await host(page)).sidebarBg === 'rgb(0, 255, 0)', 'light chosen in the showcase, system dark: the light values');
 
       // The play bar is on another page of the showcase: it takes the kept values too.
       await page.frameLocator('iframe[data-dialstudio-stage]').getByRole('link', { name: '播放条：可拖动' }).click();
@@ -239,7 +247,7 @@ try {
     }
   });
 
-  await test('appearance:write puts the values in theme.css, which then gives the same look on its own', async () => {
+  await test('appearance:save puts the values in theme.css, which then gives the same look on its own', async () => {
     const copy = copyShowcase();
     copies.push(copy);
     dialstudio(copy, 'set', 'appearance.sidebarWidth', '320', 'appearance.radius', '4', 'appearance.darkGlassBg', '#102030', 'appearance.darkSurround', '#203040', 'appearance.darkQuietFill', '12', 'appearance.darkShadow', '0 2px 8px rgba(0, 0, 0, 0.6)');
@@ -253,7 +261,7 @@ try {
       await opened.served.close();
     }
     const styles = path.join(copy.dist, 'styles.css');
-    const result = spawnSync(process.execPath, [tsx, path.join(root, 'showcase/write-appearance.ts'), '--values', path.join(copy.works, 'appearance.json'), '--theme', styles], { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [tsx, path.join(root, 'showcase/save-appearance.ts'), '--values', path.join(copy.works, 'appearance.json'), '--theme', styles], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     assert.match(fs.readFileSync(styles, 'utf8'), /--dialstudio-sidebar-width: 320px;/);
     opened = await open(copy);

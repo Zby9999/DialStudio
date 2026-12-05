@@ -32,17 +32,18 @@ npm run showcase          # 在仓库根目录：先构建，再在 5180 端口�
 
 ## 工作台外观：Dialstudio 调自己
 
-主页的"工作台外观"Subject 把 `src/styles/theme.css` 的设计变量做成控件：所有控件读的 `--dial-*`（颜色深浅各一套，行高、圆角等共用），加上工作台宿主页的 `--dialstudio-*`（侧栏宽度和颜色、舞台和四周的底色）。代码在 `showcase/src/appearance.ts`（变量表，以及读写 `theme.css`）、`showcase/src/use-appearance.ts`（在页面里生效）和 `showcase/write-appearance.ts`（写入命令）。
+主页的"工作台外观"Subject 把 `src/styles/theme.css` 的设计变量做成控件：所有控件读的 `--dial-*`（颜色深浅各一套，行高、圆角等共用），加上工作台宿主页的 `--dialstudio-*`（侧栏宽度和颜色、舞台和四周的底色）。代码在 `showcase/src/appearance.ts`（变量表，以及读写 `theme.css`）、`showcase/src/use-appearance.ts`（在页面里生效）和 `showcase/save-appearance.ts`（保存命令）。
 
 - **默认值就是 `theme.css`**：页面启动时从 `theme.css` 读出每个变量的值作为默认值，所以默认外观和没有这个 Subject 时一模一样。
 - **怎么生效**：当前值生成一张样式表，叠在 `theme.css` 上面，同时放进舞台里的页面和宿主页，拖动时立即生效，不刷新。播放条、只有重播、单个 Subject 这三页不显示这个 Subject，但会读它留存的值，所以外观在这几页里一致。
 - **留存**：当前值和 Section、中文标签一起在 `dialstudio/works/default/appearance.json`，这个文件进 git。
-- **定下来（检查点）**：调到满意后运行
+- **保存（检查点）**：调到满意后，把当前值保存为新的默认值，也就是写进 `theme.css`：
 
   ```sh
-  npm run appearance:write
+  npm run appearance:save
   ```
 
-  它把 `appearance.json` 的当前值写进 `src/styles/theme.css` 对应的变量（浅色值同时写进 `data-theme="light"` 和跟随系统两处），别的地方一字不改。之后 `theme.css` 本身就是这套外观，再打开展示页外观不变（默认值也随之变成这些值）。这一步改变所有项目里工作台的外观，单独开 PR，等确认。可以用 `-- --values <文件> --theme <文件>` 指定别的文件。
+  它把 `appearance.json` 的当前值写到 `src/styles/theme.css` 对应的变量（浅色值同时写进 `data-theme="light"` 和跟随系统两处），别的地方一字不改。之后 `theme.css` 本身就是这套外观，再打开展示页外观不变（默认值也随之变成这些值）。这一步改变所有项目里工作台的外观，单独开 PR，等确认。可以用 `-- --values <文件> --theme <文件>` 指定别的文件。
+- **直接改 `theme.css`**：没动过的控件，当前值等于旧默认值，下次打开时跟着新的默认值走，所以直接改 `theme.css` 照样看得到；动过的控件保留调过的值，盖在 `theme.css` 上，要看 `theme.css` 的值就先在侧栏把它 reset。
 
 对比改动前后的外观：`node scripts/screenshot-showcase.mjs <目录> [--root <另一个 checkout>] [--hide-subject appearance]` 截图，`node scripts/screenshot-showcase.mjs --compare <目录甲> <目录乙>` 逐像素比较（同一份代码连跑两次也会有零星像素差几级灰度，那是抗锯齿抖动：至多 64 个像素、每个通道至多差 8 时标出来但不算不同）。

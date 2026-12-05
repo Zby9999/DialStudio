@@ -21,6 +21,8 @@ export default defineConfig({
     dedupe: ['react', 'react-dom', 'motion'],
   },
   server: {
+    // dialstudio/works stays watched: the plugin hears Subject files changing (an agent's `dialstudio set`) through
+    // Vite's watcher; those files are in no module graph, so a change reloads nothing.
     fs: { allow: ['..'] },
   },
   plugins: [dialkit()],

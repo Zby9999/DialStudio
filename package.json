@@ -108,7 +108,7 @@
     "prepack": "npm run build",
     "prepublishOnly": "npm run typecheck && npm test",
     "showcase": "npm run build && vite --config showcase/vite.config.ts --port 5180",
-    "appearance:write": "tsx showcase/write-appearance.ts"
+    "appearance:save": "tsx showcase/save-appearance.ts"
   },
   "peerDependencies": {
     "motion": ">=11.0.0",

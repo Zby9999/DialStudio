@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useDialKit, type SubjectConfig } from 'dialstudio';
 import themeCss from 'dialstudio/styles.css?raw';
-import { APPEARANCE, appearanceConfig, appearanceCss, readTheme, type AppearanceValues } from './appearance';
+import { appearanceConfig, appearanceCss, keptValues, readTheme, type AppearanceValues } from './appearance';
 import { hostDocument } from './theme';
 
 /** The Subject's key, and the name of its file in showcase/dialstudio/works/default/. */
@@ -12,7 +12,7 @@ const STYLE_ID = 'dialstudio-showcase-appearance';
 const DEFAULTS = readTheme(themeCss);
 const CONFIG = appearanceConfig(DEFAULTS) as SubjectConfig;
 
-function apply(doc: Document, css: string): void {
+function setStyleSheet(doc: Document, css: string): void {
   let style = doc.getElementById(STYLE_ID);
   if (!style) {
     style = doc.createElement('style');
@@ -23,20 +23,22 @@ function apply(doc: Document, css: string): void {
 }
 
 /** Lay the values over theme.css in this page and, in the workbench, in the host page (same origin, docs/adr/0004). */
-function show(values: AppearanceValues): void {
+function showAppearance(values: AppearanceValues): void {
   const css = appearanceCss(values);
-  apply(document, css);
+  setStyleSheet(document, css);
   const host = hostDocument();
-  if (host) apply(host, css);
+  if (host) setStyleSheet(host, css);
 }
 
 /** Declare the Subject and keep the look in step with it. */
 export function useAppearanceSubject(): void {
   const values = useDialKit('工作台外观', CONFIG, { id: APPEARANCE_SUBJECT }) as unknown as AppearanceValues;
   const css = appearanceCss(values);
-  useEffect(() => show(values), [css]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => showAppearance(values), [css]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+// The store's Subject file bridge (src/store/DialStore.ts, SubjectFileBridge; key SUBJECT_FILES_KEY in
+// src/writer/protocol.ts). Only what this page uses; the showcase reaches it by its global key, as the store does.
 type Bridge = {
   read(subject: string): { values?: Record<string, unknown> } | null;
   subscribe(listener: (subject: string, file: { values?: Record<string, unknown> } | null) => void): () => void;
@@ -50,14 +52,7 @@ export function useKeptAppearance(): void {
   useEffect(() => {
     const bridge = (globalThis as Record<symbol, unknown>)[Symbol.for('dialstudio.subjectFiles')] as Bridge | undefined;
     if (!bridge) return;
-    const follow = (file: { values?: Record<string, unknown> } | null) => {
-      const values: AppearanceValues = { ...DEFAULTS };
-      for (const { key } of APPEARANCE) {
-        const value = file?.values?.[key];
-        if (typeof value === typeof DEFAULTS[key]) values[key] = value as string | number;
-      }
-      show(values);
-    };
+    const follow = (file: { values?: Record<string, unknown> } | null) => showAppearance(keptValues(file, DEFAULTS));
     follow(bridge.read(APPEARANCE_SUBJECT));
     return bridge.subscribe((subject, file) => {
       if (subject === APPEARANCE_SUBJECT) follow(file);

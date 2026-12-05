@@ -6,7 +6,7 @@
 // Sections, labels and hints are data like any Subject's (docs/adr/0003), in
 // showcase/dialstudio/works/default/appearance.json, which is committed with the values.
 //
-// No DOM and no React here: showcase/write-appearance.ts uses the same table to write the values into theme.css.
+// No DOM and no React here: showcase/save-appearance.ts uses the same table to save the values into theme.css.
 
 /** Which theme a variable belongs to: one value for both, or one in each. */
 type Scope = 'any' | 'dark' | 'light';
@@ -126,6 +126,16 @@ export function writeTheme(css: string, values: AppearanceValues): string {
     }
   }
   return out;
+}
+
+/** The values in a Subject file that the Subject can use, over `defaults`: one per variable, of the default's type. */
+export function keptValues(file: { values?: Record<string, unknown> } | null | undefined, defaults: AppearanceValues): AppearanceValues {
+  const values: AppearanceValues = { ...defaults };
+  for (const { key } of APPEARANCE) {
+    const value = file?.values?.[key];
+    if (typeof value === typeof defaults[key]) values[key] = value as string | number;
+  }
+  return values;
 }
 
 /** The Subject's controls, with theme.css's values as defaults. */
