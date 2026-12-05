@@ -12,6 +12,7 @@ npm run showcase          # 在仓库根目录：先构建，再在 5180 端口�
 
 | Subject | 内容 |
 | --- | --- |
+| 工作台外观 | 工作台自己的外观（#50）：`theme.css` 的全部设计变量，按深色色板、深色文字、浅色色板、浅色文字、尺寸、圆角、工作台深色、工作台浅色分 Section。拖动时侧栏、首字母栏、播放条、舞台实时变化。见下文 |
 | Basics | 滑杆、checkbox、文本（含占位）、颜色（hex 与 oklch）、下拉、图片、二维拖拽 |
 | Motion | 过渡编辑器：spring（时间与物理两种写法）和 easing |
 | Sections | 布局、阴影等控件；Section 是数据，写在 `dialstudio/works/default/sections.json` 的 `structure` 里（ADR 0003），代码里不能嵌套 |
@@ -25,6 +26,23 @@ npm run showcase          # 在仓库根目录：先构建，再在 5180 端口�
 
 主页舞台底部是时间轴 dock（`Intro`）。舞台右侧用真实的 `ButtonGroup` 组件渲染一组按钮，因为侧栏只渲染配置里的控件。
 
-顶栏可以切换浅色、深色和跟随系统。工作台的宿主页目前只跟随系统，所以展示页在舞台里时会直接改宿主页侧栏的 `data-theme` 和底色（同源，见 ADR 0004）。这只是展示页的做法，`src/` 不依赖它。
+顶栏可以切换浅色、深色和跟随系统。工作台的宿主页目前只跟随系统，所以展示页在舞台里时会直接改宿主页侧栏的 `data-theme`，以及宿主页 `<html>` 的 `data-theme`（宿主页自己的颜色，见 `theme.css` 的 `.dialstudio-host`；同源，见 ADR 0004）。这只是展示页的做法，`src/` 不依赖它。
 
-控件的当前值写在 `showcase/dialstudio/`，不进 git。
+控件的当前值写在 `showcase/dialstudio/`，不进 git；"工作台外观"的 `appearance.json` 例外，见下文。
+
+## 工作台外观：Dialstudio 调自己
+
+主页的"工作台外观"Subject 把 `src/styles/theme.css` 的设计变量做成控件：所有控件读的 `--dial-*`（颜色深浅各一套，行高、圆角等共用），加上工作台宿主页的 `--dialstudio-*`（侧栏宽度和颜色、舞台和四周的底色）。代码在 `showcase/src/appearance.ts`（变量表，以及读写 `theme.css`）、`showcase/src/use-appearance.ts`（在页面里生效）和 `showcase/write-appearance.ts`（写入命令）。
+
+- **默认值就是 `theme.css`**：页面启动时从 `theme.css` 读出每个变量的值作为默认值，所以默认外观和没有这个 Subject 时一模一样。
+- **怎么生效**：当前值生成一张样式表，叠在 `theme.css` 上面，同时放进舞台里的页面和宿主页，拖动时立即生效，不刷新。播放条、只有重播、单个 Subject 这三页不显示这个 Subject，但会读它留存的值，所以外观在这几页里一致。
+- **留存**：当前值和 Section、中文标签一起在 `dialstudio/works/default/appearance.json`，这个文件进 git。
+- **定下来（检查点）**：调到满意后运行
+
+  ```sh
+  npm run appearance:write
+  ```
+
+  它把 `appearance.json` 的当前值写进 `src/styles/theme.css` 对应的变量（浅色值同时写进 `data-theme="light"` 和跟随系统两处），别的地方一字不改。之后 `theme.css` 本身就是这套外观，再打开展示页外观不变（默认值也随之变成这些值）。这一步改变所有项目里工作台的外观，单独开 PR，等确认。可以用 `-- --values <文件> --theme <文件>` 指定别的文件。
+
+对比改动前后的外观：`node scripts/screenshot-showcase.mjs <目录> [--root <另一个 checkout>] [--hide-subject appearance]` 截图，`node scripts/screenshot-showcase.mjs --compare <目录甲> <目录乙>` 逐像素比较（同一份代码连跑两次也会有零星像素差几级灰度，那是抗锯齿抖动：至多 64 个像素、每个通道至多差 8 时标出来但不算不同）。
