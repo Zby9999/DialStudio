@@ -56,7 +56,8 @@ export function installSiteFiles(rootUrl: string): void {
   install(readOnlyBridge((subject) => {
     if (cache.has(subject)) return cache.get(subject)!;
     let file: ValuesFile | null = null;
-    if (FILE_KEY.test(subject) && typeof XMLHttpRequest === 'function') {
+    // Only over HTTP: a page opened from disk (file://) cannot request its neighbours.
+    if (FILE_KEY.test(subject) && typeof XMLHttpRequest === 'function' && /^https?:$/.test(new URL(rootUrl).protocol)) {
       try {
         const request = new XMLHttpRequest();
         request.open('GET', new URL(`${STUDIO_DIR}/works/${DEFAULT_WORK}/${subject}.json`, rootUrl).href, false);

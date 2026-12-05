@@ -66,7 +66,7 @@ try {
   await page.keyboard.down('r'); await page.keyboard.press('ArrowRight'); await page.keyboard.up('r');
   assert.equal((await values()).radius, 51);
   // No double keyboard handling with two roots.
-  await page.evaluate(() => { window.extraRoot = DialKit.createDialRoot({ position: 'top-left' }); });
+  await page.evaluate(() => { window.extraRoot = DialKit.createDialRoot({ productionEnabled: true, position: 'top-left' }); });
   await page.keyboard.down('r'); await page.keyboard.press('ArrowRight'); await page.keyboard.up('r');
   assert.equal((await values()).radius, 52);
   await page.evaluate(() => window.extraRoot.destroy());
@@ -83,7 +83,7 @@ try {
   await page.getByRole('button', { name: 'Close panel', exact: true }).click();
   await page.getByRole('button', { name: 'Open panel', exact: true }).click();
   // Return the panel to its original corner before using the canvas.
-  await page.evaluate(() => { window.demo.root.destroy(); window.demo.root = DialKit.createDialRoot({ theme: 'dark' }); });
+  await page.evaluate(() => { window.demo.root.destroy(); window.demo.root = DialKit.createDialRoot({ productionEnabled: true, theme: 'dark' }); });
   // Every control of the flat example is in view at once, which covers the dock: collapse the panel while using it.
   await page.getByRole('button', { name: 'Close panel', exact: true }).click();
   // Timeline transport, clip editing, dragging, and resizing use the same store.

@@ -173,9 +173,10 @@ try {
   const quietErrors = [];
   quiet.on('console', (message) => { if (message.type() === 'error') quietErrors.push(message.text()); });
   await quiet.goto(new URL('vanilla.html', production.resolvedUrls.local[0]).href);
-  await quiet.locator('[data-dial-panel="card"]').first().waitFor();
+  await quiet.waitForLoadState('networkidle');
   await quiet.waitForTimeout(300);
-  assert.deepEqual(await shownErrors(quiet), [], 'in production the page shows no label errors');
+  // A production page draws no panel at all (Ticket #20), so no label errors can show on it.
+  assert.equal(await quiet.locator('[data-dial-panel]').count(), 0, 'in production the page draws no panel');
   assert.ok(!quietErrors.some((text) => text.includes('wide, over the')), `nor writes them to the console (${JSON.stringify(quietErrors)})`);
 
   console.log('Label limits at run time: labels over the limit reported in development (workbench, React, vanilla), live with the file, none in production; no label cut off; estimate and measurement agree');

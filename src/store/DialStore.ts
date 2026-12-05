@@ -1480,7 +1480,7 @@ class DialStoreClass {
   private readSubjectFile(id: string, name: string): SubjectFile | null {
     const bridge = this.subjectBridge(id);
     if (!bridge) {
-      if (!this.explicitIds.has(id) && subjectFileBridge()) {
+      if (isDevDefault && !this.explicitIds.has(id) && subjectFileBridge()) {
         warnOnce(`"${name}" has no id, which is its Subject key, so its values are not kept in dialstudio/. Give it an id.`);
       }
       return null;
