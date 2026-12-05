@@ -36,6 +36,17 @@ export function isArchived(structure: unknown): boolean {
   return isRecord(structure) && structure.archived === true;
 }
 
+/**
+ * A copy of `structure` (an object, or undefined for none) marked archived or not, every other field as it was.
+ * Undefined when nothing is left, so a structure that held only the mark goes back to none.
+ */
+export function withArchived<T>(structure: Record<string, T> | undefined, archived: boolean): Record<string, T | true> | undefined {
+  const next: Record<string, T | true> = { ...structure };
+  if (archived) next.archived = true;
+  else delete next.archived;
+  return Object.keys(next).length ? next : undefined;
+}
+
 /** What the structure says about the controls the code declares, cleaned up, with what was wrong in it. */
 export type Arrangement = {
   /** Keys in no Section, in declaration order. */

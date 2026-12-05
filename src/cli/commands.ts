@@ -163,9 +163,10 @@ function keepPairsLocked(subject: Subject, values: Record<string, Control['value
 
 /** The Subject's line, then a line per control; controls in a Section come under a `section "<label>"` line. */
 function subjectText(subject: Subject, controls: Control[]): string {
-  const head = subject.label === null
-    ? `${subject.key} (no declaration yet: open the page once to record types and ranges)${subject.archived ? ' archived' : ''}${limitText(subject.sections.length, MAX_SECTIONS_PER_SUBJECT, 'Sections')}\n`
-    : `${subject.key} ${JSON.stringify(subject.label)}${subject.archived ? ' archived' : ''}${limitText(subject.sections.length, MAX_SECTIONS_PER_SUBJECT, 'Sections')}\n`;
+  const name = subject.label === null
+    ? `${subject.key} (no declaration yet: open the page once to record types and ranges)`
+    : `${subject.key} ${JSON.stringify(subject.label)}`;
+  const head = `${name}${subject.archived ? ' archived' : ''}${limitText(subject.sections.length, MAX_SECTIONS_PER_SUBJECT, 'Sections')}\n`;
   const byLabel = new Map(subject.sections.map((entry) => [entry.label, entry]));
   let section: string | null = null;
   return head + controls.map((control) => {

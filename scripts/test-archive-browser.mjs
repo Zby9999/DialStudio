@@ -108,6 +108,13 @@ try {
   assert.equal(await button('title').getAttribute('aria-pressed'), 'true', 'the first Subject left is shown');
   assert.equal(await text('count'), '50', 'the page is unchanged');
   assert.equal(file('particles').values.count, 50);
+  // Archiving is structure, not a value: undo does not take it back (#16).
+  await sidebar.getByRole('slider', { name: '字号', exact: true }).focus();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
+  // It undid the last value step instead: the second `dialstudio set` on tag.
+  await until(async () => (await text('tagGap')) === '9', 'Cmd+Z undoes the last value change');
+  assert.equal((await subjects()).join(), 'title,tag', 'Cmd+Z does not restore an archived Subject');
+  assert.equal(file('particles').structure?.archived, true);
 
   // 5. One Subject left unarchived: the bar stays, for the archived entry, with that one button.
   run('archive', 'title');

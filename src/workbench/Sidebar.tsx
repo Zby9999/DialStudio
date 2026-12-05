@@ -73,7 +73,13 @@ export function WorkbenchSidebar({ playbar }: { playbar: PlaybarSource }) {
       data-dialstudio-archive=""
       aria-label="归档"
       title="归档：从侧栏收起，值照常生效"
-      onClick={() => DialStore.setArchived(shown, true)}
+      onClick={() => {
+        DialStore.setArchived(shown, true);
+        // The sidebar moves to the first Subject left, and that becomes the choice, so restoring this one later
+        // (from the command line, say) does not pull the sidebar back to it.
+        const next = subjects.find((subject) => subject.id !== shown);
+        if (next) choose(next.id);
+      }}
     >
       <ArchiveIcon />
     </button>

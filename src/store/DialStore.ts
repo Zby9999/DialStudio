@@ -4,7 +4,7 @@ import { readColorTokens, tokenNames, watchColorTokens, type ColorToken } from '
 import { normalizePadValue, type DialPadConfig, type DialPadValue } from '../dial-pad';
 import { callListeners, errorOnce, pageSingleton, warnOnce } from './shared';
 import { labelErrors } from './label-check';
-import { arrange, isArchived } from './structure';
+import { arrange, isArchived, withArchived } from './structure';
 import { isDevDefault } from '../env';
 import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
 import { ValueHistory, type HistoryChange } from './history';
@@ -963,11 +963,7 @@ class DialStoreClass {
     const panel = this.panels.get(panelId);
     if (!panel || !!panel.archived === archived) return;
     const current = this.structures.get(panelId);
-    const structure: Record<string, unknown> = isRecord(current) ? { ...(cloneDialValue(current as DialValue) as Record<string, unknown>) } : {};
-    if (archived) structure.archived = true;
-    else delete structure.archived;
-    // A structure that held nothing but the mark goes back to none, as the file had it.
-    this.structures.set(panelId, current === undefined && !archived ? undefined : structure);
+    this.structures.set(panelId, withArchived(isRecord(current) ? (cloneDialValue(current as DialValue) as Record<string, unknown>) : undefined, archived));
     const { archived: _archived, ...rest } = panel;
     const next: PanelConfig = archived ? { ...rest, archived: true } : rest;
     this.panels.set(panelId, next);
