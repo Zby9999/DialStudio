@@ -30,8 +30,7 @@
     <output id="values" aria-label="Values"></output>
     <output id="action" aria-label="Last action">No action yet</output>
   </main>
-  <!-- After npm run build, this file also works when opened directly from disk. With no dev server the browser
-       build is in production and draws nothing unless asked: this demo asks (productionEnabled: true). -->
+  <!-- After npm run build, this file also works when opened directly from disk. -->
   <script src="../../dist/vanilla/browser.global.js"></script>
   <script>
     const { createDialKit, createDialRoot, createDialTimeline, createDialTimelineRoot } = DialKit;
@@ -50,13 +49,13 @@
       if (action === 'center') kit.setValues({ x: 0, y: 0 });
       if (action === 'reset') kit.resetValues();
     } });
-    const root = createDialRoot({ productionEnabled: true, theme: params.get('theme') || 'dark', position: params.get('position') || 'top-right', mode: params.has('inline') ? 'inline' : 'popover', target: params.has('inline') ? document.querySelector('main') : undefined });
+    const root = createDialRoot({ theme: params.get('theme') || 'dark', position: params.get('position') || 'top-right', mode: params.has('inline') ? 'inline' : 'popover', target: params.has('inline') ? document.querySelector('main') : undefined });
     const timeline = createDialTimeline('Card movement', {
       duration: 4,
       card: { move: { at: .5, duration: 2, from: { x: -80 }, to: { x: 80 }, transition: { type: 'easing', duration: 2, ease: [.25, .1, .25, 1] } },
         pulse: { at: 0, from: { opacity: .4 }, steps: [{ duration: 1, to: { opacity: 1 } }, { duration: 1, to: { opacity: .4 } }] } }
     }, { autoplay: false });
-    const dock = createDialTimelineRoot({ productionEnabled: true, theme: params.get('theme') || 'dark' });
+    const dock = createDialTimelineRoot({ theme: params.get('theme') || 'dark' });
     function render() {
       const p = kit.values;
       Object.assign(document.getElementById('card').style, { borderRadius: p.radius + 'px', backgroundColor: p.accent, backgroundImage: p.cover ? 'url(' + JSON.stringify(p.cover) + ')' : '', transform: 'translate(' + (timeline.values.card.move.current.x + p.x * 40) + 'px,' + (-p.y * 40) + 'px) scale(' + p.scale + ')', visibility: p.visible ? 'visible' : 'hidden', opacity: timeline.values.card.pulse.current.opacity, textAlign: p.choice });

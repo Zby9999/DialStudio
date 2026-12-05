@@ -9,10 +9,9 @@
 // then gives the same values. Sections, labels and declarations stay behind.
 import type { SubjectFile, SubjectFileBridge } from '../store/DialStore';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, SUBJECT_FILES_KEY } from '../writer/protocol';
-import { valuesFileOf } from './payload';
+import { isRecord, valuesFileOf } from './payload';
 
 type ValuesFile = Pick<SubjectFile, 'values' | 'defaults'>;
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const valuesOf = (file: unknown) => valuesFileOf(file) as ValuesFile | null;
 
 /** A bridge that only reads. Writes go nowhere: in production current values change only in the files. */

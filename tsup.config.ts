@@ -43,7 +43,10 @@ const productionStandIns = standIns('production-stand-ins', {
 });
 
 // The vanilla browser build has no build mode to read: it is in development when a dev server serves the page.
-const browserEnv = standIns('browser-env', { 'src/env': 'src/vanilla/browser-env.ts' });
+const browserEnv = standIns('browser-env', {
+  'src/env': 'src/vanilla/browser-env.ts',
+  'src/vanilla/draws-by-default': 'src/vanilla/browser-draws-by-default.ts',
+});
 
 export default defineConfig([
   // Store build. Framework entries bundle their own copy of the store code, and

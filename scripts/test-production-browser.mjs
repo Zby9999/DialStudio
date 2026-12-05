@@ -45,6 +45,12 @@ async function serveStatic(dir) {
   return { server, url: `http://127.0.0.1:${server.address().port}/` };
 }
 
+// The production entries stand in for the development ones name for name, so a page builds the same either way.
+for (const [dev, prod] of [['index.js', 'production/index.js'], ['vanilla/index.js', 'production/vanilla.js']]) {
+  const names = async (file) => Object.keys(await import(path.join(root, 'dist', file))).sort();
+  assert.deepEqual(await names(prod), await names(dev), `dist/${prod} exports what dist/${dev} does`);
+}
+
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const servers = [];
 try {
@@ -71,6 +77,12 @@ try {
   const bare = path.join(vite, 'dist-bare');
   await build({ root: vite, configFile: false, logLevel: 'warn', build: { outDir: bare } });
   assert.deepEqual(workbenchCodeIn(bare), [], 'Vite without the plugin: still none of the workbench\'s code');
+  const bareServer = await serveStatic(bare);
+  servers.push(bareServer.server);
+  const barePage = await browser.newPage();
+  await barePage.goto(bareServer.url, { waitUntil: 'networkidle' });
+  assert.equal(await barePage.locator('#size').innerText(), '40', 'Vite without the plugin: the defaults');
+  await barePage.close();
 
   // ---------- bundler-free ----------
   const site = fs.mkdtempSync(path.join(scratch, 'production-vanilla-'));

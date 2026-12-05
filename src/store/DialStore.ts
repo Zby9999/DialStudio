@@ -777,8 +777,7 @@ class DialStoreClass {
     const previousValues = memory
       ? { state: memory, defaults: this.defaultValues.get(id) }
       : { state: file?.values, defaults: file?.defaults };
-    const values = this.reconcileValues(defaultValues, previousValues.state ?? {}, controlsByPath, previousValues.defaults);
-    keepLockedPairsEqual(controlsByPath, values);
+    const values = this.reconciledValues(defaultValues, previousValues.state ?? {}, controlsByPath, previousValues.defaults);
 
     const memoryBase = this.baseValues.get(id);
     const baseValues = this.reconcileValues(defaultValues, memoryBase ?? previousValues.state ?? {}, controlsByPath, memoryBase ? this.defaultValues.get(id) : previousValues.defaults);
@@ -1094,8 +1093,7 @@ class DialStoreClass {
     const cached = this.initialValues.get(id);
     if (cached?.key === key) return cached.values;
     const { defaultValues, controlsByPath } = this.parseConfig(config);
-    const values = this.reconcileValues(defaultValues, file?.values ?? {}, controlsByPath, file?.defaults);
-    keepLockedPairsEqual(controlsByPath, values);
+    const values = this.reconciledValues(defaultValues, file?.values ?? {}, controlsByPath, file?.defaults);
     this.initialValues.set(id, { key, values });
     return values;
   }
@@ -1432,6 +1430,13 @@ class DialStoreClass {
   /** `previousDefaults` are the defaults `previousValues` were reconciled against; without
    * them (a first registration, or data saved before they were stored) every value that
    * fits is kept. */
+  /** A Subject's values as it registers: what was kept, reconciled with its declaration, locked pairs equal. */
+  private reconciledValues(defaults: Record<string, DialValue>, kept: Record<string, DialValue>, controls: Map<string, ControlMeta>, keptDefaults?: Record<string, DialValue>): Record<string, DialValue> {
+    const values = this.reconcileValues(defaults, kept, controls, keptDefaults);
+    keepLockedPairsEqual(controls, values);
+    return values;
+  }
+
   private reconcileValues(
     defaultValues: Record<string, DialValue>,
     previousValues: Record<string, DialValue>,

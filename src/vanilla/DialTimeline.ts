@@ -1,4 +1,4 @@
-import { isDevDefault } from '../env';
+import { drawsByDefault } from './draws-by-default';
 import { DialStore, formatLabel, type ControlMeta } from '../store/DialStore';
 import { TimelineStore, type TimelineMeta, type TimelineClipMeta } from '../store/TimelineStore';
 import { TimelineUiStore } from '../store/TimelineUiStore';
@@ -44,7 +44,7 @@ export function createDialTimelineRoot(initial: DialTimelineOptions = {}): DialT
   const root = element('div', 'dialkit-root dialkit-timeline');
   root.dataset.theme = options.theme ?? 'system';
   // Off means off: no subscriptions, no controller, nothing mounted.
-  if (!(options.productionEnabled ?? isDevDefault))
+  if (!(options.productionEnabled ?? drawsByDefault))
     return { element: root, setVisible() {}, update() {}, destroy() { root.remove(); } };
   const resize = element('div', 'dialkit-timeline-resize-handle');
   resize.setAttribute('role', 'separator');

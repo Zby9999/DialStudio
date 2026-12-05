@@ -5,7 +5,7 @@
 export const PRODUCTION_VALUES_ENV = 'DIALSTUDIO_VALUES';
 
 type Values = Record<string, unknown>;
-const isRecord = (value: unknown): value is Values => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const isRecord = (value: unknown): value is Values => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A Subject file reduced to what production needs (its values and the defaults they were reconciled against), or null when it holds no values. */
 export function valuesFileOf(file: unknown): { values: Values; defaults?: Values } | null {

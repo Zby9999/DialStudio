@@ -1,4 +1,4 @@
-import { isDevDefault } from '../env';
+import { drawsByDefault } from './draws-by-default';
 import { DialStore, type PanelConfig } from '../store/DialStore';
 import { TimelineStore } from '../store/TimelineStore';
 import { TimelineUiStore } from '../store/TimelineUiStore';
@@ -22,7 +22,7 @@ export interface DialRootOptions {
   defaultOpen?: boolean;
   mode?: DialMode;
   theme?: DialTheme;
-  /** Draw the panel in production too. Default: in development only (the browser build: while a dev server serves the page). */
+  /** Draw the panel. Default: drawn, except by the browser build on a deployed site (served over HTTP without a dev server). */
   productionEnabled?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
@@ -45,7 +45,7 @@ export function createDialRoot(options: DialRootOptions = {}) {
   root.dataset.theme = options.theme ?? 'system';
   // Off means off: nothing subscribes and nothing fires. In a workbench's stage the controls are in the
   // sidebar, so the page draws no panel of its own.
-  if (!(options.productionEnabled ?? isDevDefault) || isInStage())
+  if (!(options.productionEnabled ?? drawsByDefault) || isInStage())
     return { element: root, destroy() { root.remove(); } };
   const shell = element('div', 'dialkit-panel');
   root.append(shell);
