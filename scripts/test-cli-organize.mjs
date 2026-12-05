@@ -171,7 +171,7 @@ try {
     assert.deepEqual(sourceFiles(), code, 'the source is not touched');
     assert.deepEqual(file('hero').values, values, 'no value changed');
 
-    fails(['label', 'hero.size'], 'usage: dialstudio label <subject.control> <标签>', 2);
+    fails(['label', 'hero.size'], 'usage: dialstudio label <subject.control> <label>', 2);
     fails(['label', 'hero.size', ' '], 'hero.size: the label is empty');
     fails(['label', 'hero', 'Hero title'], 'a Subject\'s label is declared in the source with its key (useDialKit("Hero title", …, { id: "hero" })); change it there');
     fails(['hint', 'hero.nope', '说明'], 'hero has no control "nope" (see: dialstudio list hero)');
@@ -193,7 +193,7 @@ try {
     assert.deepEqual(sourceFiles(), code, 'the source is not touched');
     assert.deepEqual(file('hero').values, values, 'no value changed');
 
-    fails(['section', 'hero', '外观'], 'say what to change: --rename <标签>, --before/--after <Section>, --collapsed or --expanded', 2);
+    fails(['section', 'hero', '外观'], 'say what to change: --rename <label>, --before/--after <Section>, --collapsed or --expanded', 2);
     fails(['section', 'hero', '颜色', '--collapsed'], 'hero has no section "颜色" (sections: 排版, 外观)');
     fails(['section', 'hero', '外观', '--rename', '排版'], 'hero already has a section "排版"');
     fails(['section', 'hero', '外观', '--before', '外观'], 'section "外观" can\'t go before itself', 2);

@@ -1682,7 +1682,7 @@ class DialStoreClass {
     if (isDevDefault && subjectFileBridge() && FILE_KEY.test(id)) {
       const unlabeled = [...declared, ...members].filter((control) => control.type !== 'folder' && !arrangement.words.get(control.path)?.label).map((control) => control.path);
       if (unlabeled.length) {
-        warnOnce(`Subject "${id}": ${unlabeled.join(', ')} ${unlabeled.length === 1 ? 'has' : 'have'} no label, so the key is shown. Labels are data (docs/adr/0003): add them with dialstudio label ${id}.<control> <标签> ("structure.controls" in ${where}).`);
+        warnOnce(`Subject "${id}": ${unlabeled.join(', ')} ${unlabeled.length === 1 ? 'has' : 'have'} no label, so the key is shown. Labels are data (docs/adr/0003): add them with dialstudio label ${id}.<control> <label> ("structure.controls" in ${where}).`);
       }
     }
     return { controls, controlsByPath: index(controls) };

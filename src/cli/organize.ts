@@ -19,9 +19,9 @@ export type OrganizeCommand = (typeof ORGANIZE_COMMANDS)[number];
 export const ORGANIZE_USAGE = `  dialstudio move <subject.control>... (--section <Section> | --no-section) [--before|--after <control>]
                                                     put controls in a Section (a new label makes one), in order;
                                                     without --section, --before/--after reorders within a Section
-  dialstudio label <subject.control> <标签>          change what the sidebar calls a control
-  dialstudio hint <subject.control> [<提示>]         set the hint shown on hover; no text removes it
-  dialstudio section <subject> <Section> [--rename <标签>] [--before|--after <Section>] [--collapsed|--expanded]
+  dialstudio label <subject.control> <label>        change what the sidebar calls a control
+  dialstudio hint <subject.control> [<hint>]        set the hint shown on hover; no text removes it
+  dialstudio section <subject> <Section> [--rename <label>] [--before|--after <Section>] [--collapsed|--expanded]
                                                     rename or reorder a Section, or have it start collapsed
                                                     (--expanded: start open again, the default)`;
 
@@ -188,7 +188,7 @@ function move(subjects: Subject[], args: string[], json: boolean): string {
 // ---------- label, hint ----------
 
 function label(subjects: Subject[], args: string[], json: boolean): string {
-  const usage = 'dialstudio label <subject.control> <标签>';
+  const usage = 'dialstudio label <subject.control> <label>';
   const { positional } = parseFlags(args, [], [], usage);
   if (positional.length === 2 && !positional[0].includes('.')) {
     const subject = findSubject(subjects, positional[0]);
@@ -206,7 +206,7 @@ function label(subjects: Subject[], args: string[], json: boolean): string {
 }
 
 function hint(subjects: Subject[], args: string[], json: boolean): string {
-  const usage = 'dialstudio hint <subject.control> [<提示>]';
+  const usage = 'dialstudio hint <subject.control> [<hint>]';
   const { positional } = parseFlags(args, [], [], usage);
   if (positional.length < 1 || positional.length > 2) throw new CommandError(`usage: ${usage} (quote a hint with spaces)`, 2);
   const { subject, control } = resolveControl(subjects, positional[0]);
@@ -235,7 +235,7 @@ function setWords(subject: Subject, control: Control, change: { label?: string; 
 
 // ---------- section ----------
 
-const SECTION_USAGE = 'dialstudio section <subject> <Section> [--rename <标签>] [--before|--after <Section>] [--collapsed|--expanded]';
+const SECTION_USAGE = 'dialstudio section <subject> <Section> [--rename <label>] [--before|--after <Section>] [--collapsed|--expanded]';
 
 function section(subjects: Subject[], args: string[], json: boolean): string {
   const { positional, values, flags } = parseFlags(args, ['--rename', '--before', '--after'], ['--collapsed', '--expanded'], SECTION_USAGE);
@@ -248,7 +248,7 @@ function section(subjects: Subject[], args: string[], json: boolean): string {
   const after = values['--after'] !== undefined;
   const collapse = flags.has('--collapsed') ? true : flags.has('--expanded') ? false : null;
   if (values['--rename'] === undefined && other === undefined && collapse === null) {
-    throw new CommandError('say what to change: --rename <标签>, --before/--after <Section>, --collapsed or --expanded', 2);
+    throw new CommandError('say what to change: --rename <label>, --before/--after <Section>, --collapsed or --expanded', 2);
   }
   if (other === name) throw new CommandError(`section ${JSON.stringify(name)} can't go ${after ? 'after' : 'before'} itself`, 2);
 

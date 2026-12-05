@@ -98,9 +98,13 @@ try {
     const toggle = bar.locator('[data-playbar="toggle"]');
     const replay = bar.locator('[data-playbar="replay"]');
     await until(async () => (await pageTime()) > 0.2, 'the clock plays on its own once declared');
-    assert.equal(await toggle.getAttribute('aria-label'), '暂停', 'while playing the button pauses');
+    assert.equal(await toggle.getAttribute('aria-label'), 'Pause', 'while playing the button pauses');
+    assert.equal(await toggle.getAttribute('title'), 'Pause (Space)');
+    assert.equal(await bar.getAttribute('aria-label'), 'Play bar');
+    assert.equal(await replay.getAttribute('aria-label'), 'Replay');
     await toggle.click();
-    assert.equal(await toggle.getAttribute('aria-label'), '播放');
+    assert.equal(await toggle.getAttribute('aria-label'), 'Play');
+    assert.equal(await toggle.getAttribute('title'), 'Play (Space)');
     const paused = await pageTime();
     await page.waitForTimeout(150);
     assert.equal(await pageTime(), paused, 'paused: the time stands still');
@@ -108,7 +112,7 @@ try {
     await toggle.click();
     await until(async () => (await pageTime()) > paused + 0.05, 'play goes on from where it paused');
     await until(async () => (await pageTime()) === 2, 'the clock plays to the end', 4000);
-    assert.equal(await toggle.getAttribute('aria-label'), '播放', 'at the end it stops');
+    assert.equal(await toggle.getAttribute('aria-label'), 'Play', 'at the end it stops');
     assert.match(await bar.locator('[data-playbar="time"]').innerText(), /2\.00s \/ 2\.00s/);
     await replay.click();
     assert.equal(await frame().evaluate(() => window.__replays), 1, 'replay calls the page\'s callback');
@@ -142,7 +146,7 @@ try {
       near(drawn.time, timeAt(x), 1e-3, `a click at ${at * 100}% jumps there`);
       near(drawn.ball, timeAt(x) * 100, 0.1, 'and the page draws it');
     }
-    assert.equal(await toggle.getAttribute('aria-label'), '播放', 'a jump leaves the clock paused');
+    assert.equal(await toggle.getAttribute('aria-label'), 'Play', 'a jump leaves the clock paused');
 
     // A drag across the track, 30 moves: after each, the page's next frame shows the pointer's time.
     let x = box.x + box.width * 0.1;
@@ -188,13 +192,13 @@ try {
       await page.keyboard.press('ArrowLeft');
       near((await drawnNextFrame()).time, (onFrame - 1) * FRAME, 1e-9, `${where}: ← steps back one frame`);
       await page.keyboard.press('Space');
-      assert.equal(await toggle.getAttribute('aria-label'), '暂停', `${where}: Space plays`);
+      assert.equal(await toggle.getAttribute('aria-label'), 'Pause', `${where}: Space plays`);
       const from = (await drawnNextFrame()).time;
       await until(async () => (await drawnNextFrame()).time > from + 0.05, `${where}: and the time runs`);
       await page.keyboard.press('Space');
-      assert.equal(await toggle.getAttribute('aria-label'), '播放', `${where}: Space again pauses`);
+      assert.equal(await toggle.getAttribute('aria-label'), 'Play', `${where}: Space again pauses`);
       await page.keyboard.press('ArrowRight');
-      assert.equal(await toggle.getAttribute('aria-label'), '播放', `${where}: stepping leaves it paused`);
+      assert.equal(await toggle.getAttribute('aria-label'), 'Play', `${where}: stepping leaves it paused`);
       // Back to the middle, so the next round has room both ways.
       await page.mouse.click(box.x + box.width / 2, y);
     };
@@ -216,7 +220,7 @@ try {
     await page.keyboard.press('Space');
     await page.waitForTimeout(50);
     assert.notEqual(await toggle.getAttribute('aria-label'), wasLabel, 'Space on the bar\'s play button toggles once');
-    if ((await toggle.getAttribute('aria-label')) === '暂停') await page.keyboard.press('Space');
+    if ((await toggle.getAttribute('aria-label')) === 'Pause') await page.keyboard.press('Space');
     // Holding → steps a frame per key repeat.
     await page.mouse.click(box.x + box.width / 2, y);
     await page.locator('.dialstudio-sidebar-header').click({ position: { x: 200, y: 10 } });
@@ -233,7 +237,7 @@ try {
     await frame().evaluate(() => window.__setDuration(3));
     await until(async () => (await bar.locator('[data-playbar="time"]').innerText()).endsWith('3.00s'), 'the bar shows the new duration');
     assert.equal((await drawnNextFrame()).time, kept, 'a new duration keeps the time');
-    assert.equal(await toggle.getAttribute('aria-label'), '播放', 'and leaves it paused');
+    assert.equal(await toggle.getAttribute('aria-label'), 'Play', 'and leaves it paused');
     await frame().evaluate(() => window.__setDuration(2));
 
     // On a control, the key is the control's: the page's own button, a slider in the sidebar.
@@ -243,7 +247,7 @@ try {
     await page.keyboard.press('Space');
     await page.keyboard.press('ArrowRight');
     assert.deepEqual((await pageKeys()).filter((code) => /Space|Arrow/.test(code)), ['Space', 'up:Space', 'ArrowRight', 'up:ArrowRight'], 'keys on the page\'s button are the page\'s');
-    assert.equal(await toggle.getAttribute('aria-label'), '播放');
+    assert.equal(await toggle.getAttribute('aria-label'), 'Play');
     await page.locator('[data-dialstudio-sidebar]').getByRole('slider', { name: 'Size' }).focus();
     await page.keyboard.press('ArrowRight');
     await until(async () => (await frame().locator('#size').innerText()) === '41', '→ on a sidebar slider moves the slider');
@@ -273,6 +277,7 @@ try {
     near(await frame().evaluate(() => innerHeight), stageArea.height, 0.5, `${adapter}: and so does the page's viewport`);
 
     // 2. The title bar's button replays, and stays put when another Subject is chosen.
+    assert.equal(await replay.getAttribute('aria-label'), 'Replay', `${adapter}: the title bar's button is named in English`);
     await replay.click();
     await replay.click();
     await until(async () => (await runs()) === 2, `${adapter}: the title bar's replay calls the page's callback`);
@@ -446,7 +451,7 @@ try {
     const pageTime = () => page.evaluate(() => Number(document.getElementById('time').textContent));
     await page.mouse.click(10, 300);
     await page.keyboard.press('Space');
-    assert.equal(await bar.locator('[data-playbar="toggle"]').getAttribute('aria-label'), '播放', 'Space pauses the clock that started on its own');
+    assert.equal(await bar.locator('[data-playbar="toggle"]').getAttribute('aria-label'), 'Play', 'Space pauses the clock that started on its own');
     const before = await pageTime();
     await page.keyboard.press('ArrowRight');
     near(await pageTime(), (Math.round(before * 60) + 1) / 60, 1e-9, '→ steps a frame');
