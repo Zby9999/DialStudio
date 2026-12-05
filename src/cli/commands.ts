@@ -1,4 +1,4 @@
-// `dialstudio list|get|set`: read and change current values (Ticket #7). Output is short, one line per
+// `dialstudio list|get|set`: read and change current values (Ticket #7); `dialstudio add` (src/cli/add.ts, Ticket #9). Output is short, one line per
 // control, so an agent reads a whole answer in one go; `--json` gives the same structured.
 //
 // `set` writes the Subject's file. When the page is running, its dev server sees the file change and pushes
@@ -6,25 +6,30 @@
 // (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
 // simply there for the next page load.
 import { resolvePadAxis } from '../dial-pad';
+import { ADD_USAGE, add } from './add';
 import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
 
-export const COMMANDS = ['list', 'get', 'set'] as const;
+export const COMMANDS = ['list', 'get', 'set', 'add'] as const;
 
 export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]                 every Subject, Section and control: key "label" = value (default) type and range;
                                                     <text> keeps the ones whose label, key or Section contains it
   dialstudio get <subject[.control]>... [--json]    current and default values
   dialstudio set <subject.control> <value>...       change values (all or none); a running page follows at once
+${ADD_USAGE}
   options: --root <project> (default: the nearest folder with dialstudio/works)`;
 
 export type CommandResult = { code: number; out: string; err: string };
 
 /** Run one of COMMANDS. Never throws: failures come back as one `error: …` line and a non-zero code. */
-export function runCommand(command: (typeof COMMANDS)[number], argv: string[], cwd: string): CommandResult {
+export async function runCommand(command: (typeof COMMANDS)[number], argv: string[], cwd: string): Promise<CommandResult> {
   try {
     const { args, json, root } = parseOptions(argv);
     const project = findProject(cwd, root);
     const subjects = readSubjects(project);
-    const out = command === 'list' ? list(subjects, args, json) : command === 'get' ? get(subjects, args, json) : set(subjects, args, json);
+    const out = command === 'list' ? list(subjects, args, json)
+      : command === 'get' ? get(subjects, args, json)
+      : command === 'set' ? set(subjects, args, json)
+      : await add(project, cwd, args, json, subjects);
     return { code: 0, out, err: '' };
   } catch (error) {
     if (error instanceof CommandError) return { code: error.code, out: '', err: `error: ${error.message}\n` };

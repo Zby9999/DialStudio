@@ -1,4 +1,4 @@
-import { roundValue } from '../numeric';
+import { inferStep, roundValue } from '../numeric';
 import { parseColor } from '../color';
 import { normalizePadValue, type DialPadConfig, type DialPadValue } from '../dial-pad';
 import { callListeners, pageSingleton, warnOnce } from './shared';
@@ -400,14 +400,7 @@ export function formatLabel(key: string): string {
     .trim();
 }
 
-/** Default slider step for a numeric range. */
-export function inferStep(min: number, max: number): number {
-  const range = max - min;
-  if (range <= 1) return 0.01;
-  if (range <= 10) return 0.1;
-  if (range <= 100) return 1;
-  return 10;
-}
+export { inferStep };
 
 function isSliderTuple(value: unknown): value is [number, number, number, number?] {
   return Array.isArray(value) && value.length <= 4 && typeof value[0] === 'number';

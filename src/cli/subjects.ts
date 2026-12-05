@@ -10,7 +10,7 @@ import { roundValue } from '../numeric';
 import { arrange, sectionByKey, type SectionData } from '../store/structure';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 /** One control as listed: declared, or inferred from its default when the Subject has no declaration yet. */
 export type Control = {
@@ -64,9 +64,14 @@ export function findProject(from: string, root?: string): string {
   throw new CommandError(`no dialstudio/works folder in ${path.resolve(from)} or above it; open the page with the dev server once, or pass --root <project>`);
 }
 
+/** Where a Subject of the default work keeps its file. */
+export function subjectFilePath(project: string, key: string): string {
+  return path.join(project, STUDIO_DIR, 'works', DEFAULT_WORK, `${key}.json`);
+}
+
 /** Every Subject of the default work, by key. Files that are not Subject files are skipped. */
 export function readSubjects(project: string): Subject[] {
-  const dir = path.join(project, STUDIO_DIR, 'works', DEFAULT_WORK);
+  const dir = path.dirname(subjectFilePath(project, 'x'));
   let names: string[] = [];
   try {
     names = fs.readdirSync(dir);
@@ -155,7 +160,7 @@ export function findSubject(subjects: Subject[], key: string): Subject {
 }
 
 /** A name within two edits of `wanted`, or one containing it. */
-function nearest(wanted: string, names: string[]): string | null {
+export function nearest(wanted: string, names: string[]): string | null {
   const lower = wanted.toLowerCase();
   let best: { name: string; distance: number } | null = null;
   for (const name of names) {
@@ -255,7 +260,7 @@ function parseJson(text: string): Json | undefined {
   }
 }
 
-function isTransition(value: unknown): boolean {
+export function isTransition(value: unknown): boolean {
   if (!isRecord(value)) return false;
   const finite = (part: unknown) => typeof part === 'number' && Number.isFinite(part);
   if (value.type === 'easing') return finite(value.duration) && Array.isArray(value.ease) && value.ease.length === 4 && value.ease.every(finite);
@@ -268,28 +273,51 @@ function isTransition(value: unknown): boolean {
  * renamed, so a failure to write leaves them all as they were.
  */
 export function writeValues(changes: Map<Subject, Record<string, Json>>): void {
-  const staged: { subject: Subject; file: Subject['file']; temp: string }[] = [];
-  try {
-    for (const [subject, values] of changes) {
-      const file = { ...subject.file, values: { ...subject.file.values, ...values } };
-      const temp = `${subject.filePath}.${process.pid}.tmp`;
-      fs.writeFileSync(temp, JSON.stringify(file, null, 2) + '\n');
-      staged.push({ subject, file, temp });
-    }
-  } catch (error) {
-    for (const { temp } of staged) fs.rmSync(temp, { force: true });
-    throw error;
-  }
-  for (const { subject, file, temp } of staged) {
-    fs.renameSync(temp, subject.filePath);
-    subject.file = file;
-  }
+  const files = [...changes].map(([subject, values]) => ({ subject, file: { ...subject.file, values: { ...subject.file.values, ...values } } }));
+  writeFiles(files.map(({ subject, file }) => ({ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' })));
+  for (const { subject, file } of files) subject.file = file;
 }
 
 export function sameJson(a: Json, b: Json): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function isRecord(value: unknown): value is Record<string, Json> {
+export function isRecord(value: unknown): value is Record<string, Json> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Write several files as one change: each is written aside first, then all are renamed into place. A failure while
+ * writing aside leaves every file as it was; a failure while renaming puts back the ones already renamed. Each file
+ * keeps its permissions. Used when one command changes source and a Subject file together.
+ */
+export function writeFiles(writes: { file: string; text: string }[]): void {
+  const staged: { file: string; temp: string; before: string | null }[] = [];
+  try {
+    for (const { file, text } of writes) {
+      const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+      const temp = `${file}.${process.pid}.tmp`;
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(temp, text);
+      staged.push({ file, temp, before });
+      if (before !== null) fs.chmodSync(temp, fs.statSync(file).mode & 0o7777);
+    }
+  } catch (error) {
+    for (const { temp } of staged) fs.rmSync(temp, { force: true });
+    throw error;
+  }
+  const done: typeof staged = [];
+  try {
+    for (const entry of staged) {
+      fs.renameSync(entry.temp, entry.file);
+      done.push(entry);
+    }
+  } catch (error) {
+    for (const { file, before } of done) {
+      if (before === null) fs.rmSync(file, { force: true });
+      else fs.writeFileSync(file, before);
+    }
+    for (const { temp } of staged) fs.rmSync(temp, { force: true });
+    throw error;
+  }
 }

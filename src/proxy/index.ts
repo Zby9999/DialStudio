@@ -6,7 +6,8 @@
 //   - puts the page half of that (client.ts) at the top of every HTML page it passes on;
 //   - and for everything else either forwards the request, WebSocket upgrades included, to the project's
 //     own dev server (Next.js: withDialKit starts it next to `next dev`), or serves the folder's files
-//     itself (a site with no bundler: `dialstudio serve`).
+//     itself (a site with no bundler: `dialstudio serve`). Such a site has no hot update, so when one of its
+//     files changes (an edit, or `dialstudio add` declaring a control) its open pages reload (watchServedFiles).
 // The host page and the page then come from one origin, so the host page reaches the page's store directly.
 //
 // Who may use it: the server listens on loopback only, refuses a peer that is not this computer and a Host
@@ -20,11 +21,11 @@ import { consoleLogger, isLoopback, type Logger } from '../host/shared';
 import { createSubjectFiles, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from '../vite/subject-files';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { WORKBENCH_PATH } from '../workbench/protocol';
-import { DEFAULT_WORK, MAX_SUBJECT_FILE, SUBJECT_CHANGED_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
+import { DEFAULT_WORK, MAX_SUBJECT_FILE, STUDIO_DIR, SUBJECT_CHANGED_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
 
 /** The largest write body: a Subject file as a JSON string inside the message (escaping can double it), plus the envelope. */
 const MAX_WRITE_BODY = MAX_SUBJECT_FILE * 2 + 4096;
-import { EVENTS_PATH, WRITE_PATH, proxyClientCode } from './client';
+import { EVENTS_PATH, SOURCE_CHANGED_EVENT, WRITE_PATH, proxyClientCode } from './client';
 
 export interface DevProxyOptions {
   /** Project root: the Subject files are in its `dialstudio/` folder. */
@@ -88,6 +89,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     for (const stream of streams) stream.write(line);
   };
   const stopWatching = watchSubjectFiles(files, (change) => broadcast(SUBJECT_CHANGED_EVENT, { work: DEFAULT_WORK, from: null, ...change }));
+  const stopWatchingSite = served ? watchServedFiles(served, path.join(root, STUDIO_DIR), logger, () => broadcast(SOURCE_CHANGED_EVENT, null)) : () => {};
   const keepAlive = setInterval(() => {
     for (const stream of streams) stream.write(': keep-alive\n\n');
   }, 25_000);
@@ -241,6 +243,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     close: async () => {
       clearInterval(keepAlive);
       stopWatching();
+      stopWatchingSite();
       for (const stream of streams) stream.end();
       streams.clear();
       await Promise.all([server, ...extra].map((s) => new Promise<void>((resolve) => {
@@ -441,6 +444,40 @@ function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: str
     logger.warn(`[dialstudio] couldn't read ${file}: ${error.message}`);
     res.destroy();
   }).pipe(res);
+}
+
+/**
+ * Follow a served site's own files (not `dialstudio/`, dot-files, `node_modules` or files being written aside), and
+ * call `onChange` once a burst of changes settles. Where the platform cannot watch a folder tree, nothing reloads.
+ */
+function watchServedFiles(dir: string, studio: string, logger: Logger, onChange: () => void): () => void {
+  const off = (why: string) => logger.warn(`[dialstudio] pages won't reload when the site's files change (${why}); reload them by hand`);
+  const skip = [path.resolve(studio), fs.existsSync(studio) ? fs.realpathSync(studio) : null].filter(Boolean) as string[];
+  let timer: NodeJS.Timeout | null = null;
+  let watcher: fs.FSWatcher | null = null;
+  try {
+    watcher = fs.watch(dir, { recursive: true }, (_event, name) => {
+      const file = name?.toString();
+      if (!file || /\.tmp$|~$/.test(file) || file.split(/[\\/]/).some((part) => part.startsWith('.') || part === 'node_modules')) return;
+      const full = path.resolve(dir, file);
+      if (skip.some((folder) => full === folder || full.startsWith(folder + path.sep)) || path.relative(dir, full).split(path.sep)[0] === STUDIO_DIR) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(onChange, 100);
+      timer.unref();
+    });
+    watcher.on('error', (error) => {
+      watcher?.close();
+      watcher = null;
+      off(error.message);
+    });
+  } catch (error) {
+    watcher = null;
+    off(error instanceof Error ? error.message : String(error));
+  }
+  return () => {
+    watcher?.close();
+    if (timer) clearTimeout(timer);
+  };
 }
 
 /**

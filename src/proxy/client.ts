@@ -11,6 +11,8 @@ import { WORKBENCH_PATH } from '../workbench/protocol';
 
 export const EVENTS_PATH = `/${WORKBENCH_PATH}/events`;
 export const WRITE_PATH = `/${WORKBENCH_PATH}/write`;
+/** Sent when a served site's own files change (`dialstudio serve` only): the page reloads, as a bundler's dev server would. */
+export const SOURCE_CHANGED_EVENT = 'dialstudio:source-changed';
 
 export function proxyClientCode(subjects: Record<string, string>): string {
   return `(() => {
@@ -49,6 +51,7 @@ const channel = (() => {
     },
   };
 })();
+channel.on(${JSON.stringify(SOURCE_CHANGED_EVENT)}, () => window.location.reload());
 ${subjectBridgeCode(subjects)}
 })();
 document.currentScript?.remove();
