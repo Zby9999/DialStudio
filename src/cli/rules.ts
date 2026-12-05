@@ -40,18 +40,22 @@ export function checkPlacement(subject: { key: string; sections: SectionData[] }
  * A change to a Subject's Sections, as the sidebar shows them before and after it. Refused when it leaves a Section
  * with more than MAX_CONTROLS_PER_SECTION controls, or the Subject with more than MAX_SECTIONS_PER_SUBJECT Sections,
  * and has made that one fuller: a Subject already over a limit (a hand-edited file) can still be emptied out.
- * `where` prefixes the message; `moved` is how many controls the change places.
+ * `where` prefixes the message; `placed` is how many controls the change places, for "it" or "them".
  */
-export function checkCapacity(subject: string, before: SectionData[], after: SectionData[], where: string, moved: number): void {
-  const it = moved === 1 ? 'it' : 'them';
+export function checkCapacity(subject: string, before: SectionData[], after: SectionData[], where: string, placed: number): void {
+  const it = placed === 1 ? 'it' : 'them';
   for (const section of after) {
     const was = before.find((entry) => entry.label === section.label)?.controls.length ?? 0;
-    if (section.controls.length > MAX_CONTROLS_PER_SECTION && section.controls.length > was) {
-      throw new CommandError(`${where}: Section "${section.label}" of ${subject} already has ${Math.max(was, section.controls.length - moved)} controls, the most a Section holds; put ${it} in another Section, or move one out first`);
-    }
+    const now = section.controls.length;
+    if (now <= MAX_CONTROLS_PER_SECTION || now <= was) continue;
+    throw new CommandError(was >= MAX_CONTROLS_PER_SECTION
+      ? `${where}: Section "${section.label}" of ${subject} already has ${was} controls, the most a Section holds; put ${it} in another Section, or move one out first`
+      : `${where}: Section "${section.label}" of ${subject} would hold ${now} controls, more than the ${MAX_CONTROLS_PER_SECTION} a Section holds; put some in another Section`);
   }
   if (after.length > MAX_SECTIONS_PER_SUBJECT && after.length > before.length) {
-    throw new CommandError(`${where}: ${subject} already has ${before.length} Sections, the most a Subject holds; put ${it} in one of them`);
+    throw new CommandError(before.length >= MAX_SECTIONS_PER_SUBJECT
+      ? `${where}: ${subject} already has ${before.length} Sections, the most a Subject holds; put ${it} in one of them`
+      : `${where}: ${subject} would have ${after.length} Sections, more than the ${MAX_SECTIONS_PER_SUBJECT} a Subject holds; put ${it} in fewer`);
   }
 }
 

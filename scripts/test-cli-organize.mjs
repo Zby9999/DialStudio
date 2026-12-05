@@ -140,6 +140,12 @@ try {
     fails(['move', 'full.e', 'full.d1', '--section', '一'],
       'full.e, full.d1: Section "一" of full already has 12 controls, the most a Section holds; put them in another Section, or move one out first');
     fails(['move', 'full.e', '--section', '九'], 'full.e: full already has 8 Sections, the most a Subject holds; put it in one of them');
+    // Counted after the move: a control already in the Section adds nothing.
+    fails(['move', 'full.c1', 'full.d1', 'full.d2', '--section', '一'],
+      'full.c1, full.d1, full.d2: Section "一" of full already has 12 controls, the most a Section holds; put them in another Section, or move one out first');
+    const twelve = Array.from({ length: 12 }, (_, i) => `full.c${i + 1}`);
+    fails(['move', ...twelve, '--section', '二'],
+      `${twelve.join(', ')}: Section "二" of full would hold 13 controls, more than the 12 a Section holds; put some in another Section`);
     // What leaves a Section makes room; a Section that empties makes room for a new one.
     ok(['move', 'full.c12', '--section', '二']);
     ok(['move', 'full.e', '--section', '一']);
@@ -153,6 +159,10 @@ try {
     assert.equal(ok(['label', 'hero.size', '字号']), 'hero.size "大小" → "字号"\n');
     assert.equal(ok(['hint', 'hero.gap', '标题与正文之间']), 'hero.gap hint "标题与正文之间"\n');
     assert.equal(ok(['hint', 'hero.size']), 'hero.size hint removed\n');
+    assert.equal(ok(['hint', 'hero.visible', '  ']), 'hero.visible hint removed\n', 'blank text removes the hint too');
+    assert.equal(ok(['hint', 'card.radius', ' 四角 ']), 'card.radius hint "四角"\n', 'a hint is trimmed');
+    ok(['hint', 'card.radius']);
+    assert.deepEqual(file('card').structure.controls.radius, { label: '圆角' });
     assert.deepEqual(file('hero').structure.controls.size, { label: '字号' });
     assert.deepEqual(file('hero').structure.controls.gap, { label: '间距', hint: '标题与正文之间' });
     assert.ok(ok(['list', '字号']).includes('size "字号" = 60 (default 40)'), 'list shows the new label');
@@ -232,6 +242,8 @@ try {
     fails(['copy', 'hero', '2x', '--label', '二'], 'Subject key "2x" must be up to 64 letters, digits, "-" and "_", starting with a letter');
     fails(['copy', 'heor', 'heroPress', '--label', '按下'], 'no Subject "heor"; did you mean hero?');
     fails(['copy', 'hero', 'heroPress', '--label', ''], 'heroPress: the Subject label is empty');
+    fs.rmSync(path.join(works, 'card.json'));
+    fails(['copy', 'card', 'cardB', '--label', '卡片乙'], 'card has no Subject file yet to copy values from; open the page with the dev server once');
   });
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });

@@ -280,6 +280,17 @@ export function writeValues(changes: Map<Subject, Record<string, Json>>): void {
   for (const { subject, file } of files) subject.file = file;
 }
 
+/** Refuse to write a Subject's file that a running page (a drag) wrote since the command read it. */
+export function checkUnchanged(subject: Subject, what: string): void {
+  let now: Json = null;
+  try {
+    now = JSON.parse(fs.readFileSync(subject.filePath, 'utf8')) as Json;
+  } catch {
+    // Gone or unreadable: it changed.
+  }
+  if (!sameJson(now, subject.file)) throw new CommandError(`${STUDIO_DIR}/works/${DEFAULT_WORK}/${subject.key}.json changed while ${what}; nothing was written, run the command again`);
+}
+
 export function sameJson(a: Json, b: Json): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }

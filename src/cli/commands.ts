@@ -124,15 +124,16 @@ function set(subjects: Subject[], args: string[], json: boolean): string {
 /** The Subject's line, then a line per control; controls in a Section come under a `section "<label>"` line. */
 function subjectText(subject: Subject, controls: Control[]): string {
   const head = subject.label === null
-    ? `${subject.key} (no declaration yet: open the page once to record types and ranges)\n`
+    ? `${subject.key} (no declaration yet: open the page once to record types and ranges)${limitText(subject.sections.length, MAX_SECTIONS_PER_SUBJECT, 'Sections')}\n`
     : `${subject.key} ${JSON.stringify(subject.label)}${limitText(subject.sections.length, MAX_SECTIONS_PER_SUBJECT, 'Sections')}\n`;
   const byLabel = new Map(subject.sections.map((entry) => [entry.label, entry]));
   let section: string | null = null;
   return head + controls.map((control) => {
+    const entry = control.section === null ? undefined : byLabel.get(control.section);
     const label = control.label === null ? ' (no label)' : ` ${JSON.stringify(control.label)}`;
     const hint = control.hint === null ? '' : ` hint ${JSON.stringify(control.hint)}`;
     const opens = control.section !== null && control.section !== section
-      ? `  section ${JSON.stringify(control.section)}${limitText(byLabel.get(control.section)?.controls.length ?? 0, MAX_CONTROLS_PER_SECTION, 'controls')}${byLabel.get(control.section)?.collapsed ? ' collapsed' : ''}\n`
+      ? `  section ${JSON.stringify(control.section)}${limitText(entry?.controls.length ?? 0, MAX_CONTROLS_PER_SECTION, 'controls')}${entry?.collapsed ? ' collapsed' : ''}\n`
       : '';
     section = control.section;
     const indent = section === null ? '  ' : '    ';

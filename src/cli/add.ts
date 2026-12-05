@@ -27,7 +27,7 @@ import { Plan, Session, Skip, fmtKey, fmtLiteral, fmtNumber, fmtString, objectQu
 import { createFsHost } from '../writer/host';
 import { FILE_KEY, type DeclaredControl } from '../writer/protocol';
 import { checkLabel, checkPlacement } from './rules';
-import { CommandError, findSubject, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
+import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
 
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>] [--json]
                                                     add a control: declared in the source, labelled and placed in the
@@ -170,7 +170,7 @@ async function addControl(project: string, target: string, type: string | undefi
   const subjectLabel = sites.map((site) => site.site.name).find((name): name is string => typeof name === 'string') ?? subject?.label ?? subjectKey;
   writes.unshift(subjectFileWithControl(project, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section));
   // A running page may have written the Subject file (a drag) since it was read: then start over rather than lose that.
-  if (subject && !sameJson(readJson(subject.filePath), subject.file)) throw new CommandError(`${rel(project, subject.filePath)} changed while adding ${subjectKey}.${key}; nothing was written, run the command again`);
+  if (subject) checkUnchanged(subject, `adding ${subjectKey}.${key}`);
   writeFiles(writes);
 
   const code = codePath(sites[0], key) ?? `${subjectKey}.${key}`;
@@ -546,14 +546,6 @@ function stringQuote(node: N | undefined): string {
   return quote === '"' ? '"' : "'";
 }
 
-function readJson(file: string): Json {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8')) as Json;
-  } catch {
-    return null;
-  }
-}
-
 function rel(project: string, file: string): string {
   return path.relative(project, file).split(path.sep).join('/');
 }
@@ -579,9 +571,11 @@ export async function copy(project: string, args: string[], json: boolean, subje
   if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);
   if (options.label === undefined) throw new CommandError(`${key} needs --label <标签>: the name people see in the sidebar`, 2);
   const label = checkLabel('subject', options.label, key);
-  const original = findSubject(subjects, from);
-
   const scan = await scanSource(project);
+  if (!subjects.some((subject) => subject.key === from) && scan.sites.some((site) => site.key === from)) {
+    throw new CommandError(`${from} has no Subject file yet to copy values from; open the page with the dev server once`);
+  }
+  const original = findSubject(subjects, from);
   const existing = scan.sites.find((site) => site.key === key);
   if (existing) throw new CommandError(`Subject "${key}" already exists (${existing.rel}:${existing.line})`);
   const filePath = subjectFilePath(project, key);
@@ -594,7 +588,8 @@ export async function copy(project: string, args: string[], json: boolean, subje
   const quote = stringQuote(site.nameNode);
   const callee = unwrap(site.node.callee)!;
   const config = site.configNode ? mod.text.slice(site.configNode.start, site.configNode.end) : '{}';
-  const statement = `const ${variableName(key, mod.text)} = ${mod.text.slice(callee.start, callee.end)}(${fmtString(label, quote)}, ${config}, ${optionsWithId(mod, site.node.arguments?.[2], key, quote)});`;
+  const name = variableName(key, mod.text);
+  const statement = `const ${name} = ${mod.text.slice(callee.start, callee.end)}(${fmtString(label, quote)}, ${config}, ${optionsWithId(mod, site.node.arguments?.[2], key, quote)});`;
   const ms = new MagicString(mod.text);
   const at = insertBeside(ms, beside, statement);
   const text = ms.toString();
@@ -606,10 +601,9 @@ export async function copy(project: string, args: string[], json: boolean, subje
   const file = structuredClone(original.file) as Record<string, Json>;
   if (isRecord(file.declared)) file.declared.label = label;
   else file.declared = { label, controls: {} };
-  if (!sameJson(readJson(original.filePath), original.file)) throw new CommandError(`${rel(project, original.filePath)} changed while copying ${from}; nothing was written, run the command again`);
+  checkUnchanged(original, `copying ${from}`);
   writeFiles([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }]);
 
-  const name = statement.slice(6, statement.indexOf(' = '));
   if (json) return JSON.stringify({ subject: key, from, label, code: name, file: where, line }) + '\n';
   return `copied ${from} to ${key} ${JSON.stringify(label)} (${where}:${line})\nin code: ${name}\n`;
 }

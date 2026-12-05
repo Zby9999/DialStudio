@@ -8,10 +8,9 @@
 //
 // A Section is made by putting a control in it (move, or add --section) and goes away with its last control. Every
 // change is checked against the capacity limits (src/cli/rules.ts) on the Sections as the sidebar will show them.
-import fs from 'node:fs';
 import { arrange, type SectionData } from '../store/structure';
 import { checkCapacity, checkLabel } from './rules';
-import { CommandError, findSubject, isRecord, resolveControl, sameJson, writeFiles, type Control, type Json, type Subject } from './subjects';
+import { CommandError, checkUnchanged, findSubject, isRecord, resolveControl, writeFiles, type Control, type Json, type Subject } from './subjects';
 
 export const ORGANIZE_COMMANDS = ['move', 'label', 'hint', 'section'] as const;
 export type OrganizeCommand = (typeof ORGANIZE_COMMANDS)[number];
@@ -92,13 +91,7 @@ function shown(subject: Subject, structure: Json): SectionData[] {
 
 /** Write the Subject's file, unless a running page wrote it since it was read: then nothing is written. */
 function save(subject: Subject, file: Record<string, Json>, what: string): void {
-  let now: Json = null;
-  try {
-    now = JSON.parse(fs.readFileSync(subject.filePath, 'utf8')) as Json;
-  } catch {
-    // Gone or unreadable: it changed.
-  }
-  if (!sameJson(now, subject.file)) throw new CommandError(`dialstudio/works/default/${subject.key}.json changed while ${what}; nothing was written, run the command again`);
+  checkUnchanged(subject, what);
   writeFiles([{ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' }]);
   subject.file = file as Subject['file'];
 }
@@ -160,7 +153,9 @@ function move(subjects: Subject[], args: string[], json: boolean): string {
   }
   let created = false;
   if (target !== null) {
-    let entry = kept.find((candidate) => isRecord(candidate) && candidate.label === target);
+    const named = kept.filter((candidate) => isRecord(candidate) && candidate.label === target);
+    // A hand-edited file may repeat a label: the entry holding the anchor, else the first, which is the one shown.
+    let entry = named.find((candidate) => anchor && candidate.controls.includes(anchor.key)) ?? named[0];
     if (!entry) {
       entry = { label: target, controls: [] };
       kept.push(entry);
@@ -202,7 +197,7 @@ function hint(subjects: Subject[], args: string[], json: boolean): string {
   const { positional } = parseFlags(args, [], [], usage);
   if (positional.length < 1 || positional.length > 2) throw new CommandError(`usage: ${usage} (quote a hint with spaces)`, 2);
   const { subject, control } = resolveControl(subjects, positional[0]);
-  const text = positional[1]?.trim() ? positional[1] : null;
+  const text = positional[1]?.trim() || null;
   if (text !== null && /[\r\n]/.test(text)) throw new CommandError(`${control.path}: the hint is on more than one line`);
   setWords(subject, control, { hint: text }, `changing the hint of ${control.path}`);
   if (json) return JSON.stringify({ path: control.path, hint: text, from: control.hint }) + '\n';
@@ -220,7 +215,8 @@ function setWords(subject: Subject, control: Control, change: { label?: string; 
   // `label` before `hint`, as add writes them.
   const ordered: Record<string, Json> = {};
   for (const field of ['label', 'hint']) if (entry[field] !== undefined) ordered[field] = entry[field];
-  controls[control.key] = { ...ordered, ...entry };
+  if (Object.keys(entry).length) controls[control.key] = { ...ordered, ...entry };
+  else delete controls[control.key];
   save(subject, file, what);
 }
 
