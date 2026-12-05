@@ -79,6 +79,8 @@ const host = (page) => page.evaluate(() => {
     surround: css(document.body, 'background-color'),
     stageBg: css(document.querySelector('.dialstudio-stage-area'), 'background-color'),
     rowHeight: css(sidebar.querySelector('.dialkit-root'), '--dial-row-height').trim(),
+    numeric: css(sidebar.querySelector('.dialkit-root'), '--dial-font-numeric').trim(),
+    font: css(sidebar.querySelector('.dialkit-root'), '--dial-font-ui').trim(),
   };
 });
 
@@ -137,7 +139,7 @@ try {
     try {
       await choose(page);
       const sidebar = page.locator('[data-dialstudio-sidebar]');
-      for (const section of ['色板', '字体', '字号字重', '尺寸', '圆角', '阴影与遮罩', '工作台深色', '工作台浅色']) {
+      for (const section of ['灰阶', '字体', '字号字重', '尺寸', '圆角', '阴影与遮罩', '工作台深色', '工作台浅色']) {
         await sidebar.getByText(section, { exact: true }).first().waitFor();
       }
       for (const label of ['900', '界面字体', '标签字号', '侧栏宽度', '首字母钮', '播放条高', '行高', '控件圆角', '深色阴影', '四周底色']) {
@@ -171,10 +173,10 @@ try {
       await page.mouse.up();
       await until(async () => (await host(page)).sidebarWidth > 296, 'dragging 侧栏宽度 widens the sidebar');
 
-      dialstudio(copy, 'set', 'appearance.subjectSize', '36', 'appearance.rowHeight', '40', 'appearance.darkSurround', '#ff0000', 'appearance.slate900', '#0000ff', 'appearance.slate50', '#00ff00', 'appearance.playbarHeight', '52', 'appearance.stageBg', '#00ffff');
+      dialstudio(copy, 'set', 'appearance.subjectSize', '36', 'appearance.rowHeight', '40', 'appearance.darkSurround', '#ff0000', 'appearance.slate900', '#0000ff', 'appearance.slate50', '#00ff00', 'appearance.playbarHeight', '52', 'appearance.stageBg', '#00ffff', 'appearance.fontNumeric', 'false', 'appearance.fontUi', 'system');
       await until(async () => {
         const now = await host(page);
-        return now.subjectHeight === 36 && now.rowHeight === '40px' && now.surround === 'rgb(255, 0, 0)' && now.sidebarBg === 'rgb(0, 0, 255)' && now.stageBg === 'rgb(0, 255, 255)';
+        return now.subjectHeight === 36 && now.rowHeight === '40px' && now.surround === 'rgb(255, 0, 0)' && now.sidebarBg === 'rgb(0, 0, 255)' && now.stageBg === 'rgb(0, 255, 255)' && now.numeric === 'normal' && now.font.startsWith('system-ui');
       }, 'the initials bar, the rows, the surround, the stage and the sidebar (palette 900) follow the values');
       assert.equal(await page.evaluate(() => window.__notReloaded), true, 'without a reload');
 

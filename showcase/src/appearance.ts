@@ -18,6 +18,12 @@ type Place = 'palette' | 'dial' | 'host';
 type Slider = { kind: 'px' | 'percent' | 'number'; range: [min: number, max: number, step: number] };
 /** A colour, or a free CSS value (a shadow, a font stack). */
 type Free = { kind: 'color' | 'text' };
+/** A dropdown of named CSS values (the font), by option value; a value theme.css has that is not among them is offered
+ * as its own option, so reading theme.css never fails and saving writes it back as it was. */
+type Choice = { kind: 'choice'; choices: Record<string, { label: string; css: string }> };
+/** A switch between two CSS values (tabular figures on or off). */
+type Toggle = { kind: 'toggle'; on: string; off: string };
+type Kind = Slider | Free | Choice | Toggle;
 
 export type AppearanceVariable = {
   /** The control's key in the Subject. */
@@ -26,17 +32,17 @@ export type AppearanceVariable = {
   name: string;
   scope: Scope;
   place: Place;
-} & (Slider | Free);
+} & Kind;
 
-export type AppearanceValues = Record<string, string | number>;
+export type AppearanceValues = Record<string, string | number | boolean>;
 
 const palette = (step: number): AppearanceVariable => ({ key: `slate${step}`, name: `--dial-slate-${step}`, scope: 'any', place: 'palette', kind: 'color' });
-const dial = (key: string, name: string, type: Slider | Free): AppearanceVariable => ({ key, name: `--dial-${name}`, scope: 'any', place: 'dial', ...type });
+const dial = (key: string, name: string, type: Kind): AppearanceVariable => ({ key, name: `--dial-${name}`, scope: 'any', place: 'dial', ...type });
 const px = (min: number, max: number, step = 1): Slider => ({ kind: 'px', range: [min, max, step] });
 const TEXT: Free = { kind: 'text' };
 const WEIGHT: Slider = { kind: 'number', range: [100, 900, 100] };
 /** A variable with a value in dark and one in light: two controls, `dark…` and `light…`. */
-const both = (key: string, name: string, place: 'dial' | 'host', type: Slider | Free): AppearanceVariable[] =>
+const both = (key: string, name: string, place: 'dial' | 'host', type: Kind): AppearanceVariable[] =>
   (['dark', 'light'] as const).map((scope) => ({ key: scope + key[0].toUpperCase() + key.slice(1), name: (place === 'host' ? '--dialstudio-' : '--dial-') + name, scope, place, ...type }));
 const COLOR: Free = { kind: 'color' };
 
@@ -47,10 +53,17 @@ const COLOR: Free = { kind: 'color' };
  */
 export const APPEARANCE: readonly AppearanceVariable[] = [
   ...[50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map(palette),
-  dial('fontUi', 'font-ui', TEXT),
+  // The visual line's font choice (Chakra Petch or the system font); option labels within the label limit.
+  dial('fontUi', 'font-ui', {
+    kind: 'choice',
+    choices: {
+      chakra: { label: 'Chakra', css: "'Chakra Petch', system-ui, sans-serif" },
+      system: { label: '系统字体', css: "system-ui, -apple-system, 'SF Pro Display', sans-serif" },
+    },
+  }),
   dial('fontMono', 'font-mono', TEXT),
   dial('fontValue', 'font-value', TEXT),
-  dial('fontNumeric', 'font-numeric', TEXT),
+  dial('fontNumeric', 'font-numeric', { kind: 'toggle', on: 'tabular-nums', off: 'normal' }),
   dial('letterSpacingTitle', 'letter-spacing-title', TEXT),
   dial('fontSizeTitle', 'font-size-title', px(9, 24, 0.5)),
   dial('fontSizeLabel', 'font-size-label', px(9, 20, 0.5)),
@@ -114,13 +127,17 @@ function findBlock(css: string, selector: string): [number, number] {
 const declaration = (name: string) => new RegExp(`(${name.replace(/[-]/g, '\\-')}\\s*:\\s*)([^;]+)(;)`);
 
 /** A value as written in CSS. */
-export function cssValue(variable: AppearanceVariable, value: string | number): string {
+export function cssValue(variable: AppearanceVariable, value: string | number | boolean): string {
   if (variable.kind === 'px') return `${value}px`;
   if (variable.kind === 'percent') return `${value}%`;
+  if (variable.kind === 'toggle') return value ? variable.on : variable.off;
+  if (variable.kind === 'choice') return variable.choices[String(value)]?.css ?? String(value);
   return String(value);
 }
 
-function fromCss(variable: AppearanceVariable, text: string): string | number {
+function fromCss(variable: AppearanceVariable, text: string): string | number | boolean {
+  if (variable.kind === 'toggle') return text === variable.on;
+  if (variable.kind === 'choice') return Object.keys(variable.choices).find((key) => variable.choices[key].css === text) ?? text;
   if ('range' in variable) {
     const n = parseFloat(text);
     if (!Number.isFinite(n)) throw new Error(`${variable.name} in theme.css is not a number: ${text}`);
@@ -162,7 +179,7 @@ export function keptValues(file: { values?: Record<string, unknown> } | null | u
   const values: AppearanceValues = { ...defaults };
   for (const { key } of APPEARANCE) {
     const value = file?.values?.[key];
-    if (typeof value === typeof defaults[key]) values[key] = value as string | number;
+    if (typeof value === typeof defaults[key]) values[key] = value as string | number | boolean;
   }
   return values;
 }
@@ -173,7 +190,12 @@ export function appearanceConfig(defaults: AppearanceValues) {
   for (const variable of APPEARANCE) {
     const value = defaults[variable.key];
     if ('range' in variable) config[variable.key] = [value, ...variable.range];
-    else config[variable.key] = { type: variable.kind, default: value };
+    else if (variable.kind === 'toggle') config[variable.key] = value;
+    else if (variable.kind === 'choice') {
+      const options = Object.entries(variable.choices).map(([key, choice]) => ({ value: key, label: choice.label }));
+      if (!(String(value) in variable.choices)) options.unshift({ value: String(value), label: '当前' });
+      config[variable.key] = { type: 'select', options, default: value };
+    } else config[variable.key] = { type: variable.kind, default: value };
   }
   return config;
 }

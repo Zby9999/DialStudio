@@ -37,8 +37,9 @@ export function useAppearanceSubject(): void {
   useEffect(() => showAppearance(values), [css]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-// The store's Subject file bridge (src/store/DialStore.ts, SubjectFileBridge; key SUBJECT_FILES_KEY in
-// src/writer/protocol.ts). Only what this page uses; the showcase reaches it by its global key, as the store does.
+// The store's Subject file bridge (src/store/DialStore.ts, SubjectFileBridge), at its global key in
+// src/writer/protocol.ts. Only what this page uses; the showcase reaches it by that key, as the store does.
+const SUBJECT_FILES_KEY = 'dialstudio.subjectFiles';
 type Bridge = {
   read(subject: string): { values?: Record<string, unknown> } | null;
   subscribe(listener: (subject: string, file: { values?: Record<string, unknown> } | null) => void): () => void;
@@ -50,7 +51,7 @@ type Bridge = {
  */
 export function useKeptAppearance(): void {
   useEffect(() => {
-    const bridge = (globalThis as Record<symbol, unknown>)[Symbol.for('dialstudio.subjectFiles')] as Bridge | undefined;
+    const bridge = (globalThis as Record<symbol, unknown>)[Symbol.for(SUBJECT_FILES_KEY)] as Bridge | undefined;
     if (!bridge) return;
     const follow = (file: { values?: Record<string, unknown> } | null) => showAppearance(keptValues(file, DEFAULTS));
     follow(bridge.read(APPEARANCE_SUBJECT));

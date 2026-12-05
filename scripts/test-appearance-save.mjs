@@ -45,12 +45,14 @@ try {
   });
 
   test('each value lands in the blocks for its theme, as CSS', () => {
-    const css = write({ slate800: '#010203', rowHeight: 30, darkShadow: '0 1px 2px red', lightQuietFill: 9, fontWeightTitle: 600, sidebarWidth: 320, stageBg: '#fefefe', lightSidebarBorder: '#abcdef' });
+    const css = write({ slate800: '#010203', rowHeight: 30, darkShadow: '0 1px 2px red', lightQuietFill: 9, fontWeightTitle: 600, fontNumeric: false, fontUi: 'system', sidebarWidth: 320, stageBg: '#fefefe', lightSidebarBorder: '#abcdef' });
     assert.match(block(css, '.dialstudio-workbench'), /--dial-slate-800: #010203;/, 'the palette, shared by .dialkit-root and the host page');
     assert.match(block(css, '.dialkit-root'), /--dial-surface: var\(--dial-slate-800\);/, 'roles keep pointing at the palette');
     assert.match(block(css, '.dialkit-root'), /--dial-row-height: 30px;/);
     assert.match(block(css, '.dialkit-root'), /--dial-shadow: 0 1px 2px red;/);
     assert.match(block(css, '.dialkit-root'), /--dial-font-weight-title: 600;/);
+    assert.match(block(css, '.dialkit-root'), /--dial-font-numeric: normal;/, 'the tabular-figures switch off');
+    assert.match(block(css, '.dialkit-root'), /--dial-font-ui: system-ui, -apple-system, 'SF Pro Display', sans-serif;/, 'the System font choice');
     for (const selector of ['.dialkit-root[data-theme="light"]', '.dialkit-root[data-theme="system"]']) {
       assert.match(block(css, selector), /--dial-quiet-fill: 9%;/, selector);
     }
@@ -62,7 +64,7 @@ try {
     }
     const changed = css.split('\n').filter((line, i) => line !== original.split('\n')[i]);
     assert.equal(css.split('\n').length, original.split('\n').length, 'no line added or removed');
-    assert.equal(changed.length, 10, `only the lines of those variables change: ${changed.join(' | ')}`);
+    assert.equal(changed.length, 12, `only the lines of those variables change: ${changed.join(' | ')}`);
   });
 
   test('a value of the wrong type is left out', () => {

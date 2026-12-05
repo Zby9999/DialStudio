@@ -11,10 +11,10 @@
     "slate800": "#242932",
     "slate900": "#131820",
     "slate950": "#04070e",
-    "fontUi": "'Chakra Petch', system-ui, sans-serif",
+    "fontUi": "chakra",
     "fontMono": "'Geist Mono', ui-monospace, monospace",
     "fontValue": "var(--dial-font-ui)",
-    "fontNumeric": "tabular-nums",
+    "fontNumeric": true,
     "letterSpacingTitle": "-0.01em",
     "fontSizeTitle": 15,
     "fontSizeLabel": 13,
@@ -82,10 +82,10 @@
     "slate800": "#242932",
     "slate900": "#131820",
     "slate950": "#04070e",
-    "fontUi": "'Chakra Petch', system-ui, sans-serif",
+    "fontUi": "chakra",
     "fontMono": "'Geist Mono', ui-monospace, monospace",
     "fontValue": "var(--dial-font-ui)",
-    "fontNumeric": "tabular-nums",
+    "fontNumeric": true,
     "letterSpacingTitle": "-0.01em",
     "fontSizeTitle": 15,
     "fontSizeLabel": 13,
@@ -144,7 +144,7 @@
   "structure": {
     "sections": [
       {
-        "label": "色板",
+        "label": "灰阶",
         "controls": [
           "slate50",
           "slate100",
@@ -256,7 +256,7 @@
     "controls": {
       "slate50": {
         "label": "50",
-        "hint": "Slate 色板最浅一级。深色里用作标题和焦点文字，浅色里用作面板背景和侧栏底色"
+        "hint": "Slate 灰阶最浅一级。深色里用作标题和焦点文字，浅色里用作面板背景和侧栏底色"
       },
       "slate100": {
         "label": "100",
@@ -300,7 +300,7 @@
       },
       "fontUi": {
         "label": "界面字体",
-        "hint": "标签、标题和数值的字体（CSS font-family）；中文落到 system-ui"
+        "hint": "标签、标题和数值的字体：Chakra Petch 或系统字体；中文落到 system-ui"
       },
       "fontMono": {
         "label": "等宽字体",
@@ -311,8 +311,8 @@
         "hint": "数值的字体，默认同界面字体"
       },
       "fontNumeric": {
-        "label": "数字样式",
-        "hint": "数值的 font-variant-numeric；tabular-nums 让拖动时数字不跳动"
+        "label": "等宽数字",
+        "hint": "数值用等宽数字（tabular-nums），拖动时数字不跳动"
       },
       "letterSpacingTitle": {
         "label": "标题字距"
@@ -611,7 +611,17 @@
         ]
       },
       "fontUi": {
-        "type": "text"
+        "type": "select",
+        "options": [
+          {
+            "value": "chakra",
+            "label": "Chakra"
+          },
+          {
+            "value": "system",
+            "label": "系统字体"
+          }
+        ]
       },
       "fontMono": {
         "type": "text"
@@ -620,7 +630,7 @@
         "type": "text"
       },
       "fontNumeric": {
-        "type": "text"
+        "type": "toggle"
       },
       "letterSpacingTitle": {
         "type": "text"
