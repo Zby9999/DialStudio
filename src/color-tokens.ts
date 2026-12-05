@@ -3,31 +3,14 @@
 // component as is, so it follows the token wherever the page uses it. Reading happens in the page's document: in the
 // workbench the store runs in the stage iframe, and the sidebar asks it (docs/adr/0004).
 import { parseColor } from './color';
+import { referencedToken, tokenNameOf, tokenReference } from './color-reference';
+
+export { referencedToken, tokenNameOf, tokenReference };
 
 export type ColorToken = { name: string; value: string };
 
 /** Dialstudio's own variables, never offered. */
 const OWN_PREFIX = '--dial';
-const REFERENCE = /^var\(\s*(--[A-Za-z0-9_-]+)\s*\)$/;
-const NAME = /^--[A-Za-z0-9_-]+$/;
-
-/** The value a token is kept as. */
-export function tokenReference(name: string): string {
-  return `var(${name})`;
-}
-
-/** The token a value refers to (`var(--brand)` → `--brand`), or null when it is not a reference. */
-export function referencedToken(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  return REFERENCE.exec(value.trim())?.[1] ?? null;
-}
-
-/** A token name as typed: `--brand` or `var(--brand)`. Null when it is neither. */
-export function tokenNameOf(text: string): string | null {
-  const trimmed = text.trim();
-  return NAME.test(trimmed) ? trimmed : referencedToken(trimmed);
-}
-
 function isColor(value: string): boolean {
   if (!value) return false;
   if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') return CSS.supports('color', value);
