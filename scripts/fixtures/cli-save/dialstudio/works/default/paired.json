@@ -1,0 +1,50 @@
+{
+  "values": {
+    "spaceLeft": 24,
+    "spaceRight": 24,
+    "spacing": true
+  },
+  "defaults": {
+    "spaceLeft": 8,
+    "spaceRight": 16,
+    "spacing": false
+  },
+  "structure": {
+    "controls": {
+      "spacing": {
+        "label": "间距"
+      },
+      "spaceLeft": {
+        "label": "左"
+      },
+      "spaceRight": {
+        "label": "右"
+      }
+    }
+  },
+  "declared": {
+    "label": "Paired",
+    "controls": {
+      "spacing": {
+        "type": "pair",
+        "keys": [
+          "spaceLeft",
+          "spaceRight"
+        ],
+        "ranges": [
+          [
+            0,
+            64,
+            1
+          ],
+          [
+            0,
+            64,
+            1
+          ]
+        ],
+        "lock": "unlocked"
+      }
+    }
+  }
+}

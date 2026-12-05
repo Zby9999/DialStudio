@@ -1,0 +1,34 @@
+{
+  "values": {
+    "amount": 1.5,
+    "on": false
+  },
+  "defaults": {
+    "amount": 1,
+    "on": true
+  },
+  "structure": {
+    "controls": {
+      "amount": {
+        "label": "数量"
+      },
+      "on": {
+        "label": "开启"
+      }
+    }
+  },
+  "declared": {
+    "label": "Built",
+    "controls": {
+      "amount": {
+        "type": "slider",
+        "min": 0,
+        "max": 2,
+        "step": 0.01
+      },
+      "on": {
+        "type": "toggle"
+      }
+    }
+  }
+}

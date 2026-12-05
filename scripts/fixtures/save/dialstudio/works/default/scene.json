@@ -1,0 +1,56 @@
+{
+  "values": {
+    "blur": 12,
+    "tint": "#112233",
+    "fade": {
+      "type": "easing",
+      "duration": 0.6,
+      "ease": [
+        0.25,
+        0.1,
+        0.25,
+        1
+      ]
+    },
+    "marginTop": 20,
+    "marginBottom": 24
+  },
+  "defaults": {
+    "blur": 4,
+    "tint": "#336699",
+    "fade": {
+      "type": "easing",
+      "duration": 0.3,
+      "ease": [
+        0.25,
+        0.1,
+        0.25,
+        1
+      ]
+    },
+    "marginTop": 8,
+    "marginBottom": 24
+  },
+  "structure": {
+    "controls": {
+      "blur": {
+        "label": "模糊"
+      },
+      "tint": {
+        "label": "色调"
+      },
+      "fade": {
+        "label": "淡入"
+      },
+      "margin": {
+        "label": "外边距"
+      },
+      "marginTop": {
+        "label": "上边距"
+      },
+      "marginBottom": {
+        "label": "下边距"
+      }
+    }
+  }
+}

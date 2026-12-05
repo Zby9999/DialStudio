@@ -154,7 +154,7 @@ useDialKit("Card", { radius: [24, 0, 64] }, { id: "card" });
 // dragging the radius control writes dialstudio/works/default/card.json
 ```
 
-Reloads and dev server restarts read the file back, and an edit to the file (by you, an agent, or a checkout) shows up in the open page. Agents read and change values with `dialstudio list`, `dialstudio get card.radius` and `dialstudio set card.radius 40`, which checks the value, writes the file and makes the open page follow with a brief highlight on the control. Commit the `dialstudio/` folder to keep values with the code. See [current values](docs/reference.md#current-values).
+Reloads and dev server restarts read the file back, and an edit to the file (by you, an agent, or a checkout) shows up in the open page. Agents read and change values with `dialstudio list`, `dialstudio get card.radius` and `dialstudio set card.radius 40`, which checks the value, writes the file and makes the open page follow with a brief highlight on the control. Commit the `dialstudio/` folder to keep values with the code. See [current values](docs/reference.md#current-values). None of this changes your code: when values are right, `dialstudio save card` (or the sidebar's **Save changes**) makes them the new defaults in the source, and reports each value it can't write and why. See [saving](docs/reference.md#saving).
 
 An agent adds a control with one command, `dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观`: the declaration goes into the source, the label and Section into the Subject's file, and it prints the path to read (`card.shadow`). `dialstudio add footer --label Footer --beside card` adds a Subject. See [adding controls](docs/reference.md#adding-controls-and-subjects).
 
@@ -317,7 +317,7 @@ The dock has an icon button for **Copy prompt** and, with the helper, one for **
 
 With the [helper line](#quick-start) in your project, the panel toolbar shows a wide **Save changes** button and an icon-only **Copy prompt** button. The timeline dock shows both as icons. Without the helper, the toolbar shows a single **Copy prompt** button.
 
-Save changes writes the selected version's values into the file that declares the panel or timeline. It changes only the values that differ from your code and leaves the rest of the file as it was. Saved values become the new defaults, and in React the page keeps its values and versions through the hot update.
+Save changes writes the selected version's values into the file that declares the panel or timeline. It changes only the values that differ from your code and leaves the rest of the file as it was. Saved values become the new defaults, and in React the page keeps its values and versions through the hot update. `dialstudio save <subject>` (or `--all`) does the same from the command line, without the helper.
 
 | Save reads | Meaning |
 | --- | --- |

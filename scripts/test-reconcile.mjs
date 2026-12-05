@@ -11,11 +11,20 @@ const root = path.resolve(import.meta.dirname, '..');
 
 // The dev server's bridge, kept in memory: what `read` returns is what the last `write` (or the test) put there.
 const files = new Map();
+const listeners = new Set();
 globalThis[Symbol.for('dialstudio.subjectFiles')] = {
   read: (subject) => (files.has(subject) ? structuredClone(files.get(subject)) : null),
   write: (subject, file) => files.set(subject, structuredClone(file)),
-  subscribe: () => () => {},
+  subscribe: (listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
 };
+/** The file changed on disk, written by someone else (an agent's command), as the dev server reports it. */
+function changedElsewhere(subject, file) {
+  files.set(subject, structuredClone(file));
+  for (const listener of listeners) listener(subject, structuredClone(file), Date.now());
+}
 const { DialStore } = await import(path.join(root, 'dist/store/index.js'));
 const quiet = console.warn;
 console.warn = () => {};
@@ -215,7 +224,29 @@ try {
     assert.equal(DialStore.getValues(id).size, 'x');
   }
 
-  console.log('Reconcile: defaults follow, tuned values kept and clamped, removed options and controls cleaned, for every control type');
+  // 12. A file changed elsewhere while the page is open: a value the file changes, sitting at the file's own default,
+  //     follows this page's default (as above); a value the file has as the page already shows it stays, though the
+  //     file's default for it differs. `dialstudio save` (Ticket #15) writes the new defaults before the hot update
+  //     brings them to the page; following would take the value back to the old default for a moment.
+  {
+    const id = `s${next++}`;
+    DialStore.registerPanel(id, id, { size: [40, 0, 100, 1], gap: [8, 0, 20, 1] }, undefined, { retainOnUnmount: true });
+    while (DialStore.undo()) {}
+    DialStore.updateValues(id, { size: 70, gap: 15 });
+    changedElsewhere(id, { values: { size: 70, gap: 12 }, defaults: { size: 70, gap: 12 } });
+    assert.equal(DialStore.getValues(id).size, 70, 'the value the page shows stays, at the default the file says it now has');
+    assert.equal(DialStore.getValues(id).gap, 8, 'a value the file changes at its own default still follows the page\'s default');
+    DialStore.updatePanel(id, id, { size: [70, 0, 100, 1], gap: [8, 0, 20, 1] }, undefined, { retainOnUnmount: true });
+    assert.equal(DialStore.getValues(id).size, 70, 'the hot update finds the value at its new default');
+    assert.equal(DialStore.getDefaults(id).size, 70);
+    assert.deepEqual(files.get(id).defaults, { size: 70, gap: 8 }, 'and the file says so');
+    assert.equal(DialStore.undo(), true, 'the change of gap from the file is a step');
+    assert.equal(DialStore.getValues(id).gap, 15);
+    assert.equal(DialStore.undo(), true, 'the user\'s change is a step');
+    assert.equal(DialStore.undo(), false, 'keeping size added none');
+  }
+
+  console.log('Reconcile: defaults follow, tuned values kept and clamped, removed options and controls cleaned, for every control type; a file change keeps a value the page already shows');
 } finally {
   console.warn = quiet;
 }

@@ -1549,6 +1549,12 @@ class DialStoreClass {
     }
     // Untouched values in the file follow this page's own defaults.
     const values = this.reconcileValues(defaults, file?.values ?? {}, controls, file?.defaults);
+    // ...but a value the file has as this page already shows it stays. A save (Ticket #15) writes the file with the
+    // new defaults as the values are, and the hot update that brings them to this page may come after it: until then
+    // the file's value is at its own default and this page's is not, and following would take it back for a moment.
+    for (const path of Object.keys(values)) {
+      if (file && path in file.values && sameDialValue(file.values[path], panel.values[path])) values[path] = panel.values[path];
+    }
     keepLockedPairsEqual(controls, values);
     let kept = false;
     const changed: string[] = [];

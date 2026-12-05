@@ -1,7 +1,7 @@
 /** Apply to source: write values tuned in the DialKit panel back into the file that declares the panel. */
 import { Plan, Session, Skip, objectQuote, quoteOf } from './emit';
 import { DECLARING, Loader, UNKNOWN, evalStatic, findCallSites, keyName, lineOf, unwrap, derefNode, type CallSite, type N, type Static } from './module';
-import { collectUses, container, controlDefault, near, usersFrom, validate, writeConfigPath, type Ctx, type Outcome } from './panel';
+import { PairSkip, collectUses, container, controlDefault, near, usersFrom, validate, writeConfigPath, writePair, type Ctx, type Outcome } from './panel';
 import { isObj } from './guards';
 import { timelineWork } from './timeline';
 import type { ApplyRequest, ApplyResult, ApplyResultEntry, SourceHost } from './types';
@@ -38,12 +38,19 @@ export function staticDefaults(loader: Loader, site: CallSite): { values: Map<st
   if (!isObj(cfg)) return { values, complete: false };
   let complete = !root.opaque;
   const isControl = (v: unknown) => typeof v !== 'object' || v === null || Array.isArray(v) || typeof (v as Record<string, unknown>).type === 'string';
+  // A pair's two values are values of the Subject under their own keys; its own key holds the lock's state, if any.
+  const pair = (v: Record<string, unknown>, p: string) => {
+    if (isObj(v.of)) for (const [key, initial] of Object.entries(v.of)) values.set(key, controlDefault(initial));
+    else complete = false;
+    if (v.lock !== undefined) values.set(p, v.lock === UNKNOWN ? UNKNOWN : v.lock === 'locked');
+  };
   const panel = (obj: Record<string, unknown>, prefix: string) => {
     for (const [k, v] of Object.entries(obj)) {
       if (k === '_collapsed') continue;
       const p = prefix ? `${prefix}.${k}` : k;
       if (v === UNKNOWN) { complete = false; continue; }
-      if (isControl(v)) { if (!isObj(v) || v.type !== 'action') values.set(p, controlDefault(v)); }
+      if (isObj(v) && v.type === 'pair') pair(v, p);
+      else if (isControl(v)) { if (!isObj(v) || v.type !== 'action') values.set(p, controlDefault(v)); }
       else panel(v as Record<string, unknown>, p);
     }
   };
@@ -174,7 +181,25 @@ export async function applyToSource(request: ApplyRequest, host: SourceHost): Pr
     }
   });
   if (request.kind === 'panel') {
-    for (const e of valid) attempt([e], (plan) => new Map([[e, writeConfigPath(ctx, plan, root.ref, e.path.split('.'), e, root.chain, '')]]));
+    // A pair's lock and its two values are written together or not at all (writePair).
+    const pairs = new Map<string, typeof valid>();
+    for (const e of valid) {
+      const pair = e.control.type === 'pair' ? e.path : e.control.pair;
+      if (pair === undefined) attempt([e], (plan) => new Map([[e, writeConfigPath(ctx, plan, root.ref, e.path.split('.'), e, root.chain, '')]]));
+      else pairs.set(pair, [...(pairs.get(pair) ?? []), e]);
+    }
+    for (const [pair, list] of pairs) {
+      const plan = new Plan();
+      try {
+        const out = writePair(ctx, plan, root.ref, root.chain, pair, list);
+        session.commit(plan);
+        for (const e of list) record(e, out.get(e) ?? 'nothing to write', plan);
+      } catch (err) {
+        if (!(err instanceof Skip)) throw err;
+        const failed = err instanceof PairSkip ? err.edit : null;
+        for (const e of list) record(e, !failed || e === failed ? err.message : `saved only together with ${failed.path} (a pair's lock and values go together), which can't be: ${err.message}`, null);
+      }
+    }
   } else {
     for (const unit of timelineWork(ctx, root, valid, (e, reason) => record(e, reason, null))) attempt(unit.edits, unit.run);
   }
