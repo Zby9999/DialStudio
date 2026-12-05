@@ -6,7 +6,7 @@ import { DialRoot, useDialKit } from 'dialstudio';
 import 'dialstudio/styles.css';
 
 function App() {
-  const hero = useDialKit('Hero', { size: [40, 0, 100, 1] }, { id: 'hero' });
+  const hero = useDialKit('Hero', { size: [40, 0, 100, 1] }, { id: 'hero', shortcuts: { size: { key: 's' } } });
   return React.createElement(
     React.Fragment,
     null,
@@ -21,4 +21,6 @@ createRoot(document.getElementById('app')).render(React.createElement(App));
 // Which page load this is, and every key the page heard (with whether a person pressed it).
 window.__load = Math.random();
 window.__keys = [];
-window.addEventListener('keydown', (event) => window.__keys.push({ key: event.key, trusted: event.isTrusted }));
+for (const type of ['keydown', 'keyup']) {
+  window.addEventListener(type, (event) => window.__keys.push({ type, key: event.key, trusted: event.isTrusted }));
+}

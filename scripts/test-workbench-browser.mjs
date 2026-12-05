@@ -169,8 +169,29 @@ try {
   await until(async () => (await stageWidth()) === WIDTH, 'the shortcut collapses the sidebar with focus in the sidebar');
   await page.keyboard.press('ControlOrMeta+Backslash');
   await until(async () => (await stageWidth()) === WIDTH - sidebarWidth, 'the shortcut expands the sidebar with focus in the sidebar');
-  // The page's own shortcuts never heard the workbench's.
+  // The page's own shortcuts never heard the workbench's, neither its keydown nor its keyup.
   assert.deepEqual((await frame().evaluate(() => window.__keys)).filter((k) => k.key === '\\'), [], 'the workbench shortcut is not passed to the page');
+
+  // A control's own shortcut (hold S and scroll adjusts Size) works with focus in the stage too.
+  await stage.locator('#vw').click();
+  const held = Number(await stage.locator('#size').innerText());
+  const stageBox = await box(stageElement);
+  await page.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
+  await page.keyboard.down('s');
+  await page.mouse.wheel(0, -100);
+  await until(async () => Number(await stage.locator('#size').innerText()) === held + 1, 'hold S and scroll over the stage adjusts Size');
+  await page.keyboard.up('s');
+  await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(100);
+  assert.equal(Number(await stage.locator('#size').innerText()), held + 1, 'without S held, scrolling leaves Size alone');
+  // And with focus in the sidebar.
+  await sidebar.getByRole('slider', { name: 'Size', exact: true }).focus();
+  await page.mouse.move(side.x + side.width / 2, side.y + side.height - 20);
+  await page.keyboard.down('s');
+  await page.mouse.wheel(0, -100);
+  await until(async () => Number(await stage.locator('#size').innerText()) === held + 2, 'hold S and scroll with focus in the sidebar adjusts Size');
+  await page.keyboard.up('s');
+  await frame().evaluate((value) => globalThis[Symbol.for('dialkit.v2.DialStore')].updateValue('hero', 'size', value), 23);
 
   // Keys the sidebar has no use for go on to the page (untrusted, per ADR 0004); a focused control keeps its own.
   await frame().evaluate(() => { window.__keys = []; });
@@ -179,8 +200,8 @@ try {
   assert.equal(await sidebar.getByRole('slider', { name: 'Size', exact: true }).getAttribute('aria-valuenow'), '24', 'the focused slider takes the arrow key');
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press('k');
-  await until(async () => (await frame().evaluate(() => window.__keys)).some((k) => k.key === 'k'), 'a key pressed with nothing in the sidebar focused reaches the page');
-  assert.deepEqual(await frame().evaluate(() => window.__keys), [{ key: 'k', trusted: false }], 'only the unclaimed key reached the page, marked untrusted');
+  await until(async () => (await frame().evaluate(() => window.__keys)).some((k) => k.key === 'k' && k.type === 'keyup'), 'a key pressed with nothing in the sidebar focused reaches the page');
+  assert.deepEqual(await frame().evaluate(() => window.__keys), [{ type: 'keydown', key: 'k', trusted: false }, { type: 'keyup', key: 'k', trusted: false }], 'only the unclaimed key reached the page, marked untrusted');
 
   // A full reload of the stage gives the page a new store; the sidebar follows it.
   const load = await frame().evaluate(() => window.__load);
@@ -207,7 +228,7 @@ try {
   await plain.close();
 
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('Workbench: stage as viewport, sidebar beside it, collapse, drag without lag, shared store, shortcuts in both documents and stage reload passed');
+  console.log('Workbench: stage as viewport, sidebar beside it, collapse, drag without lag, shared store, workbench and control shortcuts in both documents and stage reload passed');
 } finally {
   await browser.close();
   await server.close();

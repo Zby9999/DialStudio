@@ -194,8 +194,9 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
         return enabled && files && !isServerSide(this, opts) ? clientCode({ save: saving, subjects: files.read() }) : 'export {};';
       },
       configureServer(server) {
-        serveWorkbench(server);
+        // The workbench shares the plugin's rule: nothing is served on an unsafe Vite server.
         if (!enabled || !files) return;
+        serveWorkbench(server);
         const subjects = files;
         let queue = Promise.resolve();
         // A Subject file changed: the next page load must read it, and a page already open hears about changes it
@@ -325,8 +326,9 @@ function serveWorkbench(server: ViteDevServer): void {
       send('text/html', workbenchHtml(base));
       return;
     }
-    const entry = pathname.startsWith(prefix + '/') ? files[pathname.slice(prefix.length + 1)] : undefined;
     if (!pathname.startsWith(prefix + '/')) return next();
+    const name = pathname.slice(prefix.length + 1);
+    const entry = Object.hasOwn(files, name) ? files[name] : undefined;
     if (!entry) {
       res.statusCode = 404;
       res.end();

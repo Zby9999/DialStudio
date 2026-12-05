@@ -1,4 +1,4 @@
-// What the workbench (the host page) and the page in its stage agree on (docs/adr/0004).
+// What the host page (the workbench's document) and the page in its stage agree on (docs/adr/0004).
 //
 // - The host page is served at WORKBENCH_PATH under the dev server's base; the page runs in its
 //   iframe, the stage, which carries STAGE_ATTRIBUTE.

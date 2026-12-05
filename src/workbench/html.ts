@@ -1,5 +1,5 @@
 // The host page the dev server returns at <base>__dialstudio. It loads the workbench bundle and the
-// panel styles from beside it; the page itself goes in the stage. Shared by every way of serving it.
+// control styles from beside it; the page itself goes in the stage. Shared by every way of serving it.
 import { WORKBENCH_PATH } from './protocol';
 
 export const WORKBENCH_SCRIPT = 'browser.js';
@@ -12,8 +12,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
 .dialstudio-stage { display: block; width: 100%; height: 100%; border: 0; }
 .dialstudio-sidebar { flex: 0 0 296px; width: 296px; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: #161616; border-left: 1px solid rgba(255,255,255,0.08); color: rgba(255,255,255,0.85); font: 12px/1.4 system-ui, sans-serif; }
 .dialstudio-sidebar[hidden] { display: none; }
-.dialstudio-sidebar-bar { display: flex; justify-content: flex-start; padding: 6px 8px 0; }
-.dialstudio-sidebar-panels { padding: 0 8px 8px; }
+.dialstudio-sidebar-header { display: flex; justify-content: flex-start; padding: 6px 8px 0; }
+.dialstudio-sidebar-content { padding: 0 8px 8px; }
 .dialstudio-sidebar-note { margin: 8px 4px; color: rgba(255,255,255,0.6); }
 .dialstudio-sidebar-toggle, .dialstudio-sidebar-expand { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.7); font: 14px/24px system-ui, sans-serif; cursor: pointer; }
 .dialstudio-sidebar-toggle:hover, .dialstudio-sidebar-expand:hover { background: rgba(255,255,255,0.14); color: #fff; }

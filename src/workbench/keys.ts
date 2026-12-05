@@ -1,12 +1,10 @@
 // Keyboard in the workbench (docs/adr/0004). Workbench shortcuts are heard in both documents, so
-// they work wherever focus is: the host page and, after each full load, the page in the stage. In
-// the stage they are taken before the page sees them. A key pressed in the host page that nothing
+// they work wherever focus is: the host page and, after each full load, the page in the stage. They
+// are taken before the page sees them, keyup included. A key pressed in the host page that nothing
 // there claims (no shortcut, no focused control) is passed on to the page, as an untrusted event
 // that triggers no browser default.
 
 export interface WorkbenchShortcut {
-  /** What the shortcut does, for its title. */
-  label: string;
   match(event: KeyboardEvent): boolean;
   run(): void;
 }
@@ -15,14 +13,23 @@ export interface WorkbenchShortcut {
 const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="textbox"], [role="spinbutton"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="tab"]';
 
 export function createWorkbenchKeys(shortcuts: WorkbenchShortcut[]) {
-  const claim = (event: KeyboardEvent): boolean => {
-    if (event.type !== 'keydown') return false;
-    const shortcut = shortcuts.find((s) => s.match(event));
-    if (!shortcut) return false;
+  // Physical keys whose keydown a shortcut took: their keyup is the workbench's too.
+  const claimed = new Set<string>();
+  const take = (event: KeyboardEvent) => {
     event.preventDefault();
     event.stopImmediatePropagation();
+  };
+  // Capture phase on `window`, the first listener any key event meets in its document.
+  const claim = (event: KeyboardEvent) => {
+    if (event.type === 'keyup') {
+      if (claimed.delete(event.code)) take(event);
+      return;
+    }
+    const shortcut = shortcuts.find((s) => s.match(event));
+    if (!shortcut) return;
+    take(event);
+    claimed.add(event.code);
     if (!event.repeat) shortcut.run();
-    return true;
   };
 
   let stage: Window | null = null;
@@ -36,6 +43,7 @@ export function createWorkbenchKeys(shortcuts: WorkbenchShortcut[]) {
     } catch {
       return;
     }
+    // The stage's own constructor: an event from the host's realm would be foreign to the page.
     const StageKeyboardEvent = (stage as unknown as { KeyboardEvent: typeof KeyboardEvent }).KeyboardEvent;
     const copy = new StageKeyboardEvent(event.type, {
       key: event.key,
@@ -53,8 +61,8 @@ export function createWorkbenchKeys(shortcuts: WorkbenchShortcut[]) {
     (doc.activeElement ?? doc.body ?? doc.documentElement).dispatchEvent(copy);
   };
 
-  const onHostKey = (event: KeyboardEvent) => { claim(event); };
-  window.addEventListener('keydown', onHostKey, true);
+  window.addEventListener('keydown', claim, true);
+  window.addEventListener('keyup', claim, true);
   // Bubble phase: the sidebar's own handlers have had their turn.
   window.addEventListener('keydown', forward);
   window.addEventListener('keyup', forward);
@@ -63,13 +71,9 @@ export function createWorkbenchKeys(shortcuts: WorkbenchShortcut[]) {
     /** Listen in the document now in the stage. Call after each full load. */
     attach(win: Window) {
       stage = win;
-      win.addEventListener('keydown', (event) => { claim(event); }, true);
-    },
-    destroy() {
-      window.removeEventListener('keydown', onHostKey, true);
-      window.removeEventListener('keydown', forward);
-      window.removeEventListener('keyup', forward);
-      stage = null;
+      claimed.clear();
+      win.addEventListener('keydown', claim, true);
+      win.addEventListener('keyup', claim, true);
     },
   };
 }

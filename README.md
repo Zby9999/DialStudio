@@ -158,7 +158,7 @@ Reloads and dev server restarts read the file back, and an edit to the file (by 
 
 ### The workbench
 
-With the Vite plugin running, open `/__dialstudio` on your dev server (for example `http://localhost:5173/__dialstudio`; Vite prints the address as `Workbench`). Your page runs in the stage, an iframe that is its real viewport, and the panels sit in a sidebar beside it instead of floating over it, so viewport units, `position: fixed`, breakpoints and scrolling follow the stage. `Cmd+\` (`Ctrl+\`) or the arrow button collapses the sidebar and gives the stage the whole window. Opened directly, the page keeps its floating panel. Vite + React for now.
+With the Vite plugin running, open `/__dialstudio` on your dev server (for example `http://localhost:5173/__dialstudio`; Vite prints the address as `Workbench`). Your page runs in the stage, an iframe that is its real viewport, and its controls sit in a sidebar beside it instead of floating over it, so viewport units, `position: fixed`, breakpoints and scrolling follow the stage. `Cmd+\` (`Ctrl+\`) or the arrow button collapses the sidebar and gives the stage the whole window. Control shortcuts work whether focus is in the stage or the sidebar. Opened directly, the page keeps its floating panel. Vite + React for now.
 
 ## Panel layout
 
