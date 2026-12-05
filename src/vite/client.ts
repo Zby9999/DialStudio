@@ -138,8 +138,9 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
       if (merged === text) pending.delete(subject);
       else schedule(subject, merged);
     }
+    const writtenAt = typeof change.writtenAt === 'number' ? change.writtenAt : null;
     for (const listener of [...listeners]) {
-      try { listener(subject, file); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
+      try { listener(subject, file, writtenAt); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
     }
   });
   // Leaving the page sends what is still waiting.

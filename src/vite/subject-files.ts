@@ -26,9 +26,11 @@ export interface SubjectFiles {
   owns(file: string): boolean;
   /**
    * A file event under `dir`. Returns the Subject and its compact text (null when deleted) when the change did not
-   * come from `write`, so the page should hear about it; null otherwise.
+   * come from `write`, so the page should hear about it; null otherwise. `writtenAt` is when the file was written
+   * (its mtime, null when deleted): files one command wrote share it to within milliseconds, so the page's undo
+   * history makes them one step whenever the watcher reports them.
    */
-  changed(file: string): { subject: string; text: string | null } | null;
+  changed(file: string): { subject: string; text: string | null; writtenAt: number | null } | null;
 }
 
 /** Compact JSON of a Subject file's contents, or null when they are not one. */
@@ -125,7 +127,11 @@ export function createSubjectFiles(root: string): SubjectFiles {
       if (text === null && fs.existsSync(file)) return null;
       if (known.has(subject) && known.get(subject) === text) return null;
       known.set(subject, text);
-      return { subject, text };
+      let writtenAt: number | null = null;
+      try {
+        if (text !== null) writtenAt = fs.statSync(file).mtimeMs;
+      } catch {}
+      return { subject, text, writtenAt };
     },
   };
 }
