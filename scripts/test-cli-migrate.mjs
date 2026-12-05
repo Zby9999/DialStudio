@@ -112,19 +112,19 @@ try {
     fillKeys();
     run(['dialkit-export.json', '--write']);
     const code = read('src/Card.tsx');
-    assert.ok(code.includes('import { DialRoot, useDialKit, usePlaybarReplay } from "dialstudio";'), code);
-    assert.ok(code.includes('import "dialstudio/styles.css";'), code);
-    assert.ok(code.includes(`    "Card",
+    assert.ok(code.includes("import { DialRoot, useDialKit, usePlaybarReplay } from 'dialstudio';"), code);
+    assert.ok(code.includes("import 'dialstudio/styles.css';"), code);
+    assert.ok(code.includes(`    'Card',
     {
       radius: [12, 0, 40, 1],
       shadow: [8, 0, 32, 1],
       visible: true,
-      fill: { type: "color", default: "#223344" },
-      borderColor: "#ffffff",
+      fill: { type: 'color', default: '#223344' },
+      borderColor: '#ffffff',
     },`), code);
-    assert.ok(/id: "card",\n    \},\n  \);/.test(code), `id is the Subject key, persist and onAction are gone: ${code}`);
+    assert.ok(/id: 'card',\n    \},\n  \);/.test(code), `id is the Subject key, persist and onAction are gone: ${code}`);
     assert.ok(code.includes('const onCardAction = (action: string) => {'), code);
-    assert.ok(code.includes('usePlaybarReplay(() => onCardAction("预览.replay"));'), code);
+    assert.ok(code.includes("usePlaybarReplay(() => onCardAction('预览.replay'));"), code);
     assert.ok(!code.includes('const shape'), 'the folder alias is gone');
     assert.ok(code.includes('Object.assign(cardFeel, { radius: v.radius, shadow: v.shadow, fill: v.fill });'), code);
     assert.ok(code.includes('opacity: v.visible ? 1 : 0, borderColor: v.borderColor'), code);

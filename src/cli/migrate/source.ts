@@ -330,6 +330,7 @@ export type SiteEdit = {
 /** Edits to one module: imports, and each site given an edit. Returns the new text and what it could not do. */
 export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (line: number, text: string) => void): string {
   const s = new MagicString(mod.text);
+  const str = quoter(mod);
   for (const node of sourceNodes(mod)) {
     const sub = dialkitSource(node.value)!;
     if (ENTRIES.has(sub)) s.overwrite(node.start + 1, node.end - 1, `dialstudio${sub}`);
@@ -344,13 +345,13 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
     const entries = edit.controls.map(([from, key]) => `${indent}${key}: ${mod.text.slice(configValue(site.config!, from)!.start, configValue(site.config!, from)!.end)},`);
     s.overwrite(site.config.start, site.config.end, `{${mod.eol}${entries.join(mod.eol)}${mod.eol}${closing}}`);
     const nameNode = unwrap(site.call.arguments[0]);
-    if (nameNode) s.overwrite(nameNode.start, nameNode.end, JSON.stringify(edit.label));
+    if (nameNode) s.overwrite(nameNode.start, nameNode.end, str(edit.label));
     const keys = new Map(edit.controls);
     if (site.options) {
       const props = site.options.properties as N[];
       const idProp = props.find((p) => keyName(p) === 'id');
-      if (idProp) s.overwrite(idProp.value.start, idProp.value.end, JSON.stringify(edit.key));
-      else s.appendLeft(site.options.start + 1, ` id: ${JSON.stringify(edit.key)},`);
+      if (idProp) s.overwrite(idProp.value.start, idProp.value.end, str(edit.key));
+      else s.appendLeft(site.options.start + 1, ` id: ${str(edit.key)},`);
       for (const prop of props) if (['persist', 'legacyId', 'retainOnUnmount'].includes(keyName(prop) ?? '')) removeProperty(s, mod, props, prop, site.options);
       const onAction = props.find((p) => keyName(p) === 'onAction');
       if (edit.replay.length) {
@@ -377,7 +378,7 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
             continue;
           }
           if (!stillActions && fn && fn.type !== 'Identifier' && fn.type !== 'MemberExpression') removeProperty(s, mod, props, onAction, site.options);
-          const calls = edit.replay.map((p) => `${handler}(${JSON.stringify(p)})`).join('; ');
+          const calls = edit.replay.map((p) => `${handler}(${str(p)})`).join('; ');
           s.appendLeft(statement.end, `${mod.eol}${stIndent}${replayCall}(() => ${calls});`);
         } else {
           manual(site.line, `the replay button ${edit.replay.join(', ')} had no onAction to call: give the page ${replayCall}(() => …) to start it over`);
@@ -399,8 +400,15 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
     for (const alias of aliases) removeDeclarator(s, mod, alias);
     for (const other of found.others) manual(lineOf(mod.text, other.start), `${mod.text.slice(other.start, other.end)} is used as a whole here; read each value by its new key instead`);
   }
-  if (needsReplay) addImport(s, mod, needsReplay);
+  if (needsReplay) addImport(s, mod, needsReplay, str);
   return s.toString();
+}
+
+/** Strings written the way the module writes its imports: in single quotes when it does. */
+function quoter(mod: Mod): (text: string) => string {
+  const first = (mod.ast.program.body as N[]).find((st) => st.type === 'ImportDeclaration');
+  const single = first ? mod.text[first.source.start] === "'" : false;
+  return (text) => (single ? `'${JSON.stringify(text).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'")}'` : JSON.stringify(text));
 }
 
 function upper(key: string): string {
@@ -464,7 +472,7 @@ function removeDeclarator(s: MagicString, mod: Mod, alias: Binding): void {
 }
 
 /** Add `name` to the module's import from dialstudio (the one that was dialkit's). */
-function addImport(s: MagicString, mod: Mod, name: string): void {
+function addImport(s: MagicString, mod: Mod, name: string, str: (text: string) => string): void {
   const decl = (mod.ast.program.body as N[]).find((st) => st.type === 'ImportDeclaration' && st.importKind !== 'type' && dialkitSource(st.source.value) !== null
     && (st.specifiers as N[]).some((sp) => sp.type === 'ImportSpecifier'));
   if (decl) {
@@ -473,5 +481,5 @@ function addImport(s: MagicString, mod: Mod, name: string): void {
     return;
   }
   const vanilla = name.startsWith('create');
-  s.prepend(`import { ${name} } from "${vanilla ? 'dialstudio/vanilla' : 'dialstudio'}";${mod.eol}`);
+  s.prepend(`import { ${name} } from ${str(vanilla ? 'dialstudio/vanilla' : 'dialstudio')};${mod.eol}`);
 }
