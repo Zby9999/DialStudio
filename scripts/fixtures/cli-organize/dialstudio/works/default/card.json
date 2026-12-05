@@ -1,0 +1,26 @@
+{
+  "values": {
+    "radius": 20
+  },
+  "defaults": {
+    "radius": 12
+  },
+  "declared": {
+    "label": "卡片",
+    "controls": {
+      "radius": {
+        "type": "slider",
+        "min": 0,
+        "max": 48,
+        "step": 1
+      }
+    }
+  },
+  "structure": {
+    "controls": {
+      "radius": {
+        "label": "圆角"
+      }
+    }
+  }
+}
