@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, useRef, useCallback, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { DialStore, PanelConfig } from '../store/DialStore';
 import { TimelineStore } from '../store/TimelineStore';
@@ -26,6 +26,8 @@ interface DialRootProps {
   theme?: DialTheme;
   productionEnabled?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Show only the Subject with this key (the workbench's initials bar picks it). Omit to show every Subject. */
+  subject?: string;
 }
 
 // The production gate is a hook-free wrapper, so flipping the prop can never
@@ -36,8 +38,12 @@ export function DialRoot({ productionEnabled = isDevDefault, ...props }: DialRoo
   return <DialRootContent {...props} />;
 }
 
-function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'popover', theme = 'system', onOpenChange }: Omit<DialRootProps, 'productionEnabled'>) {
-  const [panels, setPanels] = useState<PanelConfig[]>([]);
+function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'popover', theme = 'system', onOpenChange, subject }: Omit<DialRootProps, 'productionEnabled'>) {
+  const [allPanels, setPanels] = useState<PanelConfig[]>([]);
+  const panels = useMemo(
+    () => (subject === undefined ? allPanels : allPanels.filter((panel) => panel.id === subject)),
+    [allPanels, subject]
+  );
   const [timelineCount, setTimelineCount] = useState(0);
   const [mounted, setMounted] = useState(false);
   const inline = mode === 'inline';

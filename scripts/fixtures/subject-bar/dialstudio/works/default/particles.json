@@ -1,0 +1,5 @@
+{
+  "values": { "count": 50 },
+  "defaults": { "count": 50 },
+  "structure": { "controls": { "count": { "label": "数量" } } }
+}

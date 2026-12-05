@@ -20,6 +20,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
 .dialstudio-sidebar[hidden] { display: none; }
 .dialstudio-sidebar-header { display: flex; justify-content: flex-start; padding: 6px 8px 0; }
 .dialstudio-sidebar-content { padding: 0 8px 8px; }
+.dialstudio-sidebar-body { display: flex; align-items: flex-start; gap: 6px; }
+.dialstudio-sidebar-panel { flex: 1 1 auto; min-width: 0; }
+.dialstudio-subjects { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+.dialstudio-subject { min-width: 28px; height: 28px; padding: 0 4px; border: 1px solid var(--dial-border); border-radius: var(--dial-radius); background: var(--dial-surface); color: var(--dial-text-secondary); font: 12px/26px system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.dialstudio-subject:hover { background: var(--dial-surface-hover); color: var(--dial-text-primary); }
+.dialstudio-subject[aria-pressed="true"] { background: var(--dial-surface-active); border-color: var(--dial-border-hover); color: var(--dial-text-focus); }
+.dialstudio-subject:focus-visible { outline: 1px solid var(--dial-focus-ring); outline-offset: 1px; }
 .dialstudio-sidebar-note { margin: 8px 4px; color: rgba(255,255,255,0.6); }
 .dialstudio-sidebar-toggle, .dialstudio-sidebar-expand { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.7); font: 14px/24px system-ui, sans-serif; cursor: pointer; }
 .dialstudio-sidebar-toggle:hover, .dialstudio-sidebar-expand:hover { background: rgba(255,255,255,0.14); color: #fff; }

@@ -1,0 +1,5 @@
+{
+  "values": { "tagGap": 4 },
+  "defaults": { "tagGap": 4 },
+  "structure": { "controls": { "tagGap": { "label": "间距" } } }
+}

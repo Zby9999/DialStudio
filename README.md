@@ -210,6 +210,7 @@ In vanilla, pass the container: `createDialRoot({ mode: "inline", target: aside 
 | `defaultOpen` | `true` | Initial open state |
 | `onOpenChange` | — | Open state callback |
 | `productionEnabled` | Development only | Render the editor in production builds; vanilla defaults to `true` |
+| `subject` | — | Show only the Subject with this key (the workbench's initials bar sets it); omit to show every Subject |
 
 `productionEnabled` hides only the editor. Code that reads its values keeps running.
 
