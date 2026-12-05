@@ -40,7 +40,7 @@ export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...]
                                                       image [<url>...] [--default <url>]
                                                       pair <key>=<default> <key>=<default> <min> <max> [<step>]
                                                         or pair <key>=<default>,<min>,<max>[,<step>] (twice: a range each)
-                                                        --names <name>,<name> [--lock | --locked]
+                                                        --names <value name>,<value name> [--lock | --locked]
                                                         (two values read by their own keys; --lock adds the lock button)
                                                     --no-code: only record it, for a config written by hand
   dialstudio add <subject> --label <English label> (--beside <subject> | --file <file>)
@@ -120,7 +120,7 @@ async function addControl(project: string, target: string, type: string | undefi
   const spec = parseSpec(target, type as ControlType, values, options);
   // A playback button is refused before its label is measured: shortening the label would not make it belong.
   if (type === 'action') checkButton(key, options.label, target);
-  if (type === 'pair' && options.names === undefined) throw new CommandError(`${target} needs --names <name>,<name>: the name shown on each of its two values`, 2);
+  if (type === 'pair' && options.names === undefined) throw new CommandError(`${target} needs --names <value name>,<value name>: the name shown on each of its two values`, 2);
   if (type !== 'pair' && (options.names !== undefined || options.lock !== undefined)) throw new CommandError(`--names, --lock and --locked are for a pair`, 2);
   const label = checkLabel(labelKindOf(type), options.label, target, (said) => `--label <short label> --hint ${JSON.stringify(said)}`);
   // Each value of a pair shows a name of its own, in its short track.

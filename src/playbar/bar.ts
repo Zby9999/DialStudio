@@ -2,6 +2,7 @@
 // same one. It shows a store's state and drives it; the store may live in another document (the stage's), so it
 // is reached only through its methods.
 import type { PlaybarState, PlaybarStoreType } from './store';
+import { REPLAY_LABEL } from './replay';
 
 export type PlaybarView = {
   element: HTMLElement;
@@ -40,7 +41,7 @@ export function createPlaybarView(doc: Document): PlaybarView {
     return el;
   };
   const toggle = button('toggle', 'Play', PLAY);
-  const replay = button('replay', 'Replay', REPLAY);
+  const replay = button('replay', REPLAY_LABEL, REPLAY);
 
   const track = doc.createElement('div');
   track.className = 'dialstudio-playbar-track';
