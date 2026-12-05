@@ -1,0 +1,1 @@
+{ "name": "migrate-fixture", "private": true, "dependencies": { "dialkit": "^2.2.1", "react": "^18.2.0" } }

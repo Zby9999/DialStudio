@@ -1,0 +1,541 @@
+{
+  "format": "dialkit-export",
+  "version": 1,
+  "url": "http://localhost:3000/",
+  "exportedAt": "2026-12-06T00:00:00.000Z",
+  "panels": [
+    {
+      "id": "card-zh",
+      "name": "卡片",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "外形",
+          "label": "外形",
+          "children": [
+            {
+              "type": "slider",
+              "path": "外形.圆角",
+              "label": "圆角",
+              "min": 0,
+              "max": 40,
+              "step": 1
+            },
+            {
+              "type": "slider",
+              "path": "外形.阴影（模糊半径，像素）",
+              "label": "阴影（模糊半径，像素）",
+              "min": 0,
+              "max": 32,
+              "step": 1
+            }
+          ]
+        },
+        {
+          "type": "toggle",
+          "path": "显示",
+          "label": "显示"
+        },
+        {
+          "type": "folder",
+          "path": "颜色",
+          "label": "颜色",
+          "children": [
+            {
+              "type": "color",
+              "path": "颜色.底色",
+              "label": "底色"
+            },
+            {
+              "type": "color",
+              "path": "颜色.描边",
+              "label": "描边"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "预览",
+          "label": "预览",
+          "children": [
+            {
+              "type": "action",
+              "path": "预览.replay",
+              "label": "重播"
+            }
+          ]
+        }
+      ],
+      "values": {
+        "外形.圆角": 20,
+        "外形.阴影（模糊半径，像素）": 8,
+        "显示": true,
+        "颜色.底色": "#223344",
+        "颜色.描边": "#ffffff"
+      },
+      "defaults": {
+        "外形.圆角": 12,
+        "外形.阴影（模糊半径，像素）": 8,
+        "显示": true,
+        "颜色.底色": "#223344",
+        "颜色.描边": "#ffffff"
+      }
+    },
+    {
+      "id": "scene",
+      "name": "Scene",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "光",
+          "label": "光",
+          "children": [
+            {
+              "type": "slider",
+              "path": "光.强度1",
+              "label": "强度1",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度2",
+              "label": "强度2",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度3",
+              "label": "强度3",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度4",
+              "label": "强度4",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度5",
+              "label": "强度5",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度6",
+              "label": "强度6",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度7",
+              "label": "强度7",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度8",
+              "label": "强度8",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度9",
+              "label": "强度9",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度10",
+              "label": "强度10",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度11",
+              "label": "强度11",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度12",
+              "label": "强度12",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度13",
+              "label": "强度13",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "光.强度14",
+              "label": "强度14",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "雾",
+          "label": "雾",
+          "children": [
+            {
+              "type": "slider",
+              "path": "雾.强度1",
+              "label": "强度1",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "雾.强度2",
+              "label": "强度2",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "地面",
+          "label": "地面",
+          "children": [
+            {
+              "type": "slider",
+              "path": "地面.强度1",
+              "label": "强度1",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "地面.强度2",
+              "label": "强度2",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "天空",
+          "label": "天空",
+          "children": [
+            {
+              "type": "slider",
+              "path": "天空.强度1",
+              "label": "强度1",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "天空.强度2",
+              "label": "强度2",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "粒子",
+          "label": "粒子",
+          "children": [
+            {
+              "type": "slider",
+              "path": "粒子.强度1",
+              "label": "强度1",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "粒子.强度2",
+              "label": "强度2",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "镜头",
+          "label": "镜头",
+          "children": [
+            {
+              "type": "slider",
+              "path": "镜头.强度1",
+              "label": "强度1",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "镜头.强度2",
+              "label": "强度2",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "色调",
+          "label": "色调",
+          "children": [
+            {
+              "type": "slider",
+              "path": "色调.强度1",
+              "label": "强度1",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "色调.强度2",
+              "label": "强度2",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "噪点 RGB",
+          "label": "噪点 R G B",
+          "children": [
+            {
+              "type": "slider",
+              "path": "噪点 RGB.强度1",
+              "label": "强度1",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "噪点 RGB.强度2",
+              "label": "强度2",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "边框",
+          "label": "边框",
+          "children": [
+            {
+              "type": "slider",
+              "path": "边框.强度1",
+              "label": "强度1",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            },
+            {
+              "type": "slider",
+              "path": "边框.强度2",
+              "label": "强度2",
+              "min": 0,
+              "max": 2,
+              "step": 0.01
+            }
+          ]
+        }
+      ],
+      "values": {
+        "光.强度1": 1,
+        "光.强度2": 1,
+        "光.强度3": 1,
+        "光.强度4": 1,
+        "光.强度5": 1,
+        "光.强度6": 1,
+        "光.强度7": 1,
+        "光.强度8": 1,
+        "光.强度9": 1,
+        "光.强度10": 1,
+        "光.强度11": 1,
+        "光.强度12": 1,
+        "光.强度13": 1,
+        "光.强度14": 1,
+        "雾.强度1": 1,
+        "雾.强度2": 1,
+        "地面.强度1": 1,
+        "地面.强度2": 1,
+        "天空.强度1": 1,
+        "天空.强度2": 1,
+        "粒子.强度1": 1,
+        "粒子.强度2": 1,
+        "镜头.强度1": 1,
+        "镜头.强度2": 1,
+        "色调.强度1": 1,
+        "色调.强度2": 1,
+        "噪点 RGB.强度1": 1,
+        "噪点 RGB.强度2": 1,
+        "边框.强度1": 1,
+        "边框.强度2": 1
+      },
+      "defaults": {
+        "光.强度1": 1,
+        "光.强度2": 1,
+        "光.强度3": 1,
+        "光.强度4": 1,
+        "光.强度5": 1,
+        "光.强度6": 1,
+        "光.强度7": 1,
+        "光.强度8": 1,
+        "光.强度9": 1,
+        "光.强度10": 1,
+        "光.强度11": 1,
+        "光.强度12": 1,
+        "光.强度13": 1,
+        "光.强度14": 1,
+        "雾.强度1": 1,
+        "雾.强度2": 1,
+        "地面.强度1": 1,
+        "地面.强度2": 1,
+        "天空.强度1": 1,
+        "天空.强度2": 1,
+        "粒子.强度1": 1,
+        "粒子.强度2": 1,
+        "镜头.强度1": 1,
+        "镜头.强度2": 1,
+        "色调.强度1": 1,
+        "色调.强度2": 1,
+        "噪点 RGB.强度1": 1,
+        "噪点 RGB.强度2": 1,
+        "边框.强度1": 1,
+        "边框.强度2": 1
+      }
+    },
+    {
+      "id": "lamp",
+      "name": "Lamp",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "light",
+          "label": "Light",
+          "children": [
+            {
+              "type": "slider",
+              "path": "light.power",
+              "label": "Power",
+              "min": 0,
+              "max": 2,
+              "step": 0.1
+            },
+            {
+              "type": "select",
+              "path": "light.mode",
+              "label": "Mode",
+              "options": [
+                {
+                  "value": "warm",
+                  "label": "暖色调的柔和光线"
+                },
+                "cool"
+              ]
+            }
+          ]
+        }
+      ],
+      "values": {
+        "light.power": 1,
+        "light.mode": "warm"
+      },
+      "defaults": {
+        "light.power": 1,
+        "light.mode": "warm"
+      }
+    },
+    {
+      "id": "chip",
+      "name": "Chip",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "slider",
+          "path": "gap",
+          "label": "Gap",
+          "min": 0,
+          "max": 16,
+          "step": 1
+        }
+      ],
+      "values": {
+        "gap": 4
+      },
+      "defaults": {
+        "gap": 4
+      }
+    }
+  ],
+  "storage": {
+    "dialkit:card-zh": {
+      "version": 1,
+      "values": {
+        "外形.圆角": 20,
+        "外形.阴影（模糊半径，像素）": 8,
+        "显示": true,
+        "颜色.底色": "#223344",
+        "颜色.描边": "#ffffff"
+      }
+    },
+    "dialkit:old-panel": {
+      "version": 1,
+      "values": {
+        "size": 3
+      }
+    }
+  }
+}

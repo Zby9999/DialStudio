@@ -1,0 +1,94 @@
+{
+  "values": {
+    "gap": 4,
+    "size1": 0,
+    "size2": 1,
+    "size3": 2,
+    "size4": 3,
+    "size5": 4,
+    "size6": 5,
+    "size7": 6,
+    "size8": 7,
+    "size9": 8,
+    "size10": 9,
+    "size11": 10,
+    "size12": 11
+  },
+  "defaults": {
+    "gap": 4,
+    "size1": 0,
+    "size2": 1,
+    "size3": 2,
+    "size4": 3,
+    "size5": 4,
+    "size6": 5,
+    "size7": 6,
+    "size8": 7,
+    "size9": 8,
+    "size10": 9,
+    "size11": 10,
+    "size12": 11
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "尺寸",
+        "controls": [
+          "size1",
+          "size2",
+          "size3",
+          "size4",
+          "size5",
+          "size6",
+          "size7",
+          "size8",
+          "size9",
+          "size10",
+          "size11",
+          "size12"
+        ]
+      }
+    ],
+    "controls": {
+      "gap": {
+        "label": "间距"
+      },
+      "size1": {
+        "label": "大小 1"
+      },
+      "size2": {
+        "label": "大小 2"
+      },
+      "size3": {
+        "label": "大小 3"
+      },
+      "size4": {
+        "label": "大小 4"
+      },
+      "size5": {
+        "label": "大小 5"
+      },
+      "size6": {
+        "label": "大小 6"
+      },
+      "size7": {
+        "label": "大小 7"
+      },
+      "size8": {
+        "label": "大小 8"
+      },
+      "size9": {
+        "label": "大小 9"
+      },
+      "size10": {
+        "label": "大小 10"
+      },
+      "size11": {
+        "label": "大小 11"
+      },
+      "size12": {
+        "label": "大小 12"
+      }
+    }
+  }
+}

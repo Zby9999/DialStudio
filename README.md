@@ -337,6 +337,10 @@ Each adapter exports its config and value types, and values are inferred from yo
 
 Individual controls and `DialStore` are exported for building your own layout. A slider given `defaultValue` marks it with a dot and holds a drag there for `DEFAULT_DETENT_PX` pixels (also exported). In vanilla, `mountSlider(host, props)` and its siblings each return `update(props)` and `destroy()`. See [custom layouts](docs/reference.md#custom-layouts).
 
+## Migrating from DialKit
+
+`npx dialstudio migrate --export-script` prints a script for the DialKit page's console that saves its panels and stored values. `npx dialstudio migrate dialkit-export.json` turns them into a plan (`dialstudio/migrate-plan.json`) with Subjects, Sections, short labels and replay. Running it again with `--write` writes the Subject files, changes the code it can follow, and lists what is left to do by hand. See [migrating from DialKit](docs/reference.md#migrating-from-dialkit).
+
 ## Contributing
 
 Issues and specs live in this fork's [GitHub Issues](https://github.com/Zby9999/DialStudio/issues). Run `npm run typecheck` and `npm test` before submitting; `npm test` builds the package and runs every browser test headlessly. See [CONTRIBUTING.md](CONTRIBUTING.md).
