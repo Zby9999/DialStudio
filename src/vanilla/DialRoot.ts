@@ -154,9 +154,21 @@ export function createDialRoot(options: DialRootOptions = {}) {
       timelineToggle(toolbar);
     const rendererProps = () => ({ panelId: panel.id, controls: DialStore.getPanel(panel.id)?.controls ?? [], values: DialStore.getValues(panel.id) });
     const renderer = mountControlRenderer(folder.body, rendererProps());
+    // In development, the Subject's labels over their limits (Ticket #11), above its controls.
+    const labelErrors = element('ul', 'dialkit-label-errors');
+    labelErrors.setAttribute('role', 'alert');
+    labelErrors.dataset.dialstudioLabelErrors = '';
+    const showLabelErrors = () => {
+      const errors = DialStore.getPanel(panel.id)?.labelErrors ?? [];
+      labelErrors.replaceChildren(...errors.map((error) => element('li', '', error)));
+      if (!errors.length) labelErrors.remove();
+      else if (labelErrors.parentNode !== folder.body) folder.body.prepend(labelErrors);
+    };
+    showLabelErrors();
     const update = () => {
       folder.update(folderProps());
       renderer.update(rendererProps());
+      showLabelErrors();
       if (isRoot)
         settleOpen();
     };
@@ -166,6 +178,7 @@ export function createDialRoot(options: DialRootOptions = {}) {
         stop();
         toolbarView.destroy();
         renderer.destroy();
+        labelErrors.remove();
         folder.destroy();
       }
     });

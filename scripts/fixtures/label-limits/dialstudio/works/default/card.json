@@ -1,0 +1,16 @@
+{
+  "values": {
+    "radius": 12
+  },
+  "defaults": {
+    "radius": 12
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "radius": {
+        "label": "卡片四个角的圆角半径"
+      }
+    }
+  }
+}
