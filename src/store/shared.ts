@@ -18,6 +18,15 @@ export function warnOnce(message: string): void {
   console.warn(`[dialstudio] ${message}`);
 }
 
+const errored = new Set<string>();
+
+/** A mistake that breaks a rule but must not stop the page, shown once as an error. */
+export function errorOnce(message: string): void {
+  if (errored.has(message)) return;
+  errored.add(message);
+  console.error(`[dialstudio] ${message}`);
+}
+
 /** A throwing subscriber must not stop other subscribers or the store's own work. */
 export function callListeners<A extends unknown[]>(
   listeners: Iterable<(...args: A) => void> | undefined,

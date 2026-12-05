@@ -62,7 +62,7 @@ const motionConfig = {
 // in showcase/dialstudio/works/default/actions.json to see the group under a title).
 const actions = {
   shuffle: { type: 'action', label: 'Shuffle' },
-  replay: { type: 'action', label: 'Replay' },
+  invert: { type: 'action', label: 'Invert' },
   randomize: { type: 'action', label: 'Randomize' },
   reset: { type: 'action', label: 'Reset values' },
 } satisfies SubjectConfig;
@@ -174,6 +174,8 @@ function Showcase() {
           ))}
         </div>
         <a className="showcase-link" href="/lone.html">只有一个 Subject 的页面</a>
+        <a className="showcase-link" href="/playbar.html">播放条：可拖动</a>
+        <a className="showcase-link" href="/replay.html">播放条：只有重播</a>
         {!inWorkbench && (
           <a className="showcase-link" href="/__dialstudio">在工作台中打开</a>
         )}

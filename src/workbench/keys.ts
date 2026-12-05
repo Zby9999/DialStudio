@@ -10,7 +10,7 @@ export interface WorkbenchShortcut {
 }
 
 // Elements that use keys themselves: a key pressed on one belongs to it.
-const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="textbox"], [role="spinbutton"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="tab"]';
+export const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="textbox"], [role="spinbutton"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="tab"]';
 
 export function createWorkbenchKeys(shortcuts: WorkbenchShortcut[]) {
   // Physical keys whose keydown a shortcut took: their keyup is the workbench's too.

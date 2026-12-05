@@ -8,7 +8,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { listenForShortcuts } from '../shortcut-utils';
 import { SOURCE_WRITER_EVENT } from '../writer/protocol';
 import { createWorkbenchKeys, isToggleSidebar } from './keys';
-import { STAGE_ATTRIBUTE } from './protocol';
+import { PLAYBAR_STORE_KEY, STAGE_ATTRIBUTE } from './protocol';
+import { createPlaybarView } from '../playbar/bar';
+import { playbarKey, type PlaybarKey } from '../playbar/keys';
+import { PLAYBAR_READY_EVENT, type PlaybarStoreType } from '../playbar/store';
 import { WorkbenchSidebar } from './Sidebar';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -41,7 +44,9 @@ function buildLayout(container: HTMLElement) {
   stage.title = '舞台';
   const stageArea = doc.createElement('main');
   stageArea.className = 'dialstudio-stage-area';
-  stageArea.append(stage);
+  // The play bar (Ticket #24) below the stage, in the stage area: it shortens the stage, so it covers none of the page.
+  const playbar = createPlaybarView(doc);
+  stageArea.append(stage, playbar.element);
 
   const sidebar = doc.createElement('aside');
   sidebar.className = 'dialstudio-sidebar';
@@ -58,12 +63,12 @@ function buildLayout(container: HTMLElement) {
   const expand = button(doc, 'dialstudio-sidebar-expand', '展开侧栏', '⟨');
   container.classList.add('dialstudio-workbench');
   container.append(stageArea, sidebar, expand);
-  return { stage, sidebar, content, collapse, expand };
+  return { stage, sidebar, content, collapse, expand, playbar };
 }
 
 export function mountWorkbench(container: HTMLElement): void {
   const base = container.dataset.base || '/';
-  const { stage, sidebar, content, collapse, expand } = buildLayout(container);
+  const { stage, sidebar, content, collapse, expand, playbar } = buildLayout(container);
 
   const setOpen = (open: boolean) => {
     container.dataset.sidebar = open ? 'open' : 'closed';
@@ -73,7 +78,18 @@ export function mountWorkbench(container: HTMLElement): void {
   setOpen(true);
   collapse.addEventListener('click', () => setOpen(false));
   expand.addEventListener('click', () => setOpen(true));
-  const keys = createWorkbenchKeys([{ match: isToggleSidebar, run: () => setOpen(container.dataset.sidebar !== 'open') }]);
+  // The play bar's keys, while the page in the stage has a clock (src/playbar/keys.ts).
+  let playbarStore: PlaybarStoreType | null = null;
+  const playbarShortcut = (key: PlaybarKey, run: (store: PlaybarStoreType) => void) => ({
+    match: (event: KeyboardEvent) => playbarStore?.getState().mode === 'clock' && playbarKey(event) === key,
+    run: () => { if (playbarStore) run(playbarStore); },
+  });
+  const keys = createWorkbenchKeys([
+    { match: isToggleSidebar, run: () => setOpen(container.dataset.sidebar !== 'open') },
+    playbarShortcut('toggle', (store) => store.toggle()),
+    playbarShortcut('back', (store) => store.step(-1)),
+    playbarShortcut('forward', (store) => store.step(1)),
+  ]);
 
   // The sidebar's components and the controls' own shortcuts, bound to the document now in the stage.
   let root: Root | null = null;
@@ -104,7 +120,10 @@ export function mountWorkbench(container: HTMLElement): void {
     win.addEventListener('pagehide', () => {
       stopWaiting();
       unbind();
+      playbarStore = null;
+      playbar.bind(null);
     });
+    bindPlaybar(win);
     win.addEventListener(SOURCE_WRITER_EVENT, relayWriter);
     keepStageInAddress(win, base);
     const loadedAt = Date.now();
@@ -130,6 +149,17 @@ export function mountWorkbench(container: HTMLElement): void {
     relayWriter();
     bind();
   });
+
+  /** The page's play bar store, now or when the page makes it (a page may load its code after `load`). */
+  const bindPlaybar = (win: Window) => {
+    const find = () => (win as unknown as Record<symbol, PlaybarStoreType | undefined>)[Symbol.for(PLAYBAR_STORE_KEY)] ?? null;
+    const take = () => {
+      playbarStore = find();
+      playbar.bind(playbarStore);
+    };
+    take();
+    if (!playbarStore) win.addEventListener(PLAYBAR_READY_EVENT, take, { once: true });
+  };
 
   stage.src = pagePath(new URLSearchParams(window.location.search).get('page'), base);
 }

@@ -1,0 +1,9 @@
+{
+  "values": {},
+  "defaults": {},
+  "structure": {
+    "controls": {
+      "go": { "label": "重 播" }
+    }
+  }
+}

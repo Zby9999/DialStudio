@@ -26,7 +26,7 @@ import { DECLARING, Loader, derefNode, findCallSites, findKey, lineOf, unwrap, t
 import { Plan, Session, Skip, fmtKey, fmtLiteral, fmtNumber, fmtString, objectQuote, ownLineIndent, quoteOf, usesAsConst } from '../source/emit';
 import { createFsHost } from '../writer/host';
 import { FILE_KEY, type DeclaredControl } from '../writer/protocol';
-import { checkLabel, checkPlacement } from './rules';
+import { checkButton, checkLabel, checkPlacement } from './rules';
 import { CommandError, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
 
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>] [--json]
@@ -104,6 +104,7 @@ async function addControl(project: string, target: string, type: string | undefi
   if (options.label === undefined) throw new CommandError(`${target} needs --label <标签>: the name people see in the sidebar`, 2);
   const spec = parseSpec(target, type as ControlType, values, options);
   const label = checkLabel(type === 'action' ? 'button' : 'control', options.label, target);
+  if (type === 'action') checkButton(key, label, target);
   const section = options.section === undefined ? null : checkLabel('section', options.section, target);
   const hint = options.hint?.trim() ? options.hint : null;
 

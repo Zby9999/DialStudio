@@ -4,7 +4,7 @@ A workbench for tuning design parameters beside the page. Adjust values, keep th
 
 Dialstudio is a personal hard fork of [DialKit](https://github.com/joshpuckett/dialkit) 2.3.0 by Josh Puckett (MIT). It keeps only the React and plain JavaScript adapters; see [`docs/adr/`](docs/adr/) for why, and [`GLOSSARY.md`](GLOSSARY.md) for the vocabulary. The JavaScript API still uses DialKit's names (`useDialKit`, `DialRoot`, the `DialKit` global); only the package and the command are called `dialstudio`.
 
-[Quick start](#quick-start) · [Controls](#controls) · [Panel API](#panel-api) · [Timeline](#timeline) · [Save changes](#save-changes) · [Reference](docs/reference.md)
+[Quick start](#quick-start) · [Controls](#controls) · [Panel API](#panel-api) · [Play bar](#play-bar) · [Timeline](#timeline) · [Save changes](#save-changes) · [Reference](docs/reference.md)
 
 ## Quick start
 
@@ -229,6 +229,36 @@ useDialKit("卡片", { radius: [24, 0, 64], visible: true }, {
 ```
 
 Hold **R** and scroll to adjust the radius, or press **V** to toggle visibility. Shortcuts pause while you type in a field. Every control is also keyboard accessible: Tab to a slider and use the arrow keys, or press Enter to type a value. See the [keyboard reference](docs/reference.md#keyboard) for interaction modes and the full key map.
+
+## Play bar
+
+Play, pause and replay go in the play bar at the bottom of the workbench's stage, never in a sidebar button: in development, a button whose key or label is play, pause, replay, 播放, 暂停, 继续 or 重播 (any case, spaces ignored, also run together like `PlayPause`) throws, and `dialstudio add` refuses it. Give the bar a duration, and render at the time it gives you:
+
+```tsx
+import { usePlaybar } from "dialstudio";
+
+function Card() {
+  const time = usePlaybar({ duration: 2 }); // seconds, 0..2
+  return <div style={{ transform: `translateX(${time * 100}px)` }} />;
+}
+```
+
+```js
+import { createPlaybar } from "dialstudio/vanilla";
+
+const bar = createPlaybar({ duration: 2, onTime: (time) => draw(time) });
+```
+
+The bar is the clock: it plays from 0 on its own, and the page draws whatever time it is given, so dragging or clicking the track scrubs the page with it, frame by frame. Space plays and pauses, ← and → step one frame (1/60 s), with focus in the stage or the sidebar. While a page has a play bar these keys are the bar's, except on a control (a field, a button, a slider), where they stay the control's. An optional `onReplay` runs when the bar starts over.
+
+A page that can't render at a given time (a CSS animation, a spring library) can only start over. Give it a replay callback and no duration; the bar then shows a replay button and no progress:
+
+```tsx
+usePlaybarReplay(() => setRun((n) => n + 1)); // React
+createPlaybarReplay(() => restart());        // vanilla
+```
+
+In the workbench the bar sits below the stage, beside the sidebar, so the page's viewport is shortened by it and nothing is covered. Opened directly, the page draws the bar itself, floating at the bottom of the window, in development only; in production there is no bar and the clock simply plays once.
 
 ## Timeline
 

@@ -1,9 +1,10 @@
 import { inferStep, roundValue } from '../numeric';
 import { parseColor } from '../color';
 import { normalizePadValue, type DialPadConfig, type DialPadValue } from '../dial-pad';
-import { callListeners, pageSingleton, warnOnce } from './shared';
+import { callListeners, errorOnce, pageSingleton, warnOnce } from './shared';
 import { arrange } from './structure';
 import { isDevDefault } from '../env';
+import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
 import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 export type { SubjectStructure, SectionData, ControlWords } from './structure';
 export type { DialPadAxis, DialPadConfig, DialPadValue } from '../dial-pad';
@@ -544,6 +545,10 @@ export function checkSubjectDeclaration(call: string, label: unknown, config: Di
   for (const [control, value] of Object.entries(config)) {
     if (control.includes('.') || control.startsWith(SECTION_PATH_PREFIX)) {
       throw new SubjectDeclarationError(`${key}.${control}: a control key can't contain "." or start with "${SECTION_PATH_PREFIX}". A value's path is the Subject key and the control key, nothing more.`);
+    }
+    // Playback is the play bar's, not a sidebar button's (Ticket #24): by key, or by the label written in code.
+    if (isActionConfigValue(value) && (isPlaybackName(control) || (typeof value.label === 'string' && isPlaybackName(value.label)))) {
+      throw new SubjectDeclarationError(`${key}.${control}: ${PLAYBACK_BUTTON_REFUSAL}.`);
     }
     if (control === '_collapsed' || (isRecord(value) && !isLeafConfigValue(value))) {
       throw new SubjectDeclarationError(`${key}.${control} is a group of controls in code. Sections are data, not code (docs/adr/0003): declare its controls directly in ${call}, then put them in a Section under "structure" in dialstudio/works/default/${key}.json (by hand until dialstudio has a command for it).`);
@@ -1379,6 +1384,16 @@ class DialStoreClass {
         children: section.controls.map(withWords),
       })),
     ];
+    // A button labelled for playback in the Subject's file: an error, not a throw, since a hand-edited file must not
+    // take the page down (Ticket #24).
+    if (isDevDefault) {
+      for (const control of declared) {
+        const label = arrangement.words.get(control.path)?.label;
+        if (control.type === 'action' && label && isPlaybackName(label)) {
+          errorOnce(`${id}.${control.path} is labelled ${JSON.stringify(label)} in ${where}: ${PLAYBACK_BUTTON_REFUSAL}.`);
+        }
+      }
+    }
     if (isDevDefault && subjectFileBridge() && FILE_KEY.test(id)) {
       const unlabeled = declared.filter((control) => control.type !== 'folder' && !arrangement.words.get(control.path)?.label).map((control) => control.path);
       if (unlabeled.length) {

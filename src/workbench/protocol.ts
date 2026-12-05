@@ -16,3 +16,6 @@ export const STORE_KEYS = {
   TimelineStore: 'dialkit.v2.TimelineStore',
   TimelineUiStore: 'dialkit.v2.TimelineUiStore',
 } as const;
+
+/** The `Symbol.for` key of the page's play bar store (src/playbar/store.ts). Read on its own, not forwarded: a page may have a play bar and no Subject. */
+export const PLAYBAR_STORE_KEY = 'dialkit.v2.PlaybarStore';

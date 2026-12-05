@@ -1,0 +1,336 @@
+// Run after npm run build. The play bar (Ticket #24): a page gives a duration (and a replay callback) and gets a
+// play bar at the bottom of the workbench's stage. A Vite page (scripts/fixtures/playbar) in React and in plain
+// JavaScript, opened at /__dialstudio and driven headlessly. Checks where the bar sits (below the stage, beside
+// the sidebar, the page's viewport shrunk to match), play, pause and replay, scrubbing that the page follows in
+// every frame with no lag, clicking to jump, Space and the arrow keys from the stage and from the sidebar, the
+// time shown while dragging, a hit area of at least 24px, a replay-only bar for a page that can't render by
+// time, the bar on a page opened directly, and playback buttons refused in development.
+// DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createServer } from 'vite';
+
+const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
+const root = path.resolve(import.meta.dirname, '..');
+const { dialkit } = await import(path.join(root, 'dist/vite/index.js'));
+
+const scratch = path.join(root, '.test-projects');
+fs.mkdirSync(scratch, { recursive: true });
+const project = fs.mkdtempSync(path.join(scratch, 'playbar-'));
+fs.cpSync(path.join(root, 'scripts/fixtures/playbar'), project, { recursive: true });
+
+const dist = (entry) => path.join(root, 'dist', entry);
+const server = await createServer({
+  root: project,
+  configFile: false,
+  logLevel: 'warn',
+  clearScreen: false,
+  server: { host: '127.0.0.1', port: 0, strictPort: false },
+  plugins: [dialkit()],
+  resolve: {
+    alias: [
+      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^dialstudio\/vanilla$/, replacement: dist('vanilla/index.js') },
+      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^dialstudio$/, replacement: dist('index.js') },
+    ],
+  },
+});
+await server.listen();
+const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
+
+async function until(check, message, timeout = 5000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try {
+      if (await check()) return;
+    } catch {}
+    if (Date.now() > end) assert.fail(message);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+const near = (a, b, tolerance, message) => assert.ok(Math.abs(a - b) <= tolerance, `${message}: ${a} is not ${b} (±${tolerance})`);
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const errors = [];
+const open = async (url) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.goto(url);
+  return page;
+};
+
+/** The workbench with `page` in its stage, once the page has drawn. */
+async function workbench(pagePath) {
+  const page = await open(`${origin}/__dialstudio${pagePath ? `?page=${encodeURIComponent(pagePath)}` : ''}`);
+  const frame = () => page.frames().find((f) => f !== page.mainFrame());
+  await until(async () => !!(await frame()?.evaluate(() => document.querySelector('#time, #runs') !== null)), 'the page is in the stage');
+  return { page, frame };
+}
+
+try {
+  // ---- A page that renders by the play bar's time (React) ----
+  {
+    const { page, frame } = await workbench('');
+    const bar = page.locator('[data-dialstudio-playbar]');
+    await bar.waitFor();
+
+    // 1. The bar is at the bottom of the stage area, beside the sidebar; the stage (the page's viewport) ends where it begins.
+    const stageArea = await page.locator('.dialstudio-stage-area').boundingBox();
+    const stage = await page.locator('iframe[data-dialstudio-stage]').boundingBox();
+    const sidebar = await page.locator('[data-dialstudio-sidebar]').boundingBox();
+    const barBox = await bar.boundingBox();
+    near(barBox.y + barBox.height, stageArea.y + stageArea.height, 0.5, 'the bar sits at the bottom of the stage area');
+    near(barBox.x, stageArea.x, 0.5, 'the bar starts at the stage\'s left edge');
+    assert.ok(barBox.x + barBox.width <= sidebar.x + 0.5, 'the bar does not reach under the sidebar');
+    near(stage.y + stage.height, barBox.y, 0.5, 'the stage ends where the bar begins: the bar covers none of the page');
+    const viewport = await frame().evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    near(viewport.height, stage.height, 0.5, 'the page\'s viewport is the stage, shortened by the bar');
+    assert.equal(await frame().locator('[data-dialstudio-playbar]').count(), 0, 'the page draws no bar of its own in the stage');
+    console.log('  ✓ the bar sits below the stage, beside the sidebar');
+
+    // 2. A clock starts playing from 0; pause stops the time the page draws; play goes on from there; replay
+    // goes back to 0, plays, and calls the page's callback.
+    const pageTime = () => frame().evaluate(() => Number(document.getElementById('time').textContent));
+    const toggle = bar.locator('[data-playbar="toggle"]');
+    const replay = bar.locator('[data-playbar="replay"]');
+    await until(async () => (await pageTime()) > 0.2, 'the clock plays on its own once declared');
+    assert.equal(await toggle.getAttribute('aria-label'), '暂停', 'while playing the button pauses');
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-label'), '播放');
+    const paused = await pageTime();
+    await page.waitForTimeout(150);
+    assert.equal(await pageTime(), paused, 'paused: the time stands still');
+    assert.ok(paused > 0 && paused < 2, `paused midway (${paused})`);
+    await toggle.click();
+    await until(async () => (await pageTime()) > paused + 0.05, 'play goes on from where it paused');
+    await until(async () => (await pageTime()) === 2, 'the clock plays to the end', 4000);
+    assert.equal(await toggle.getAttribute('aria-label'), '播放', 'at the end it stops');
+    assert.match(await bar.locator('[data-playbar="time"]').innerText(), /2\.00s \/ 2\.00s/);
+    await replay.click();
+    assert.equal(await frame().evaluate(() => window.__replays), 1, 'replay calls the page\'s callback');
+    const afterReplay = await pageTime();
+    assert.ok(afterReplay < 0.2, `replay starts over (${afterReplay})`);
+    await until(async () => (await pageTime()) > afterReplay, 'and plays');
+    await toggle.click();
+    console.log('  ✓ play, pause and replay');
+
+    // 3. Scrubbing. The track's hit area is at least 24px tall. Pressing anywhere on it jumps there at once; while
+    // dragging, the time is shown by the pointer, and in every frame the page draws exactly the pointer's time:
+    // nothing eases toward it, nothing is a frame behind.
+    const track = bar.locator('[data-playbar="track"]');
+    const box = await track.boundingBox();
+    assert.ok(box.height >= 24, `the track's hit area is ${box.height}px tall, at least 24px`);
+    const y = box.y + box.height / 2;
+    const timeAt = (x) => Math.min(2, Math.max(0, (x - box.x) / box.width * 2));
+    /** What the page has drawn by its next frame: the time it rendered and the ball's position. */
+    const drawnNextFrame = () => frame().evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve({
+      time: Number(document.getElementById('time').textContent),
+      ball: new DOMMatrix(getComputedStyle(document.getElementById('ball')).transform).m41,
+      renders: window.__drawn.length,
+    }))));
+    const scrub = bar.locator('.dialstudio-playbar-scrub');
+
+    // A click at a quarter, then at 90%: each is where the page is in the next frame.
+    for (const at of [0.25, 0.9, 0.5]) {
+      const x = box.x + box.width * at;
+      await page.mouse.click(x, y);
+      const drawn = await drawnNextFrame();
+      near(drawn.time, timeAt(x), 1e-3, `a click at ${at * 100}% jumps there`);
+      near(drawn.ball, timeAt(x) * 100, 0.1, 'and the page draws it');
+    }
+    assert.equal(await toggle.getAttribute('aria-label'), '播放', 'a jump leaves the clock paused');
+
+    // A drag across the track, 30 moves: after each, the page's next frame shows the pointer's time.
+    let x = box.x + box.width * 0.1;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    let first = await drawnNextFrame();
+    near(first.time, timeAt(x), 1e-3, 'pressing jumps to the pointer');
+    assert.equal(await scrub.isVisible(), true, 'while dragging the time is shown');
+    for (let i = 1; i <= 30; i++) {
+      x = box.x + box.width * (0.1 + 0.8 * i / 30) + (i % 2 ? 3.5 : 0);
+      await page.mouse.move(x, y);
+      const drawn = await drawnNextFrame();
+      near(drawn.time, timeAt(x), 1e-3, `move ${i}: the page draws the pointer's time in the next frame`);
+      near(drawn.ball, timeAt(x) * 100, 0.1, `move ${i}: and its ball is there`);
+      assert.equal(await scrub.innerText(), `${timeAt(x).toFixed(2)}s`, `move ${i}: the shown time is the pointer's`);
+      const scrubBox = await scrub.boundingBox();
+      near(scrubBox.x + scrubBox.width / 2, x, 1.5, `move ${i}: the shown time is by the pointer`);
+    }
+    // Off the end of the track: held at the end.
+    await page.mouse.move(box.x + box.width + 40, y);
+    near((await drawnNextFrame()).time, 2, 1e-9, 'dragging past the end holds at the end');
+    await page.mouse.move(x, y);
+    await page.mouse.up();
+    const settled = await drawnNextFrame();
+    near(settled.time, timeAt(x), 1e-3, 'letting go leaves the time where the pointer was');
+    assert.equal(await scrub.isVisible(), false, 'the shown time goes away after the drag');
+    await page.waitForTimeout(100);
+    assert.equal((await drawnNextFrame()).time, settled.time, 'nothing moves after letting go');
+    console.log('  ✓ scrubbing: click jumps, drag followed in every frame, time shown, hit area ≥ 24px');
+
+    // 4. Keys, with focus in the stage and with focus in the sidebar: Space plays and pauses, ← and → step one frame
+    // (1/60 s) and pause. The play bar takes these keys from the page; a key pressed on a control (the page's own
+    // button, a slider in the sidebar) stays that control's.
+    const FRAME = 1 / 60;
+    const keysCheck = async (where) => {
+      const start = (await drawnNextFrame()).time;
+      const onFrame = Math.round(start / FRAME);
+      await page.keyboard.press('ArrowRight');
+      near((await drawnNextFrame()).time, (onFrame + 1) * FRAME, 1e-9, `${where}: → steps one frame`);
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      near((await drawnNextFrame()).time, (onFrame - 1) * FRAME, 1e-9, `${where}: ← steps back one frame`);
+      await page.keyboard.press('Space');
+      assert.equal(await toggle.getAttribute('aria-label'), '暂停', `${where}: Space plays`);
+      const from = (await drawnNextFrame()).time;
+      await until(async () => (await drawnNextFrame()).time > from + 0.05, `${where}: and the time runs`);
+      await page.keyboard.press('Space');
+      assert.equal(await toggle.getAttribute('aria-label'), '播放', `${where}: Space again pauses`);
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await toggle.getAttribute('aria-label'), '播放', `${where}: stepping leaves it paused`);
+      // Back to the middle, so the next round has room both ways.
+      await page.mouse.click(box.x + box.width / 2, y);
+    };
+    const pageKeys = () => frame().evaluate(() => window.__keys.splice(0));
+
+    // Focus in the stage: on the page itself.
+    await page.locator('iframe[data-dialstudio-stage]').click({ position: { x: 300, y: 300 } });
+    await pageKeys();
+    await keysCheck('focus in the stage');
+    assert.deepEqual((await pageKeys()).filter((code) => /Space|Arrow/.test(code)), [], 'the page does not also get the play bar\'s keys');
+
+    // Focus in the sidebar, on no control.
+    await page.locator('.dialstudio-sidebar-header').click({ position: { x: 200, y: 10 } });
+    await keysCheck('focus in the sidebar');
+
+    // On a control, the key is the control's: the page's own button, a slider in the sidebar.
+    const before = (await drawnNextFrame()).time;
+    await frame().locator('#own').focus();
+    await pageKeys();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowRight');
+    assert.deepEqual((await pageKeys()).filter((code) => /Space|Arrow/.test(code)), ['Space', 'ArrowRight'], 'keys on the page\'s button are the page\'s');
+    assert.equal(await toggle.getAttribute('aria-label'), '播放');
+    await page.locator('[data-dialstudio-sidebar]').getByRole('slider', { name: 'Size' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await until(async () => (await frame().locator('#size').innerText()) === '41', '→ on a sidebar slider moves the slider');
+    assert.equal((await drawnNextFrame()).time, before, 'keys on controls leave the clock alone');
+    console.log('  ✓ Space plays and pauses, ← → step a frame, from the stage and from the sidebar; controls keep their keys');
+    await page.close();
+  }
+
+  /** A page that can only replay: the bar has a replay button and nothing that would claim a time. */
+  async function replayOnly(pagePath, adapter) {
+    const { page, frame } = await workbench(pagePath);
+    const bar = page.locator('[data-dialstudio-playbar]');
+    await bar.waitFor();
+    assert.equal(await bar.getAttribute('data-mode'), 'replay');
+    assert.equal(await bar.locator('[data-playbar="track"]').isVisible(), false, `${adapter}: no progress for a page that can't render at a time`);
+    assert.equal(await bar.locator('[data-playbar="toggle"]').isVisible(), false, `${adapter}: no play or pause either`);
+    assert.equal(await bar.locator('[data-playbar="time"]').isVisible(), false, `${adapter}: and no time`);
+    const replay = bar.locator('[data-playbar="replay"]');
+    assert.equal(await replay.isVisible(), true);
+    await replay.click();
+    await replay.click();
+    await until(async () => (await frame().locator('#runs').innerText()) === '2', `${adapter}: replay calls the page's callback`);
+    const barBox = await bar.boundingBox();
+    const stage = await page.locator('iframe[data-dialstudio-stage]').boundingBox();
+    near(stage.y + stage.height, barBox.y, 0.5, `${adapter}: the replay-only bar also sits below the stage`);
+    await page.close();
+  }
+  await replayOnly('/replay.html', 'React');
+  await replayOnly('/vanilla.html?replay', 'vanilla');
+  console.log('  ✓ replay only: a replay button, no progress (React and vanilla)');
+
+  // ---- The clock in plain JavaScript ----
+  {
+    const { page, frame } = await workbench('/vanilla.html');
+    const bar = page.locator('[data-dialstudio-playbar]');
+    await bar.waitFor();
+    assert.equal(await bar.getAttribute('data-mode'), 'clock');
+    const pageTime = () => frame().evaluate(() => Number(document.getElementById('time').textContent));
+    await until(async () => (await pageTime()) > 0.1, 'vanilla: the clock plays');
+    const box = await bar.locator('[data-playbar="track"]').boundingBox();
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + 5, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) {
+      const x = box.x + box.width * i / 11;
+      await page.mouse.move(x, y);
+      const drawn = await frame().evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(Number(document.getElementById('time').textContent)))));
+      near(drawn, (x - box.x) / box.width * 2, 1e-3, `vanilla, move ${i}: the page draws the pointer's time in the next frame`);
+    }
+    await page.mouse.up();
+    await page.locator('iframe[data-dialstudio-stage]').click({ position: { x: 300, y: 300 } });
+    const before = await pageTime();
+    await page.keyboard.press('ArrowRight');
+    near(await pageTime(), (Math.round(before * 60) + 1) / 60, 1e-9, 'vanilla: → steps a frame');
+    await bar.locator('[data-playbar="replay"]').click();
+    assert.equal(await frame().evaluate(() => window.__replays), 1, 'vanilla: replay calls onReplay');
+    assert.equal(await frame().evaluate(() => typeof window.__playbar.time), 'number', 'vanilla: the controller has the time');
+    await frame().evaluate(() => window.__playbar.destroy());
+    await until(async () => await bar.isHidden(), 'vanilla: destroy takes the bar away');
+    console.log('  ✓ vanilla: createPlaybar, scrubbing followed, keys, replay, destroy');
+    await page.close();
+  }
+
+  // ---- A page opened directly, outside the workbench: in development it draws the bar itself, floating at the
+  // bottom of the window, and the keys work there too.
+  {
+    const page = await open(`${origin}/`);
+    const bar = page.locator('[data-dialstudio-playbar]');
+    await bar.waitFor();
+    assert.equal(await bar.getAttribute('data-floating'), '', 'the bar floats');
+    const box = await bar.boundingBox();
+    const viewport = page.viewportSize();
+    assert.ok(box.y + box.height <= viewport.height && box.y + box.height >= viewport.height - 40, 'at the bottom of the window');
+    assert.ok(box.width < viewport.width, 'not across the whole window');
+    const pageTime = () => page.evaluate(() => Number(document.getElementById('time').textContent));
+    await page.mouse.click(10, 300);
+    await page.keyboard.press('Space');
+    assert.equal(await bar.locator('[data-playbar="toggle"]').getAttribute('aria-label'), '播放', 'Space pauses the clock that started on its own');
+    const before = await pageTime();
+    await page.keyboard.press('ArrowRight');
+    near(await pageTime(), (Math.round(before * 60) + 1) / 60, 1e-9, '→ steps a frame');
+    const track = await bar.locator('[data-playbar="track"]').boundingBox();
+    await page.mouse.click(track.x + track.width / 2, track.y + track.height / 2);
+    near(await pageTime(), 1, 1e-3, 'a click on the track jumps');
+    assert.deepEqual((await page.evaluate(() => window.__keys)).filter((code) => /Space|Arrow/.test(code)), [], 'the page does not also get the play bar\'s keys');
+    await page.close();
+    console.log('  ✓ opened directly: a floating bar at the bottom of the window, keys and scrubbing');
+  }
+
+  // ---- Playback buttons in the sidebar fail in development, by key or by label (in code or in the Subject's file),
+  // and say to use the play bar.
+  for (const [name, expected] of [['key', 'replay'], ['code-label', 'go'], ['vanilla-key', 'pause'], ['file-label', 'go'], ['fine', null]]) {
+    const page = await browser.newPage();
+    const said = [];
+    page.on('pageerror', (error) => said.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') said.push(message.text()); });
+    await page.goto(`${origin}/buttons.html?case=${name}`);
+    await page.waitForTimeout(300);
+    const refusals = said.filter((text) => text.includes('play bar'));
+    if (expected === null) {
+      assert.deepEqual(said, [], `${name}: a button that only contains a playback word, and a slider named play, are fine`);
+    } else {
+      assert.ok(refusals.length > 0, `${name}: a playback button fails in development (said: ${JSON.stringify(said)})`);
+      assert.match(refusals[0], new RegExp(`\\.${expected}\\b`), `${name}: the error names the button`);
+      assert.match(refusals[0], /usePlaybar/, `${name}: and says what to use instead`);
+    }
+    await page.close();
+  }
+  console.log('  ✓ playback buttons refused in development: key, label in code, label in the file; React and vanilla');
+
+  assert.deepEqual(errors, [], 'no page errors');
+  console.log('Play bar passed');
+} finally {
+  await browser.close();
+  await server.close();
+  fs.rmSync(project, { recursive: true, force: true });
+}
