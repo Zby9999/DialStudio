@@ -1,30 +1,50 @@
 @import url('https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap');
 
-/* Dialkit Theme - Dark glassmorphic design */
+/* Dialstudio theme: Figma "DialStudio — Compact (Slate)", as tuned in the workbench.
+
+   The Slate Low-Chroma palette. Every colour role below is one step of it, one step in dark (.dialkit-root) and one
+   in light (the light and system blocks), as in Figma's "DialStudio Theme"; change a step here and every role on
+   it follows. The workbench's host page (.dialstudio-workbench, src/workbench/html.ts) has the palette too, for the
+   sidebar's background. */
+.dialkit-root,
+.dialstudio-workbench {
+  --dial-slate-50: #f9fafb;
+  --dial-slate-100: #f3f4f5;
+  --dial-slate-200: #e6e8e9;
+  --dial-slate-300: #d2d4d7;
+  --dial-slate-400: #9ca0a6;
+  --dial-slate-500: #6d737c;
+  --dial-slate-600: #4e555f;
+  --dial-slate-700: #3a414b;
+  --dial-slate-800: #242932;
+  --dial-slate-900: #131820;
+  --dial-slate-950: #04070e;
+}
+
 .dialkit-root {
   position: relative;
 
   /* Surfaces */
-  --dial-surface: rgba(255, 255, 255, 0.05);
-  --dial-surface-hover: rgba(255, 255, 255, 0.1);
-  --dial-surface-active: rgba(255, 255, 255, 0.11);
-  --dial-surface-subtle: rgba(255, 255, 255, 0.06);
+  --dial-surface: var(--dial-slate-800);
+  --dial-surface-hover: var(--dial-slate-700);
+  --dial-surface-active: var(--dial-slate-700);
+  --dial-surface-subtle: var(--dial-slate-800);
 
   /* Text hierarchy - 3 levels */
-  --dial-text-root: #FFFFFF;   /* Root title */
-  --dial-text-section: rgba(255, 255, 255, 0.7); /* Section titles + carets */
-  --dial-text-label: rgba(255, 255, 255, 0.7);   /* Input labels */
-  --dial-text-focus: #ffffff;
+  --dial-text-root: var(--dial-slate-50);       /* Root title */
+  --dial-text-section: var(--dial-slate-300);   /* Section titles + carets */
+  --dial-text-label: var(--dial-slate-300);     /* Input labels */
+  --dial-text-focus: var(--dial-slate-50);
 
   /* Legacy aliases */
-  --dial-text-primary: rgba(255, 255, 255, 0.95);
-  --dial-text-secondary: rgba(255, 255, 255, 0.6);
-  --dial-text-tertiary: rgba(255, 255, 255, 0.4);
+  --dial-text-primary: var(--dial-slate-100);
+  --dial-text-secondary: var(--dial-slate-400);
+  --dial-text-tertiary: var(--dial-slate-500);
 
   /* Borders */
-  --dial-border: rgba(255, 255, 255, 0.1);
-  --dial-border-hover: rgba(255, 255, 255, 0.15);
-  --dial-focus-ring: rgba(255, 255, 255, 0.6);
+  --dial-border: var(--dial-slate-800);
+  --dial-border-hover: var(--dial-slate-600);
+  --dial-focus-ring: var(--dial-slate-400);
   /* Quiet button fill (Copy prompt beside Save changes): text colour mixed into transparent. */
   --dial-quiet-fill: 7%;
 
@@ -33,18 +53,46 @@
   --dial-timeline-clip-overlay: transparent;
 
   /* Glassmorphic panel */
-  --dial-glass-bg: #212121;
-  --dial-dropdown-bg: #2a2a2a;
+  --dial-glass-bg: var(--dial-slate-900);
+  --dial-dropdown-bg: var(--dial-slate-800);
   --dial-backdrop-blur: 20px;
-  --dial-radius: 8px;
-  --dial-row-height: 36px;
-  --dial-row-gap: 6px;
+  --dial-radius: 4px;
+  --dial-radius-panel: 14px;    /* Panel, popovers, timeline dock */
+  --dial-radius-menu: 12px;     /* Version and shortcut menus */
+  --dial-radius-segment: 3px;   /* Segmented pill, menu items, clips */
+  --dial-radius-swatch: 99px;   /* Colour swatch: round */
+  --dial-row-height: 28px;
+  --dial-row-gap: 4px;
+
+  /* Spacing inside the panel and its rows */
+  --dial-panel-padding-x: 12px;
+  --dial-panel-padding-y: 10px;
+  --dial-control-padding-x: 8px;    /* Left and right inside a control row */
+  --dial-slider-padding-left: 8px;
+  --dial-label-gap: 8px;            /* Between a row's label and its value */
+  --dial-inline-gap: 8px;           /* Between parts of a row's value side */
+  --dial-segmented-padding: 2px;
   --dial-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
   --dial-shadow-collapsed: 0 4px 16px rgba(0, 0, 0, 0.25);
   --dial-shadow-dropdown: 0 8px 24px rgba(0, 0, 0, 0.4);
 
-  /* Fonts */
-  font-family: system-ui, -apple-system, 'SF Pro Display', sans-serif;
+  /* Type. Labels and values are separate so values can take another weight, family and figure style.
+     Chakra Petch 400/500/600 is loaded from Google Fonts for now (src/ui-font.ts); CJK falls back to system-ui. */
+  --dial-font-ui: 'Chakra Petch', system-ui, sans-serif;
+  --dial-font-mono: 'Geist Mono', ui-monospace, monospace;   /* Timeline ticks and clips */
+  --dial-font-value: var(--dial-font-ui);
+  --dial-font-numeric: tabular-nums;   /* font-variant-numeric of values */
+  --dial-font-size-title: 15px;
+  --dial-font-size-label: 13px;
+  --dial-font-size-small: 12px;
+  --dial-font-size-caption: 11px;
+  --dial-font-size-micro: 9.5px;    /* Timeline ticks, clips, playhead */
+  --dial-font-weight-label: 400;
+  --dial-font-weight-value: 500;
+  --dial-font-weight-title: 500;
+  --dial-letter-spacing-title: -0.01em;
+
+  font-family: var(--dial-font-ui);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -73,10 +121,10 @@
   box-sizing: border-box;
   background: var(--dial-glass-bg);
   border: 1px solid var(--dial-border);
-  border-radius: 14px;
+  border-radius: var(--dial-radius-panel);
   backdrop-filter: blur(var(--dial-backdrop-blur));
   -webkit-backdrop-filter: blur(var(--dial-backdrop-blur));
-  padding: 10px 12px;
+  padding: var(--dial-panel-padding-y) var(--dial-panel-padding-x);
   transform: translateZ(0);
   transform-origin: var(--dial-origin-y, top) var(--dial-origin-x, right);
 }
@@ -263,17 +311,17 @@
 
 
 .dialkit-folder-title {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-title);
   color: var(--dial-text-section);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--dial-letter-spacing-title);
   transform: translateY(-0.5px);
   transition: color 0.15s;
 }
 
 .dialkit-folder-title-root {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--dial-font-size-title);
+  font-weight: var(--dial-font-weight-title);
   color: var(--dial-text-root);
   transform: translateZ(0);
 }
@@ -385,7 +433,7 @@
 }
 
 .dialkit-panel[data-multiple="true"] .dialkit-panel-inner:not([data-collapsed="true"]) {
-  padding: 0 12px;
+  padding: 0 var(--dial-panel-padding-x);
 }
 
 .dialkit-panel[data-multiple="true"] .dialkit-panel-inner:not([data-collapsed="true"]) .dialkit-panel-icon {
@@ -420,8 +468,8 @@
 }
 
 .dialkit-panel[data-multiple="true"] .dialkit-folder-root > .dialkit-folder-content > .dialkit-folder-inner > .dialkit-folder > .dialkit-folder-header .dialkit-folder-title {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--dial-font-size-title);
+  font-weight: var(--dial-font-weight-title);
   line-height: 20px;
   color: var(--dial-text-root);
   transform: translateZ(0);
@@ -506,8 +554,8 @@
   /* Label and value sit in a row, so a long label truncates instead of running into the value. */
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 12px 0 10px;
+  gap: var(--dial-inline-gap);
+  padding: 0 var(--dial-control-padding-x) 0 var(--dial-slider-padding-left);
   box-sizing: border-box;
 }
 
@@ -576,8 +624,8 @@
   position: relative;
   min-width: 0;
   transform: translateY(-0.5px);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   pointer-events: none;
   transition: color 0.15s;
@@ -599,9 +647,10 @@
   flex-shrink: 0;
   margin-left: auto;
   transform: translateY(0.5px);
-  font-size: 13px;
-  font-weight: 500;
-  font-family: 'Geist Mono', monospace;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-value);
+  font-family: var(--dial-font-value);
+  font-variant-numeric: var(--dial-font-numeric);
   color: var(--dial-text-label);
   pointer-events: auto;
   transition: color 0.15s, border-color 0.15s;
@@ -620,9 +669,10 @@
   width: 4ch;
   min-width: 3ch;
   max-width: 6ch;
-  font-size: 13px;
-  font-weight: 500;
-  font-family: 'Geist Mono', monospace;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-value);
+  font-family: var(--dial-font-value);
+  font-variant-numeric: var(--dial-font-numeric);
   color: var(--dial-text-label);
   background: transparent;
   border: none;
@@ -640,7 +690,7 @@
 .dialkit-segmented {
   position: relative;
   display: flex;
-  padding: 2px;
+  padding: var(--dial-segmented-padding);
   background: transparent;
   border-radius: var(--dial-radius);
 }
@@ -650,7 +700,7 @@
   top: 2px;
   bottom: 2px;
   background: var(--dial-surface-active);
-  border-radius: 6px;
+  border-radius: var(--dial-radius-segment);
   z-index: 0;
   pointer-events: none;
 }
@@ -661,8 +711,8 @@
   flex: 0 0 auto;
   padding: 6px 8px;
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   background: transparent;
   border: none;
   cursor: pointer;
@@ -695,8 +745,8 @@
 }
 
 .dialkit-toggle-label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   transition: color 0.15s;
 }
@@ -796,8 +846,8 @@
   flex: 1;
   padding: 10px 16px;
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-secondary);
   background: var(--dial-surface);
   border: none;
@@ -820,9 +870,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--dial-label-gap);
   height: var(--dial-row-height);
-  padding: 2px 10px 2px 12px;
+  padding: 2px 10px 2px var(--dial-control-padding-x);
   background: var(--dial-surface);
   border-radius: var(--dial-radius);
 }
@@ -830,8 +880,8 @@
 .dialkit-labeled-control-label {
   display: flex;
   align-items: center;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   flex-shrink: 0;
   line-height: 17px;
@@ -847,8 +897,8 @@
   flex-shrink: 0;
   padding: 10px 16px;
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-secondary);
   background: var(--dial-surface);
   border: none;
@@ -1049,7 +1099,7 @@
   border-radius: var(--dial-radius);
   background: var(--dial-surface-subtle);
   color: var(--dial-text-secondary);
-  font-size: 12px;
+  font-size: var(--dial-font-size-small);
 }
 
 /* Text Control */
@@ -1059,20 +1109,20 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--dial-label-gap);
   height: var(--dial-row-height);
   min-height: var(--dial-row-height);
   /* Hidden overflow still lets caret navigation scroll this animated row. */
   overflow: clip;
-  padding: calc((var(--dial-row-height) - 18px) / 2) 12px;
+  padding: calc((var(--dial-row-height) - 18px) / 2) var(--dial-control-padding-x);
   background: var(--dial-surface);
   border-radius: var(--dial-radius);
 }
 
 .dialkit-text-label {
   line-height: 18px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   flex-shrink: 0;
 }
@@ -1095,8 +1145,8 @@
   scrollbar-gutter: stable;
   scrollbar-color: var(--dial-text-tertiary) transparent;
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-value);
   color: var(--dial-text-label);
   background: transparent;
   border: none;
@@ -1146,10 +1196,10 @@
   justify-content: space-between;
   width: 100%;
   height: var(--dial-row-height);
-  padding: 0 12px;
+  padding: 0 var(--dial-control-padding-x);
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   background: var(--dial-surface);
   border: none;
@@ -1167,8 +1217,8 @@
 }
 
 .dialkit-select-label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   flex-shrink: 0;
   transform: translateY(-0.5px);
@@ -1177,12 +1227,12 @@
 .dialkit-select-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--dial-inline-gap);
 }
 
 .dialkit-select-value {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-value);
   color: var(--dial-text-label);
   transform: translateY(-0.5px);
   /* The chosen option's label: never cut off (Ticket #11). */
@@ -1216,17 +1266,17 @@
 }
 
 .dialkit-select-option {
-  min-height: 36px;
+  min-height: var(--dial-row-height);
   display: block;
   width: 100%;
   padding: 8px 10px;
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--dial-radius-segment);
   cursor: pointer;
   text-align: left;
   transition: background 0.15s, color 0.15s;
@@ -1245,15 +1295,15 @@
 .dialkit-image-control {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--dial-inline-gap);
   width: 100%;
   height: var(--dial-row-height);
-  padding: 0 6px 0 12px;
+  padding: 0 6px 0 var(--dial-control-padding-x);
   border: 0;
   border-radius: var(--dial-radius);
   background: var(--dial-surface);
   color: var(--dial-text-label);
-  font: 500 13px system-ui, -apple-system, sans-serif;
+  font: var(--dial-font-weight-label) var(--dial-font-size-label) var(--dial-font-ui);
   text-align: left;
   cursor: pointer;
   transition: background 0.15s, box-shadow 0.15s;
@@ -1261,7 +1311,7 @@
 .dialkit-image-control:hover { background: var(--dial-surface-hover); }
 .dialkit-image-control[data-open="true"] { background: var(--dial-surface-active); box-shadow: inset 0 0 0 1px var(--dial-border-hover); color: var(--dial-text-primary); }
 .dialkit-image-label { flex-shrink: 0; }
-.dialkit-image-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--dial-text-secondary); font-size: 12px; }
+.dialkit-image-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--dial-text-secondary); font-size: var(--dial-font-size-small); }
 .dialkit-image-frame { position: relative; display: block; overflow: hidden; border-radius: var(--dial-radius); background: repeating-conic-gradient(var(--dial-surface) 0% 25%, transparent 0% 50%) 0 / 12px 12px, var(--dial-surface); }
 .dialkit-image-img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .dialkit-image-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dial-text-tertiary); }
@@ -1283,18 +1333,18 @@
   scrollbar-width: thin;
   scrollbar-color: var(--dial-border-hover) transparent;
   border: 1px solid var(--dial-border);
-  border-radius: 14px;
+  border-radius: var(--dial-radius-panel);
   background: var(--dial-glass-bg);
   box-shadow: var(--dial-shadow);
   color: var(--dial-text-label);
-  font: 500 13px system-ui, -apple-system, sans-serif;
+  font: var(--dial-font-weight-label) var(--dial-font-size-label) var(--dial-font-ui);
   animation: dialkit-color-enter 0.16s ease-out;
 }
 .dialkit-image-popover *, .dialkit-image-popover *::before, .dialkit-image-popover *::after { box-sizing: border-box; }
 .dialkit-image-popover > * { flex-shrink: 0; }
 .dialkit-image-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .dialkit-image-title { color: var(--dial-text-primary); }
-.dialkit-image-clear { margin: -4px -4px -4px 0; padding: 4px; border: 0; border-radius: 4px; background: none; color: var(--dial-text-tertiary); font: inherit; font-size: 11px; cursor: pointer; }
+.dialkit-image-clear { margin: -4px -4px -4px 0; padding: 4px; border: 0; border-radius: 4px; background: none; color: var(--dial-text-tertiary); font: inherit; font-size: var(--dial-font-size-caption); cursor: pointer; }
 .dialkit-image-clear:hover { color: var(--dial-text-primary); }
 .dialkit-image-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dial-row-gap); }
 .dialkit-image-option { position: relative; display: block; width: 100%; padding: 3px; border: 1px solid transparent; border-radius: calc(var(--dial-radius) + 3px); background: transparent; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
@@ -1306,17 +1356,17 @@
 .dialkit-image-popover[data-dragging="true"] .dialkit-image-upload { background: var(--dial-surface-hover); color: var(--dial-text-primary); }
 .dialkit-image-upload[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
 .dialkit-image-empty { padding: 28px 12px; border-radius: var(--dial-radius); background: var(--dial-surface); color: var(--dial-text-tertiary); font-weight: 400; text-align: center; }
-.dialkit-image-status { font-size: 11px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.dialkit-image-status { font-size: var(--dial-font-size-caption); font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
 .dialkit-image-popover [hidden], .dialkit-image-frame [hidden], .dialkit-image-file { display: none; }
 @media (prefers-reduced-motion: reduce) { .dialkit-image-popover { animation: none; } }
 
 /* Labels over their limits, in development (Ticket #11): one line each, above the Subject's controls. */
-.dialkit-label-errors { display: grid; gap: 4px; margin: 0 0 var(--dial-row-gap); padding: 8px 12px; list-style: none; border-radius: var(--dial-radius); background: var(--dial-surface-active); box-shadow: inset 0 0 0 1px var(--dial-border-hover); color: var(--dial-text-primary); font-size: 12px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.dialkit-label-errors { display: grid; gap: 4px; margin: 0 0 var(--dial-row-gap); padding: 8px var(--dial-control-padding-x); list-style: none; border-radius: var(--dial-radius); background: var(--dial-surface-active); box-shadow: inset 0 0 0 1px var(--dial-border-hover); color: var(--dial-text-primary); font-size: var(--dial-font-size-small); font-weight: var(--dial-font-weight-label); line-height: 1.4; overflow-wrap: anywhere; }
 
 /* DialPad: a continuous two-axis field, shared across frameworks. */
 .dialkit-pad { display: grid; gap: var(--dial-row-gap); min-width: 0; }
-.dialkit-pad-caption { display: flex; align-items: center; min-width: 0; height: var(--dial-row-height); padding: 0 12px; border-radius: var(--dial-radius); background: var(--dial-surface); }
-.dialkit-pad-label { flex: 1; min-width: 0; color: var(--dial-text-label); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.dialkit-pad-caption { display: flex; align-items: center; min-width: 0; height: var(--dial-row-height); padding: 0 var(--dial-control-padding-x); border-radius: var(--dial-radius); background: var(--dial-surface); }
+.dialkit-pad-label { flex: 1; min-width: 0; color: var(--dial-text-label); font-size: var(--dial-font-size-label); font-weight: var(--dial-font-weight-label); white-space: nowrap; }
 .dialkit-pad-surface { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: var(--dial-radius); background: var(--dial-surface); cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
 .dialkit-pad-plane { position: absolute; inset: 12px; pointer-events: none; }
 .dialkit-pad-grid { position: absolute; inset: 0; pointer-events: none; }
@@ -1328,9 +1378,9 @@
 .dialkit-pad-surface[data-dragging="true"], .dialkit-pad-surface[data-dragging="true"] .dialkit-pad-point { cursor: grabbing; }
 .dialkit-pad-surface[data-dragging="true"] .dialkit-pad-point { box-shadow: 0 0 0 6px var(--dial-border-hover), 0 2px 6px #0003; }
 .dialkit-pad-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dial-row-gap); }
-.dialkit-pad-field { display: flex; align-items: center; gap: 4px; min-width: 0; height: var(--dial-row-height); padding: 0 12px 0 10px; border-radius: var(--dial-radius); background: var(--dial-surface); }
-.dialkit-pad-axis { flex-shrink: 0; white-space: nowrap; font-size: 13px; font-weight: 500; color: var(--dial-text-label); }
-.dialkit-pad-value { min-width: 0; width: 100%; border: 0; padding: 0 0 1px; background: transparent; color: var(--dial-text-label); text-align: right; font: 500 13px 'Geist Mono', monospace; }
+.dialkit-pad-field { display: flex; align-items: center; gap: 4px; min-width: 0; height: var(--dial-row-height); padding: 0 var(--dial-control-padding-x) 0 var(--dial-slider-padding-left); border-radius: var(--dial-radius); background: var(--dial-surface); }
+.dialkit-pad-axis { flex-shrink: 0; white-space: nowrap; font-size: var(--dial-font-size-label); font-weight: var(--dial-font-weight-label); color: var(--dial-text-label); }
+.dialkit-pad-value { min-width: 0; width: 100%; border: 0; padding: 0 0 1px; background: transparent; color: var(--dial-text-label); text-align: right; font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value); font-variant-numeric: var(--dial-font-numeric); }
 .dialkit-pad-field:focus-within { background: var(--dial-surface-hover); }
 .dialkit-pad-value:focus-visible { box-shadow: inset 0 -1px var(--dial-focus-ring); }
 .dialkit-pad-value:focus { color: var(--dial-text-focus); }
@@ -1342,9 +1392,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--dial-label-gap);
   height: var(--dial-row-height);
-  padding: 0 12px;
+  padding: 0 var(--dial-control-padding-x);
   background: var(--dial-surface);
   border-radius: var(--dial-radius);
   transition: background 0.15s, box-shadow 0.15s;
@@ -1358,8 +1408,8 @@
 .dialkit-color-control[data-open="true"] .dialkit-color-value { color: var(--dial-text-primary); }
 
 .dialkit-color-label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   flex-shrink: 0;
   transform: translateY(-0.5px);
@@ -1368,7 +1418,7 @@
 .dialkit-color-inputs {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--dial-inline-gap);
 }
 
 /* Color picker: shared by React and vanilla. */
@@ -1381,7 +1431,7 @@
   outline: none;
   background: transparent;
   color: var(--dial-text-label);
-  font: 500 13px 'Geist Mono', monospace;
+  font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value);
   text-align: right;
   text-overflow: ellipsis;
 }
@@ -1391,7 +1441,7 @@
   width: 20px;
   height: 20px;
   padding: 0;
-  border-radius: 5px;
+  border-radius: var(--dial-radius-swatch);
   border: 1px solid var(--dial-border-hover);
   background: linear-gradient(var(--dial-color), var(--dial-color)), repeating-conic-gradient(#aaa 0% 25%, #eee 0% 50%) 0 / 8px 8px;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
@@ -1412,7 +1462,7 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   border: 1px solid var(--dial-border);
-  border-radius: 14px;
+  border-radius: var(--dial-radius-panel);
   background: var(--dial-glass-bg);
   box-shadow: var(--dial-shadow);
   color: var(--dial-text-label);
@@ -1424,7 +1474,7 @@
 .dialkit-color-plane::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%); pointer-events: none; }
 .dialkit-color-marker { position: absolute; z-index: 1; width: 12px; height: 12px; margin: -6px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 4px rgb(0 0 0 / 30%); pointer-events: none; }
 .dialkit-color-tracks { display: grid; gap: var(--dial-row-gap); }
-.dialkit-color-track-row { display: flex; align-items: center; gap: 12px; height: var(--dial-row-height); padding: 0 12px; border-radius: var(--dial-radius); background: var(--dial-surface); font-size: 13px; font-weight: 500; }
+.dialkit-color-track-row { display: flex; align-items: center; gap: var(--dial-label-gap); height: var(--dial-row-height); padding: 0 var(--dial-control-padding-x); border-radius: var(--dial-radius); background: var(--dial-surface); font-size: var(--dial-font-size-label); font-weight: var(--dial-font-weight-label); }
 .dialkit-color-track-row > span { flex: 0 0 52px; color: var(--dial-text-label); }
 .dialkit-color-track {
   -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 100%; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; touch-action: none;
@@ -1446,12 +1496,12 @@
 .dialkit-color-formats .dialkit-segmented-pill { left: 2px; width: calc((100% - 4px) / 3); transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1); }
 .dialkit-color-format { flex: 1 1 0; min-width: 0; white-space: nowrap; }
 .dialkit-color-format:hover { color: var(--dial-text-primary); }
-.dialkit-color-css-input { display: block; width: 100%; height: var(--dial-row-height); padding: 0 12px; border: 0; border-radius: var(--dial-radius); background: var(--dial-surface); outline: none; color: var(--dial-text-label); font: 500 13px 'Geist Mono', monospace; }
+.dialkit-color-css-input { display: block; width: 100%; height: var(--dial-row-height); padding: 0 var(--dial-control-padding-x); border: 0; border-radius: var(--dial-radius); background: var(--dial-surface); outline: none; color: var(--dial-text-label); font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value); }
 .dialkit-color-css-input:focus { color: var(--dial-text-focus); }
 /* Color tokens (Ticket #23): the page's own colors, a swatch and a name each. Plain styles; the look is the visual line's. */
 .dialkit-color-tokens { display: grid; gap: 2px; }
 .dialkit-color-tokens[hidden] { display: none; }
-.dialkit-color-token { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 4px 8px; border: 0; border-radius: var(--dial-radius); background: transparent; color: var(--dial-text-label); font: 500 12px 'Geist Mono', monospace; text-align: left; cursor: pointer; }
+.dialkit-color-token { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 4px 8px; border: 0; border-radius: var(--dial-radius); background: transparent; color: var(--dial-text-label); font: var(--dial-font-weight-value) var(--dial-font-size-small) var(--dial-font-value); text-align: left; cursor: pointer; }
 .dialkit-color-token:hover { background: var(--dial-surface-hover); color: var(--dial-text-primary); }
 .dialkit-color-token[aria-pressed="true"] { background: var(--dial-surface-active); color: var(--dial-text-primary); }
 .dialkit-color-token:focus-visible { outline: 1px solid var(--dial-focus-ring); }
@@ -1476,10 +1526,10 @@
   justify-content: space-between;
   width: 100%;
   height: var(--dial-row-height);
-  padding: 0 12px;
+  padding: 0 var(--dial-control-padding-x);
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   background: var(--dial-surface);
   border: none;
@@ -1519,7 +1569,7 @@
   width: max-content;
   background: var(--dial-dropdown-bg);
   border: 1px solid var(--dial-border);
-  border-radius: 12px;
+  border-radius: var(--dial-radius-menu);
   padding: 4px;
   z-index: 10000;
   box-shadow: var(--dial-shadow-dropdown);
@@ -1542,7 +1592,7 @@
   justify-content: space-between;
   padding: 0 10px;
   gap: 8px;
-  border-radius: 8px;
+  border-radius: var(--dial-radius);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -1569,8 +1619,8 @@
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1627,12 +1677,12 @@
   width: 100%;
   padding: 8px 10px;
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--dial-radius-segment);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
@@ -1659,11 +1709,11 @@
   min-width: 0;
   padding: 6px 8px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--dial-font-size-label);
   color: var(--dial-text-primary);
   background: var(--dial-surface);
   border: 1px solid var(--dial-border);
-  border-radius: 6px;
+  border-radius: var(--dial-radius-segment);
   outline: none;
 }
 
@@ -1684,7 +1734,7 @@
   padding: 0;
   background: var(--dial-surface);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--dial-radius-segment);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -1708,7 +1758,7 @@
 .dialkit-shortcut-pill {
   display: inline-block;
   font-size: 10px;
-  font-weight: 600;
+  font-weight: var(--dial-font-weight-title);
   font-family: system-ui, -apple-system, sans-serif;
   color: var(--dial-text-tertiary);
   background: var(--dial-surface-subtle);
@@ -1757,7 +1807,7 @@
 .dialkit-shortcuts-dropdown {
   background: var(--dial-dropdown-bg);
   border: 1px solid var(--dial-border);
-  border-radius: 12px;
+  border-radius: var(--dial-radius-menu);
   padding: 8px;
   z-index: 10000;
   box-shadow: var(--dial-shadow-dropdown);
@@ -1765,8 +1815,8 @@
 }
 
 .dialkit-shortcuts-title {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--dial-font-size-caption);
+  font-weight: var(--dial-font-weight-title);
   color: var(--dial-text-tertiary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1784,12 +1834,12 @@
   align-items: center;
   gap: 10px;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--dial-radius-segment);
 }
 
 .dialkit-shortcuts-row-key {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--dial-font-size-caption);
+  font-weight: var(--dial-font-weight-title);
   font-family: ui-monospace, 'SF Mono', 'Courier New', monospace;
   color: var(--dial-text-secondary);
   background: var(--dial-surface-subtle);
@@ -1801,20 +1851,20 @@
 
 .dialkit-shortcuts-row-label {
   flex: 1;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
 }
 
 .dialkit-shortcuts-row-mode {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-caption);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-tertiary);
   font-style: italic;
 }
 
 .dialkit-shortcuts-hint {
-  font-size: 11px;
+  font-size: var(--dial-font-size-caption);
   color: var(--dial-text-tertiary);
   padding: 6px 8px 2px;
   border-top: 1px solid var(--dial-border);
@@ -1823,29 +1873,29 @@
 
 /* ── Light Theme ── */
 .dialkit-root[data-theme="light"] {
-  --dial-surface: rgba(0, 0, 0, 0.04);
-  --dial-surface-hover: rgba(0, 0, 0, 0.08);
-  --dial-surface-active: rgba(0, 0, 0, 0.1);
-  --dial-surface-subtle: rgba(0, 0, 0, 0.06);
+  --dial-surface: var(--dial-slate-100);
+  --dial-surface-hover: var(--dial-slate-200);
+  --dial-surface-active: var(--dial-slate-200);
+  --dial-surface-subtle: var(--dial-slate-100);
 
-  --dial-text-root: #000000;
-  --dial-text-section: rgba(0, 0, 0, 0.65);
-  --dial-text-label: rgba(0, 0, 0, 0.6);
-  --dial-text-focus: #000000;
+  --dial-text-root: var(--dial-slate-950);
+  --dial-text-section: var(--dial-slate-700);
+  --dial-text-label: var(--dial-slate-600);
+  --dial-text-focus: var(--dial-slate-950);
 
-  --dial-text-primary: rgba(0, 0, 0, 0.9);
-  --dial-text-secondary: rgba(0, 0, 0, 0.55);
-  --dial-text-tertiary: rgba(0, 0, 0, 0.35);
+  --dial-text-primary: var(--dial-slate-900);
+  --dial-text-secondary: var(--dial-slate-500);
+  --dial-text-tertiary: var(--dial-slate-400);
 
-  --dial-border: rgba(0, 0, 0, 0.1);
-  --dial-border-hover: rgba(0, 0, 0, 0.15);
-  --dial-focus-ring: rgba(0, 0, 0, 0.55);
+  --dial-border: var(--dial-slate-200);
+  --dial-border-hover: var(--dial-slate-300);
+  --dial-focus-ring: var(--dial-slate-500);
   --dial-quiet-fill: 5%;
 
   --dial-timeline-clip-overlay: rgba(0, 0, 0, 0.28);
 
-  --dial-glass-bg: #fafafa;
-  --dial-dropdown-bg: #ffffff;
+  --dial-glass-bg: var(--dial-slate-50);
+  --dial-dropdown-bg: var(--dial-slate-50);
   --dial-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   --dial-shadow-collapsed: 0 2px 10px rgba(0, 0, 0, 0.06);
   --dial-shadow-dropdown: 0 4px 16px rgba(0, 0, 0, 0.08);
@@ -1872,29 +1922,29 @@
 /* ── System preference: light ── */
 @media (prefers-color-scheme: light) {
   .dialkit-root[data-theme="system"] {
-    --dial-surface: rgba(0, 0, 0, 0.04);
-    --dial-surface-hover: rgba(0, 0, 0, 0.08);
-    --dial-surface-active: rgba(0, 0, 0, 0.1);
-    --dial-surface-subtle: rgba(0, 0, 0, 0.06);
+    --dial-surface: var(--dial-slate-100);
+    --dial-surface-hover: var(--dial-slate-200);
+    --dial-surface-active: var(--dial-slate-200);
+    --dial-surface-subtle: var(--dial-slate-100);
 
-    --dial-text-root: #000000;
-    --dial-text-section: rgba(0, 0, 0, 0.65);
-    --dial-text-label: rgba(0, 0, 0, 0.6);
-    --dial-text-focus: #000000;
+    --dial-text-root: var(--dial-slate-950);
+    --dial-text-section: var(--dial-slate-700);
+    --dial-text-label: var(--dial-slate-600);
+    --dial-text-focus: var(--dial-slate-950);
 
-    --dial-text-primary: rgba(0, 0, 0, 0.9);
-    --dial-text-secondary: rgba(0, 0, 0, 0.55);
-    --dial-text-tertiary: rgba(0, 0, 0, 0.35);
+    --dial-text-primary: var(--dial-slate-900);
+    --dial-text-secondary: var(--dial-slate-500);
+    --dial-text-tertiary: var(--dial-slate-400);
 
-    --dial-border: rgba(0, 0, 0, 0.1);
-    --dial-border-hover: rgba(0, 0, 0, 0.15);
-    --dial-focus-ring: rgba(0, 0, 0, 0.55);
+    --dial-border: var(--dial-slate-200);
+    --dial-border-hover: var(--dial-slate-300);
+    --dial-focus-ring: var(--dial-slate-500);
   --dial-quiet-fill: 5%;
 
     --dial-timeline-clip-overlay: rgba(0, 0, 0, 0.28);
 
-    --dial-glass-bg: #fafafa;
-    --dial-dropdown-bg: #ffffff;
+    --dial-glass-bg: var(--dial-slate-50);
+    --dial-dropdown-bg: var(--dial-slate-50);
     --dial-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
     --dial-shadow-collapsed: 0 2px 10px rgba(0, 0, 0, 0.06);
     --dial-shadow-dropdown: 0 4px 16px rgba(0, 0, 0, 0.08);
@@ -1936,10 +1986,10 @@
   box-sizing: border-box;
   background: var(--dial-glass-bg);
   border: 1px solid var(--dial-border);
-  border-radius: 14px;
+  border-radius: var(--dial-radius-panel);
   backdrop-filter: blur(var(--dial-backdrop-blur));
   -webkit-backdrop-filter: blur(var(--dial-backdrop-blur));
-  padding: 0 12px 10px;
+  padding: 0 var(--dial-panel-padding-x) var(--dial-panel-padding-y);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -2038,10 +2088,10 @@
 .dialkit-timeline-title {
   display: block;
   min-width: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--dial-font-size-title);
+  font-weight: var(--dial-font-weight-title);
   color: var(--dial-text-root);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--dial-letter-spacing-title);
   white-space: nowrap;
 }
 
@@ -2060,9 +2110,9 @@
 }
 
 .dialkit-timeline-time {
-  font-family: 'Geist Mono', ui-monospace, monospace;
-  font-size: 13px;
-  font-weight: 500;
+  font-family: var(--dial-font-value);
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-value);
   font-variant-numeric: tabular-nums;
   color: var(--dial-text-label);
   white-space: nowrap;
@@ -2225,8 +2275,8 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   color: var(--dial-text-label);
   padding-right: 10px;
   overflow: hidden;
@@ -2286,8 +2336,8 @@
   align-items: center;
   height: 18px;
   transform: translateY(-50%);
-  font-family: 'Geist Mono', ui-monospace, monospace;
-  font-size: 9.5px;
+  font-family: var(--dial-font-mono);
+  font-size: var(--dial-font-size-micro);
   line-height: 18px;
   font-variant-numeric: tabular-nums;
   color: var(--dial-text-tertiary);
@@ -2306,7 +2356,7 @@
 
 .dialkit-timeline-group-row .dialkit-timeline-label {
   gap: 4px;
-  font-weight: 600;
+  font-weight: var(--dial-font-weight-title);
   color: var(--dial-text-root);
 }
 
@@ -2345,7 +2395,7 @@
   position: relative;
   flex: 1;
   background: var(--dial-surface-subtle);
-  border-radius: 8px;
+  border-radius: var(--dial-radius);
   overflow: hidden;
   /* Can't scroll: tabbing to a bar outside a zoomed view must not pull its row out of line with the ruler. */
   overflow: clip;
@@ -2355,7 +2405,7 @@
   position: absolute;
   top: 3px;
   bottom: 3px;
-  border-radius: 6px;
+  border-radius: var(--dial-radius-segment);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -2400,9 +2450,9 @@
   right: 7px;
   z-index: 2;
   color: var(--dial-text-tertiary);
-  font-family: 'Geist Mono', ui-monospace, monospace;
-  font-size: 13px;
-  font-weight: 600;
+  font-family: var(--dial-font-mono);
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-title);
   line-height: 1;
   transform: translateY(-50%);
   pointer-events: none;
@@ -2421,8 +2471,8 @@
 }
 
 .dialkit-timeline-clip-duration {
-  font-family: 'Geist Mono', ui-monospace, monospace;
-  font-size: 9.5px;
+  font-family: var(--dial-font-mono);
+  font-size: var(--dial-font-size-micro);
   font-variant-numeric: tabular-nums;
   color: rgba(0, 0, 0, 0.55);
   white-space: nowrap;
@@ -2472,7 +2522,7 @@
 }
 
 .dialkit-timeline-track-row .dialkit-timeline-label {
-  font-size: 13px;
+  font-size: var(--dial-font-size-label);
   color: var(--dial-text-tertiary);
   padding-left: 26px;
 }
@@ -2537,12 +2587,12 @@
   padding: 0 7px;
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, 0.75);
-  border-radius: 6px;
+  border-radius: var(--dial-radius-segment);
   background: #f3f3f3;
   color: #414141;
-  font-family: 'Geist Mono', ui-monospace, monospace;
-  font-size: 9.5px;
-  font-weight: 600;
+  font-family: var(--dial-font-mono);
+  font-size: var(--dial-font-size-micro);
+  font-weight: var(--dial-font-weight-title);
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
   line-height: 16px;
@@ -2570,11 +2620,11 @@
   z-index: 10000;
   background: var(--dial-glass-bg);
   border: 1px solid var(--dial-border);
-  border-radius: 14px;
+  border-radius: var(--dial-radius-panel);
   backdrop-filter: blur(var(--dial-backdrop-blur));
   -webkit-backdrop-filter: blur(var(--dial-backdrop-blur));
   box-shadow: var(--dial-shadow);
-  padding: 10px 12px;
+  padding: var(--dial-panel-padding-y) var(--dial-panel-padding-x);
   box-sizing: border-box;
   max-height: 60vh;
   overflow-y: auto;
@@ -2596,10 +2646,10 @@
 }
 
 .dialkit-timeline-popover-title {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--dial-font-size-title);
+  font-weight: var(--dial-font-weight-title);
   color: var(--dial-text-root);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--dial-letter-spacing-title);
 }
 
 .dialkit-timeline-popover-close {
@@ -2611,7 +2661,7 @@
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--dial-radius-segment);
   background: none;
   color: var(--dial-text-tertiary);
   cursor: pointer;
@@ -2659,13 +2709,13 @@
   }
 
   .dialkit-timeline-title {
-    font-size: 13px;
+    font-size: var(--dial-font-size-label);
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .dialkit-timeline-time {
-    font-size: 11px;
+    font-size: var(--dial-font-size-caption);
   }
 
   .dialkit-timeline-overview {
@@ -2753,12 +2803,12 @@
   height: 32px;
   padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--dial-radius);
   background: transparent;
   color: var(--dial-text-label);
   font: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   text-align: left;
   cursor: pointer;
   transition: background 150ms;
@@ -2804,8 +2854,8 @@
   min-width: 0;
   width: auto;
   padding: 0 8px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--dial-font-size-label);
+  font-weight: var(--dial-font-weight-label);
   overflow: hidden;
 }
 
@@ -3198,7 +3248,8 @@
   background: var(--dial-glass-bg);
   border-top: 1px solid var(--dial-border);
   color: var(--dial-text-primary);
-  font: 11px/1 'Geist Mono', ui-monospace, monospace;
+  /* Monospaced, so the time keeps its width as it runs and the track beside it stays put. */
+  font: var(--dial-font-size-caption)/1 var(--dial-font-mono);
   user-select: none;
   -webkit-user-select: none;
 }

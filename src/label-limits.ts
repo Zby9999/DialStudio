@@ -28,7 +28,11 @@ export const LABEL_LIMITS: Readonly<Record<LabelKind, number>> = {
   valueName: 2,
 };
 
-/** The font family labels are drawn in (theme.css, `.dialkit-root`). */
+/**
+ * The font family labels are measured in: system-ui, as they were drawn before the Slate theme. theme.css now draws
+ * Latin letters in Chakra Petch (400, titles 500), which at 13px is 2–12% narrower than this, so measuring here errs
+ * on the safe side; CJK falls back to system-ui and counts 1 either way. Recalibrating belongs with Issue #34.
+ */
 const FAMILY = "system-ui, -apple-system, 'SF Pro Display', sans-serif";
 
 /** The font each kind is drawn in (theme.css) and its size in px, for measuring it in the page. */

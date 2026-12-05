@@ -1,0 +1,25 @@
+{
+  "values": {
+    "fill": "#e11d48"
+  },
+  "defaults": {
+    "fill": "#e11d48"
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "fill": {
+        "label": "填充"
+      }
+    }
+  },
+  "declared": {
+    "label": "无 token",
+    "controls": {
+      "fill": {
+        "type": "color",
+        "tokens": []
+      }
+    }
+  }
+}

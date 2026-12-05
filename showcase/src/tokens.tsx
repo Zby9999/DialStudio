@@ -12,7 +12,7 @@ import './showcase.css';
 const BRANDS = ['#2563eb', '#10b981'];
 
 function Tokens() {
-  const v = useDialKit('Tokens', {
+  const v = useDialKit('颜色 token', {
     pick: { type: 'color', default: '#e11d48' },
     chosen: { type: 'color', default: 'var(--brand)' },
     none: { type: 'color', default: '#64748b', tokens: [] },

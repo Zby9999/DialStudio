@@ -58,8 +58,8 @@ const motionConfig = {
   fade: { type: 'easing', duration: 0.3, ease: [0.25, 0.1, 0.25, 1] },
 } satisfies SubjectConfig;
 
-// Subject 3: a lone button, then consecutive actions, which stack into a button group (put them in one Section
-// in showcase/dialstudio/works/default/actions.json to see the group under a title).
+// Subject 3: a lone button, then consecutive actions, which stack into a button group (the Section "按钮组" in
+// showcase/dialstudio/works/default/actions.json puts them under a title).
 const actions = {
   shuffle: { type: 'action', label: 'Shuffle' },
   invert: { type: 'action', label: 'Invert' },
@@ -67,9 +67,8 @@ const actions = {
   reset: { type: 'action', label: 'Reset' },
 } satisfies SubjectConfig;
 
-// Subject 4: controls meant for Sections. Sections are data, not code (docs/adr/0003): they come from "structure"
-// in showcase/dialstudio/works/default/sections.json, e.g.
-// { "sections": [{ "label": "布局", "controls": ["gap", "columns"] }, { "label": "阴影", "controls": ["shadowBlur", "spread", "shadowTint"] }] }
+// Subject 4: controls in Sections. Sections, labels and hints are data, not code (docs/adr/0003): see "structure"
+// in showcase/dialstudio/works/default/*.json.
 const sections = {
   gap: [12, 0, 48, 1],
   columns: [3, 1, 6, 1],
@@ -81,8 +80,8 @@ const sections = {
   wrap: true,
 } satisfies SubjectConfig;
 
-// Subject 5: shares its first letter with Sections, so the workbench's initials bar shows both as two
-// characters (Se, Sp). /lone.html is a page with a single Subject, where the bar is not shown.
+// Subject 5: its label shares its first character with Sections' (分隔, 分组), so the workbench's initials bar
+// shows both as two characters. /lone.html is a page with a single Subject, where the bar is not shown.
 const spacing = {
   padding: [16, 0, 48, 1],
   inset: [0, 0, 32, 1],
@@ -116,8 +115,8 @@ const OFF_DEFAULTS: Record<string, DialValue> = {
 };
 
 // Subject 7: paired controls (Ticket #22). Two values in one row, each read by its own key (p.l, p.r...). `inner`
-// starts unlocked, `outer` locked, `gaps` has no lock. The showcase keeps no structure file in git, so the rows show
-// keys; one-letter keys keep each value's name within its limit. "偏离默认" and "回到默认" switch the Subject's state.
+// starts unlocked, `outer` locked, `gaps` has no lock. Labels and the values' names are in "structure" in
+// showcase/dialstudio/works/default/pairs.json. "偏离默认" and "回到默认" switch the Subject's state.
 const pairsConfig = {
   inner: { type: 'pair', of: { l: 12, r: 12 }, range: [0, 48, 1], lock: 'unlocked' },
   outer: { type: 'pair', of: { t: 8, b: 8 }, range: [0, 48, 1], lock: 'locked' },
@@ -146,6 +145,8 @@ const timelineConfig = {
   pulse: { at: 1.6, duration: 0.8 },
 } satisfies TimelineConfig;
 
+const STILL = new URLSearchParams(window.location.search).has('still');
+
 const THEMES: Array<{ value: DialTheme; label: string }> = [
   { value: 'light', label: '浅色' },
   { value: 'dark', label: '深色' },
@@ -157,14 +158,15 @@ function Showcase() {
   const [log, setLog] = useState('—');
   const inWorkbench = hostDocument() !== null;
 
-  const b = useDialKit('Basics', basics, { id: 'basics' });
-  const m = useDialKit('Motion', motionConfig, { id: 'motion' });
-  const s = useDialKit('Sections', sections, { id: 'sections' });
-  useDialKit('Actions', actions, { id: 'actions', onAction: (path) => setLog(path) });
-  const sp = useDialKit('Spacing', spacing, { id: 'spacing' });
-  useDialKit('Defaults', defaultsConfig, { id: 'defaults' });
-  const p = useDialKit('Pairs', pairsConfig, { id: 'pairs' });
-  const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true });
+  const b = useDialKit('基础控件', basics, { id: 'basics' });
+  const m = useDialKit('过渡', motionConfig, { id: 'motion' });
+  const s = useDialKit('分组', sections, { id: 'sections' });
+  useDialKit('按钮', actions, { id: 'actions', onAction: (path) => setLog(path) });
+  const sp = useDialKit('分隔', spacing, { id: 'spacing' });
+  useDialKit('默认值', defaultsConfig, { id: 'defaults' });
+  const p = useDialKit('成对', pairsConfig, { id: 'pairs' });
+  // `?still` keeps the timeline paused at 0, so screenshots of the page are repeatable.
+  const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true, autoplay: !STILL });
 
   const card = t.card.current;
   const radius = b.shape === 'circle' ? '50%' : b.shape === 'pill' ? '999px' : `${b.radius}px`;
@@ -237,13 +239,13 @@ function Showcase() {
             </div>
           </div>
           <h2>默认值</h2>
-          <p>Subject <code>Defaults</code>：滑杆上的点标出默认值，拖过它时停顿一下；其余控件偏离默认值时出现 reset 按钮。</p>
+          <p>Subject「默认值」（<code>defaults</code>）：滑杆上的点标出默认值，拖过它时停顿一下；其余控件偏离默认值时出现 reset 按钮。</p>
           <div className="showcase-defaults">
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('defaults', OFF_DEFAULTS)}>偏离默认</button>
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('defaults', { ...DialStore.getDefaults('defaults') })}>回到默认</button>
           </div>
           <h2>成对控件</h2>
-          <p>Subject <code>Pairs</code>：一行调两个值，各有键名（<code>p.l</code>、<code>p.r</code>）。Inner 未锁，Outer 已锁（拖任意一个两个一起动），Gaps 没有锁，Spot 是位置（两个值各有范围，可为负）。</p>
+          <p>Subject「成对」（<code>pairs</code>）：一行调两个值，各有键名（<code>p.l</code>、<code>p.r</code>）。内边距未锁，外边距已锁（拖任意一个两个一起动），间隔没有锁，位置的两个值各有范围，可为负。</p>
           <div className="showcase-defaults">
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('pairs', { ...PAIRS_OFF_DEFAULTS, inner: false, outer: true })}>偏离默认</button>
             <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('pairs', { ...DialStore.getDefaults('pairs') })}>回到默认</button>

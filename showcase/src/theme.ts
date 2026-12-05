@@ -41,11 +41,11 @@ export function hostDocument(): Document | null {
 const HOST_CHROME: Record<'light' | 'dark', string> = {
   dark: `
 html, body { background: #111 !important; }
-.dialstudio-sidebar { background: #161616 !important; border-left-color: rgba(255,255,255,0.08) !important; color: rgba(255,255,255,0.85) !important; }
+.dialstudio-sidebar { background: var(--dial-slate-900) !important; border-left-color: rgba(255,255,255,0.08) !important; color: rgba(255,255,255,0.85) !important; }
 .dialstudio-sidebar-toggle { background: rgba(255,255,255,0.06) !important; color: rgba(255,255,255,0.7) !important; }`,
   light: `
 html, body { background: #eee !important; }
-.dialstudio-sidebar { background: #f2f2f2 !important; border-left-color: rgba(0,0,0,0.08) !important; color: rgba(0,0,0,0.8) !important; }
+.dialstudio-sidebar { background: var(--dial-slate-50) !important; border-left-color: rgba(0,0,0,0.08) !important; color: rgba(0,0,0,0.8) !important; }
 .dialstudio-sidebar-toggle { background: rgba(0,0,0,0.05) !important; color: rgba(0,0,0,0.6) !important; }`,
 };
 

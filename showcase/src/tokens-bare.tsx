@@ -6,7 +6,7 @@ import { DialRoot, useDialKit } from 'dialstudio';
 import 'dialstudio/styles.css';
 
 function Bare() {
-  const v = useDialKit('Bare', { fill: { type: 'color', default: '#e11d48' } }, { id: 'tokensBare' });
+  const v = useDialKit('无 token', { fill: { type: 'color', default: '#e11d48' } }, { id: 'tokensBare' });
   return (
     <div style={{ padding: 16 }}>
       <p><strong>没有颜色 token 的页面</strong> · <a href="/tokens.html">回到颜色 token</a></p>

@@ -1,0 +1,38 @@
+{
+  "values": {
+    "size": 96,
+    "radius": 12
+  },
+  "defaults": {
+    "size": 96,
+    "radius": 12
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "size": {
+        "label": "大小"
+      },
+      "radius": {
+        "label": "圆角"
+      }
+    }
+  },
+  "declared": {
+    "label": "单个",
+    "controls": {
+      "size": {
+        "type": "slider",
+        "min": 24,
+        "max": 240,
+        "step": 1
+      },
+      "radius": {
+        "type": "slider",
+        "min": 0,
+        "max": 48,
+        "step": 1
+      }
+    }
+  }
+}
