@@ -12,8 +12,7 @@
 
 光读代码看不到标签和分组，要用 `dialstudio list`。手写声明而没走命令的控件，在补上标签之前会在开发期报警。
 
-## Implementation notes (Tickets #13, #77)
+## Implementation notes (Ticket #13)
 
 - **Archived is `structure.archived: true`** in the Subject's file, read by `isArchived` in `src/store/structure.ts` for the page and the command line. `dialstudio archive|restore <subject>...` (`src/cli/archive.ts`) change only that field.
-- **No exception for the sidebar.** The page reads the mark and leaves archived Subjects out of the sidebar, but never writes it: the sidebar has no archive or restore entry (#77 removed the ones #13 added). The page's bridge (`src/vite/client.ts`) keeps every structure field as the command line wrote it.
-- **Not undoable.** Undo covers values the page changed (#16); archiving and restoring are not on the stack.
+- **Not undoable.** Undo covers values only (#16); archiving and restoring are not on the stack.

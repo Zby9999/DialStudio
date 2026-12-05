@@ -38,7 +38,7 @@ export function WorkbenchSidebar({ playbar }: { playbar: PlaybarSource }) {
   const shown = shownSubject(subjects, chosen);
   const initials = subjectInitials(subjects);
   // Every Subject on the page archived: show none of them (DialRoot with no `subject` would show them all).
-  const allArchived = shown === undefined && panels.length > 0;
+  const allArchived = subjects.length === 0 && panels.length > 0;
 
   const choose = (id: string) => {
     setChosen(id);
