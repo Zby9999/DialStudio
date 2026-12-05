@@ -48,7 +48,7 @@ Apply these values as the new defaults in the ${hookName} call.`;
 
 // Added to a prompt the person copies while no save helper is connected, so
 // the agent that receives the values also sets the helper up for next time.
-export const SAVE_HELPER_HINT = `DialKit can also write values like these straight into the source file, through a one-line helper in the project's dev config. If this project has no \`dialkit/vite\`, \`dialkit/next\`, \`dialkit/webpack\` or \`dialkit --\` line yet, add the one that matches its setup (see the Quick start table in \`node_modules/dialkit/README.md\`) and tell me, so the panel's Save changes button is there next time. Skip this if the helper is already set up, or if saving was turned off on purpose with \`save: false\`, \`--no-save\` or \`DIALKIT_SAVE\`.`;
+export const SAVE_HELPER_HINT = `DialKit can also write values like these straight into the source file, through a one-line helper in the project's dev config. If this project has no \`dialstudio/vite\`, \`dialstudio/next\`, \`dialstudio/webpack\` or \`dialstudio --\` line yet, add the one that matches its setup (see the Quick start table in \`node_modules/dialstudio/README.md\`) and tell me, so the panel's Save changes button is there next time. Skip this if the helper is already set up, or if saving was turned off on purpose with \`save: false\`, \`--no-save\` or \`DIALKIT_SAVE\`.`;
 
 /** False when the clipboard is unavailable or the write was refused. */
 export async function copyText(text: string): Promise<boolean> {

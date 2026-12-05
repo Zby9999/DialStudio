@@ -1,5 +1,5 @@
 {
-  "name": "dialkit-example",
+  "name": "dialstudio-example",
   "private": true,
   "type": "module",
   "scripts": {
@@ -7,7 +7,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "dialkit": "file:..",
+    "dialstudio": "file:..",
     "motion": "^12.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

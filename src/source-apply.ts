@@ -136,7 +136,7 @@ export async function applyPanelToSource(panelId: string, options: SourceApplyOp
     const where = written.length ? `${written.length} saved to source; these were not` : 'Nothing was saved to source';
     const retry = written.length ? 'click Copy prompt to copy them' : 'click Copy prompt to copy all values';
     console.warn(
-      `[dialkit] "${panel.name}": ${where}${copied ? ' (copied to the clipboard as a prompt)' : ''}:\n` +
+      `[dialstudio] "${panel.name}": ${where}${copied ? ' (copied to the clipboard as a prompt)' : ''}:\n` +
       skipped.map((entry) => `  ${entry.path}: ${entry.reason}`).join('\n') +
       (copied ? '' : `\nThe clipboard refused them; ${retry}, or copy from here:\n\n${prompt}`)
     );
@@ -465,7 +465,7 @@ export function createSourceApplyControl(panelId: string, options: () => SourceA
       let outcome: SourceApplyOutcome | null = null;
       void applyPanelToSource(panelId, options())
         .then((summary) => { outcome = sourceApplyFeedback(summary); })
-        .catch((error) => console.error('[dialkit] Save changes failed:', error))
+        .catch((error) => console.error('[dialstudio] Save changes failed:', error))
         .finally(() => {
           // Copy shows a saved-for result only when the save involved the clipboard;
           // otherwise an older offer goes, since it was made for other values.

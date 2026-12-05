@@ -1,7 +1,7 @@
 // DialKit's standalone source writer: a tiny HTTP server on 127.0.0.1 that runs the
 // same Save changes host as the Vite plugin (src/host/shared.ts), for dev setups whose
 // dev server is not Vite (Next.js, webpack, Rspack, a static server). Started by
-// withDialKit() (dialkit/next), dialkit() (dialkit/webpack) or the `dialkit` CLI;
+// withDialKit() (dialstudio/next), dialkit() (dialstudio/webpack) or the `dialstudio` CLI;
 // never by the browser library.
 //
 // Who may write, in order of the checks below:
@@ -10,7 +10,7 @@
 //   3. Origin is present and is a loopback origin (http or https, any port): a website the developer visits
 //      cannot use the writer, and a request without Origin (curl, a script) is refused outright, because no
 //      browser omits it on a cross-origin POST and nothing else needs to call this;
-//   4. with a token (withDialKit, `dialkit -- <cmd>`), the x-dialkit-token header matches it. Without one (the
+//   4. with a token (withDialKit, `dialstudio -- <cmd>`), the x-dialkit-token header matches it. Without one (the
 //      bare CLI, where nothing can hand the page a secret), the first loopback origin that writes is pinned, or
 //      the one given with --origin, and every other origin is refused.
 import crypto from 'node:crypto';
@@ -81,9 +81,9 @@ export async function startWriter(options: WriterOptions): Promise<Writer | null
     return null;
   }
   const token = options.token === false ? null : typeof options.token === 'string' ? options.token : crypto.randomBytes(24).toString('base64url');
-  if (token !== null && !/^[A-Za-z0-9_-]{16,128}$/.test(token)) throw new Error('dialkit writer: the token must be 16-128 characters of [A-Za-z0-9_-]');
+  if (token !== null && !/^[A-Za-z0-9_-]{16,128}$/.test(token)) throw new Error('dialstudio writer: the token must be 16-128 characters of [A-Za-z0-9_-]');
   let pinned = options.origin ? loopbackOrigin(options.origin) : null;
-  if (options.origin && !pinned) throw new Error(`dialkit writer: --origin must be a loopback origin like http://localhost:8080 (got ${options.origin})`);
+  if (options.origin && !pinned) throw new Error(`dialstudio writer: --origin must be a loopback origin like http://localhost:8080 (got ${options.origin})`);
   let port = 0;
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -96,7 +96,7 @@ export async function startWriter(options: WriterOptions): Promise<Writer | null
       res.end(body ? JSON.stringify(body) : undefined);
     };
     const refuse = (status: number, error: string, log?: string) => {
-      if (log) logger.warn(`[dialkit] refused a request: ${log}`);
+      if (log) logger.warn(`[dialstudio] refused a request: ${log}`);
       // Only a loopback origin gets a readable reason; any other gets no CORS headers, so its page learns nothing.
       send(status, { error });
       req.resume();
@@ -110,7 +110,7 @@ export async function startWriter(options: WriterOptions): Promise<Writer | null
     // A no-Origin GET of / answers so a developer or an agent can check the writer is up (curl), and says nothing else.
     if (req.method === 'GET' && url === '/' && !origin) {
       res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
-      res.end('dialkit source writer\n');
+      res.end('dialstudio source writer\n');
       return;
     }
     if (!allowed) return refuse(403, 'origin not allowed', origin ? `Origin ${origin} is not a local page` : `no Origin header on ${req.method} ${url}`);
@@ -158,14 +158,14 @@ export async function startWriter(options: WriterOptions): Promise<Writer | null
       if (typeof request === 'string') return send(200, { error: `invalid request: ${request}` });
       if (!token && !pinned) {
         pinned = allowed;
-        logger.info(`[dialkit] writer now only accepts ${allowed} (the first page that saved); restart it to change`);
+        logger.info(`[dialstudio] writer now only accepts ${allowed} (the first page that saved); restart it to change`);
       }
       // One at a time, as on the Vite socket. The reply is sent in the same tick as the last write.
       queue = queue
         .then(() => saveRequest(request, createFsHost(options.root, options), logger))
         .then((reply) => send(200, reply))
         .catch((error) => {
-          logger.error(`[dialkit] Save changes failed: ${error instanceof Error ? error.message : error}`);
+          logger.error(`[dialstudio] Save changes failed: ${error instanceof Error ? error.message : error}`);
           send(500, { error: 'the writer failed; see the dev server terminal' });
         });
     });

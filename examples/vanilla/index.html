@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DialKit · Plain JavaScript</title>
+  <title>Dialstudio · Plain JavaScript</title>
   <link rel="stylesheet" href="../../dist/vanilla/styles.css">
   <style>
     * { box-sizing: border-box; }
@@ -20,7 +20,7 @@
 </head>
 <body>
   <main>
-    <div class="eyebrow">DialKit / Vanilla</div>
+    <div class="eyebrow">Dialstudio / Vanilla</div>
     <h1>A few dials. Just JavaScript.</h1>
     <p>Every control, with no framework or runtime dependencies. Hold R and scroll to change the radius. Scrub the timeline to move the card.</p>
     <div class="stage"><div id="card"></div></div>
@@ -43,10 +43,10 @@
       cover: { type: 'image', options: [{ value: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect width="100" height="100" fill="coral"/%3E%3C/svg%3E', label: 'Coral' }] },
       position: { type: 'pad', x: [0, -1, 1, .01], y: [0, -1, 1, .01] },
       motion: { _collapsed: true, spring: { type: 'spring', visualDuration: .3, bounce: .2 }, transition: { type: 'easing', duration: .5, ease: [.25, -.6, .6, 1.6] } },
-      actions: { _collapsed: true, replay: { type: 'action' }, reset: { type: 'action' } }
+      actions: { _collapsed: true, center: { type: 'action' }, reset: { type: 'action' } }
     }, { id: 'vanilla-card', persist: true, shortcuts: { radius: { key: 'r' }, visible: { key: 'v' } }, onAction(action) {
       document.getElementById('action').textContent = action;
-      if (action === 'actions.replay') timeline.replay();
+      if (action === 'actions.center') kit.setValue('position', { x: 0, y: 0 });
       if (action === 'actions.reset') kit.resetValues();
     } });
     const root = createDialRoot({ theme: params.get('theme') || 'dark', position: params.get('position') || 'top-right', mode: params.has('inline') ? 'inline' : 'popover', versions: params.get('versions') || undefined, target: params.has('inline') ? document.querySelector('main') : undefined });

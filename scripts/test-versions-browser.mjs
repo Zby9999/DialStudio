@@ -27,7 +27,7 @@ try {
   assert.equal(await page.locator('.dialkit-versions-strip').isVisible(), false);
   assert.equal(await toggle.isVisible(), false);
 
-  await page.getByRole('button', { name: 'Save version' }).click();
+  await page.getByRole('button', { name: 'New version' }).click();
   // The shutter flashes opaque white over the page before the flight.
   const flash = await page.locator('.dialkit-appshot-shutter').evaluate(node => new Promise(resolve => {
     const check = () => {
@@ -80,16 +80,16 @@ try {
   // on port 3011 (or set DIALKIT_FIXTURE_URL) to include them.
   const fixtures = process.env.DIALKIT_FIXTURE_URL || 'http://127.0.0.1:3011';
   if (await fetch(`${fixtures}/react.html`).then(r => r.ok, () => false)) {
-    for (const name of ['react', 'solid', 'vue', 'svelte', 'vanilla']) {
+    for (const name of ['react', 'vanilla']) {
       const fixture = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       const fixtureErrors = [];
       fixture.on('pageerror', error => fixtureErrors.push(error.message));
       await fixture.goto(`${fixtures}/${name}.html?versions=thumbnails`);
       const cards = fixture.locator('.dialkit-version-thumb');
       const all = fixture.getByRole('button', { name: /^All versions/ });
-      await fixture.getByRole('button', { name: 'Copy parameters' }).waitFor();
+      await fixture.getByRole('button', { name: 'Copy prompt' }).waitFor();
       assert.equal(await all.isVisible(), false, `${name}: grid toggle hidden with one version`);
-      await fixture.getByRole('button', { name: 'Save version' }).click();
+      await fixture.getByRole('button', { name: 'New version' }).click();
       const white = await fixture.locator('.dialkit-appshot-shutter').evaluate(node => getComputedStyle(node).backgroundColor);
       assert.equal(white, 'rgb(255, 255, 255)', `${name}: white flash`);
       await fixture.locator('.dialkit-appshot').waitFor({ state: 'detached' });
@@ -100,11 +100,11 @@ try {
       assert.equal(await cards.nth(1).locator('.dialkit-version-thumb-label').innerText(), 'Ember', `${name}: rename`);
       await all.click();
       await fixture.locator('.dialkit-version-overlay:not([data-animating])').waitFor();
-      assert.equal(await fixture.getByRole('button', { name: 'Copy parameters' }).isDisabled(), true, `${name}: copy disabled in grid`);
+      assert.equal(await fixture.getByRole('button', { name: 'Copy prompt' }).isDisabled(), true, `${name}: copy disabled in grid`);
       await fixture.locator('.dialkit-version-card-frame').first().click();
       await fixture.locator('.dialkit-version-overlay').waitFor({ state: 'detached' });
       assert.equal(await cards.first().getAttribute('data-active'), 'true', `${name}: V1 selected from grid`);
-      assert.equal(await fixture.getByRole('button', { name: 'Copy parameters' }).isDisabled(), false, `${name}: copy enabled after grid`);
+      assert.equal(await fixture.getByRole('button', { name: 'Copy prompt' }).isDisabled(), false, `${name}: copy enabled after grid`);
       assert.deepEqual(fixtureErrors, [], `${name}: no page errors`);
       await fixture.close();
       console.log(`${name}: version gallery checks passed`);

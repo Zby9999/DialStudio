@@ -549,7 +549,7 @@ class DialStoreClass {
     const existingPanel = this.panels.get(id);
     if (existingPanel && existingPanel.kind !== options.kind) {
       console.warn(
-        `[dialkit] Panel id "${id}" cannot be shared by a timeline and a standard panel; ` +
+        `[dialstudio] Panel id "${id}" cannot be shared by a timeline and a standard panel; ` +
         `the most recent registration controls where it renders.`
       );
     }

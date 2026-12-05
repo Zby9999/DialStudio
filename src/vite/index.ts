@@ -1,4 +1,4 @@
-// dialkit/vite: the Vite dev server half of Save changes. It writes values tuned in the
+// dialstudio/vite: the Vite dev server half of Save changes. It writes values tuned in the
 // panel into the file that declares it. Dev only: nothing in `vite build` output.
 //
 // How the browser half reaches the page: a dev-only transform adds one import of
@@ -54,9 +54,9 @@ export function isVulnerableVite(version: string): boolean {
   return false;
 }
 
-// A DialKit entry in compiled module code: `from 'dialkit'`, `import 'dialkit/styles.css'`, `import('dialkit/vue')`.
+// A DialKit entry in compiled module code: `from 'dialstudio'`, `import 'dialstudio/styles.css'`, `import('dialstudio/vanilla')`.
 // A false positive (the text inside a string) only loads the client, which does nothing without DialKit.
-const DIALKIT_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*(['"])dialkit(?:\/(?!vite\1)[^'"\s]*)?\1/;
+const DIALKIT_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*(['"])dialstudio(?:\/(?!vite\1)[^'"\s]*)?\1/;
 const STYLE_OR_ASSET = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss|json|wasm)(?:$|\?)|[?&](?:raw|url|inline|worker_file|sharedworker)\b/;
 const CLIENT_IMPORT = `import ${JSON.stringify(SOURCE_WRITER_ID)};`;
 
@@ -205,7 +205,7 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
             };
             queue = queue
               .then(() => handleSave(server, message.data, reply, address, options, pages))
-              .catch((error) => server.config.logger.error(`[dialkit] Save changes failed: ${error instanceof Error ? error.message : error}`));
+              .catch((error) => server.config.logger.error(`[dialstudio] Save changes failed: ${error instanceof Error ? error.message : error}`));
           });
         });
       },
@@ -235,7 +235,7 @@ async function handleSave(server: ViteDevServer, data: unknown, reply: (payload:
   if (!options.allowRemote && !isLoopback(address)) {
     const from = address ? `another machine (${address})` : 'an address the server could not determine';
     reply({ id, error: `the dev server only saves values sent from this computer; this request came from ${from}. To allow it on a trusted network, use dialkit({ allowRemote: true }).` });
-    config.logger.warn(`[dialkit] refused a save request from ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
+    config.logger.warn(`[dialstudio] refused a save request from ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
     return;
   }
   const request = parseRequest(isObj(data) ? data.request : undefined);

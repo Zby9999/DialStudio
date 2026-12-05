@@ -53,7 +53,7 @@ export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange,
     </>
   );
 
-  // Save changes (while dialkit/vite is connected) and Copy prompt.
+  // Save changes (while dialstudio/vite is connected) and Copy prompt.
   const toolbar = (
     <>
       <SourceActions panelId={panel.id} hookName="useDialKit" />

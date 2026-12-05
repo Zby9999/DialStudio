@@ -24,7 +24,7 @@ export function warnVersionsMenu(versions: unknown): void {
   const registry = globalThis as unknown as Record<symbol, boolean | undefined>;
   if (registry[flag]) return;
   registry[flag] = true;
-  console.warn('[dialkit] versions="menu" is no longer supported and is ignored; panels show the version gallery.');
+  console.warn('[dialstudio] versions="menu" is no longer supported and is ignored; panels show the version gallery.');
 }
 
 export interface VersionGalleryProps {

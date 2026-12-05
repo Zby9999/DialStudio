@@ -148,7 +148,7 @@ function buildScopes(mod: Mod): void {
           const imported = sp.type === 'ImportDefaultSpecifier' ? 'default' : sp.type === 'ImportNamespaceSpecifier' ? '*'
             : sp.imported.type === 'Identifier' ? sp.imported.name : sp.imported.value;
           declare(scope, sp.local, { kind: 'import', source, imported });
-          if (/^dialkit(\/|$)/.test(source)) mod.dialkitImports.set(sp.local.name, { imported, source });
+          if (/^dialstudio(\/|$)/.test(source)) mod.dialkitImports.set(sp.local.name, { imported, source });
         }
         break;
       }
@@ -500,7 +500,7 @@ export function findCallSites(loader: Loader | null, mod: Mod): CallSite[] {
           const args: N[] = n.arguments;
           const a0 = unwrap(args[0]);
           const stringy = (x: N | null | undefined) => typeof evalStatic(loader, mod, x ?? null) === 'string';
-          const lit = isClass || imp?.source === 'dialkit/lit' || a0?.type === 'ThisExpression' || (args.length >= 3 && !stringy(args[0]) && stringy(args[1]) && unwrap(args[2])?.type === 'ObjectExpression');
+          const lit = isClass || a0?.type === 'ThisExpression' || (args.length >= 3 && !stringy(args[0]) && stringy(args[1]) && unwrap(args[2])?.type === 'ObjectExpression');
           const at = lit ? 1 : 0;
           const opts = args[at + 2] ? evalStatic(loader, mod, args[at + 2]) : undefined;
           sites.push({

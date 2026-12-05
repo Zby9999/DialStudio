@@ -1176,7 +1176,7 @@
   background: var(--dial-surface-active);
 }
 
-/* Image selector: shared by React, Solid, Vue, and Svelte. */
+/* Image selector: shared by React and vanilla. */
 .dialkit-image-control {
   display: flex;
   align-items: center;
@@ -1303,7 +1303,7 @@
   gap: 8px;
 }
 
-/* Color picker: shared by React, Solid, Vue, and Svelte. */
+/* Color picker: shared by React and vanilla. */
 .dialkit-color-inputs { min-width: 0; flex: 1; justify-content: flex-end; }
 .dialkit-color-value {
   min-width: 0;
@@ -3163,7 +3163,7 @@ span.dialkit-version-thumb-label {
    Save changes and Copy prompt (source-actions.ts). Panel toolbar: a wide Save
    changes and a square Copy prompt, mirroring New version and the grid button
    below; Copy prompt alone fills the row. Timeline dock: two icon buttons.
-   Save changes shows while dialkit/vite is connected; Copy prompt is primary
+   Save changes shows while dialstudio/vite is connected; Copy prompt is primary
    alone or while it offers a copy, and quiet beside Save otherwise.
    --------------------------------------------------------------------------- */
 

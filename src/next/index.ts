@@ -1,4 +1,4 @@
-// dialkit/next: Save changes for Next.js. `export default withDialKit(nextConfig)` in
+// dialstudio/next: Save changes for Next.js. `export default withDialKit(nextConfig)` in
 // next.config starts DialKit's source writer with `next dev` and tells the browser
 // bundle how to reach it. Nothing happens for `next build`, `next start` or any other
 // command: the config passes through untouched.

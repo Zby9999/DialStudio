@@ -1,24 +1,29 @@
-# Contributing to DialKit
+# Contributing to Dialstudio
 
 Thanks for contributing.
 
 ## Development setup
 
-1. Fork and clone the repo.
+1. Clone the repo.
 2. Install dependencies with `npm i`.
-3. Run `npm run typecheck` and `npm run build` before opening a PR.
+3. Run `npm run typecheck` and `npm test` before opening a PR.
 
-## Toolbar browser checks
+## Tests
 
-After `npm run build`, run `node scripts/build-toolbar-fixtures.mjs` and serve `.toolbar-fixtures` on port 3011 (for example, `python3 -m http.server 3011 --directory .toolbar-fixtures`). The fixtures cover panels and timelines in all five frameworks; append `?theme=dark` to inspect dark mode.
+`npm test` is the single entry point. It builds the package, builds the browser fixtures into `.toolbar-fixtures`, serves them on a free local port, and runs every `scripts/test-*.mjs` script headlessly in Chrome. It needs Google Chrome installed; Playwright comes with the dev dependencies and uses that Chrome. Set `DIALKIT_SKIP_BUILD=1` to reuse an existing `dist/`.
 
-With Playwright and Chrome installed, run `node scripts/test-toolbar-browser.mjs` to check version creation, selection, deletion, numbering, and keyboard focus. `DIALKIT_PLAYWRIGHT` can point to an existing Playwright installation, and `DIALKIT_FIXTURE_URL` overrides the server URL.
+| Script | Checks |
+| --- | --- |
+| `test-vanilla-browser.mjs` | Every control, shortcuts, the timeline dock, persistence, and cleanup in the plain HTML example |
+| `test-versions-browser.mjs` | The version gallery: capture flash, thumbnails, rename, and the all-versions grid, in the plain-HTML bundle and the React and vanilla fixtures |
+| `test-toolbar-browser.mjs` | Version creation, switching, deletion, and numbering in the panel gallery and the timeline's Versions menu |
+| `test-timeline-zoom-browser.mjs` | Cmd/Ctrl-scroll zoom on the timeline dock: zooms around the pointer, blocks page scrolling, keeps Shift-scroll panning |
 
-Run `node scripts/test-timeline-zoom-browser.mjs` to check Cmd/Ctrl-scroll zoom on the timeline dock in all five frameworks: it zooms around the pointer, blocks page scrolling, and leaves Shift-scroll panning working.
+To run one script by hand, build first, run `node scripts/build-toolbar-fixtures.mjs`, serve `.toolbar-fixtures` (for example `python3 -m http.server 3011 --directory .toolbar-fixtures`), and run the script. `DIALKIT_FIXTURE_URL` overrides the fixture URL, and `DIALKIT_PLAYWRIGHT` can point to another Playwright installation. Append `?theme=dark` to a fixture to inspect dark mode.
 
-Run `node scripts/test-versions-browser.mjs` to check the version gallery (capture flash, thumbnails, rename, and the all-versions grid) in the plain-HTML bundle and, when the fixtures are served, all five frameworks.
+## Manual checks
 
-For sticky headers, run `node scripts/build-control-fixtures.mjs` and open `/control-fixtures/react.html?multiple&scroll` in the example app (or use `solid`, `vue`, `svelte`, or `vanilla`). Open the panel, then scroll through both sections: the root header stays visible, each section's title and toolbar pin below it, and the next section pushes the previous one away. Ordinary property folders scroll normally. Append `&inline` to check an embedded panel in the page's scroll area.
+For sticky headers, run `node scripts/build-control-fixtures.mjs` and open `/control-fixtures/react.html?multiple&scroll` in the example app (or `vanilla`). Open the panel, then scroll through both sections: the root header stays visible, each section's title and toolbar pin below it, and the next section pushes the previous one away. Ordinary property folders scroll normally. Append `&inline` to check an embedded panel in the page's scroll area.
 
 Collapse the second section, scroll the first to its top, then collapse it. The version/copy toolbar should fold with the properties, and the visible panel should start shrinking on the same frame, even when its contents exceed the viewport. The bottom edge stays fixed by default; append `&position=top-right` to check that the top edge stays fixed instead. Controls remain opaque and the title rows remain visible, with no empty intermediate panel.
 
@@ -27,12 +32,12 @@ Also collapse both sections while scrolled down, reverse a collapse before it fi
 ## Project notes
 
 - `src/styles/theme.css` is copied to `dist/styles.css` during build via `tsup` `onSuccess`.
-- `example/photostack` imports `dialkit/styles.css`, which resolves to `dist/styles.css`.
+- `example/photostack` imports `dialstudio/styles.css`, which resolves to `dist/styles.css`.
 - `ButtonGroup` actions should remain vertically stacked.
 
 ## Pull request guidelines
 
 - Keep PRs single-responsibility and small.
 - Include a short summary of what changed and why.
-- Add validation notes (for example: `npm run typecheck`, `npm run build`).
+- Add validation notes (for example: `npm run typecheck`, `npm test`).
 - Update `README.md` when behavior or API docs change.

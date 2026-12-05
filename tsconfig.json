@@ -17,8 +17,8 @@
     "types": [],
     "baseUrl": ".",
     "paths": {
-      "dialkit/store": ["src/store/DialStore.ts"],
-      "dialkit/timeline": ["src/timeline/index.ts"]
+      "dialstudio/store": ["src/store/DialStore.ts"],
+      "dialstudio/timeline": ["src/timeline/index.ts"]
     }
   },
   "include": [

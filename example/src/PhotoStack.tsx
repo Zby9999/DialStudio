@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useDialKit } from 'dialkit';
+import { useDialKit } from 'dialstudio';
 
 const PHOTOS = [
   { id: 1, src: '/photos/one.avif', color: '#c41e3a' },

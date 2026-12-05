@@ -1,6 +1,6 @@
-// How the page finds the dev server's source writer: the dialkit/vite plugin's client (over
-// Vite's HMR socket) or the standalone writer's HTTP client (dialkit/next, dialkit/webpack,
-// the `dialkit` CLI). The Vite client can't import DialKit, since that would load a second
+// How the page finds the dev server's source writer: the dialstudio/vite plugin's client (over
+// Vite's HMR socket) or the standalone writer's HTTP client (dialstudio/next, dialstudio/webpack,
+// the `dialstudio` CLI). The Vite client can't import DialKit, since that would load a second
 // copy, and may run before or after it, so the two meet on a global and a window event.
 import type { ApplyRequest, ApplyResultEntry } from './source/types';
 import { SOURCE_WRITER_EVENT, SOURCE_WRITER_KEY } from './writer/protocol';

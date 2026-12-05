@@ -1,6 +1,6 @@
 /**
  * One instance per page, however many copies of DialKit's code are loaded.
- * Framework entries, `dialkit/store`, and the ESM and CJS builds each bundle
+ * Framework entries, `dialstudio/store`, and the ESM and CJS builds each bundle
  * their own copy of a store class, but they must all see the same state.
  */
 export function pageSingleton<T>(name: string, create: () => T): T {
@@ -15,7 +15,7 @@ const warned = new Set<string>();
 export function warnOnce(message: string): void {
   if (warned.has(message)) return;
   warned.add(message);
-  console.warn(`[dialkit] ${message}`);
+  console.warn(`[dialstudio] ${message}`);
 }
 
 /** A throwing subscriber must not stop other subscribers or the store's own work. */
@@ -28,7 +28,7 @@ export function callListeners<A extends unknown[]>(
     try {
       listener(...args);
     } catch (error) {
-      console.error('[dialkit] A subscriber threw:', error);
+      console.error('[dialstudio] A subscriber threw:', error);
     }
   }
 }

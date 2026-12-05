@@ -1,10 +1,10 @@
-// `dialkit`: DialKit's source writer for any dev setup without a DialKit plugin (the generic
+// `dialstudio`: DialKit's source writer for any dev setup without a DialKit plugin (the generic
 // fallback; Vite, Next.js, webpack and Rspack have one-line plugins).
 //
-//   dialkit -- <dev command...>   Main form, put in the project's dev script ("dev": "dialkit -- webpack serve").
+//   dialstudio -- <dev command...>   Main form, put in the project's dev script ("dev": "dialstudio -- webpack serve").
 //                                 Starts the writer, runs the command with DIALKIT_WRITER="<port>:<token>" in its
 //                                 environment, passes output and signals through, and exits when it exits.
-//   dialkit                       Fallback: just the writer, until Ctrl-C. Nothing can hand the page a token
+//   dialstudio                    Fallback: just the writer, until Ctrl-C. Nothing can hand the page a token
 //                                 then, so it runs without one and accepts only one page origin: the first
 //                                 that saves, or the one given with --origin.
 //
@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { WRITER_ENV, saveOffLine, saveOnLine, startSavedWriter, type Writer } from '../host';
 
-const USAGE = `usage: dialkit [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]`;
+const USAGE = `usage: dialstudio [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]`;
 
 function parse(argv: string[]) {
   const options: { port?: number; origin?: string; root: string; command: string[]; save?: boolean } = { root: process.cwd(), command: [] };
@@ -45,7 +45,7 @@ function parse(argv: string[]) {
 }
 
 function fail(message: string): never {
-  console.error(`[dialkit] ${message}`);
+  console.error(`[dialstudio] ${message}`);
   process.exit(2);
 }
 
@@ -64,8 +64,8 @@ async function main() {
   if (!wrapping && !writer) process.exit(0); // saving is off: the line saying so is printed
   if (!wrapping) {
     console.log(saveOnLine(`source writer at http://127.0.0.1:${writer!.port} for ${options.root}`));
-    console.log(`[dialkit] no token in this mode; it accepts ${options.origin ?? 'the first local page that saves'} only.`);
-    console.log(`[dialkit] pages find it with ${WRITER_ENV}="${writer!.config}" (inlined by the bundler, or globalThis.${WRITER_ENV} = '${writer!.config}' in the page). Ctrl-C to stop.`);
+    console.log(`[dialstudio] no token in this mode; it accepts ${options.origin ?? 'the first local page that saves'} only.`);
+    console.log(`[dialstudio] pages find it with ${WRITER_ENV}="${writer!.config}" (inlined by the bundler, or globalThis.${WRITER_ENV} = '${writer!.config}' in the page). Ctrl-C to stop.`);
     // The server is unref'd so it never holds a dev process open; here it is the process.
     const keepAlive = setInterval(() => {}, 1 << 30);
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => {
@@ -91,7 +91,7 @@ async function main() {
   };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, forward(signal));
   child.on('error', (error) => {
-    console.error(`[dialkit] could not run ${command}: ${error.message}`);
+    console.error(`[dialstudio] could not run ${command}: ${error.message}`);
     process.exit(127);
   });
   child.on('exit', (code, signal) => {
