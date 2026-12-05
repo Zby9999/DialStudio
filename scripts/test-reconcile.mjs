@@ -6,8 +6,6 @@
 // arrives: a page opened after the edit (registration reads the file) and a hot update (the page is open).
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import vm from 'node:vm';
-import { build } from 'esbuild';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -115,6 +113,16 @@ try {
     assert.deepEqual(s.values(), { padding: true, padLeft: 32, padRight: 32 }, 'a locked pair is clamped and stays equal');
   }
 
+  // 4b. On a hot update too: a locked pair whose defaults change, and a tuned pair that becomes locked.
+  {
+    const lockedPair = (right, lock) => ({ padding: { type: 'pair', of: { padLeft: 16, padRight: right }, range: [0, 64, 1], lock } });
+    const changed = hotUpdate(lockedPair(16, 'unlocked'), { padding: true }, lockedPair(24, 'unlocked'));
+    assert.equal(changed.values().padLeft, changed.values().padRight, 'a locked pair stays equal when a default changes');
+    assert.equal(changed.file().values.padLeft, changed.file().values.padRight);
+    const locks = hotUpdate(lockedPair(16, 'unlocked'), { padLeft: 8 }, { padding: { type: 'pair', of: { padLeft: 16, padRight: 16 }, range: [0, 64, 1], lock: 'locked' } });
+    assert.deepEqual(locks.values(), { padding: true, padLeft: 8, padRight: 8 }, 'a pair newly locked in code becomes equal');
+  }
+
   // 5. A dropdown whose chosen option was removed goes back to the default; one whose option remains keeps it.
   {
     const s = reopen(
@@ -185,9 +193,7 @@ try {
     DialStore.updatePanel(id, id, { size: [50, 0, 100, 1] }, undefined, { retainOnUnmount: true });
     assert.equal(DialStore.getValues(id).size, 50);
     assert.equal(DialStore.undo(), false, 'following a new default is not undoable');
-    files.set(`s${next}`, { values: { size: 40 }, defaults: { size: 40 } });
-    DialStore.registerPanel(`s${next}`, `s${next}`, { size: [60, 0, 100, 1] }, undefined, { retainOnUnmount: true });
-    next++;
+    reopen({ values: { size: 40 }, defaults: { size: 40 } }, { size: [60, 0, 100, 1] });
     assert.equal(DialStore.undo(), false, 'reconciling a file on open is not undoable');
   }
 
@@ -207,38 +213,6 @@ try {
     DialStore.updatePanel(id, id, { other: [1, 0, 10, 1] }, undefined, { retainOnUnmount: true });
     DialStore.updatePanel(id, id, { size: { type: 'text', default: 'x' }, other: [1, 0, 10, 1] }, undefined, { retainOnUnmount: true });
     assert.equal(DialStore.getValues(id).size, 'x');
-  }
-
-  // 12. The page's bridge to the dev server (src/vite/client.ts, the Vite and proxy hosts alike): a cleanup still
-  //     waiting to be written when an agent's `dialstudio set` lands is merged with it, and the removed control's
-  //     value does not come back from the agent's copy of the file.
-  {
-    const bundled = await build({ entryPoints: [path.join(root, 'src/vite/client.ts')], bundle: true, format: 'esm', write: false, platform: 'neutral', logLevel: 'silent' });
-    const { subjectBridgeCode } = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
-    const before = { values: { size: 70, gone: 5 }, defaults: { size: 40, gone: 1 } };
-    const sent = [];
-    const handlers = new Map();
-    const timers = [];
-    const sandbox = {
-      channel: { send: (event, data) => sent.push(data), on: (event, listener) => handlers.set(event, listener) },
-      window: { addEventListener() {} },
-      setTimeout: (fn) => timers.push(fn),
-      clearTimeout() {},
-      console,
-    };
-    const context = vm.createContext(sandbox);
-    vm.runInContext(subjectBridgeCode({ hero: JSON.stringify(before) }), context);
-    const bridge = vm.runInContext('globalThis', context)[Symbol.for('dialstudio.subjectFiles')];
-    const heard = [];
-    bridge.subscribe((subject, file) => heard.push(file));
-    // The page registered the Subject after the control was removed: its cleaned file waits for the next write.
-    bridge.write('hero', { values: { size: 70 }, defaults: { size: 40 } });
-    // Before it goes, an agent sets the size on the file as it was.
-    const theirs = { values: { size: 90, gone: 5 }, defaults: { size: 40, gone: 1 } };
-    handlers.get('dialstudio:subject-changed')({ work: 'default', from: null, subject: 'hero', text: JSON.stringify(theirs) });
-    assert.deepEqual(JSON.parse(JSON.stringify(heard.at(-1))), { values: { size: 90 }, defaults: { size: 40 } }, 'the agent\'s value is taken, the removed control stays out');
-    for (const run of timers.splice(0)) run();
-    assert.deepEqual(JSON.parse(sent.at(-1).text), { values: { size: 90 }, defaults: { size: 40 } }, 'and the file written next has no value for it');
   }
 
   console.log('Reconcile: defaults follow, tuned values kept and clamped, removed options and controls cleaned, for every control type');

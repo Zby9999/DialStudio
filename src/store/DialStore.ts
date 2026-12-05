@@ -233,6 +233,9 @@ function subjectFileBridge(): SubjectFileBridge | null {
   return bridge && typeof (bridge as SubjectFileBridge).read === 'function' ? bridge as SubjectFileBridge : null;
 }
 
+/** Values with the defaults they were reconciled against, so an untouched one can follow a new default. */
+type ValuesWithDefaults = { values: Record<string, DialValue>; defaults: Record<string, DialValue> };
+
 /** An unregistered panel's state, kept for the rest of the task in case it comes straight back. */
 type ReleasedPanel = {
   name: string | undefined;
@@ -688,8 +691,8 @@ class DialStoreClass {
   private colorTokens = new Map<string, ColorToken[]>();
   private tokenListeners = new Set<Listener>();
   private tokensWatched = false;
-  /** Per Subject, the values (and defaults) of controls a hot update removed, in case one comes back (withRemoved). */
-  private removedValues = new Map<string, { values: Record<string, DialValue>; defaults: Record<string, DialValue> }>();
+  /** Per Subject, the values (and defaults) of controls a hot update removed, in case one comes back (restoreAndRememberRemoved). */
+  private removedValues = new Map<string, ValuesWithDefaults>();
   private mirroredTokenNames = '';
   private controlsByPanel = new WeakMap<PanelConfig, Map<string, ControlMeta>>();
   /** Each Subject's controls as the code declares them, flat and in order, before its structure arranges them. */
@@ -810,8 +813,9 @@ class DialStoreClass {
     this.configSignatures.set(id, configSignature(name, config));
     this.configurePanelRetention(id, options);
     // Controls this update removes are remembered, and those it brings back take their values from there.
-    const { values: previousValues, defaults: previousDefaults } = this.withRemoved(id, existing.values, this.defaultValues.get(id) ?? {}, defaultValues);
+    const { values: previousValues, defaults: previousDefaults } = this.restoreAndRememberRemoved(id, existing.values, this.defaultValues.get(id) ?? {}, defaultValues);
     const nextValues = this.reconcileValues(defaultValues, previousValues, controlsByPath, previousDefaults);
+    keepLockedPairsEqual(controlsByPath, nextValues);
 
     const nextPanel = this.withLabelErrors({ id, name, controls, values: nextValues, shortcuts: shortcuts ?? existing.shortcuts, kind: options.kind ?? existing.kind });
     this.panels.set(id, nextPanel);
@@ -1380,15 +1384,15 @@ class DialStoreClass {
    * longer declares are remembered for that. The memory is the page's only: the Subject's file drops them at once
    * (Ticket #6), so a reload, or another page, starts from the default.
    */
-  private withRemoved(
+  private restoreAndRememberRemoved(
     id: string,
     values: Record<string, DialValue>,
     defaults: Record<string, DialValue>,
     nextDefaults: Record<string, DialValue>
-  ): { values: Record<string, DialValue>; defaults: Record<string, DialValue> } {
+  ): ValuesWithDefaults {
     const removed = this.removedValues.get(id) ?? { values: {}, defaults: {} };
     const merged = { values: { ...removed.values, ...values }, defaults: { ...removed.defaults, ...defaults } };
-    const kept: typeof removed = { values: {}, defaults: {} };
+    const kept: ValuesWithDefaults = { values: {}, defaults: {} };
     for (const [path, value] of Object.entries(merged.values)) {
       if (path in nextDefaults) continue;
       kept.values[path] = value;
