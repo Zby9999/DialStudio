@@ -225,7 +225,7 @@ The proxy listens on `localhost` only and answers only requests addressed to `lo
 
 `structure` says how the sidebar shows the Subject (docs/adr/0003):
 
-- `sections`: a list of `{ "label", "controls" }`, in the order shown; `controls` lists control keys in their order. Sections are one level: a Section lists control keys, never another Section. `"collapsed": true` makes the sidebar start with that Section closed (all start open otherwise); it is only the initial state, and people can still open and close it.
+- `sections`: a list of `{ "label", "controls" }`, in the order shown; `controls` lists control keys in their order. Sections are one level: a Section lists control keys, never another Section. `"collapsed": true` makes the sidebar start with that Section closed (all start open otherwise). People can still open and close it; when the field itself changes (`dialstudio section … --collapsed` or `--expanded`), an open page closes or opens the Section at once, and other changes to the structure leave it as the person set it.
 - `controls`: by control key, its `label` (shown in the sidebar, Chinese by default) and `hint` (shown when the pointer rests on the control).
 
 Controls in no Section come first, in the order the code declares them, then each Section. A key the code does not declare is ignored; a key listed in two Sections stays in the first, and a Section without a label is skipped, each with a warning. Empty Sections are not shown. A control with no label shows its key and, in development with the plugin running, warns once.
