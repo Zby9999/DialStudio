@@ -55,7 +55,7 @@ const config = {
 
 For time-based springs and easings, the bar sets the duration: resizing it retimes the transition. For physics springs, duration is derived from the spring's settling time, even when `duration` is set. Those bars show `~` and are resized by editing their physics.
 
-When `duration` is omitted, DialKit uses the transition's duration or spring settling time. When both are present, `duration` wins. A clip with values but no transition uses `{ type: "spring", bounce: 0.2 }`.
+When `duration` is omitted, Dialstudio uses the transition's duration or spring settling time. When both are present, `duration` wins. A clip with values but no transition uses `{ type: "spring", bounce: 0.2 }`.
 
 ### Clip values
 
@@ -210,6 +210,6 @@ Values Save can't write are copied as a prompt for exactly those values, and the
 
 **Copy prompt** works with or without the helper. It exports an instruction containing the tuned timings, transitions, and values. It preserves the `current` bindings while the animation is being edited and includes a production handoff comment.
 
-Before removing DialKit, replace those sampled bindings with your production animation code. Hiding or removing the dock alone leaves the timeline running. DialKit samples springs and Bézier curves for scrubbing; its spring preview is not guaranteed to match every frame of another animation runtime.
+Before removing Dialstudio, replace those sampled bindings with your production animation code. Hiding or removing the dock alone leaves the timeline running. Dialstudio samples springs and Bézier curves for scrubbing; its spring preview is not guaranteed to match every frame of another animation runtime.
 
 `formatClock(seconds, tenths?)` is available from `dialstudio`, `dialstudio/vanilla`, and `dialstudio/timeline` for custom clock displays.

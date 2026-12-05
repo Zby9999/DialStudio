@@ -10,7 +10,7 @@ Thanks for contributing.
 
 ## Tests
 
-`npm test` is the single entry point. It builds the package, builds the browser fixtures into `.toolbar-fixtures`, serves them on a free local port, and runs every `scripts/test-*-browser.mjs` script headlessly in Chrome. It needs Google Chrome installed; Playwright comes with the dev dependencies and uses that Chrome. Set `DIALSTUDIO_SKIP_BUILD=1` to reuse an existing `dist/`.
+`npm test` is the single entry point. It builds the package, builds the browser fixtures into `.toolbar-fixtures`, serves them on a free local port, and runs every `scripts/test-*.mjs` script headlessly in Chrome. It needs Google Chrome installed; Playwright comes with the dev dependencies and uses that Chrome. Set `DIALKIT_SKIP_BUILD=1` to reuse an existing `dist/`.
 
 | Script | Checks |
 | --- | --- |

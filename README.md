@@ -84,11 +84,11 @@ Without a bundler, load `dist/vanilla/browser.global.js`, which exposes a `DialK
 
 ### Tune, save, remove
 
-DialKit is meant to be temporary:
+Dialstudio is meant to be temporary:
 
 1. Tune values in the running app.
-2. Press **Save changes**. DialKit writes the values you changed into the file that declares the panel and leaves the rest of the file alone. Anything it can't write is copied as a prompt for your AI agent.
-3. When you're done, remove DialKit: the panel calls, the root, the helper line, and the package.
+2. Press **Save changes**. Dialstudio writes the values you changed into the file that declares the panel and leaves the rest of the file alone. Anything it can't write is copied as a prompt for your AI agent.
+3. When you're done, remove Dialstudio: the panel calls, the root, the helper line, and the package.
 
 Without the helper, step 2 is **Copy prompt**: it copies the values with an instruction your agent can apply, followed by a short request to add the helper line.
 
@@ -235,7 +235,7 @@ export default function App() {
 
 Timelines support sequences, per-property tracks, groups, loops, versions, and persistence, and expose `play()`, `pause()`, `replay()`, and `seek(seconds)`. Mount one dock for all of them. It works without `DialRoot` and has the same production defaults.
 
-The dock has an icon button for **Copy prompt** and, with the helper, one for **Save changes**. Save writes the tuned timings and values into the timeline's config. Before removing DialKit, replace the `current` bindings with your production animation; the Copy prompt includes a handoff note for that. Hiding the dock leaves the timeline running. The [timeline guide](docs/timeline.md) covers timing, interpolation, loops, and the dock.
+The dock has an icon button for **Copy prompt** and, with the helper, one for **Save changes**. Save writes the tuned timings and values into the timeline's config. Before removing Dialstudio, replace the `current` bindings with your production animation; the Copy prompt includes a handoff note for that. Hiding the dock leaves the timeline running. The [timeline guide](docs/timeline.md) covers timing, interpolation, loops, and the dock.
 
 ## Save changes
 

@@ -1,8 +1,8 @@
-// Run npm run build, then node scripts/build-toolbar-fixtures.mjs.
-// Serve .toolbar-fixtures on port 3011, or set DIALKIT_FIXTURE_URL.
+// Version lifecycle in the toolbar, for the React and vanilla fixtures: panels use the
+// version gallery, timelines still use the Versions menu.
+// npm test runs this with the fixtures served; to run it alone, see CONTRIBUTING.md.
+// DIALKIT_FIXTURE_URL overrides the fixture URL (default http://127.0.0.1:3011), and
 // DIALKIT_PLAYWRIGHT can point to an existing Playwright installation.
-// Version lifecycle in the toolbar, for every packaged adapter: panels use the version
-// gallery (2.3.0), timelines still use the Versions menu.
 import assert from "node:assert/strict";
 const { chromium } = await import(
   process.env.DIALKIT_PLAYWRIGHT || "playwright"

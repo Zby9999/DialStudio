@@ -20,7 +20,7 @@ const config = {
 } satisfies DialConfig;
 ```
 
-When a tuple omits its step, DialKit uses `0.01` for ranges up to 1, `0.1` up to 10, `1` up to 100, and `10` above 100. Bare numbers use these ranges:
+When a tuple omits its step, Dialstudio uses `0.01` for ranges up to 1, `0.1` up to 10, `1` up to 100, and `10` above 100. Bare numbers use these ranges:
 
 | Starting value | Minimum | Maximum | Step |
 | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ const config = {
 
 Options accept URLs or `{ value, label }` objects. `default` selects the initial URL; otherwise the first option is selected. An image control without options starts empty. Removing an image returns `""`.
 
-Upload or drop an image up to 10 MB. DialKit reads it locally as a data URL and sends nothing to a server. Uploaded choices last for the control's lifetime. The selected value can be saved in a preset or persisted, subject to browser storage limits.
+Upload or drop an image up to 10 MB. Dialstudio reads it locally as a data URL and sends nothing to a server. Uploaded choices last for the control's lifetime. The selected value can be saved in a preset or persisted, subject to browser storage limits.
 
 ### XY pads
 
@@ -216,7 +216,7 @@ To place the gallery yourself, render `VersionGallery` with a `panelId`, or `mou
 
 ## Save changes
 
-**Save changes** writes the values you tuned into the source file that declares the panel or timeline. A web page is not allowed to change files on your computer, so saving needs a small helper that runs alongside your dev server. You add one line to your project once; after that the helper starts and stops with your dev server, and the button is there whenever DialKit is.
+**Save changes** writes the values you tuned into the source file that declares the panel or timeline. A web page is not allowed to change files on your computer, so saving needs a small helper that runs alongside your dev server. You add one line to your project once; after that the helper starts and stops with your dev server, and the button is there whenever Dialstudio is.
 
 Saving is on by default. Without the helper, or with saving turned off, the panel offers **Copy prompt**, which copies the values with an instruction for an AI agent to apply. When no helper is connected, the copied prompt ends with a short paragraph asking the agent to add the helper line for your setup, unless saving was turned off on purpose.
 
@@ -294,14 +294,14 @@ The helper starts when the compiler watches in development mode, and stops with 
 **Anything else**: the `dialstudio` command is a fallback for setups without a plugin, and it works only in some of them. Put it in front of your dev command, in the `dev` script of `package.json`. If the script was `"dev": "my-dev-server --port 8080"`, it becomes:
 
 ```json
-"dev": "dialkit -- my-dev-server --port 8080"
+"dev": "dialstudio -- my-dev-server --port 8080"
 ```
 
 The helper starts first, runs your command, and stops when it exits. It hands the page its address only through the `DIALKIT_WRITER` environment variable of your dev command. The page finds it only if your bundler makes `process.env.DIALKIT_WRITER` available to browser code, or if the page sets `globalThis.DIALKIT_WRITER` to that value itself. Vite doesn't pass it, and webpack and Rspack don't without a plugin, so use their plugins above. If the page can't see the variable, there is no **Save changes** button and the panel offers Copy prompt only.
 
 ### Check that it works
 
-Start the dev server. The terminal prints one line from DialKit:
+Start the dev server. The terminal prints one line from Dialstudio:
 
 - `[dialstudio] Save changes is on: …` followed by where it saves. The panel shows **Save changes**.
 - `[dialstudio] Save changes is off (<why>); the panel offers Copy prompt only.` The reason names what turned it off: the option as your setup spells it, such as `dialkit({ save: false })` or `--no-save`; `DIALKIT_SAVE=0`; with Vite, a version that is too old or `legacy.skipWebSocketTokenCheck`; with webpack or Rspack, `the compiler's mode is not "development"`; or `could not start the source writer` followed by the error.
@@ -317,13 +317,13 @@ Pass `save: false` to turn saving off for everyone who uses the project:
 | Vite, Nuxt, Astro | `dialkit({ save: false })` |
 | Next.js | `withDialKit(nextConfig, { save: false })` |
 | webpack, Rspack | `dialkit({ save: false })` |
-| `dialstudio` command | `dialkit --no-save -- <dev command>` |
+| `dialstudio` command | `dialstudio --no-save -- <dev command>` |
 
 To turn it off only for yourself, without changing shared config, set `DIALKIT_SAVE` to `0`, `false`, or `off` when you start the dev server, for example `DIALKIT_SAVE=0 npm run dev`. The variable wins over the option. Off means no helper runs at all, and the panel shows Copy prompt only.
 
 ### Remove it
 
-When you remove DialKit, remove the helper too: delete `dialkit()` or `withDialKit(…)` and its import from your config (for Next.js, export `nextConfig` directly again), or take `dialkit --` out of your dev script. Nothing else was added to your project.
+When you remove Dialstudio, remove the helper too: delete `dialkit()` or `withDialKit(…)` and its import from your config (for Next.js, export `nextConfig` directly again), or take `dialstudio --` out of your dev script. Nothing else was added to your project.
 
 ### Toolbar
 
@@ -374,8 +374,8 @@ These always go to Copy prompt instead:
 - Configs built by code rather than written as an object, such as one returned by a function, passed in as a parameter, or imported from a package.
 - Values that can't be worked out without running your code, such as one computed from a function parameter.
 - Values other than numbers that come from a shared constant, such as a colour constant that other code also reads.
-- Transitions and other control objects held in a constant that other code or another DialKit value also uses: neither a field inside them nor a change of their shape is written.
-- Folders, clips, or steps that come from a spread Save can't follow, or that another DialKit config also uses.
+- Transitions and other control objects held in a constant that other code or another Dialstudio value also uses: neither a field inside them nor a change of their shape is written.
+- Folders, clips, or steps that come from a spread Save can't follow, or that another Dialstudio config also uses.
 - Action buttons, which hold no value.
 - Panels declared in file types Save can't write.
 
@@ -406,7 +406,7 @@ No **Save changes** button, only Copy prompt:
 - **The page isn't on localhost.** With Next.js, webpack, Rspack, or the `dialstudio` command, Save appears only on pages opened at `localhost`, `127.0.0.1`, or `[::1]`, not at a network address. With Vite, a page opened from another device shows Save, but saving is refused unless you set `allowRemote`.
 - **webpack or Rspack isn't in development mode.** The helper starts only for a watching compiler in development mode; otherwise the terminal says `Save changes is off (the compiler's mode is not "development")`. `webpack serve` needs `mode: "development"` in the config.
 - **The `dialstudio` command can't reach the page.** Your bundler doesn't pass `process.env.DIALKIT_WRITER` to browser code. Use the plugin for your setup if there is one.
-- **DialKit is loaded from outside your project with Vite**, such as from a CDN or only from another package. Import the helper's client yourself in a client entry: `import "virtual:dialkit/source-writer";`. It builds to an empty module in production.
+- **Dialstudio is loaded from outside your project with Vite**, such as from a CDN or only from another package. Import the helper's client yourself in a client entry: `import "virtual:dialkit/source-writer";`. It builds to an empty module in production.
 
 Save is there but reads **Couldn't save** or **Saved 3 of 4**: hover it, or check the terminal, for the reason. The usual ones are a file type Save can't write, two panels with the same name (add an `id`), or a file edited since the page loaded it (reload and save again).
 

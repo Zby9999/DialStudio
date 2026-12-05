@@ -57,8 +57,9 @@ try {
   assert.equal((await values()).motion.transition.ease[0], .26);
   await page.getByRole('button', { name: 'Motion', exact: true }).click();
   await page.getByRole('button', { name: 'Actions', exact: true }).click();
-  await page.getByRole('button', { name: 'Replay', exact: true }).click();
-  assert.equal(await page.getByRole('status', { name: 'Last action' }).textContent(), 'actions.replay');
+  await page.getByRole('button', { name: 'Center', exact: true }).click();
+  assert.equal(await page.getByRole('status', { name: 'Last action' }).textContent(), 'actions.center');
+  assert.deepEqual((await values()).position, { x: 0, y: 0 });
   await page.evaluate(() => window.demo.timeline.pause());
   // Switching versions is covered by test-versions-browser.mjs (the versions menu this
   // block used was removed in 2.3.0).
