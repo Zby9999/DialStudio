@@ -13,7 +13,7 @@ import { PlaybarStore } from '../playbar/store';
 /** How long unheld Transition changes must pause before the page replays (#58): longer than a key's repeat interval. */
 const TRANSITION_SETTLE_MS = 150;
 import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
-import { parseRetired, retireAndRestore, valueOwners, type Retired } from './retired';
+import { parseRetired, retireAndRestore, valueOwners, type Kept, type Retired } from './retired';
 export type { SubjectStructure, SectionData, ControlWords } from './structure';
 import { REMOVED_PAD_AXIS, enforcePairLocks, isPairConfigValue, pairKeys, type LockedPair, type PairConfig, type PairMeta } from '../pair';
 export type { PairConfig, PairLock, PairMeta } from '../pair';
@@ -786,13 +786,12 @@ class DialStoreClass {
       ? { state: memory, defaults: this.defaultValues.get(id) }
       : { state: file?.values, defaults: file?.defaults };
     // Tuned values of controls the code no longer declares are retired; those it declares again come back.
-    const moved = retireAndRestore(
+    const moved = moveRetired(
       { values: previousValues.state ?? {}, defaults: previousValues.defaults ?? {} },
       memory ? this.owners.get(id) ?? new Map() : valueOwners(file?.declared?.controls),
       (memory ? this.retired.get(id) : file?.retired) ?? {},
       defaultValues,
-      (path) => controlsByPath.get(path)?.type,
-      sameDialValue,
+      controlsByPath,
     );
     this.retired.set(id, moved.retired);
     const values = this.reconciledValues(defaultValues, moved.values, controlsByPath, moved.defaults);
@@ -834,13 +833,12 @@ class DialStoreClass {
     this.configurePanelRetention(id, options);
     // Tuned values of controls this update removes are retired, and controls it brings back take theirs from there.
     const previousDefaults = this.defaultValues.get(id) ?? {};
-    const moved = retireAndRestore(
+    const moved = moveRetired(
       { values: existing.values, defaults: previousDefaults },
       this.owners.get(id) ?? new Map(),
       this.retired.get(id) ?? {},
       defaultValues,
-      (path) => controlsByPath.get(path)?.type,
-      sameDialValue,
+      controlsByPath,
     );
     this.retired.set(id, moved.retired);
     const nextValues = this.reconcileValues(defaultValues, moved.values, controlsByPath, moved.defaults);
@@ -1128,13 +1126,12 @@ class DialStoreClass {
     if (cached?.key === key) return cached.values;
     const { defaultValues, controlsByPath } = this.parseConfig(config);
     // As registering would: a retired value of a control declared again comes back.
-    const moved = retireAndRestore(
+    const moved = moveRetired(
       { values: file?.values ?? {}, defaults: file?.defaults ?? {} },
       valueOwners(file?.declared?.controls),
       file?.retired ?? {},
       defaultValues,
-      (path) => controlsByPath.get(path)?.type,
-      sameDialValue,
+      controlsByPath,
     );
     const values = this.reconciledValues(defaultValues, moved.values, controlsByPath, moved.defaults);
     this.initialValues.set(id, { key, values });
@@ -1567,13 +1564,12 @@ class DialStoreClass {
     }
     // A value of a control this page does not declare (an agent's `set` on the file as it was before this page retired
     // it) is retired again; a retired value of a control it declares and the file has no value for comes back.
-    const moved = retireAndRestore(
+    const moved = moveRetired(
       { values: file?.values ?? {}, defaults: file?.defaults ?? {} },
       valueOwners(file?.declared?.controls),
       file?.retired ?? {},
       defaults,
-      (path) => controls.get(path)?.type,
-      sameDialValue,
+      controls,
     );
     const retiredNow = Object.keys(file?.values ?? {}).some((path) => path in moved.retired && !(path in defaults));
     this.retired.set(id, moved.retired);
@@ -1931,6 +1927,17 @@ class DialStoreClass {
     }
     return coerceControlValue(existingValue, control) ?? defaultValue;
   }
+}
+
+/** retireAndRestore against a Subject's parsed declaration. */
+function moveRetired(
+  kept: Kept<DialValue>,
+  owners: ReturnType<typeof valueOwners>,
+  retired: Retired,
+  defaults: Record<string, DialValue>,
+  controls: Map<string, ControlMeta>,
+) {
+  return retireAndRestore(kept, owners, retired, defaults, (path) => controls.get(path)?.type, sameDialValue);
 }
 
 /**
