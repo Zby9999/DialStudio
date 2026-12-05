@@ -15,8 +15,8 @@ export function heroFileText(values) {
     declared: {
       label: 'Hero',
       controls: {
-        size: { type: 'slider', label: 'Size', min: 0, max: 100, step: 1 },
-        gap: { type: 'slider', label: 'Gap', min: 0, max: 32, step: 1 },
+        size: { type: 'slider', min: 0, max: 100, step: 1 },
+        gap: { type: 'slider', min: 0, max: 32, step: 1 },
       },
     },
   };
