@@ -23,28 +23,28 @@
         "label": "内边距"
       },
       "padLeft": {
-        "label": "左"
+        "label": "左边距"
       },
       "padRight": {
-        "label": "右"
+        "label": "右边距"
       },
       "margin": {
         "label": "外边距"
       },
       "marginTop": {
-        "label": "上"
+        "label": "上边距"
       },
       "marginBottom": {
-        "label": "下"
+        "label": "下边距"
       },
       "position": {
         "label": "位置"
       },
       "x": {
-        "label": "X"
+        "label": "水平"
       },
       "y": {
-        "label": "Y"
+        "label": "垂直"
       }
     }
   }
