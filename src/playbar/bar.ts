@@ -64,7 +64,8 @@ export function createPlaybarView(doc: Document): PlaybarView {
   let unsubscribe: (() => void) | null = null;
 
   const render = (state: PlaybarState) => {
-    element.hidden = state.mode === null;
+    // Only a clock has a bar: replay only is a button in the title bar instead (#58, replay.ts).
+    element.hidden = state.mode !== 'clock';
     element.dataset.mode = state.mode ?? '';
     const clock = state.mode === 'clock';
     toggle.hidden = !clock;

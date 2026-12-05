@@ -88,6 +88,10 @@ _Avoid_: 变体、作品
 Dialstudio 包在页面外面的整个界面，由侧栏、舞台和舞台底部区域组成。
 _Avoid_: Studio（Studio 特指一组作品）、面板、外壳
 
+**标题栏**:
+The row at the top of the sidebar (or of the floating panel when the page is opened directly) with the shown Subject's title and the toolbar buttons. It stays put when another Subject is chosen; the workbench's own replay button sits there for a page with replay only.
+_Avoid_: header, 顶栏, 工具栏 (the toolbar is only the buttons in it)
+
 **舞台 (Stage)**:
 展示被调节内容的区域，与侧栏相对。固定比例的内容在其中居中，四周是深灰底。
 _Avoid_: 画布、预览区、主界面
@@ -105,5 +109,5 @@ _Avoid_: 幻灯片、filmstrip
 _Avoid_: 缩略图、截图
 
 **播放条**:
-舞台底部控制播放、暂停、重播和进度的组件。播放类操作只能放在这里，不能做成侧栏按钮。
+The component at the bottom of the stage that plays, pauses, replays and shows progress. It appears only when the page has a clock (renders by time). A page with replay only has no play bar: replay is a button the workbench puts in its title bar (the sidebar row with the shown Subject's title and the toolbar; the floating panel's title bar when the page is opened directly), and a finished change in a Transition control replays once by itself. Playback lives only in these two places; playback buttons an agent declares itself are always refused.
 _Avoid_: 时间轴（时间轴特指带轨道的完整形态）、进度条、播放按钮

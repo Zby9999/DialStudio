@@ -1,7 +1,7 @@
 // The play bar from plain JavaScript (Ticket #24). Two functions, one per way of taking part:
 //
 //   const bar = createPlaybar({ duration: 2, onTime: (time) => draw(time) });  // a clock: draw at `time` (seconds)
-//   createPlaybarReplay(() => restart());                                       // replay only: no progress
+//   createPlaybarReplay(() => restart());                                       // replay only: in the title bar
 import { attachPlaybar } from '../playbar/page';
 import { PlaybarStore, type PlaybarEntry } from '../playbar/store';
 
@@ -48,7 +48,7 @@ export function createPlaybar(options: CreatePlaybarOptions): PlaybarController 
   };
 }
 
-/** Replay only: the play bar shows a replay button, which calls `onReplay`. For a page that can't render at a given time. */
+/** Replay only: no play bar; the title bar's replay button calls `onReplay`, as does a finished change in a Transition control (#58). For a page that can't render at a given time. */
 export function createPlaybarReplay(onReplay: () => void): { destroy(): void } {
   const detach = attachPlaybar({ mode: 'replay', onReplay });
   return { destroy: detach };

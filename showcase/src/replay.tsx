@@ -1,7 +1,9 @@
-// The play bar with replay only (Ticket #24): this page runs a CSS animation it can't render at a given time, so
-// it gives the bar a replay callback and no duration; the bar shows a replay button and no progress.
+// Replay only (Ticket #24, #58): this page plays an enter animation it can't render at a given time, so it gives a
+// replay callback and no duration. There is no play bar: the replay button is in the sidebar's title bar (the
+// floating panel's when opened directly), and changing the 落下 Transition replays once by itself.
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { motion } from 'motion/react';
 import { DialRoot, useDialKit, usePlaybarReplay } from 'dialstudio';
 import 'dialstudio/styles.css';
 import './showcase.css';
@@ -9,7 +11,7 @@ import { useKeptAppearance } from './use-appearance';
 
 function ReplayOnly() {
   useKeptAppearance();
-  const v = useDialKit('落下', { size: [72, 24, 160, 1], duration: [0.8, 0.2, 3, 0.1] }, { id: 'drop' });
+  const v = useDialKit('落下', { size: [72, 24, 160, 1], fall: { type: 'spring', visualDuration: 0.6, bounce: 0.35 } }, { id: 'drop' });
   const [run, setRun] = useState(0);
   usePlaybarReplay(() => setRun((n) => n + 1));
   return (
@@ -21,11 +23,13 @@ function ReplayOnly() {
         <a className="showcase-link" href="/">回到组件展示</a>
       </header>
       <main className="showcase-stage">
-        <style>{'@keyframes showcase-drop { from { transform: translateY(-160px); opacity: 0; } to { transform: none; opacity: 1; } }'}</style>
-        <figure
+        <motion.figure
           key={run}
           className="showcase-card"
-          style={{ width: v.size, height: v.size, borderRadius: 12, background: '#ff7a45', animation: `showcase-drop ${v.duration}s cubic-bezier(0.3, 1.4, 0.5, 1) both` }}
+          style={{ width: v.size, height: v.size, borderRadius: 12, background: '#ff7a45' }}
+          initial={{ y: -160, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={v.fall.type === 'easing' ? { duration: v.fall.duration, ease: v.fall.ease } : v.fall}
         />
       </main>
       <DialRoot position="top-right" />

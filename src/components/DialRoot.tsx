@@ -9,6 +9,7 @@ import { Folder } from './Folder';
 import { Panel } from './Panel';
 import { ShortcutListener } from './ShortcutListener';
 import { TimelineToggleButton } from './Timeline/TimelineToggleButton';
+import { ReplayButton, useTitleBarReplay } from './ReplayButton';
 import { blockPanelDragClick, clampPanelOffset, getPanelCorner, getPanelDragHandle, getPanelDragOffset, getPanelDragStart, getPanelOriginX, getPanelOriginY, hasPanelDragMoved } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
 import { watchControlPresence } from '../control-presence';
@@ -46,6 +47,8 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
     [allPanels, subject]
   );
   const [timelineCount, setTimelineCount] = useState(0);
+  // Replay in the title bar, for a page with replay only (#58).
+  const replayStore = useTitleBarReplay();
   const [mounted, setMounted] = useState(false);
   const inline = mode === 'inline';
   const [shellOpen, setShellOpen] = useState(inline || defaultOpen);
@@ -219,7 +222,11 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
   const originX = getPanelOriginX(activePosition, dragOffset);
   const originY = getPanelOriginY(activePosition, dragOffset);
   const hasMultiplePanels = panels.length > 1;
-  const timelineToggle = timelineCount > 0 ? <TimelineToggleButton /> : null;
+  // The title bar's tools: replay for a page with replay only (#58), and the timeline's toggle.
+  // Null when there is neither, so the title bar draws no empty toolbar row.
+  const titleBarTools = replayStore || timelineCount > 0
+    ? <>{replayStore ? <ReplayButton store={replayStore} /> : null}{timelineCount > 0 ? <TimelineToggleButton /> : null}</>
+    : null;
 
   const content = (
   <ShortcutListener>
@@ -244,7 +251,7 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
               isRoot={true}
               inline={inline}
               onOpenChange={setShellOpen}
-              toolbar={timelineToggle}
+              toolbar={titleBarTools}
             >
               <div className="dialkit-timeline-toolkit-only">Timeline</div>
             </Folder>
@@ -258,7 +265,7 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
               isRoot={true}
               inline={inline}
               onOpenChange={setShellOpen}
-              toolbar={timelineToggle}
+              toolbar={titleBarTools}
             >
               {panels.map((panel) => (
                 <Panel
@@ -278,7 +285,7 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
               panel={panel}
               defaultOpen={inline || defaultOpen}
               inline={inline}
-              toolbarExtra={timelineToggle}
+              toolbarExtra={titleBarTools}
               theme={theme}
             />
           ))

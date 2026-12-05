@@ -55,8 +55,14 @@ Next.js 一列的按 ref 点击超时，在 #19 里查清了：与 Next.js 无�
 
 ## 实现说明（Ticket #24）
 
-- **播放条在宿主页里，时钟在页面里。** 页面的播放条 store 是页面单例（`Symbol.for('dialkit.v2.PlaybarStore')`，`src/playbar/store.ts`），由页面的 `requestAnimationFrame` 推进时间。宿主页不经转发对象，直接从舞台取它（页面可能只有播放条、没有 Subject），每次整页加载后重新取；页面在 `load` 之后才建 store 时，store 建成时在页面的 `window` 上派发 `dialstudio:playbar`。播放条是舞台区域里、iframe 下方的一行，舞台相应变矮，页面视口随之变化。
+- **播放条在宿主页里，时钟在页面里。** 页面的播放条 store 是页面单例（`Symbol.for('dialkit.v2.PlaybarStore')`，`src/playbar/store.ts`），由页面的 `requestAnimationFrame` 推进时间。宿主页不经转发对象，直接从舞台取它（页面可能只有播放条、没有 Subject），每次整页加载后重新取；页面在 `load` 之后才建 store 时，store 建成时在页面的 `window` 上派发 `dialstudio:playbar`。有时钟时播放条是舞台区域里、iframe 下方的一行，舞台相应变矮，页面视口随之变化 (with replay only there is no such row; see #58)。
 - **播放条的按键是工作台快捷键。** 页面有可拖动的播放条时，空格、←、→ 和 `Cmd/Ctrl+\` 一样在两边的捕获阶段截下，页面收不到；按在控件上的除外（输入框、按钮、滑杆等，含侧栏和页面里的），那时按键仍归控件。只有重播的播放条不占按键。
+
+## Implementation notes (Ticket #58)
+
+- **No play bar with replay only.** The row below the stage appears only when the page has a clock; with replay only the stage fills the stage area. Replay is a ↺ button of the workbench's own in the sidebar's title bar (the row with the shown Subject's title and the toolbar), in `src/playbar/replay.ts`. The sidebar's components run in the host page, so the button gets, through a React context, the same play bar store the host page takes from the stage (directly, not through a forwarder, like the play bar), and follows it when the stage brings a new one. A page opened directly puts the same button in its floating panel's title bar (React and vanilla), on the page's own store; there is no replay-only floating bar any more.
+- **Replay after a Transition change happens in the page's store.** The page's DialStore calls the play bar store's `replayAfterTransition()` when a change to a Transition value is done; it replays only with replay only. "Done" follows the undo history's notion of a step: changes while a control is in hand (`holdControl`) replay once on release, so nothing replays mid-drag; switching spring/easing or entering an easing curve is not held, so it replays at once. Undo and redo that put a Transition value back replay too; changes from a Subject's file (`dialstudio set`) do not. Being in the page, it covers the sidebar and the floating panel, React and vanilla, in one place.
+- **Refusal unchanged.** Playback buttons a page declares for the sidebar (in code, in a Subject's file, via `dialstudio add`) are still refused as in #24; the title bar's replay belongs to the workbench, not a declared control.
 
 ## 实现说明（Ticket #16）
 
