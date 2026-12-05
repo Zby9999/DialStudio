@@ -208,7 +208,7 @@ When the code changes under kept values (Ticket #6):
 - A tuned slider or pair value is clamped to a narrowed range and snapped to the new step; a locked pair stays equal.
 - A value that no longer fits goes back to the default: a dropdown option that was removed, a color token reference the control's `tokens` no longer lists, a value of a control that changed type. A token the page lacks right now is not a reason (tokens can load late or change with a media query), and a reference outside a control's declared `tokens` is refused when set.
 - Text, checkbox, image (an upload need not be one of the options) and Transition values are kept while they are of the right type.
-- A control removed from the code leaves the Subject's file as soon as the page runs the new code, also when an agent's `dialstudio set` lands first. While the page stays open, a control removed and put back by a hot update (an edit undone in the editor) gets its tuned value back; after a reload it starts from its default.
+- A control removed from the code leaves the page, the sidebar and the Subject's `values` as soon as the page runs the new code, also when an agent's `dialstudio set` lands first. If it was tuned, its value is [retired](#retired-values), not lost: a control of the same key and type declared again (after a reload, a hot update, in another page) gets it back, reconciled by these rules.
 - Following new code is not an undo step (a change to the file from elsewhere still is, as before).
 
 ### Vanilla lifecycle
@@ -274,7 +274,7 @@ While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (N
 }
 ```
 
-The page rewrites `declared` whenever the code changes, and writes `structure` back as it read it; edit `values` and `structure`. `default` is the project's one work. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. The file is the same on every setup. In development without the plugin or the proxy (a Next.js page opened on `next dev`'s own port, a page another dev server serves), values live in memory for the page's lifetime. A production page reads the files' current values and writes nothing (see [Production](#production)). Open state is never written.
+The page rewrites `declared` whenever the code changes, and writes `structure` back as it read it; edit `values` and `structure`. A file can also hold `retired`, the tuned values of controls that left the code ([Retired values](#retired-values)). `default` is the project's one work. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. The file is the same on every setup. In development without the plugin or the proxy (a Next.js page opened on `next dev`'s own port, a page another dev server serves), values live in memory for the page's lifetime. A production page reads the files' current values and writes nothing (see [Production](#production)). Open state is never written.
 
 ### The workbench with Next.js and without a bundler
 
@@ -322,6 +322,42 @@ A label is kept short and natural: an explanation goes in the hint, not the labe
 - Labels are never cut off with an ellipsis; one over its limit is drawn whole.
 
 Edits to `structure` reach the open page like edits to values, at once and without a reload or a hot update, and change neither values nor code: the path of a value is the Subject key and the control key, whichever Section the control is in, and renaming a label keeps its value. The page never changes `structure` itself; when it writes the file it keeps what is on disk.
+
+### Retired values
+
+When a tuned control leaves the code (an agent's refactor, an edit undone later), its value moves to `retired` in the Subject's file, with the default it was tuned from and the declaration it had (issue #74). A retired value applies to nothing and the sidebar does not show it. A control whose value equals its default is not retired: it would come back at its default anyway.
+
+```json
+{
+  "values": { "gap": 12 },
+  "retired": {
+    "size": { "value": 70, "default": 40, "control": { "type": "slider", "min": 0, "max": 100, "step": 1 } },
+    "padding": { "value": true, "default": false, "control": { "type": "pair", "keys": ["padLeft", "padRight"], "ranges": [[0, 64, 1], [0, 64, 1]], "lock": "unlocked" } },
+    "padLeft": { "value": 30, "default": 16, "control": { "type": "slider", "min": 0, "max": 64, "step": 1 }, "pair": "padding" }
+  }
+}
+```
+
+Entries are per value key, like `values`: a pair's two values are each a slider over its own range, with `pair` naming the pair, and the pair's own key holds its lock's state. A color keeps a token reference as the reference (`var(--brand)`), a Transition its whole value.
+
+When the code declares a control of a retired key again with the same type (a pair's value counts as a slider), the value comes back as the current value, in the page and the sidebar and then in `values`, and its entry goes. It is reconciled like any kept value ([the rules above](#controllers)): clamped to a narrowed range and snapped to the step, back to the default when its dropdown option or color token is gone, a locked pair made equal. Declared again with another type, it does not come back and stays retired. There is one entry per key: a tuned value of the same key retired later replaces it. Retiring and coming back are not steps of undo.
+
+The page retires values whenever it meets the new code: on load, on a hot update, and when the file changes on disk. So an agent's `dialstudio set` written to the file as it was before the page retired a value does not bring the value back into `values`: the page retires it again. The page's writes and changes made elsewhere are merged entry by entry in `retired` as in `values`, so neither undoes the other.
+
+`dialstudio list` and `get` show a Subject's retired values after its controls, one `retired` line each with the declaration its control had (`--json`: `retired` on the Subject, absent when it has none); `set` on one says it is retired. Nothing deletes a retired value except `dialstudio discard`, which the command line never runs by itself; an agent asks first, since a discarded value cannot come back. `dialstudio save` writes only declared values into the source, so retired values stay in the file.
+
+```sh
+dialstudio discard card.size       # card.size discarded (was 70)
+dialstudio discard card            # every retired value of card, one line each; or: card has no retired values
+dialstudio discard card hero.gap   # several at once, checked before anything is written; --json reports each
+```
+
+```
+card "Card"
+  visible "显示" = true (default) toggle
+  retired size "大小" = 70 (default 40) slider 0..100 step 1
+  retired padLeft "左边距" = 30 (default 16) slider 0..64 step 1, value of padding
+```
 
 ### From the command line
 
