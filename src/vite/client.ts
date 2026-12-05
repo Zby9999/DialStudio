@@ -4,6 +4,8 @@ import {
   SOURCE_WRITER_KEY,
   SUBJECT_CHANGED_EVENT,
   SUBJECT_FILES_KEY,
+  SUBJECT_SNAPSHOT_EVENT,
+  SUBJECT_SYNC_EVENT,
   SUBJECT_WRITE_EVENT,
 } from '../writer/protocol';
 
@@ -31,7 +33,9 @@ export const WRITE_INTERVAL_MS = 200;
 export function clientCode({ save, subjects }: { save: boolean; subjects: Record<string, string> }): string {
   return `const hot = import.meta.hot;
 if (hot && typeof window !== 'undefined') {
-  const channel = hot;
+  // Vite's client holds back what is sent before its socket opens and sends it once open, so the files are asked
+  // for once, as soon as the socket is there. Vite reloads the page when the server comes back after a restart.
+  const channel = { send: (event, data) => hot.send(event, data), on: (event, listener) => hot.on(event, listener), ready: (listener) => listener() };
 ${subjectBridgeCode(subjects)}
 ${save ? writerCode : ''}
 }
@@ -45,7 +49,8 @@ function scriptJson(value: unknown): string {
 
 /**
  * The Subject file bridge, as script text for the page. It expects `channel` in scope: `send(event, data)` to the
- * dev server and `on(event, listener)` for what the server broadcasts. Vite's HMR socket is one; the dev proxy for
+ * dev server, `on(event, listener)` for what the server broadcasts, and `ready(listener)`, called each time the
+ * channel connects (once it can both send and hear). Vite's HMR socket is one; the dev proxy for
  * Next.js and bundler-free sites (src/proxy) gives another over HTTP. Messages and their order are the same.
  */
 export function subjectBridgeCode(subjects: Record<string, string>): string {
@@ -116,18 +121,10 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
       return () => listeners.delete(listener);
     },
   };
-  channel.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
-    if (!change || change.work !== ${JSON.stringify(DEFAULT_WORK)} || typeof change.subject !== 'string') return;
-    const subject = change.subject;
-    const text = typeof change.text === 'string' ? change.text : null;
-    if (change.from === page) {
-      // A write of this page's landed.
-      if (text !== null) disk.set(subject, text);
-      return;
-    }
+  // A change made elsewhere (an agent's \`dialstudio set\`, another page): it wins over this page's writes in
+  // flight, which the server refuses, but this page's changes not yet on disk are kept and written again.
+  const adopt = (subject, text, writtenAt) => {
     if ((disk.has(subject) ? disk.get(subject) : null) === text) return;
-    // A change made elsewhere (an agent's \`dialstudio set\`, another page): it wins over this page's writes in
-    // flight, which the server refuses, but this page's changes not yet on disk are kept and written again.
     let file = null;
     if (text === null) {
       disk.delete(subject);
@@ -143,11 +140,37 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
       if (merged === text) pending.delete(subject);
       else schedule(subject, merged);
     }
-    const writtenAt = typeof change.writtenAt === 'number' ? change.writtenAt : null;
     for (const listener of [...listeners]) {
       try { listener(subject, file, writtenAt); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
     }
+  };
+  channel.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
+    if (!change || change.work !== ${JSON.stringify(DEFAULT_WORK)} || typeof change.subject !== 'string') return;
+    const subject = change.subject;
+    const text = typeof change.text === 'string' ? change.text : null;
+    if (change.from === page) {
+      // A write of this page's landed.
+      if (text !== null) disk.set(subject, text);
+      return;
+    }
+    adopt(subject, text, typeof change.writtenAt === 'number' ? change.writtenAt : null);
   });
+  // The files as they are now, asked for each time the channel connects (issue #54): a change made after this page
+  // read them and before it connected went out to the pages connected then, not to this one. Each file that differs
+  // from what this page knows is taken like a change made elsewhere, so its own changes not yet on disk stay.
+  channel.on(${JSON.stringify(SUBJECT_SNAPSHOT_EVENT)}, (snapshot) => {
+    if (!snapshot || snapshot.work !== ${JSON.stringify(DEFAULT_WORK)} || snapshot.to !== page) return;
+    const files = snapshot.files;
+    if (!files || typeof files !== 'object') return;
+    const entry = (subject) => (Object.hasOwn(files, subject) ? files[subject] : null);
+    for (const subject of new Set([...disk.keys(), ...Object.keys(files)])) {
+      const file = entry(subject);
+      // There but not a Subject file (half-saved by an editor): keep what this page has until the next save.
+      if (file && typeof file.text !== 'string') continue;
+      adopt(subject, file ? file.text : null, file && typeof file.writtenAt === 'number' ? file.writtenAt : null);
+    }
+  });
+  channel.ready(() => channel.send(${JSON.stringify(SUBJECT_SYNC_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page }));
   // Leaving the page sends what is still waiting.
   window.addEventListener('pagehide', flush);
   globalThis[FILES] ??= bridge;

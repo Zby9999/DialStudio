@@ -18,10 +18,10 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { consoleLogger, isLoopback, type Logger } from '../host/shared';
-import { createSubjectFiles, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from '../vite/subject-files';
+import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from '../vite/subject-files';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { WORKBENCH_PATH } from '../workbench/protocol';
-import { DEFAULT_WORK, MAX_SUBJECT_FILE, STUDIO_DIR, SUBJECT_CHANGED_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
+import { DEFAULT_WORK, MAX_SUBJECT_FILE, STUDIO_DIR, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
 
 /** The largest write body: a Subject file as a JSON string inside the message (escaping can double it), plus the envelope. */
 const MAX_WRITE_BODY = MAX_SUBJECT_FILE * 2 + 4096;
@@ -194,6 +194,11 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
         return;
       }
       const { event, data } = (message ?? {}) as { event?: unknown; data?: unknown };
+      if (event === SUBJECT_SYNC_EVENT) {
+        // The EventSource carries no page id, so the answer goes to every page and only the one it names takes it.
+        answerSubjectSync(files, data, (snapshot) => broadcast(SUBJECT_SNAPSHOT_EVENT, snapshot), (text) => logger.error(`[dialstudio] ${text}`));
+        return;
+      }
       const write = event === SUBJECT_WRITE_EVENT ? parseSubjectWrite(data) : `unknown event ${JSON.stringify(event)}`;
       if (typeof write === 'string') {
         logger.warn(`[dialstudio] ignored a Subject write: ${write}`);

@@ -112,3 +112,92 @@ export async function checkHost({ browser, origin, project, cli, host }) {
   assert.deepEqual(errors, [], `${host}: no page errors`);
   return { bench, latency, errors };
 }
+
+/** Hold a page's change channel back from the dev server until `release()`: an EventSource request (the dev proxy) or a WebSocket (Vite's HMR). */
+export async function holdChannel(page, kind) {
+  let release;
+  const released = new Promise((resolve) => { release = resolve; });
+  if (kind === 'events') {
+    await page.route('**/__dialstudio/events', async (route) => {
+      await released;
+      await route.continue();
+    });
+  } else {
+    // The page's socket opens at once; the server side connects only on release. What the page sends meanwhile
+    // waits and goes in order, as it would on a socket still connecting.
+    await page.routeWebSocket(() => true, (ws) => {
+      const waiting = [];
+      let server = null;
+      ws.onMessage((message) => (server ? server.send(message) : waiting.push(message)));
+      released.then(() => {
+        server = ws.connectToServer();
+        for (const message of waiting.splice(0)) server.send(message);
+      });
+    });
+  }
+  return release;
+}
+
+/**
+ * Issue #54: a Subject file changes after the page read it but before its change channel connected, so the change
+ * event goes out to every page but this one. Once connected, the page must show what is on disk. And a change the
+ * page made itself meanwhile, not yet on disk, stays the page's: it is not taken back to the file's older value.
+ */
+export async function checkChangeBeforeConnect({ browser, url, file, host, kind }) {
+  const errors = [];
+  const values = () => JSON.parse(fs.readFileSync(file, 'utf8')).values;
+  const setOnDisk = (size) => {
+    const current = JSON.parse(fs.readFileSync(file, 'utf8'));
+    current.values.size = size;
+    fs.writeFileSync(file, JSON.stringify(current, null, 2) + '\n');
+  };
+  const shown = (p) => p.locator('#size').innerText().then(Number);
+  const openPage = async (hold) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    page.on('pageerror', (error) => errors.push(`${host}: ${error.message}`));
+    const release = hold ? await holdChannel(page, kind) : null;
+    await page.goto(url);
+    await page.locator('#size').waitFor({ timeout: 30_000 });
+    return { page, release };
+  };
+  // A page connected all along: once it shows a change, the change event has gone out.
+  const { page: observer } = await openPage(false);
+  const start = values().size;
+  await until(async () => (await shown(observer)) === start, `${host}: the observer shows the file`, 30_000);
+
+  // The file changes while the page is not connected yet.
+  const { page, release } = await openPage(true);
+  assert.equal(await shown(page), start, `${host}: the held page read the file on load`);
+  // Any value other than the one the page read.
+  const changed = start === 33 ? 34 : 33;
+  setOnDisk(changed);
+  await until(async () => (await shown(observer)) === changed, `${host}: the change event went out`);
+  // Time for a stray event to arrive, were the page connected after all.
+  await page.waitForTimeout(200);
+  assert.equal(await shown(page), start, `${host}: the held page did not hear about it`);
+  release();
+  await until(async () => (await shown(page)) === changed, `${host}: once connected, the page shows what is on disk (${changed})`);
+  await page.close();
+
+  // The file changes, and the page, not connected yet, changes the value itself from what it read: the page's change
+  // is the newer one and stays, on the page and in the file.
+  const second = await openPage(true);
+  const theirs = 7;
+  setOnDisk(theirs);
+  await until(async () => (await shown(observer)) === theirs, `${host}: the second change event went out`);
+  await second.page.getByRole('slider', { name: 'Size', exact: true }).focus();
+  await second.page.keyboard.press('ArrowRight');
+  const mine = changed + 1;
+  assert.equal(await shown(second.page), mine, `${host}: the page changed the value itself`);
+  // Longer than the page's write interval (200 ms): its write has gone out (Vite: waits in the held socket).
+  await second.page.waitForTimeout(400);
+  second.release();
+  await until(() => values().size === mine, `${host}: the file ends with the page's own change (${mine})`);
+  await until(async () => (await shown(observer)) === mine, `${host}: the observer follows the page's change`);
+  await second.page.waitForTimeout(400);
+  assert.equal(await shown(second.page), mine, `${host}: the page's own change is not taken back`);
+  assert.equal(values().size, mine, `${host}: nor in the file`);
+  await second.page.close();
+  await observer.close();
+  assert.deepEqual(errors, [], `${host}: no page errors`);
+}

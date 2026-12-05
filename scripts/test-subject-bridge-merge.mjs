@@ -16,7 +16,7 @@ const sent = [];
 const handlers = new Map();
 const timers = [];
 const sandbox = {
-  channel: { send: (event, data) => sent.push(data), on: (event, listener) => handlers.set(event, listener) },
+  channel: { send: (event, data) => { if (event === 'dialstudio:subject-write') sent.push(data); }, on: (event, listener) => handlers.set(event, listener), ready() {} },
   window: { addEventListener() {} },
   setTimeout: (fn) => timers.push(fn),
   clearTimeout() {},
