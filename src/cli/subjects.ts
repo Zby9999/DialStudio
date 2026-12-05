@@ -1,0 +1,280 @@
+// The Subject files of a project's default work, as the command line sees them: read, checked, written.
+// Each file is `dialstudio/works/default/<subject>.json` (docs/adr/0002); `declared` in it is the page's
+// mirror of what the code declares (DeclaredSubject), which is what values are checked against.
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseColor } from '../color';
+import { normalizePadValue, resolvePadAxis } from '../dial-pad';
+import { roundValue } from '../numeric';
+import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
+
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
+/** One control as listed: declared, or inferred from its default when the Subject has no declaration yet. */
+export type Control = {
+  /** The control's path inside its Subject (`layout.gap`). */
+  key: string;
+  /** `subject.key`, the name every command takes. */
+  path: string;
+  label: string | null;
+  /** A declared control type, or for an undeclared one the JSON type of its default. */
+  type: DeclaredControl['type'] | 'number' | 'boolean' | 'string' | 'object';
+  value: Json;
+  default: Json;
+  declared: DeclaredControl | null;
+};
+
+export type Subject = {
+  key: string;
+  label: string | null;
+  controls: Control[];
+  /** The file as read, so a write keeps every field it does not change. */
+  file: Record<string, Json> & { values: Record<string, Json> };
+  filePath: string;
+};
+
+export class CommandError extends Error {
+  constructor(message: string, readonly code = 1) {
+    super(message);
+  }
+}
+
+/** The project root: `--root`, or the nearest folder at or above `from` holding `dialstudio/works`. */
+export function findProject(from: string, root?: string): string {
+  if (root) {
+    const dir = path.resolve(from, root);
+    if (!fs.existsSync(path.join(dir, STUDIO_DIR, 'works'))) {
+      throw new CommandError(`no dialstudio/works folder in ${dir}; open the page with the dev server once so its Subjects get files`);
+    }
+    return dir;
+  }
+  for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, STUDIO_DIR, 'works'))) return dir;
+    if (path.dirname(dir) === dir) break;
+  }
+  throw new CommandError(`no dialstudio/works folder in ${path.resolve(from)} or above it; open the page with the dev server once, or pass --root <project>`);
+}
+
+/** Every Subject of the default work, by key. Files that are not Subject files are skipped. */
+export function readSubjects(project: string): Subject[] {
+  const dir = path.join(project, STUDIO_DIR, 'works', DEFAULT_WORK);
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const subjects: Subject[] = [];
+  for (const name of names.sort()) {
+    const key = name.endsWith('.json') ? name.slice(0, -5) : '';
+    if (!FILE_KEY.test(key)) continue;
+    const filePath = path.join(dir, name);
+    let file: unknown;
+    try {
+      file = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    } catch {
+      continue;
+    }
+    if (!isRecord(file) || !isRecord(file.values)) continue;
+    subjects.push(toSubject(key, file as Subject['file'], filePath));
+  }
+  return subjects;
+}
+
+function toSubject(key: string, file: Subject['file'], filePath: string): Subject {
+  const defaults = isRecord(file.defaults) ? file.defaults : {};
+  const declared = readDeclared(file.declared);
+  const keys = declared ? Object.keys(declared.controls) : Object.keys(file.values);
+  const controls = keys.map((control): Control => {
+    const value = control in file.values ? file.values[control] : defaults[control] ?? null;
+    const fallback = defaults[control] ?? value;
+    const meta = declared?.controls[control] ?? null;
+    return {
+      key: control,
+      path: `${key}.${control}`,
+      label: meta?.label ?? null,
+      type: meta?.type ?? jsonType(fallback),
+      value,
+      default: fallback,
+      declared: meta,
+    };
+  });
+  return { key, label: declared?.label ?? null, controls, file, filePath };
+}
+
+function readDeclared(value: unknown): DeclaredSubject | null {
+  if (!isRecord(value) || !isRecord(value.controls)) return null;
+  return { label: typeof value.label === 'string' ? value.label : '', controls: value.controls as Record<string, DeclaredControl> };
+}
+
+function jsonType(value: Json): Control['type'] {
+  if (typeof value === 'number') return 'number';
+  if (typeof value === 'boolean') return 'boolean';
+  if (typeof value === 'string') return 'string';
+  return 'object';
+}
+
+/** Find `subject.control`, or fail with the nearest names. */
+export function resolveControl(subjects: Subject[], name: string): { subject: Subject; control: Control } {
+  const dot = name.indexOf('.');
+  const subject = findSubject(subjects, dot < 0 ? name : name.slice(0, dot));
+  if (dot < 0) {
+    const example = subject.controls[0] ? `, e.g. ${subject.controls[0].path}` : '';
+    throw new CommandError(`"${name}" is a Subject; name a control${example}`);
+  }
+  const key = name.slice(dot + 1);
+  const control = subject.controls.find((candidate) => candidate.key === key);
+  if (control) return { subject, control };
+  const near = nearest(key, subject.controls.map((candidate) => candidate.key));
+  throw new CommandError(near
+    ? `${subject.key} has no control "${key}"; did you mean ${subject.key}.${near}?`
+    : `${subject.key} has no control "${key}" (see: dialstudio list ${subject.key})`);
+}
+
+export function findSubject(subjects: Subject[], key: string): Subject {
+  const subject = subjects.find((candidate) => candidate.key === key);
+  if (subject) return subject;
+  if (!subjects.length) throw new CommandError(`no Subject "${key}": this project has no Subject files yet; open the page with the dev server once`);
+  const near = nearest(key, subjects.map((candidate) => candidate.key));
+  throw new CommandError(near ? `no Subject "${key}"; did you mean ${near}?` : `no Subject "${key}" (Subjects: ${subjects.map((candidate) => candidate.key).join(', ')})`);
+}
+
+/** A name within two edits of `wanted`, or one containing it. */
+function nearest(wanted: string, names: string[]): string | null {
+  const lower = wanted.toLowerCase();
+  let best: { name: string; distance: number } | null = null;
+  for (const name of names) {
+    const distance = editDistance(lower, name.toLowerCase());
+    if (distance <= 2 && (!best || distance < best.distance)) best = { name, distance };
+  }
+  return best?.name ?? names.find((name) => name.toLowerCase().includes(lower)) ?? null;
+}
+
+function editDistance(a: string, b: string): number {
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+/** The value a command-line argument means for a control, checked; `note` says how it was adjusted. */
+export function parseValue(control: Control, text: string): { value: Json; note?: string } {
+  const name = control.path;
+  const type = control.declared?.type ?? control.type;
+  switch (type) {
+    case 'slider':
+    case 'number': {
+      const number = text.trim() === '' ? NaN : Number(text);
+      if (!Number.isFinite(number)) throw new CommandError(`${name} expects a number, got ${JSON.stringify(text)}`);
+      const declared = control.declared;
+      if (!declared || type !== 'slider') return { value: number };
+      const { min, max, step } = declared;
+      if ((min !== undefined && number < min) || (max !== undefined && number > max)) {
+        throw new CommandError(`${name}: ${number} is outside ${min ?? '-∞'}..${max ?? '∞'}`);
+      }
+      const value = roundValue(number, step ?? 0, min, max);
+      return value === number ? { value } : { value, note: `rounded to step ${step}` };
+    }
+    case 'toggle':
+    case 'boolean':
+      if (text === 'true' || text === 'false') return { value: text === 'true' };
+      throw new CommandError(`${name} expects true or false, got ${JSON.stringify(text)}`);
+    case 'select': {
+      const options = (control.declared?.options ?? []).map((option) => (typeof option === 'string' ? option : option.value));
+      if (options.includes(text)) return { value: text };
+      throw new CommandError(`${name}: ${JSON.stringify(text)} is not an option (${options.join(', ')})`);
+    }
+    case 'color': {
+      const value = text.trim();
+      if (parseColor(value)) return { value };
+      throw new CommandError(`${name}: ${JSON.stringify(text)} is not a color (use #rrggbb, rgb(), hsl() or oklch())`);
+    }
+    case 'text':
+    case 'image':
+    case 'string':
+      return { value: text };
+    case 'pad':
+      return parsePad(control, text);
+    case 'transition': {
+      const value = parseJson(text);
+      if (value !== undefined && isTransition(value)) return { value };
+      throw new CommandError(`${name} expects a transition as JSON, e.g. {"type":"spring","visualDuration":0.3,"bounce":0.2}`);
+    }
+    default: {
+      const value = parseJson(text);
+      if (value === undefined || jsonType(value) !== jsonType(control.default)) {
+        throw new CommandError(`${name} expects JSON like its default ${JSON.stringify(control.default)}`);
+      }
+      return { value };
+    }
+  }
+}
+
+function parsePad(control: Control, text: string): { value: Json; note?: string } {
+  const name = control.path;
+  const pair = /^\s*(-?[\d.eE+-]+)\s*,\s*(-?[\d.eE+-]+)\s*$/.exec(text);
+  const raw = pair ? { x: Number(pair[1]), y: Number(pair[2]) } : parseJson(text);
+  if (!isRecord(raw) || typeof raw.x !== 'number' || typeof raw.y !== 'number' || !Number.isFinite(raw.x) || !Number.isFinite(raw.y)) {
+    throw new CommandError(`${name} expects "x,y" or {"x":…,"y":…}, got ${JSON.stringify(text)}`);
+  }
+  const parsed = { x: raw.x, y: raw.y };
+  const config = { x: control.declared?.x, y: control.declared?.y };
+  for (const axis of ['x', 'y'] as const) {
+    const { min, max } = resolvePadAxis(config[axis]);
+    if (parsed[axis] < min || parsed[axis] > max) throw new CommandError(`${name}: ${axis} ${parsed[axis]} is outside ${min}..${max}`);
+  }
+  const value = normalizePadValue(parsed, config);
+  return value.x === parsed.x && value.y === parsed.y ? { value } : { value, note: 'rounded to step' };
+}
+
+function parseJson(text: string): Json | undefined {
+  try {
+    return JSON.parse(text) as Json;
+  } catch {
+    return undefined;
+  }
+}
+
+function isTransition(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const finite = (part: unknown) => typeof part === 'number' && Number.isFinite(part);
+  if (value.type === 'easing') return finite(value.duration) && Array.isArray(value.ease) && value.ease.length === 4 && value.ease.every(finite);
+  return value.type === 'spring' && ['stiffness', 'damping', 'mass', 'visualDuration', 'bounce'].every((part) => value[part] === undefined || finite(value[part]));
+}
+
+/**
+ * Write Subjects' files with new values, each whole and renamed into place (as the dev server does), so a running
+ * page's watcher sees one change and a reader never sees half a file. Every file is written aside before any is
+ * renamed, so a failure to write leaves them all as they were.
+ */
+export function writeValues(changes: Map<Subject, Record<string, Json>>): void {
+  const staged: { subject: Subject; file: Subject['file']; temp: string }[] = [];
+  try {
+    for (const [subject, values] of changes) {
+      const file = { ...subject.file, values: { ...subject.file.values, ...values } };
+      const temp = `${subject.filePath}.${process.pid}.tmp`;
+      fs.writeFileSync(temp, JSON.stringify(file, null, 2) + '\n');
+      staged.push({ subject, file, temp });
+    }
+  } catch (error) {
+    for (const { temp } of staged) fs.rmSync(temp, { force: true });
+    throw error;
+  }
+  for (const { subject, file, temp } of staged) {
+    fs.renameSync(temp, subject.filePath);
+    subject.file = file;
+  }
+}
+
+export function sameJson(a: Json, b: Json): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function isRecord(value: unknown): value is Record<string, Json> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

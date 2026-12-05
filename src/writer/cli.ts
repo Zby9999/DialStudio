@@ -1,5 +1,9 @@
-// `dialstudio`: DialKit's source writer for any dev setup without a DialKit plugin (the generic
-// fallback; Vite, Next.js, webpack and Rspack have one-line plugins).
+// `dialstudio`: the command line. Two jobs share it:
+//
+//   dialstudio list|get|set ...    Read and change current values in the project's Subject files (src/cli/commands.ts).
+//
+// and DialKit's source writer for any dev setup without a DialKit plugin (the generic fallback; Vite, Next.js,
+// webpack and Rspack have one-line plugins):
 //
 //   dialstudio -- <dev command...>   Main form, put in the project's dev script ("dev": "dialstudio -- webpack serve").
 //                                 Starts the writer, runs the command with DIALKIT_WRITER="<port>:<token>" in its
@@ -13,8 +17,12 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { WRITER_ENV, saveOffLine, saveOnLine, startSavedWriter, type Writer } from '../host';
+import { COMMANDS, COMMAND_USAGE, runCommand } from '../cli/commands';
 
-const USAGE = `usage: dialstudio [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]`;
+const USAGE = `usage:
+${COMMAND_USAGE}
+  dialstudio [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]
+                                                    run the source writer, or a dev command with it`;
 
 function parse(argv: string[]) {
   const options: { port?: number; origin?: string; root: string; command: string[]; save?: boolean } = { root: process.cwd(), command: [] };
@@ -50,6 +58,14 @@ function fail(message: string): never {
 }
 
 async function main() {
+  const [first, ...rest] = process.argv.slice(2);
+  if ((COMMANDS as readonly string[]).includes(first)) {
+    const result = runCommand(first as (typeof COMMANDS)[number], rest, process.cwd());
+    process.stdout.write(result.out);
+    process.stderr.write(result.err);
+    process.exitCode = result.code;
+    return;
+  }
   const options = parse(process.argv.slice(2));
   const wrapping = options.command.length > 0;
   let writer: Writer | null = null;

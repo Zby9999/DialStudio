@@ -47,7 +47,10 @@ export function isLoopbackHostname(hostname: string): boolean {
 
 /** `globalThis[Symbol.for(SUBJECT_FILES_KEY)]` holds the page's bridge to its Subject files (SubjectFileBridge in the store). */
 export const SUBJECT_FILES_KEY = 'dialstudio.subjectFiles';
-/** Page → dev server: keep a Subject's file. Data: `{ work, from, subject, text }`, `from` naming the page. */
+/**
+ * Page → dev server: keep a Subject's file. Data: `{ work, from, subject, text, base }`, `from` naming the page and
+ * `base` the text the page expects the file to hold (null: no file); a write whose base is out of date is refused.
+ */
 export const SUBJECT_WRITE_EVENT = 'dialstudio:subject-write';
 /** Dev server → pages: a Subject's file changed. Data: `{ work, from, subject, text }`: `from` the page that wrote it, null for a change made outside any page; text null when it was deleted. */
 export const SUBJECT_CHANGED_EVENT = 'dialstudio:subject-changed';
@@ -59,3 +62,29 @@ export const DEFAULT_WORK = 'default';
 export const FILE_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 /** The largest Subject file the dev server writes. */
 export const MAX_SUBJECT_FILE = 1_000_000;
+
+/**
+ * One control as the page's code declares it, mirrored into the Subject file (`declared.controls`) every time
+ * the page writes it, so `dialstudio list|get|set` can check values without the page. The code stays the
+ * source: the page rewrites this whenever the declaration changes. Folders and buttons have no entry.
+ * Labels are mirrored too, as the page shows them today (derived from the key); when labels become data (#8,
+ * ADR 0003) they move out of this mirror.
+ */
+export type DeclaredControl = {
+  type: 'slider' | 'toggle' | 'transition' | 'select' | 'color' | 'image' | 'text' | 'pad';
+  label: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  /** select and image. */
+  options?: (string | { value: string; label: string })[];
+  /** pad: the [default, min, max, step?] of each axis, as declared. */
+  x?: [number, number, number, number?];
+  y?: [number, number, number, number?];
+};
+
+/** `declared` in a Subject file: the Subject's label and its controls by path, in declaration order. */
+export type DeclaredSubject = {
+  label: string;
+  controls: Record<string, DeclaredControl>;
+};

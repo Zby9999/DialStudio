@@ -11,6 +11,7 @@ import { ShortcutListener } from './ShortcutListener';
 import { TimelineToggleButton } from './Timeline/TimelineToggleButton';
 import { blockPanelDragClick, clampPanelOffset, getPanelCorner, getPanelDragHandle, getPanelDragOffset, getPanelDragStart, getPanelOriginX, getPanelOriginY, hasPanelDragMoved } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
+import { watchControlPresence } from '../control-presence';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -158,6 +159,9 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
   }, [inline]);
 
   useEffect(() => () => stopDragRef.current?.(false), []);
+
+  // The hold and the highlight of controls whose value came from the Subject's file (control-presence.ts).
+  useEffect(() => watchControlPresence(), []);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     const panel = panelRef.current;

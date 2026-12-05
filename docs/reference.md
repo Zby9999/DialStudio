@@ -189,16 +189,35 @@ Snapshots are plain objects. Read them again after updates or use a subscription
 
 Pass a stable `id` to reconnect to a panel across mounts. Without one, a panel keeps its values across a hot update of its file in React, but starts fresh when it is unmounted and mounted again, including when another panel of the same name takes its place. Multiple registrations with the same ID share values. Keep their configs consistent; the most recent one is used, and a difference logs a warning.
 
-The `id` is also the panel's Subject key. While the [Vite plugin](#save-changes) serves the page, each change to the panel's values is kept in `dialstudio/works/default/<id>.json` at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values and the defaults they were reconciled against:
+The `id` is also the panel's Subject key. While the [Vite plugin](#save-changes) serves the page, each change to the panel's values is kept in `dialstudio/works/default/<id>.json` at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, and the panel's declaration as the page last saw it, which the command line checks values against:
 
 ```json
 {
   "values": { "radius": 32 },
-  "defaults": { "radius": 24 }
+  "defaults": { "radius": 24 },
+  "declared": {
+    "label": "Card",
+    "controls": { "radius": { "type": "slider", "label": "Radius", "min": 0, "max": 64, "step": 1 } }
+  }
 }
 ```
 
-`default` is the project's one work. A file appears with the panel's first change; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. Without the plugin (a production build, a page no dev server serves), values live in memory for the page's lifetime. Open state is never written.
+The page rewrites `declared` whenever the code changes; edit `values` only. `default` is the project's one work. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. Without the plugin (a production build, a page no dev server serves), values live in memory for the page's lifetime. Open state is never written.
+
+### From the command line
+
+`dialstudio list`, `get` and `set` read and change these files, from the project folder or any folder in it (or with `--root <project>`). A control is named `<subject>.<control>`, the Subject key followed by the control's path.
+
+```sh
+dialstudio list [<text>]                # every Subject and control; <text> keeps the ones whose label or key contains it
+dialstudio get card.radius              # card.radius = 32 (default 24)
+dialstudio set card.radius 40           # card.radius 32 → 40
+dialstudio set card.radius 40 card.visible false   # several at once, all or none
+```
+
+`list` prints one line per control, `key "label" = value (default …) type and range`, and `--json` gives the same structured. `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Pads take `x,y` or JSON, transitions JSON; text and image controls take any string. A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
+
+When the page is running with the Vite plugin (Next.js, webpack and plain sites follow in a later release), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
 
 For custom preset interfaces (the timeline's Versions menu uses these), use `DialStore.savePreset`, `loadPreset`, `deletePreset`, `renamePreset`, `getPresets`, `getActivePresetId`, and `clearActivePreset`. `renamePreset(id, null, name)` renames V1. `hasEdits(id)` says whether the visible values differ from what the selected version holds, and `keepEdits(id)` makes them part of it. Presets last for the page's lifetime.
 

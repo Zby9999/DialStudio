@@ -3,6 +3,7 @@ import { TimelineStore } from '../store/TimelineStore';
 import { TimelineUiStore } from '../store/TimelineUiStore';
 import { blockPanelDragClick, clampPanelOffset, getPanelCorner, getPanelDragHandle, getPanelDragOffset, getPanelDragStart, getPanelOriginX, getPanelOriginY, hasPanelDragMoved, type PanelDragOffset } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
+import { watchControlPresence } from '../control-presence';
 import { ICON_TIMELINE } from '../icons';
 import { mountControlRenderer } from './ControlRenderer';
 import { mountFolder } from './controls';
@@ -237,6 +238,8 @@ export function createDialRoot(options: DialRootOptions = {}) {
   }
   (options.target ?? document.body).append(root);
   const shortcuts = mountShortcutListener();
+  // The hold and the highlight of controls whose value came from the Subject's file (control-presence.ts).
+  const stopPresence = watchControlPresence();
   const stopGlobal = DialStore.subscribeGlobal(render);
   const stopTimelines = TimelineStore.subscribeGlobal(render);
   const stopDock = TimelineUiStore.subscribe(render);
@@ -254,6 +257,7 @@ export function createDialRoot(options: DialRootOptions = {}) {
       stopDrag?.(false);
       window.removeEventListener('resize', onResize);
       stopGlobal();
+      stopPresence();
       stopTimelines();
       stopDock();
       stopOpen();

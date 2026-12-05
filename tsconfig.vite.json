@@ -4,6 +4,6 @@
     "lib": ["ES2022"],
     "types": ["node"]
   },
-  "include": ["src/host/**/*", "src/vite/**/*", "src/next/**/*", "src/webpack/**/*", "src/writer/**/*", "src/source/**/*"],
+  "include": ["src/host/**/*", "src/vite/**/*", "src/next/**/*", "src/webpack/**/*", "src/writer/**/*", "src/source/**/*", "src/cli/**/*"],
   "exclude": ["src/writer/client.ts"]
 }

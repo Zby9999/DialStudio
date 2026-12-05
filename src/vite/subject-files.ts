@@ -15,8 +15,13 @@ export interface SubjectFiles {
   readonly dir: string;
   /** Every Subject file of the work as compact JSON text, keyed by Subject. Unreadable files are left out. */
   read(): SubjectTexts;
-  /** Keep a Subject's file. Resolves once it is on disk, with its compact text, or null when nothing changed. */
-  write(subject: string, text: string): Promise<string | null>;
+  /**
+   * Keep a Subject's file. Resolves once it is on disk with its compact text, or null when nothing changed.
+   * `base` is what the page believes the file holds (compact text, null for no file). When the file holds
+   * something else, someone wrote it in between (`dialstudio set` mid-drag): the page's text is not written,
+   * and the file's text comes back with `external` so every page adopts it and merges its own changes.
+   */
+  write(subject: string, text: string, base?: string | null): Promise<{ text: string; external: boolean } | null>;
   /** Whether a watcher event's path is one of the work's Subject files. */
   owns(file: string): boolean;
   /**
@@ -73,7 +78,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
       }
       return texts;
     },
-    write(subject, text) {
+    write(subject, text, base) {
       if (!FILE_KEY.test(subject)) return Promise.reject(new Error(`"${subject}" can't name a Subject file`));
       if (text.length > MAX_SUBJECT_FILE) return Promise.reject(new Error(`the file for "${subject}" would be over ${MAX_SUBJECT_FILE} bytes`));
       const compact = compactSubjectText(text);
@@ -82,9 +87,14 @@ export function createSubjectFiles(root: string): SubjectFiles {
       writing.set(subject, (writing.get(subject) ?? 0) + 1);
       const run = queue.then(async () => {
         const file = fileOf(subject);
-        if (readCompact(file) === compact) {
+        const onDisk = readCompact(file);
+        if (onDisk === compact) {
           known.set(subject, compact);
           return null;
+        }
+        if (onDisk !== null && base !== undefined && base !== onDisk) {
+          known.set(subject, onDisk);
+          return { text: onDisk, external: true };
         }
         await fs.promises.mkdir(dir, { recursive: true });
         // Pretty, with a trailing newline, for readable diffs; written whole and renamed into place, so a reader
@@ -93,7 +103,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
         await fs.promises.writeFile(temp, JSON.stringify(JSON.parse(compact), null, 2) + '\n');
         await fs.promises.rename(temp, file);
         known.set(subject, compact);
-        return compact;
+        return { text: compact, external: false };
       }).finally(() => {
         const left = (writing.get(subject) ?? 1) - 1;
         if (left > 0) writing.set(subject, left);

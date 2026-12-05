@@ -1,0 +1,35 @@
+{
+  "values": {
+    "size": 60,
+    "visible": true,
+    "mode": "b",
+    "tint": "#ff0000",
+    "title": "你好",
+    "layout.gap": 8,
+    "layout.origin": { "x": 0, "y": 0 },
+    "enter": { "type": "spring", "visualDuration": 0.3, "bounce": 0.2 }
+  },
+  "defaults": {
+    "size": 40,
+    "visible": true,
+    "mode": "a",
+    "tint": "#ff0000",
+    "title": "Hello",
+    "layout.gap": 8,
+    "layout.origin": { "x": 0, "y": 0 },
+    "enter": { "type": "spring", "visualDuration": 0.3, "bounce": 0.2 }
+  },
+  "declared": {
+    "label": "Hero",
+    "controls": {
+      "size": { "type": "slider", "label": "Size", "min": 0, "max": 100, "step": 0.5 },
+      "visible": { "type": "toggle", "label": "Visible" },
+      "mode": { "type": "select", "label": "Mode", "options": ["a", "b", { "value": "c", "label": "Cee" }] },
+      "tint": { "type": "color", "label": "Tint" },
+      "title": { "type": "text", "label": "Title" },
+      "layout.gap": { "type": "slider", "label": "Gap", "min": 0, "max": 32, "step": 1 },
+      "layout.origin": { "type": "pad", "label": "Origin", "x": [0, -1, 1, 0.1], "y": [0, -1, 1, 0.1] },
+      "enter": { "type": "transition", "label": "Enter" }
+    }
+  }
+}

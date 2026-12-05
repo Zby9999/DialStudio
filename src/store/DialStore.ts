@@ -2,7 +2,7 @@ import { roundValue } from '../numeric';
 import { parseColor } from '../color';
 import { normalizePadValue, type DialPadConfig, type DialPadValue } from '../dial-pad';
 import { callListeners, pageSingleton, warnOnce } from './shared';
-import { FILE_KEY, SUBJECT_FILES_KEY } from '../writer/protocol';
+import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 export type { DialPadAxis, DialPadConfig, DialPadValue } from '../dial-pad';
 
 // Lightweight state store with subscriptions for dialkit
@@ -161,6 +161,8 @@ export type DialStorePanelOptions = {
 export type SubjectFile = {
   values: Record<string, DialValue>;
   defaults?: Record<string, DialValue>;
+  /** What the code declares, mirrored for the command line; the page rewrites it, nothing reads it back. */
+  declared?: DeclaredSubject;
 };
 
 /**
@@ -537,6 +539,9 @@ class DialStoreClass {
   private panelOrder: Map<string, number> = new Map();
   private nextPanelOrder = 0;
   private panelMoveListeners = new Set<(from: string, to: string) => void>();
+  /** Controls the user holds right now (pointer down on them), as `panelId\0path` with a count. */
+  private heldControls = new Map<string, number>();
+  private externalChangeListeners = new Set<(panelId: string, paths: string[]) => void>();
 
   registerPanel(id: string, name: string, config: DialConfig, shortcuts?: Record<string, ShortcutConfig>, options: DialStorePanelOptions = {}): void {
     const { controls, controlsByPath, defaultValues } = this.parseConfig(config, shortcuts);
@@ -587,8 +592,8 @@ class DialStoreClass {
     }
 
     this.warnShortcutConflicts(id, shortcuts);
-    // A file that exists follows reconciliation; a Subject nobody has tuned gets its file on the first change.
-    this.writeSubjectFile(id, { onlyIfExists: true });
+    // Every Subject has a file once its page runs, so the command line can list it before anyone tunes it.
+    this.writeSubjectFile(id);
     this.notify(id);
     this.notifyGlobal();
   }
@@ -615,7 +620,7 @@ class DialStoreClass {
     this.presets.set(id, this.reconcilePresets(this.presets.get(id) ?? [], defaultValues, controlsByPath, previousDefaults));
 
     this.warnShortcutConflicts(id, shortcuts);
-    this.writeSubjectFile(id, { onlyIfExists: true });
+    this.writeSubjectFile(id);
     this.notify(id);
     this.notifyGlobal();
   }
@@ -1188,14 +1193,18 @@ class DialStoreClass {
     }
   }
 
-  /** Keep the panel's values in its Subject file. `onlyIfExists`: only bring an existing file up to date. */
-  private writeSubjectFile(id: string, { onlyIfExists = false } = {}): void {
+  /** Keep the panel's values in its Subject file, with its declaration mirrored for the command line. */
+  private writeSubjectFile(id: string): void {
     const bridge = this.subjectBridge(id);
     const values = this.snapshots.get(id);
-    if (!bridge || !values || !this.panels.has(id)) return;
+    const panel = this.panels.get(id);
+    if (!bridge || !values || !panel) return;
     try {
-      if (onlyIfExists && !bridge.read(id)) return;
-      bridge.write(id, { values: cloneDialValue(values), defaults: cloneDialValue(this.defaultValues.get(id) ?? {}) });
+      bridge.write(id, {
+        values: cloneDialValue(values),
+        defaults: cloneDialValue(this.defaultValues.get(id) ?? {}),
+        declared: declaredSubject(panel),
+      });
     } catch (error) {
       warnOnce(`Couldn't keep "${id}" in dialstudio/: ${error instanceof Error ? error.message : error}`);
     }
@@ -1208,7 +1217,11 @@ class DialStoreClass {
     this.stopFollowing = bridge.subscribe((subject, file) => this.adoptSubjectFile(subject, parseSubjectFile(file)));
   }
 
-  /** A Subject's file changed on disk: show what it holds now. A deleted file returns the Subject to its defaults. */
+  /**
+   * A Subject's file changed on disk (`dialstudio set`, a person, git): show what it holds now, control by
+   * control. A control the user is holding keeps the user's value, which then goes back to the file. A deleted
+   * file returns the Subject to its defaults. Listeners of `subscribeExternalChanges` hear which controls moved.
+   */
   private adoptSubjectFile(id: string, file: SubjectFile | null): void {
     if (!this.explicitIds.has(id)) return;
     const panel = this.panels.get(id);
@@ -1222,10 +1235,49 @@ class DialStoreClass {
     }
     // Untouched values in the file follow this page's own defaults.
     const values = this.reconcileValues(defaults, file?.values ?? {}, controls, file?.defaults);
-    if (sameDialValue(panel.values, values)) return;
-    panel.values = values;
-    this.snapshots.set(id, { ...values });
-    this.notify(id);
+    let kept = false;
+    const changed: string[] = [];
+    for (const path of Object.keys(values)) {
+      if (sameDialValue(panel.values[path], values[path])) continue;
+      if (this.isHeld(id, path)) {
+        values[path] = panel.values[path];
+        kept = true;
+      } else changed.push(path);
+    }
+    if (changed.length) {
+      panel.values = values;
+      this.snapshots.set(id, { ...values });
+      this.notify(id);
+      callListeners(this.externalChangeListeners, id, changed);
+    }
+    if (kept) this.writeSubjectFile(id);
+  }
+
+  /**
+   * The user has a control in hand (pointer down on it) until the returned function runs. While held, a change
+   * to the Subject's file from elsewhere leaves that control alone: the user wins.
+   */
+  holdControl(panelId: string, path: string): () => void {
+    const key = `${panelId}\0${path}`;
+    this.heldControls.set(key, (this.heldControls.get(key) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (this.heldControls.get(key) ?? 1) - 1;
+      if (left > 0) this.heldControls.set(key, left);
+      else this.heldControls.delete(key);
+    };
+  }
+
+  private isHeld(panelId: string, path: string): boolean {
+    return this.heldControls.has(`${panelId}\0${path}`);
+  }
+
+  /** Controls whose value just came from the Subject's file rather than this page (an agent's `dialstudio set`). */
+  subscribeExternalChanges(listener: (panelId: string, paths: string[]) => void): () => void {
+    this.externalChangeListeners.add(listener);
+    return () => this.externalChangeListeners.delete(listener);
   }
 
   private notify(panelId: string): void {
@@ -1344,6 +1396,30 @@ function sameDeclaration(released: Map<string, ControlMeta['type']> | undefined,
   const shared = paths.filter((path) => released.has(path));
   if (!shared.length || shared.some((path) => released.get(path) !== controls.get(path)?.type)) return false;
   return shared.length === paths.length || shared.length === released.size;
+}
+
+/** The panel's declaration as the command line reads it: every control that holds a value, by path, in order. */
+function declaredSubject(panel: PanelConfig): DeclaredSubject {
+  const controls: Record<string, DeclaredControl> = {};
+  const visit = (list: ControlMeta[]) => {
+    for (const control of list) {
+      if (control.type === 'folder') visit(control.children ?? []);
+      else if (control.type !== 'action') controls[control.path] = declaredControl(control);
+    }
+  };
+  visit(panel.controls);
+  return { label: panel.name, controls };
+}
+
+function declaredControl(control: ControlMeta): DeclaredControl {
+  const declared: DeclaredControl = { type: control.type as DeclaredControl['type'], label: control.label };
+  if (control.type === 'slider') Object.assign(declared, { min: control.min, max: control.max, step: control.step });
+  if (control.options) declared.options = cloneDialValue(control.options);
+  if (control.type === 'pad') {
+    if (control.pad?.x) declared.x = [...control.pad.x];
+    if (control.pad?.y) declared.y = [...control.pad.y];
+  }
+  return declared;
 }
 
 /** A Subject file's contents, or null when they are not one. */

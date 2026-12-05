@@ -1,0 +1,10 @@
+{
+  "values": {
+    "speed": 2,
+    "loop": false
+  },
+  "defaults": {
+    "speed": 1,
+    "loop": false
+  }
+}

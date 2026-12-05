@@ -41,16 +41,44 @@ function filesCode(subjects: Record<string, string>): string {
   return `  const FILES = Symbol.for(${JSON.stringify(SUBJECT_FILES_KEY)});
   // This page, so the changes it made itself are not taken back from the server, even an older one mid-drag.
   const page = Math.random().toString(36).slice(2);
-  // Compact JSON of each Subject file: what the page last read, wrote or was told is on disk.
-  const texts = new Map(Object.entries(${JSON.stringify(subjects)}));
+  const embedded = Object.entries(${JSON.stringify(subjects)});
+  // Compact JSON of each Subject file: the page's own version, which may be ahead of the disk.
+  const texts = new Map(embedded);
+  // What the disk holds as far as this page knows: what it read, a write of its own the server confirmed, or a
+  // change from elsewhere. Controls whose value differs from it are this page's changes not yet on disk.
+  const disk = new Map(embedded);
+  // What the disk will hold once this page's writes in flight land: each write names it as its base, and the
+  // server refuses a write whose base is not what the disk holds (someone else wrote in between).
+  const expected = new Map(embedded);
   const pending = new Map();
   const listeners = new Set();
   let timer = null;
   const flush = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    for (const [subject, text] of pending) hot.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page, subject, text });
+    for (const [subject, text] of pending) {
+      const base = expected.has(subject) ? expected.get(subject) : null;
+      hot.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page, subject, text, base });
+      expected.set(subject, text);
+    }
     pending.clear();
+  };
+  const schedule = (subject, text) => {
+    pending.set(subject, text);
+    if (timer === null) timer = setTimeout(flush, ${WRITE_INTERVAL_MS});
+  };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // Theirs, with this page's own changes not yet on disk laid over it, control by control.
+  const merge = (subject, theirs) => {
+    const mineText = texts.get(subject);
+    if (mineText === undefined || mineText === disk.get(subject)) return theirs;
+    const mine = JSON.parse(mineText);
+    const base = disk.has(subject) ? JSON.parse(disk.get(subject)) : { values: {} };
+    const values = { ...theirs.values };
+    for (const [key, value] of Object.entries(mine.values ?? {})) {
+      if (!same(value, base.values?.[key])) values[key] = value;
+    }
+    return { ...theirs, ...mine, values };
   };
   const bridge = {
     read(subject) {
@@ -61,8 +89,7 @@ function filesCode(subjects: Record<string, string>): string {
       const text = JSON.stringify(file);
       if (texts.get(subject) === text) return;
       texts.set(subject, text);
-      pending.set(subject, text);
-      if (timer === null) timer = setTimeout(flush, ${WRITE_INTERVAL_MS});
+      schedule(subject, text);
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -70,15 +97,34 @@ function filesCode(subjects: Record<string, string>): string {
     },
   };
   hot.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
-    if (!change || change.work !== ${JSON.stringify(DEFAULT_WORK)} || change.from === page || typeof change.subject !== 'string') return;
+    if (!change || change.work !== ${JSON.stringify(DEFAULT_WORK)} || typeof change.subject !== 'string') return;
+    const subject = change.subject;
     const text = typeof change.text === 'string' ? change.text : null;
-    // A write of this page's still on its way wins over an older file.
-    if (pending.has(change.subject) || (texts.get(change.subject) ?? null) === text) return;
-    if (text === null) texts.delete(change.subject);
-    else texts.set(change.subject, text);
-    const file = text === null ? null : JSON.parse(text);
+    if (change.from === page) {
+      // A write of this page's landed.
+      if (text !== null) disk.set(subject, text);
+      return;
+    }
+    if ((disk.has(subject) ? disk.get(subject) : null) === text) return;
+    // A change made elsewhere (an agent's \`dialstudio set\`, another page): it wins over this page's writes in
+    // flight, which the server refuses, but this page's changes not yet on disk are kept and written again.
+    let file = null;
+    if (text === null) {
+      disk.delete(subject);
+      expected.delete(subject);
+      texts.delete(subject);
+      pending.delete(subject);
+    } else {
+      file = merge(subject, JSON.parse(text));
+      const merged = JSON.stringify(file);
+      disk.set(subject, text);
+      expected.set(subject, text);
+      texts.set(subject, merged);
+      if (merged === text) pending.delete(subject);
+      else schedule(subject, merged);
+    }
     for (const listener of [...listeners]) {
-      try { listener(change.subject, file); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
+      try { listener(subject, file); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
     }
   });
   // Leaving the page sends what is still waiting.

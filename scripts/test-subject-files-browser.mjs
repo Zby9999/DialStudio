@@ -42,6 +42,7 @@ async function startServer() {
 }
 
 const readFile = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+const declared = { label: 'Hero', controls: { size: { type: 'slider', label: 'Size', min: 0, max: 100, step: 1 } } };
 async function until(check, message, timeout = 5000) {
   const end = Date.now() + timeout;
   for (;;) {
@@ -68,7 +69,9 @@ try {
 
   await open();
   assert.equal(await shown(), 40, 'the default before anything is tuned');
-  assert.equal(fs.existsSync(file), false, 'no file until a value changes');
+  // The Subject gets its file as soon as the page runs, with its declaration for the command line.
+  await until(() => readFile().values.size === 40, 'the file appears when the page registers the Subject');
+  assert.deepEqual(readFile().declared, declared);
 
   // A drag: about half a second of pointer moves, as a hand makes them.
   const load = await page.evaluate(() => window.__load);
@@ -106,7 +109,7 @@ try {
   // What is on disk: the work and Subject layers, plain JSON that diffs well in git.
   const text = fs.readFileSync(file, 'utf8');
   assert.ok(text.endsWith('}\n') && text.includes('\n  "values": {'), 'pretty JSON with a trailing newline');
-  assert.deepEqual(readFile(), { values: { size: dragged }, defaults: { size: 40 } });
+  assert.deepEqual(readFile(), { values: { size: dragged }, defaults: { size: 40 }, declared });
   assert.deepEqual(fs.readdirSync(path.join(project, 'dialstudio')), ['works']);
   assert.deepEqual(fs.readdirSync(path.join(project, 'dialstudio/works')), ['default']);
   assert.deepEqual(fs.readdirSync(path.join(project, 'dialstudio/works/default')), ['hero.json']);

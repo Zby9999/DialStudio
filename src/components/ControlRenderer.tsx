@@ -11,6 +11,7 @@ import { ColorControl } from './ColorControl';
 import { ImageControl } from './ImageControl';
 import { DialPad } from './DialPad';
 import type { DialPadValue } from '../dial-pad';
+import { controlAttributes } from '../control-presence';
 
 interface ControlRendererProps {
   panelId: string;
@@ -31,7 +32,15 @@ interface ControlRendererProps {
 export function ControlRenderer({ panelId, controls, values, transitionDuration }: ControlRendererProps) {
   const shortcutCtx = useContext(ShortcutContext);
 
+  // Every control but a folder sits in a `display: contents` row carrying its panel and path, for the
+  // highlight and the hold in control-presence.ts.
   const renderControl = (control: ControlMeta) => {
+    const inner = renderInner(control);
+    if (control.type === 'folder' || !inner) return inner;
+    return <div key={control.path} className="dialkit-control" {...controlAttributes(panelId, control.path)}>{inner}</div>;
+  };
+
+  const renderInner = (control: ControlMeta) => {
     const value = values[control.path];
 
     switch (control.type) {
