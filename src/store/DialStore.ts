@@ -9,7 +9,7 @@ import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
 import { ValueHistory, type HistoryChange } from './history';
 import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 export type { SubjectStructure, SectionData, ControlWords } from './structure';
-import { enforcePairLocks, isPairConfigValue, pairKeys, type LockedPair, type PairConfig, type PairMeta } from '../pair';
+import { REMOVED_PAD_AXIS, enforcePairLocks, isPairConfigValue, pairKeys, type LockedPair, type PairConfig, type PairMeta } from '../pair';
 export type { PairConfig, PairLock, PairMeta } from '../pair';
 
 // Lightweight state store with subscriptions for dialkit
@@ -605,11 +605,11 @@ export function checkSubjectDeclaration(call: string, label: unknown, config: Di
  */
 function removedPadMessage(subject: string, control: string, pad: Record<string, unknown>): string {
   const axis = (raw: unknown) => {
-    const tuple = Array.isArray(raw) && raw.length >= 3 ? raw : [0, -1, 1, 0.01];
+    const tuple = Array.isArray(raw) && raw.length >= 3 ? raw : REMOVED_PAD_AXIS;
     return `[${tuple.map((part) => JSON.stringify(part)).join(', ')}]`;
   };
   const [x, y] = [`${control}X`, `${control}Y`];
-  return `${subject}.${control}: the XY pad (type: 'pad') was removed. Use a pair: ${control}: { type: 'pair', of: { ${x}: ${axis(pad.x)}, ${y}: ${axis(pad.y)} } }, read as ${subject}.${x} and ${subject}.${y}. Name the two values with dialstudio label ${subject}.${x} <name> (and ${y}).`;
+  return `${subject}.${control}: the XY pad (type: 'pad') was removed. Use a pair: ${control}: { type: 'pair', of: { ${x}: ${axis(pad.x)}, ${y}: ${axis(pad.y)} } }, read as ${subject}.${x} and ${subject}.${y}. Name the two values with dialstudio label ${subject}.${x} 水平 and dialstudio label ${subject}.${y} 垂直.`;
 }
 
 /** A pair names exactly two values, each a key of its own that nothing else in the Subject uses, over a numeric range. */

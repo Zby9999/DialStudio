@@ -285,7 +285,7 @@ card "卡片"
     radius "圆角" = 32 (default 24) slider 0..64 step 1 hint "卡片四角的半径"
 ```
 
-`--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Pads take `x,y` or JSON, transitions JSON; text and image controls take any string. A color takes a color, or one of the page's color tokens by name, `dialstudio set card.tint --brand` (or `var(--brand)`), which is kept as the reference `var(--brand)`; `list` shows a color's tokens (`color tokens --brand|--ink`). The tokens are the names the page last listed in the Subject file: a name it does not have is refused with the nearest name or the list, and so is a token for a file the page has not listed tokens in yet (open the page once). A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
+`--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Transitions take JSON; text and image controls take any string. A color takes a color, or one of the page's color tokens by name, `dialstudio set card.tint --brand` (or `var(--brand)`), which is kept as the reference `var(--brand)`; `list` shows a color's tokens (`color tokens --brand|--ink`). The tokens are the names the page last listed in the Subject file: a name it does not have is refused with the nearest name or the list, and so is a token for a file the page has not listed tokens in yet (open the page once). A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
 
 When the page is running with the Vite plugin or through the dev proxy (Next.js, a site without a bundler), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
 
@@ -648,7 +648,7 @@ import type { DialConfig, ResolvedValues } from "dialstudio";
 
 const config = {
   radius: [24, 0, 64],
-  position: { type: "pair", of: { x: [0, -100, 100], y: [0, -50, 50] } },
+  offset: { type: "pair", of: { offsetX: [0, -100, 100], offsetY: [0, -50, 50] } },
 } satisfies DialConfig;
 
 type Values = ResolvedValues<typeof config>;

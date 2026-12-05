@@ -187,7 +187,7 @@ try {
     fails(['add', 'hero.x', 'select', 'a', 'a', '--label', '间'], 'error: hero.x: option "a" is listed twice');
     fails(['add', 'hero.x', 'select', 'a', 'b', '--default', 'c', '--label', '间'], 'error: hero.x: default "c" is not an option (a, b)');
     // The XY pad was removed (#56): the refusal gives the pair that adds the same position.
-    fails(['add', 'hero.offset', 'pad', '--label', '偏移'], 'error: the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add hero.offset pair offsetX=0,-1,1,0.01 offsetY=0,-1,1,0.01 --names X,Y --label <标签>', 2);
+    fails(['add', 'hero.offset', 'pad', '--label', '偏移'], 'error: the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add hero.offset pair offsetX=0,-1,1,0.01 offsetY=0,-1,1,0.01 --names 水平,垂直 --label <标签>', 2);
     fails(['add', 'hero.x', 'transition', 'fast', '--label', '间'], 'error: hero.x: a transition is JSON, e.g. {"type":"spring","visualDuration":0.3,"bounce":0.2}');
     fails(['add', 'hero.x', 'action', 'go', '--label', '间'], 'error: hero.x: action takes no value, got go');
     // Playback is the play bar's (Ticket #24): a button named for it is refused by its key or by its label.

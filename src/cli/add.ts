@@ -27,6 +27,7 @@ import { createFsHost } from '../writer/host';
 import { FILE_KEY, type DeclaredControl } from '../writer/protocol';
 import { checkButton, checkLabel, checkPlacement } from './rules';
 import { labelKindOf } from '../label-limits';
+import { REMOVED_PAD_AXIS } from '../pair';
 import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
 
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>] [--json]
@@ -108,7 +109,10 @@ async function addControl(project: string, target: string, type: string | undefi
   if (!CONTROL_KEY.test(key)) throw new CommandError(`control key ${JSON.stringify(key)} must be letters, digits and "_", starting with a letter`);
   if (!type) throw new CommandError(`${target} needs a type; usage: ${CONTROL_USAGE}`, 2);
   // The XY pad was removed (#56); the pair that takes its place, with the pad's default axes.
-  if (type === 'pad') throw new CommandError(`the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add ${target} pair ${key}X=0,-1,1,0.01 ${key}Y=0,-1,1,0.01 --names X,Y --label <标签>`, 2);
+  if (type === 'pad') {
+    const axis = REMOVED_PAD_AXIS.join(',');
+    throw new CommandError(`the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add ${target} pair ${key}X=${axis} ${key}Y=${axis} --names 水平,垂直 --label <标签>`, 2);
+  }
   if (!(TYPES as readonly string[]).includes(type)) throw new CommandError(`unknown control type ${JSON.stringify(type)}; use ${TYPES.slice(0, -1).join(', ')} or ${TYPES[TYPES.length - 1]}`, 2);
   if (options.label === undefined) throw new CommandError(`${target} needs --label <标签>: the name people see in the sidebar`, 2);
   const spec = parseSpec(target, type as ControlType, values, options);
