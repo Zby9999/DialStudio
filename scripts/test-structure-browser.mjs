@@ -184,17 +184,17 @@ try {
 
   // ---------- broken declarations ----------
   const cases = {
-    'no-key': /useDialKit\("主视觉", …\): the Subject has no key/,
+    'no-key': /useDialKit\("Hero", …\): the Subject has no key/,
     'no-label': /useDialKit\(…, \{ id: "broken" \}\)|useDialKit\("", …, \{ id: "broken" \}\): the Subject has no label/,
     nested: /broken\.layout is a group of controls in code/,
     dot: /broken\.layout\.gap: a control key can't contain "\."/,
-    duplicate: /Subject key "broken" is declared twice with different controls or labels \("主视觉" and "背景"\)/,
-    'duplicate-later': /Subject key "broken" is declared twice with different controls or labels \("主视觉" and "背景"\)/,
+    duplicate: /Subject key "broken" is declared twice with different controls or labels \("Hero" and "Backdrop"\)/,
+    'duplicate-later': /Subject key "broken" is declared twice with different controls or labels \("Hero" and "Backdrop"\)/,
     pad: /broken\.offset: the XY pad \(type: 'pad'\) was removed\. Use a pair: offset: \{ type: 'pair', of: \{ offsetX: \[0\.5, 0, 1, 0\.1\], offsetY: \[0, -1, 1, 0\.01\] \} \}, read as broken\.offsetX and broken\.offsetY/,
     'vanilla-pad': /brokenCard\.anchor: the XY pad \(type: 'pad'\) was removed\. Use a pair: anchor: \{ type: 'pair', of: \{ anchorX: \[0, -1, 1, 0\.01\], anchorY: \[0, -1, 1, 0\.01\] \} \}, read as brokenCard\.anchorX and brokenCard\.anchorY/,
-    'vanilla-no-key': /createDialKit\("卡片", …\): the Subject has no key/,
+    'vanilla-no-key': /createDialKit\("Card", …\): the Subject has no key/,
     'vanilla-nested': /brokenCard\.shadow is a group of controls in code/,
-    'vanilla-duplicate': /Subject key "brokenCard" is declared twice with different controls or labels \("卡片" and "另一张卡片"\)/,
+    'vanilla-duplicate': /Subject key "brokenCard" is declared twice with different controls or labels \("Card" and "Card two"\)/,
   };
   for (const [name, expected] of Object.entries(cases)) {
     const broken = await browser.newPage();

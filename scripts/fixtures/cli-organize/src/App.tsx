@@ -5,7 +5,7 @@ const CARD = {
 };
 
 export function Hero() {
-  const hero = useDialKit('主视觉', {
+  const hero = useDialKit('Hero', {
     size: [40, 0, 100],
     gap: [8, 0, 32],
     tint: '#ff0000',
@@ -15,6 +15,6 @@ export function Hero() {
 }
 
 export function Card() {
-  const card = useDialKit('卡片', CARD, { id: 'card' });
+  const card = useDialKit('Card', CARD, { id: 'card' });
   return <div style={{ borderRadius: card.radius }} />;
 }

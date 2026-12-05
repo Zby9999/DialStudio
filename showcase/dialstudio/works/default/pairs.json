@@ -66,7 +66,7 @@
     }
   },
   "declared": {
-    "label": "成对",
+    "label": "Pairs",
     "controls": {
       "inner": {
         "type": "pair",

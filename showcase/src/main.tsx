@@ -82,8 +82,8 @@ const sections = {
   wrap: true,
 } satisfies SubjectConfig;
 
-// Subject 5: its label shares its first character with Sections' (分隔, 分组), so the workbench's initials bar
-// shows both as two characters. /lone.html is a page with a single Subject, where the bar is not shown.
+// Subject 5: its label shares its first letter with Sections' (Spacing, Sections), so the workbench's initials bar
+// shows both as two letters (Sp, Se). /lone.html is a page with a single Subject, where the bar is not shown.
 const spacing = {
   padding: [16, 0, 48, 1],
   inset: [0, 0, 32, 1],
@@ -165,14 +165,14 @@ function Showcase() {
   const [log, setLog] = useState('—');
   const inWorkbench = hostDocument() !== null;
 
-  const b = useDialKit('基础控件', basics, { id: 'basics' });
-  const m = useDialKit('过渡', motionConfig, { id: 'motion' });
-  const s = useDialKit('分组', sections, { id: 'sections' });
-  useDialKit('按钮', actions, { id: 'actions', onAction: (path) => setLog(path) });
-  const sp = useDialKit('分隔', spacing, { id: 'spacing' });
-  useDialKit('默认值', defaultsConfig, { id: 'defaults' });
-  const p = useDialKit('成对', pairsConfig, { id: 'pairs' });
-  const sh = useDialKit('已归档', shelved, { id: 'shelved' });
+  const b = useDialKit('Basics', basics, { id: 'basics' });
+  const m = useDialKit('Motion', motionConfig, { id: 'motion' });
+  const s = useDialKit('Sections', sections, { id: 'sections' });
+  useDialKit('Buttons', actions, { id: 'actions', onAction: (path) => setLog(path) });
+  const sp = useDialKit('Spacing', spacing, { id: 'spacing' });
+  useDialKit('Defaults', defaultsConfig, { id: 'defaults' });
+  const p = useDialKit('Pairs', pairsConfig, { id: 'pairs' });
+  const sh = useDialKit('Archived', shelved, { id: 'shelved' });
   // `?still` keeps the timeline paused at 0, so screenshots of the page are repeatable.
   const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true, autoplay: !STILL });
   // Last, so its initials button is last: the workbench's own look (#50).

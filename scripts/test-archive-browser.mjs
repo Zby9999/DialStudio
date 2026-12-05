@@ -1,5 +1,5 @@
 // Run after npm run build. Archiving and restoring a Subject in the workbench (Ticket #13), on a copy of the initials
-// bar's fixture (scripts/fixtures/subject-bar: Subjects title 标题文字, tag 标签, particles 粒子), opened at
+// bar's fixture (scripts/fixtures/subject-bar: Subjects title "Title", tag "Tag", particles "particles"), opened at
 // /__dialstudio and driven headlessly. Checks that an archived Subject leaves the initials bar and the sidebar while
 // the page keeps its values, that `dialstudio set` still reaches it, that restoring puts it back where it was with its
 // values, the title bar's archive button and the bar's archived entry, a lone unarchived Subject, every Subject
@@ -80,7 +80,7 @@ try {
   await until(async () => (await text('tagGap')) === '12', 'set on an archived Subject changes the page');
   // A re-declaration (a hot update, a config that changes while the page runs) keeps it archived.
   await page.frames().find((f) => f !== page.mainFrame()).evaluate(() =>
-    globalThis[Symbol.for('dialkit.v2.DialStore')].updatePanel('tag', '标签', { tagGap: [4, 0, 30, 1] }, undefined, { retainOnUnmount: true }));
+    globalThis[Symbol.for('dialkit.v2.DialStore')].updatePanel('tag', 'Tag', { tagGap: [4, 0, 30, 1] }, undefined, { retainOnUnmount: true }));
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.equal((await subjects()).join(), 'title,particles', 'still archived after the Subject is declared again');
 
@@ -88,7 +88,7 @@ try {
   await archivedEntry.click();
   assert.equal(await archivedEntry.getAttribute('aria-expanded'), 'true');
   assert.deepEqual(await archivedSubjects(), ['tag']);
-  assert.equal(await bar.locator('[data-archived-subject="tag"]').getAttribute('title'), '恢复「标签」');
+  assert.equal(await bar.locator('[data-archived-subject="tag"]').getAttribute('title'), '恢复「Tag」');
   await bar.locator('[data-archived-subject="tag"]').click();
   await until(async () => (await subjects()).join() === 'title,tag,particles', 'restored into its old place');
   await until(() => file('tag').structure.archived === undefined, 'restoring from the sidebar writes the file');

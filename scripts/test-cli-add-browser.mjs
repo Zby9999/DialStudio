@@ -98,12 +98,12 @@ try {
   await until(() => row('card', 'shadow').count(), 'the vanilla control is in the sidebar without a manual reload');
   await sidebar.getByText('阴影', { exact: true }).waitFor();
 
-  assert.equal(dialstudio('add', 'panel', '--label', '面板', '--beside', 'card'), 'added Subject panel "面板" (vanilla.js:6)\nadd controls: dialstudio add panel.<control> <type> ... --label <标签>\n');
+  assert.equal(dialstudio('add', 'panel', '--label', 'Panel', '--beside', 'card'), 'added Subject panel "Panel" (vanilla.js:6)\nadd controls: dialstudio add panel.<control> <type> ... --label <标签>\n');
   await until(() => fs.existsSync(path.join(project, 'dialstudio/works/default/panel.json')) && readFile('panel').declared, 'the new Subject has a file');
   dialstudio('add', 'panel.size', 'slider', '10', '0', '20', '--label', '尺寸');
   await until(async () => {
     // Two Subjects now: pick the new one if the sidebar shows one at a time.
-    const pick = bench.locator('[data-dialstudio-sidebar] [aria-label="面板"], [data-dialstudio-sidebar] [title="面板"]').first();
+    const pick = bench.locator('[data-dialstudio-sidebar] [aria-label="Panel"], [data-dialstudio-sidebar] [title="Panel"]').first();
     if (await pick.count()) await pick.click();
     return row('panel', 'size').count();
   }, 'the new Subject\'s control is in the sidebar');

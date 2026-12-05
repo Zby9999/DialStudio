@@ -61,7 +61,7 @@ try {
     const out = ok(['add', 'hero.gap', 'slider', '8', '0', '32', '--label', '间距', '--section', '布局', '--hint', '标题与正文之间']);
     assert.equal(out, 'added hero.gap slider 8 (0..32 step 1) "间距" in section "布局" (src/App.tsx:10)\nin code: hero.gap\n');
     assert.ok(source('App.tsx').includes([
-      "  const hero = useDialKit('主视觉', {",
+      "  const hero = useDialKit('Hero', {",
       '    size: [40, 0, 100],',
       '    gap: [8, 0, 32],',
       "  }, { id: 'hero' });",
@@ -79,7 +79,7 @@ try {
     assert.equal(hero.defaults.gap, 8);
     assert.deepEqual(hero.declared.controls.gap, { type: 'slider', min: 0, max: 32, step: 1 });
     assert.deepEqual(Object.keys(hero), ['values', 'defaults', 'declared', 'structure'], 'the fields keep their order');
-    assert.equal(ok(['list', 'hero']), 'hero "主视觉"\n  section "布局"\n    size "大小" = 60 (default 40) slider 0..100 step 1\n    gap "间距" = 8 (default) slider 0..32 step 1 hint "标题与正文之间"\n');
+    assert.equal(ok(['list', 'hero']), 'hero "Hero"\n  section "布局"\n    size "大小" = 60 (default 40) slider 0..100 step 1\n    gap "间距" = 8 (default) slider 0..32 step 1 hint "标题与正文之间"\n');
     assert.equal(ok(['set', 'hero.gap', '12']), 'hero.gap 8 → 12\n', 'set works on it at once, page or not');
   });
 
@@ -101,7 +101,7 @@ try {
     assert.deepEqual(file('card'), {
       values: { shadow: true },
       defaults: { shadow: true },
-      declared: { label: '卡片', controls: { shadow: { type: 'toggle' } } },
+      declared: { label: 'Card', controls: { shadow: { type: 'toggle' } } },
       structure: { controls: { shadow: { label: '阴影' } } },
     });
   });
@@ -113,13 +113,13 @@ try {
 
   test('add: a Subject declared in two places gets the control in both, so they stay one declaration', () => {
     ok(['add', 'twin.pad', 'slider', '2', '0', '8', '--label', '内距']);
-    assert.equal(source('Twice.tsx').split("useDialKit('双', { gap: [4, 0, 10], pad: [2, 0, 8] }, { id: 'twin' })").length, 3);
+    assert.equal(source('Twice.tsx').split("useDialKit('Twin', { gap: [4, 0, 10], pad: [2, 0, 8] }, { id: 'twin' })").length, 3);
   });
 
   test('add: vanilla createDialKit, a one-line config; the code path reads .values', () => {
     const out = ok(['add', 'backdrop.tint', 'color', '#223344', '--label', '底色']);
     assert.equal(out, 'added backdrop.tint color "#223344" "底色" (src/scene.js:3)\nin code: backdrop.values.tint\n');
-    assert.ok(source('scene.js').includes("createDialKit('背景', { blur: [4, 0, 20], tint: '#223344' }, { id: 'backdrop' });"));
+    assert.ok(source('scene.js').includes("createDialKit('Backdrop', { blur: [4, 0, 20], tint: '#223344' }, { id: 'backdrop' });"));
     const backdrop = file('backdrop');
     assert.deepEqual(backdrop.structure, { controls: { tint: { label: '底色' } } }, 'a structure is made for a file without one');
     assert.deepEqual(backdrop.declared.controls.tint, { type: 'color' });
@@ -202,7 +202,7 @@ try {
     fails(['add', 'hero.x', 'toggle', '--label', '间', '--section', ''], 'error: hero.x: the Section label is empty');
     fails(['add', 'hero.x', '--label', '间'], 'error: hero.x needs a type; usage: dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>]', 2);
     fails(['add', 'heor.x', 'toggle', '--label', '间'], 'error: no Subject "heor" in the source; did you mean hero?');
-    fails(['add', 'zzz.x', 'toggle', '--label', '间'], 'error: no Subject "zzz" in the source (Subjects: backdrop, card, dynamic, hero, title, twin); to make one: dialstudio add zzz --label <标签> --file <file>');
+    fails(['add', 'zzz.x', 'toggle', '--label', '间'], 'error: no Subject "zzz" in the source (Subjects: backdrop, card, dynamic, hero, title, twin); to make one: dialstudio add zzz --label <English label> --file <file>');
     fails(['add', 'dynamic.x', 'toggle', '--label', '间'],
       'error: dynamic\'s config is not an object literal the command can change (src/App.tsx:24); write x: false into it by hand, then run the same command with --no-code to record the rest');
   });
@@ -215,49 +215,49 @@ try {
     assert.deepEqual(file('dynamic'), {
       values: { x: false },
       defaults: { x: false },
-      declared: { label: '动态', controls: { x: { type: 'toggle' } } },
+      declared: { label: 'Dynamic', controls: { x: { type: 'toggle' } } },
       structure: { sections: [{ label: '其他', controls: ['x'] }], controls: { x: { label: '间' } } },
     });
   });
 
   test('add <subject>: a new Subject next to the only one in a file, or after the imports of a vanilla file', () => {
-    let out = ok(['add', 'panel', '--label', '面板', '--file', 'src/extra.js']);
-    assert.equal(out, 'added Subject panel "面板" (src/extra.js:3)\nadd controls: dialstudio add panel.<control> <type> ... --label <标签>\n');
+    let out = ok(['add', 'panel', '--label', 'Panel', '--file', 'src/extra.js']);
+    assert.equal(out, 'added Subject panel "Panel" (src/extra.js:3)\nadd controls: dialstudio add panel.<control> <type> ... --label <标签>\n');
     assert.equal(source('extra.js'), [
       "import { createDialRoot, createDialKit } from 'dialstudio/vanilla';",
       '',
-      "const panel = createDialKit('面板', {}, { id: 'panel' });",
+      "const panel = createDialKit('Panel', {}, { id: 'panel' });",
       '',
       'createDialRoot();',
       '',
     ].join('\n'));
-    assert.deepEqual(file('panel'), { values: {}, defaults: {}, declared: { label: '面板', controls: {} } });
+    assert.deepEqual(file('panel'), { values: {}, defaults: {}, declared: { label: 'Panel', controls: {} } });
     ok(['add', 'panel.size', 'slider', '10', '0', '20', '--label', '尺寸']);
-    assert.ok(source('extra.js').includes("const panel = createDialKit('面板', { size: [10, 0, 20] }, { id: 'panel' });"));
+    assert.ok(source('extra.js').includes("const panel = createDialKit('Panel', { size: [10, 0, 20] }, { id: 'panel' });"));
 
-    out = ok(['add', 'fog', '--label', '雾', '--file', 'src/scene.js']);
-    assert.equal(out, 'added Subject fog "雾" (src/scene.js:4)\nadd controls: dialstudio add fog.<control> <type> ... --label <标签>\n');
-    assert.ok(source('scene.js').includes("}, { id: 'backdrop' });\nconst fog = createDialKit('雾', {}, { id: 'fog' });\nbackdrop.subscribe"), source('scene.js'));
+    out = ok(['add', 'fog', '--label', 'Fog', '--file', 'src/scene.js']);
+    assert.equal(out, 'added Subject fog "Fog" (src/scene.js:4)\nadd controls: dialstudio add fog.<control> <type> ... --label <标签>\n');
+    assert.ok(source('scene.js').includes("}, { id: 'backdrop' });\nconst fog = createDialKit('Fog', {}, { id: 'fog' });\nbackdrop.subscribe"), source('scene.js'));
   });
 
   test('add <subject> --beside: in the same component as another Subject, a free name for the variable', () => {
     fs.appendFileSync(path.join(project, 'src/App.tsx'), 'export const footer = 1;\n');
-    const out = ok(['add', 'footer', '--label', '页脚', '--beside', 'hero']);
-    assert.equal(out, 'added Subject footer "页脚" (src/App.tsx:15)\nadd controls: dialstudio add footer.<control> <type> ... --label <标签>\n');
-    assert.ok(source('App.tsx').includes("  }, { id: 'hero' });\n  const footerParams = useDialKit('页脚', {}, { id: 'footer' });\n  return <h1"), source('App.tsx'));
+    const out = ok(['add', 'footer', '--label', 'Footer', '--beside', 'hero']);
+    assert.equal(out, 'added Subject footer "Footer" (src/App.tsx:15)\nadd controls: dialstudio add footer.<control> <type> ... --label <标签>\n');
+    assert.ok(source('App.tsx').includes("  }, { id: 'hero' });\n  const footerParams = useDialKit('Footer', {}, { id: 'footer' });\n  return <h1"), source('App.tsx'));
     assert.equal(ok(['add', 'footer.height', 'slider', '48', '0', '120', '--label', '高度']), 'added footer.height slider 48 (0..120 step 10) "高度" (src/App.tsx:15)\nin code: footerParams.height\n');
   });
 
   test('add <subject>: refused when it cannot be placed safely, with the line to write by hand', () => {
-    fails(['add', 'banner', '--label', '横幅', '--file', 'src/Page.tsx'],
-      'error: src/Page.tsx has no Subject to put banner beside, and a hook must go inside a component; add this line to the component that uses it: const banner = useDialKit(\'横幅\', {}, { id: \'banner\' }); (import { useDialKit } from \'dialstudio\')');
-    fails(['add', 'banner', '--label', '横幅', '--file', 'src/App.tsx'], 'error: src/App.tsx declares several Subjects (hero, footer, card, dynamic); say which one the new one goes beside: --beside <subject>');
-    fails(['add', 'hero', '--label', '又一个', '--file', 'src/extra.js'], 'error: Subject "hero" already exists (src/App.tsx:9)');
-    fails(['add', 'bad key', '--label', '坏', '--file', 'src/extra.js'], 'error: Subject key "bad key" must be up to 64 letters, digits, "-" and "_", starting with a letter');
-    fails(['add', 'banner', '--file', 'src/extra.js'], 'error: banner needs --label <标签>: the name people see in the sidebar', 2);
-    fails(['add', 'banner', '--label', '横幅'], 'error: say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
-    fails(['add', 'banner', '--label', '横幅', '--file', 'src/extra.js', '--beside', 'hero'], 'error: say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
-    fails(['add', 'banner', '--label', '横幅', '--file', 'src/nope.js'], 'error: no file src/nope.js');
+    fails(['add', 'banner', '--label', 'Banner', '--file', 'src/Page.tsx'],
+      'error: src/Page.tsx has no Subject to put banner beside, and a hook must go inside a component; add this line to the component that uses it: const banner = useDialKit(\'Banner\', {}, { id: \'banner\' }); (import { useDialKit } from \'dialstudio\')');
+    fails(['add', 'banner', '--label', 'Banner', '--file', 'src/App.tsx'], 'error: src/App.tsx declares several Subjects (hero, footer, card, dynamic); say which one the new one goes beside: --beside <subject>');
+    fails(['add', 'hero', '--label', 'Another', '--file', 'src/extra.js'], 'error: Subject "hero" already exists (src/App.tsx:9)');
+    fails(['add', 'bad key', '--label', 'Bad', '--file', 'src/extra.js'], 'error: Subject key "bad key" must be up to 64 letters, digits, "-" and "_", starting with a letter');
+    fails(['add', 'banner', '--file', 'src/extra.js'], 'error: banner needs --label <English label>: the name people see in the sidebar', 2);
+    fails(['add', 'banner', '--label', 'Banner'], 'error: say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
+    fails(['add', 'banner', '--label', 'Banner', '--file', 'src/extra.js', '--beside', 'hero'], 'error: say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
+    fails(['add', 'banner', '--label', 'Banner', '--file', 'src/nope.js'], 'error: no file src/nope.js');
   });
 
   console.log(`✓ ${passed} add tests passed`);

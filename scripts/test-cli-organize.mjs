@@ -74,9 +74,9 @@ try {
 
   test('list: points out each Subject and Section at a limit (full) or past it (over)', () => {
     const out = ok(['list', 'full']);
-    assert.ok(out.startsWith('full "满" (8 Sections: full)\n  e "E" = 0 (default) slider 0..1 step 0.01\n  section "一" (12 controls: full)\n    c1 "C1"'), out);
+    assert.ok(out.startsWith('full "Full" (8 Sections: full)\n  e "E" = 0 (default) slider 0..1 step 0.01\n  section "一" (12 controls: full)\n    c1 "C1"'), out);
     assert.ok(out.includes('\n  section "二"\n    d1 "D1"'), `a Section below the limit is not marked: ${out}`);
-    assert.ok(ok(['list', 'hero']).startsWith('hero "主视觉"\n'), 'a Subject below the limit is not marked');
+    assert.ok(ok(['list', 'hero']).startsWith('hero "Hero"\n'), 'a Subject below the limit is not marked');
     const json = JSON.parse(ok(['list', 'full', '--json'])).subjects[0];
     assert.equal(json.capacity, 'full');
     assert.deepEqual(json.sections.map((section) => section.capacity), ['full', null, null, null, null, null, null, null]);
@@ -91,7 +91,7 @@ try {
     fs.writeFileSync(path.join(works, 'over.json'), JSON.stringify(over));
     try {
       const text = ok(['list', 'over']);
-      assert.ok(text.startsWith('over "满" (9 Sections: over the limit of 8)\n  section "一" (13 controls: over the limit of 12)\n'), text);
+      assert.ok(text.startsWith('over "Full" (9 Sections: over the limit of 8)\n  section "一" (13 controls: over the limit of 12)\n'), text);
       const listed = JSON.parse(ok(['list', 'over', '--json'])).subjects[0];
       assert.equal(listed.capacity, 'over');
       assert.equal(listed.sections[0].capacity, 'over');
@@ -202,16 +202,16 @@ try {
 
   test('copy: a new Subject beside the first, with the same controls, Sections and labels, a new key and its own values', () => {
     const hero = file('hero');
-    const out = ok(['copy', 'hero', 'heroHover', '--label', '主视觉悬停']);
-    assert.equal(out, 'copied hero to heroHover "主视觉悬停" (src/App.tsx:14)\nin code: heroHover\n');
+    const out = ok(['copy', 'hero', 'heroHover', '--label', 'Hero hover']);
+    assert.equal(out, 'copied hero to heroHover "Hero hover" (src/App.tsx:14)\nin code: heroHover\n');
     assert.ok(source('App.tsx').includes([
-      "  const hero = useDialKit('主视觉', {",
+      "  const hero = useDialKit('Hero', {",
       '    size: [40, 0, 100],',
       '    gap: [8, 0, 32],',
       "    tint: '#ff0000',",
       '    visible: true,',
       "  }, { id: 'hero' });",
-      "  const heroHover = useDialKit('主视觉悬停', {",
+      "  const heroHover = useDialKit('Hero hover', {",
       '    size: [40, 0, 100],',
       '    gap: [8, 0, 32],',
       "    tint: '#ff0000',",
@@ -220,7 +220,7 @@ try {
       '  return',
     ].join('\n')), source('App.tsx'));
     const copy = file('heroHover');
-    assert.deepEqual(copy, { ...hero, declared: { ...hero.declared, label: '主视觉悬停' } }, 'the copy starts from the same values, defaults, declaration and structure');
+    assert.deepEqual(copy, { ...hero, declared: { ...hero.declared, label: 'Hero hover' } }, 'the copy starts from the same values, defaults, declaration and structure');
     assert.deepEqual(ok(['get', 'heroHover']).split('\n').slice(1), ok(['get', 'hero']).split('\n').slice(1), 'list shows the same controls in the same Sections');
 
     // Its values are its own.
@@ -229,21 +229,21 @@ try {
     assert.equal(file('hero').values.size, hero.values.size, 'the original keeps its value');
 
     // A config kept in a constant is shared: the copy declares the same controls by naming it.
-    assert.equal(ok(['copy', 'card', 'cardAlt', '--label', '卡片二', '--json']),
-      JSON.stringify({ subject: 'cardAlt', from: 'card', label: '卡片二', code: 'cardAlt', file: 'src/App.tsx', line: 25 }) + '\n');
-    assert.ok(source('App.tsx').includes("  const card = useDialKit('卡片', CARD, { id: 'card' });\n  const cardAlt = useDialKit('卡片二', CARD, { id: 'cardAlt' });\n"), source('App.tsx'));
+    assert.equal(ok(['copy', 'card', 'cardAlt', '--label', 'Card two', '--json']),
+      JSON.stringify({ subject: 'cardAlt', from: 'card', label: 'Card two', code: 'cardAlt', file: 'src/App.tsx', line: 25 }) + '\n');
+    assert.ok(source('App.tsx').includes("  const card = useDialKit('Card', CARD, { id: 'card' });\n  const cardAlt = useDialKit('Card two', CARD, { id: 'cardAlt' });\n"), source('App.tsx'));
     assert.equal(file('cardAlt').values.radius, 20);
   });
 
   test('copy: refused with the reason, changing nothing', () => {
-    fails(['copy', 'hero', 'heroHover', '--label', '又一个'], 'Subject "heroHover" already exists (src/App.tsx:14)');
-    fails(['copy', 'hero', 'heroPress'], 'heroPress needs --label <标签>: the name people see in the sidebar', 2);
-    fails(['copy', 'hero'], 'usage: dialstudio copy <subject> <new key> --label <标签>', 2);
-    fails(['copy', 'hero', '2x', '--label', '二'], 'Subject key "2x" must be up to 64 letters, digits, "-" and "_", starting with a letter');
-    fails(['copy', 'heor', 'heroPress', '--label', '按下'], 'no Subject "heor"; did you mean hero?');
+    fails(['copy', 'hero', 'heroHover', '--label', 'Another'], 'Subject "heroHover" already exists (src/App.tsx:14)');
+    fails(['copy', 'hero', 'heroPress'], 'heroPress needs --label <English label>: the name people see in the sidebar', 2);
+    fails(['copy', 'hero'], 'usage: dialstudio copy <subject> <new key> --label <English label>', 2);
+    fails(['copy', 'hero', '2x', '--label', 'Two'], 'Subject key "2x" must be up to 64 letters, digits, "-" and "_", starting with a letter');
+    fails(['copy', 'heor', 'heroPress', '--label', 'Press'], 'no Subject "heor"; did you mean hero?');
     fails(['copy', 'hero', 'heroPress', '--label', ''], 'heroPress: the Subject label is empty');
     fs.rmSync(path.join(works, 'card.json'));
-    fails(['copy', 'card', 'cardB', '--label', '卡片乙'], 'card has no Subject file yet to copy values from; open the page with the dev server once');
+    fails(['copy', 'card', 'cardB', '--label', 'Card B'], 'card has no Subject file yet to copy values from; open the page with the dev server once');
   });
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });

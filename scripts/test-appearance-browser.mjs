@@ -1,4 +1,4 @@
-// Run after npm run build. The workbench tunes its own look (#50): the showcase declares a "工作台外观" Subject
+// Run after npm run build. The workbench tunes its own look (#50): the showcase declares an "Appearance" Subject
 // whose controls are the design variables of theme.css (`--dial-*` and the host page's `--dialstudio-*`). Drives a
 // scratch copy of the showcase in a real workbench, headless, and checks that dragging changes the sidebar, the
 // initials bar, the play bar and the stage at once, in light and dark; that the values are kept in
@@ -46,7 +46,7 @@ async function test(name, body) {
 const copies = [];
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 
-/** A workbench on a fresh scratch copy of the showcase, with the 工作台外观 Subject chosen. */
+/** A workbench on a fresh scratch copy of the showcase, with the Appearance Subject chosen. */
 async function open(copy, { scheme = 'dark', page: stagePage } = {}) {
   const served = await serveShowcase(copy);
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: scheme });
@@ -63,7 +63,7 @@ async function open(copy, { scheme = 'dark', page: stagePage } = {}) {
 async function choose(page) {
   const button = page.locator('[data-dialstudio-subjects] [data-subject="appearance"]');
   await button.click();
-  await page.locator('[data-dialstudio-sidebar]').getByText('工作台外观', { exact: true }).first().waitFor();
+  await page.locator('[data-dialstudio-sidebar]').getByText('Appearance', { exact: true }).first().waitFor();
 }
 
 const host = (page) => page.evaluate(() => {
@@ -132,7 +132,7 @@ async function still(page, stage) {
 }
 
 try {
-  await test('the showcase has a 工作台外观 Subject, in Sections with Chinese labels', async () => {
+  await test('the showcase has an Appearance Subject, in Sections with Chinese labels', async () => {
     const copy = copyShowcase();
     copies.push(copy);
     const { served, context, page, errors } = await open(copy);

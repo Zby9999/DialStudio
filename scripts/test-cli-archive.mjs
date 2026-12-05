@@ -44,20 +44,20 @@ function test(name, body) {
 try {
   test('archive: marks the Subject archived in its file, values, defaults and Sections untouched', () => {
     const before = file('hero');
-    assert.equal(ok(['archive', 'hero']), 'hero "主视觉" archived\n');
+    assert.equal(ok(['archive', 'hero']), 'hero "Hero" archived\n');
     const after = file('hero');
     assert.equal(after.structure.archived, true);
     assert.deepEqual(after.values, before.values);
     assert.deepEqual(after.defaults, before.defaults);
     assert.deepEqual(after.structure.sections, before.structure.sections);
     assert.deepEqual(after.structure.controls, before.structure.controls);
-    assert.equal(ok(['archive', 'hero']), 'hero "主视觉" is already archived\n', 'archiving twice changes nothing');
+    assert.equal(ok(['archive', 'hero']), 'hero "Hero" is already archived\n', 'archiving twice changes nothing');
   });
 
   test('list: archived Subjects are listed with their controls and marked, in text and JSON', () => {
     const text = ok(['list']);
-    assert.ok(text.includes('hero "主视觉" archived\n  visible "显示" = true (default) toggle\n  section "布局"\n    size "大小" = 60'), text);
-    assert.ok(text.startsWith('card "卡片"\n'), `an unarchived Subject is not marked: ${text}`);
+    assert.ok(text.includes('hero "Hero" archived\n  visible "显示" = true (default) toggle\n  section "布局"\n    size "大小" = 60'), text);
+    assert.ok(text.startsWith('card "Card"\n'), `an unarchived Subject is not marked: ${text}`);
     const json = JSON.parse(ok(['list', '--json'])).subjects;
     assert.equal(json.find((s) => s.key === 'hero').archived, true);
     assert.equal(json.find((s) => s.key === 'card').archived, false);
@@ -72,18 +72,18 @@ try {
 
   test('restore: takes the mark off, values as they were', () => {
     const before = file('hero');
-    assert.equal(ok(['restore', 'hero']), 'hero "主视觉" restored\n');
+    assert.equal(ok(['restore', 'hero']), 'hero "Hero" restored\n');
     const after = file('hero');
     assert.equal('archived' in after.structure, false);
     assert.deepEqual(after.values, before.values);
-    assert.ok(ok(['list']).includes('hero "主视觉"\n'), 'no longer marked');
-    assert.equal(ok(['restore', 'hero']), 'hero "主视觉" is not archived\n', 'restoring twice changes nothing');
+    assert.ok(ok(['list']).includes('hero "Hero"\n'), 'no longer marked');
+    assert.equal(ok(['restore', 'hero']), 'hero "Hero" is not archived\n', 'restoring twice changes nothing');
   });
 
   test('archive and restore take several Subjects; --json reports each', () => {
     const out = JSON.parse(ok(['archive', 'hero', 'card', '--json']));
     assert.deepEqual(out, [{ subject: 'hero', archived: true, changed: true }, { subject: 'card', archived: true, changed: true }]);
-    assert.equal(ok(['restore', 'hero', 'card']), 'hero "主视觉" restored\ncard "卡片" restored\n');
+    assert.equal(ok(['restore', 'hero', 'card']), 'hero "Hero" restored\ncard "Card" restored\n');
   });
 
   test('refusals: no Subject, an unknown Subject, a control path', () => {

@@ -3,7 +3,7 @@ import { createDialKit, createDialRoot } from 'dialstudio/vanilla';
 import 'dialstudio/vanilla/styles.css';
 import { CONFIG } from './config.js';
 
-const paint = createDialKit('颜色', CONFIG, { id: 'vpaint' });
+const paint = createDialKit('Paint', CONFIG, { id: 'vpaint' });
 paint.subscribe((v) => {
   const box = document.getElementById('box');
   box.style.background = v.tint;

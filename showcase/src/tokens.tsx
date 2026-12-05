@@ -14,7 +14,7 @@ const BRANDS = ['#2563eb', '#10b981'];
 
 function Tokens() {
   useKeptAppearance();
-  const v = useDialKit('颜色 token', {
+  const v = useDialKit('Tokens', {
     pick: { type: 'color', default: '#e11d48' },
     chosen: { type: 'color', default: 'var(--brand)' },
     none: { type: 'color', default: '#64748b', tokens: [] },

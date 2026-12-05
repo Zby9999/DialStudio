@@ -74,7 +74,7 @@
     }
   },
   "declared": {
-    "label": "分组",
+    "label": "Sections",
     "controls": {
       "gap": {
         "type": "slider",

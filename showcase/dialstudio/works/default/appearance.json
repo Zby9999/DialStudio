@@ -509,7 +509,7 @@
     }
   },
   "declared": {
-    "label": "工作台外观",
+    "label": "Appearance",
     "controls": {
       "slate50": {
         "type": "color",

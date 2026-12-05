@@ -44,7 +44,7 @@
     "e": 0
   },
   "declared": {
-    "label": "满",
+    "label": "Full",
     "controls": {
       "c1": {
         "type": "slider",
