@@ -6,7 +6,6 @@ import { TimelineUiStore } from '../store/TimelineUiStore';
 import { isDevDefault } from '../env';
 import { Folder } from './Folder';
 import { Panel } from './Panel';
-import { warnVersionsMenu, type DialVersions } from '../versions/gallery';
 import { ShortcutListener } from './ShortcutListener';
 import { TimelineToggleButton } from './Timeline/TimelineToggleButton';
 import { blockPanelDragClick, clampPanelOffset, getPanelCorner, getPanelDragHandle, getPanelDragOffset, getPanelDragStart, getPanelOriginX, getPanelOriginY, hasPanelDragMoved } from '../panel-drag';
@@ -24,8 +23,6 @@ interface DialRootProps {
   mode?: DialMode;
   theme?: DialTheme;
   productionEnabled?: boolean;
-  /** @deprecated Ignored: panels always show the version gallery. */
-  versions?: DialVersions;
   onOpenChange?: (open: boolean) => void;
 }
 
@@ -36,8 +33,7 @@ export function DialRoot({ productionEnabled = isDevDefault, ...props }: DialRoo
   return <DialRootContent {...props} />;
 }
 
-function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'popover', theme = 'system', versions, onOpenChange }: Omit<DialRootProps, 'productionEnabled'>) {
-  warnVersionsMenu(versions);
+function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'popover', theme = 'system', onOpenChange }: Omit<DialRootProps, 'productionEnabled'>) {
   const [panels, setPanels] = useState<PanelConfig[]>([]);
   const [timelineCount, setTimelineCount] = useState(0);
   const [mounted, setMounted] = useState(false);

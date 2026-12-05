@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { DialStore, flattenDialValueUpdates, resolveDialValues } from '../store/DialStore';
 import type {
   DialConfig,
-  DialKitPersistOptions,
   DialKitValueUpdates,
   DialValue,
   ResolvedValues,
@@ -13,7 +12,6 @@ import { useDialStorePanel } from './useDialStorePanel';
 export interface UseDialOptions {
   id?: string;
   defaultCollapsed?: boolean;
-  persist?: DialKitPersistOptions;
   onAction?: (action: string) => void;
   shortcuts?: Record<string, ShortcutConfig>;
 }
@@ -43,7 +41,6 @@ export function useDialKitController<T extends DialConfig>(
 ): DialKitController<T> {
   const { panelId, flatValues, serializedConfig } = useDialStorePanel(name, config, {
     id: options?.id,
-    persist: options?.persist,
     defaultCollapsed: options?.defaultCollapsed,
     shortcuts: options?.shortcuts,
   });

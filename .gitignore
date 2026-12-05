@@ -41,3 +41,6 @@ example/src/vite-env.d.ts
 
 # Local copies of real projects for spikes (never commit)
 .fixtures-local/
+
+# Scratch projects the browser tests create
+.test-projects/

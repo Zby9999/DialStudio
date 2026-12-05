@@ -8,7 +8,6 @@ import { mountControlRenderer } from './ControlRenderer';
 import { mountFolder } from './controls';
 import { mountShortcutListener } from './shortcuts';
 import { button, element, svg } from './dom';
-import { mountVersionGallery, warnVersionsMenu, type DialVersions } from '../versions/gallery';
 import { mountSourceActions } from '../source-actions';
 export type DialPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
 export type DialMode = 'popover' | 'inline';
@@ -21,16 +20,10 @@ export interface DialRootOptions {
   theme?: DialTheme;
   /** Plain HTML has no build-mode detection; enabled by default. */
   productionEnabled?: boolean;
-  /** @deprecated Ignored: panels always show the version gallery. */
-  versions?: DialVersions;
   onOpenChange?: (open: boolean) => void;
 }
-/**
- * The panel toolbar's Save changes (while dialstudio/vite is connected) and Copy prompt.
- * `versions` is ignored: panels always show the version gallery.
- */
-export function mountPanelToolbar(host: HTMLElement, id: string, hookName = 'createDialKit', versions?: DialVersions) {
-  void versions;
+/** The panel toolbar's Save changes (while dialstudio/vite is connected) and Copy prompt. */
+export function mountPanelToolbar(host: HTMLElement, id: string, hookName = 'createDialKit') {
   const actionsHost = element('span', 'dialkit-actions-host');
   host.append(actionsHost);
   const actions = mountSourceActions(actionsHost, { panelId: id, hookName });
@@ -49,7 +42,6 @@ export function createDialRoot(options: DialRootOptions = {}) {
   // Off means off: nothing subscribes and nothing fires.
   if (options.productionEnabled === false)
     return { element: root, destroy() { root.remove(); } };
-  warnVersionsMenu(options.versions);
   const shell = element('div', 'dialkit-panel');
   root.append(shell);
   shell.dataset.mode = root.dataset.mode;
@@ -159,7 +151,6 @@ export function createDialRoot(options: DialRootOptions = {}) {
       timelineToggle(toolbar);
     const rendererProps = () => ({ panelId: panel.id, controls: DialStore.getPanel(panel.id)?.controls ?? [], values: DialStore.getValues(panel.id) });
     const renderer = mountControlRenderer(folder.body, rendererProps());
-    const gallery = mountVersionGallery(folder.body, { panelId: panel.id, theme: options.theme });
     const update = () => {
       folder.update(folderProps());
       renderer.update(rendererProps());
@@ -171,7 +162,6 @@ export function createDialRoot(options: DialRootOptions = {}) {
       destroy() {
         stop();
         toolbarView.destroy();
-        gallery.destroy();
         renderer.destroy();
         folder.destroy();
       }

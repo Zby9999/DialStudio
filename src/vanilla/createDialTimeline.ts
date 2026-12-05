@@ -22,14 +22,11 @@ let nextId = 0;
 export function createDialTimeline<T extends TimelineConfig>(name: string, config: T, options: CreateDialTimelineOptions = {}): DialTimelineController<T> {
   // Not derived from the name: renaming a timeline must not discard its tuned values.
   const id = options.id ?? `vanilla-timeline-${++nextId}`;
-  // 2.1's generated id, so data it saved for a timeline without an id still loads.
-  const legacyId = `vanilla-timeline-${name}-${nextId}`;
   let currentName = name;
   let parsed = parseTimelineConfig(config);
   let settings: DialTimelineOptions = options;
   let destroyed = false;
-  // `persist` is always an explicit key, so removing the option removes persistence.
-  const registration = () => ({ retainOnUnmount: options.id !== undefined, legacyId, persist: settings.persist, kind: 'timeline' as const });
+  const registration = () => ({ retainOnUnmount: options.id !== undefined, kind: 'timeline' as const });
   DialStore.registerPanel(id, currentName, parsed.dialConfig, undefined, registration());
   let compiled = computeStaticTimeline(parsed, DialStore.getValues(id));
   const meta = () => buildTimelineMeta(id, currentName, compiled.duration, parsed, settings.loop);

@@ -1,9 +1,8 @@
 // Save changes and Copy prompt, rendered as plain DOM so every adapter mounts the
-// same buttons (like the version gallery). Two layouts:
+// same buttons. Two layouts:
 // - 'toolbar': the panel toolbar. With a source writer, a wide labelled Save
-//   changes and a square icon-only Copy prompt, mirroring the gallery row's
-//   New version and grid buttons below. Without one, Copy prompt fills the row
-//   with its label.
+//   changes and a square icon-only Copy prompt. Without one, Copy prompt fills
+//   the row with its label.
 // - 'dock': the timeline dock's icon buttons.
 // Wording, icons, timing and state come from source-apply.ts.
 //
@@ -70,8 +69,6 @@ export function mountSourceActions(host: HTMLElement, initial: SourceActionsProp
   const make = (action: 'save' | 'copy', onClick: () => void): ActionButton => {
     const node = element('button', 'dialkit-action');
     node.dataset.action = action;
-    // The version gallery disables these while its grid is open.
-    if (wide) node.dataset.versionAction = '';
     const stack = element('span', 'dialkit-action-stack');
     node.append(stack);
     node.addEventListener('click', onClick);
@@ -195,8 +192,6 @@ export function mountSourceActions(host: HTMLElement, initial: SourceActionsProp
     const connected = getSourceWriter() !== null;
     if (connected && !save) {
       save = make('save', () => control.save());
-      // Mounted while the version grid is open: disabled like the rest, as the gallery would.
-      if (wide && host.closest('.dialkit-folder')?.hasAttribute('data-version-overview')) save.node.disabled = true;
       host.insertBefore(save.node, copy.node);
     } else if (!connected && save) {
       save.node.remove();

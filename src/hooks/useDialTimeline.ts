@@ -37,10 +37,9 @@ export function useDialTimeline<T extends TimelineConfig>(
   const parsed = useMemo(() => parseTimelineConfig(config), [serializedConfig]);
 
   // Clip values live in DialStore under the timeline's panel id, so presets,
-  // persistence, reset, and copy all work on timing data for free.
+  // the Subject file, reset, and copy all work on timing data for free.
   const { panelId, flatValues } = useDialStorePanel(name, parsed.dialConfig, {
     id: options?.id,
-    persist: options?.persist,
     kind: 'timeline',
   });
 

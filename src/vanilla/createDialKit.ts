@@ -1,16 +1,14 @@
 import { DialStore, flattenDialValueUpdates, resolveDialValues } from '../store/DialStore';
-import type { DialConfig, DialKitPersistOptions, DialKitValueUpdates, DialValue, ResolvedValues, ShortcutConfig } from '../store/DialStore';
+import type { DialConfig, DialKitValueUpdates, DialValue, ResolvedValues, ShortcutConfig } from '../store/DialStore';
 export interface CreateDialOptions {
   id?: string;
   defaultCollapsed?: boolean;
-  persist?: DialKitPersistOptions;
   onAction?: (action: string) => void;
   shortcuts?: Record<string, ShortcutConfig>;
 }
 /** Options `updateConfig` can change. A key set to undefined clears that option. */
 export interface DialKitUpdateOptions {
   name?: string;
-  persist?: DialKitPersistOptions;
   onAction?: (action: string) => void;
   shortcuts?: Record<string, ShortcutConfig>;
 }
@@ -34,15 +32,12 @@ let nextId = 0;
 export function createDialKit<T extends DialConfig>(name: string, config: T, options: CreateDialOptions = {}): DialKitController<T> {
   // Not derived from the name: renaming a panel must not discard its tuned values.
   const id = options.id ?? `vanilla-${++nextId}`;
-  // 2.1's generated id, so data it saved for a panel without an id still loads.
-  const legacyId = `vanilla-${name}-${nextId}`;
   let currentName = name;
   let currentConfig = config;
   let settings = options;
   let destroyed = false;
   const subscriptions = new Set<() => void>();
-  // `persist` is always an explicit key, so removing the option removes persistence.
-  const registration = () => ({ retainOnUnmount: options.id !== undefined, legacyId, persist: settings.persist, defaultCollapsed: settings.defaultCollapsed });
+  const registration = () => ({ retainOnUnmount: options.id !== undefined, defaultCollapsed: settings.defaultCollapsed });
   const getValues = () => resolveDialValues(currentConfig, DialStore.getValues(id));
   DialStore.registerPanel(id, currentName, currentConfig, settings.shortcuts, registration());
   const stopActions = DialStore.subscribeActions(id, action => settings.onAction?.(action));

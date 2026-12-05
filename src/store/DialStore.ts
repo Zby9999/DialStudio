@@ -2,6 +2,7 @@ import { roundValue } from '../numeric';
 import { parseColor } from '../color';
 import { normalizePadValue, type DialPadConfig, type DialPadValue } from '../dial-pad';
 import { callListeners, pageSingleton, warnOnce } from './shared';
+import { FILE_KEY, SUBJECT_FILES_KEY } from '../writer/protocol';
 export type { DialPadAxis, DialPadConfig, DialPadValue } from '../dial-pad';
 
 // Lightweight state store with subscriptions for dialkit
@@ -140,19 +141,10 @@ export type Preset = {
   values: Record<string, DialValue>;
 };
 
-export type DialKitPersistOptions = boolean | {
-  key?: string;
-  storage?: 'localStorage' | 'sessionStorage';
-  presets?: boolean;
-};
-
 export type DialStorePanelOptions = {
   defaultCollapsed?: boolean;
   retainOnUnmount?: boolean;
-  persist?: DialKitPersistOptions;
   kind?: 'timeline';
-  /** The id DialKit 2.1 generated for a panel without one. What 2.1 saved under it moves to the panel's key. */
-  legacyId?: string;
   /**
    * For adapters whose hot updates remount a panel under a new generated id (Solid,
    * Svelte, Vue): a fresh unretained registration may take the state of a like-named
@@ -162,23 +154,33 @@ export type DialStorePanelOptions = {
   adoptByName?: boolean;
 };
 
-type PersistConfig = {
-  key: string;
-  storage: 'localStorage' | 'sessionStorage';
-  presets: boolean;
-  legacyKey?: string;
-};
-
-type PersistedPanelState = {
-  version: 1;
-  values?: Record<string, DialValue>;
-  baseValues?: Record<string, DialValue>;
-  presets?: Preset[];
-  activePresetId?: string | null;
-  baseName?: string;
-  /** The config defaults when this was saved, so an untouched value can follow a new default. Older saves lack it. */
+/**
+ * What a Subject's file in the project's `dialstudio/` folder holds: its current values, and the
+ * declared defaults they were last reconciled against, so an untouched value can follow a new default.
+ */
+export type SubjectFile = {
+  values: Record<string, DialValue>;
   defaults?: Record<string, DialValue>;
 };
+
+/**
+ * The page's way to the Subject files of the current work, installed on the page by the dev server's
+ * client (`dialstudio/vite`) before any panel registers. The files are the only place current values
+ * are kept: without a bridge (a production build, a page no dev server serves) values live in memory.
+ */
+export interface SubjectFileBridge {
+  /** The Subject's file as it is on disk, or null when it has none. */
+  read(subject: string): SubjectFile | null;
+  /** Keep a Subject's file. The bridge coalesces writes and skips ones that change nothing. */
+  write(subject: string, file: SubjectFile): void;
+  /** A Subject's file changed on disk, not through `write` (an agent or a person edited it). Null: it was deleted. */
+  subscribe(listener: (subject: string, file: SubjectFile | null) => void): () => void;
+}
+
+function subjectFileBridge(): SubjectFileBridge | null {
+  const bridge = (globalThis as Record<symbol, unknown>)[Symbol.for(SUBJECT_FILES_KEY)];
+  return bridge && typeof (bridge as SubjectFileBridge).read === 'function' ? bridge as SubjectFileBridge : null;
+}
 
 /** An unregistered panel's state, kept for the rest of the task in case it comes straight back. */
 type ReleasedPanel = {
@@ -520,13 +522,12 @@ class DialStoreClass {
   private defaultValues: Map<string, Record<string, DialValue>> = new Map();
   private registrationCounts: Map<string, number> = new Map();
   private retainedPanels: Set<string> = new Set();
-  /** Panels declared with an `id` option. Every adapter retains exactly those, but `persist` retains others too. */
+  /** Panels declared with an `id` option. Every adapter retains exactly those. The id is the Subject key its file is named by. */
   private explicitIds: Set<string> = new Set();
-  private persistConfigs: Map<string, PersistConfig> = new Map();
   private configSignatures: Map<string, string> = new Map();
-  /** Storage keys holding data from a newer DialKit, which this one must not overwrite. */
-  private frozenStorageKeys: Set<string> = new Set();
-  private listeningToOtherTabs = false;
+  /** The bridge whose external changes this store follows. */
+  private followedBridge: SubjectFileBridge | null = null;
+  private stopFollowing: (() => void) | null = null;
   /** State of panels unregistered in the current task, in release order, held out of
    * sight until a re-registration takes it back or the microtask drops it. */
   private releasedPanels: Map<string, ReleasedPanel> = new Map();
@@ -558,24 +559,21 @@ class DialStoreClass {
       warnOnce(`Panel id "${id}" is registered with different configs; the most recent one is used. Keep their configs consistent.`);
     }
     this.configSignatures.set(id, signature);
-    const keyChanged = this.configurePanelRetention(id, name, options);
+    this.configurePanelRetention(id, options);
     this.registrationCounts.set(id, (this.registrationCounts.get(id) ?? 0) + 1);
 
-    const persisted = this.loadPersistedPanel(id);
-    // Moving to another storage slot replaces what is in memory.
-    const moved = keyChanged ? persisted : null;
-    // Each saved state is paired with the defaults it was last reconciled against.
-    const previous = <T>(fromMoved: T | undefined, fromMemory: T | undefined, fromStorage: T | undefined) =>
-      fromMoved !== undefined ? { state: fromMoved, defaults: moved?.defaults }
-        : fromMemory !== undefined ? { state: fromMemory, defaults: this.defaultValues.get(id) }
-          : { state: fromStorage, defaults: persisted?.defaults };
-
-    const previousValues = previous(moved?.values, this.panels.get(id)?.values ?? this.snapshots.get(id), persisted?.values);
+    // What is in memory (a hot update, a remount) is what the file holds; the file is read when there is nothing.
+    // Each state is paired with the defaults it was last reconciled against.
+    const memory = this.panels.get(id)?.values ?? this.snapshots.get(id);
+    const file = memory ? null : this.readSubjectFile(id, name);
+    const previousValues = memory
+      ? { state: memory, defaults: this.defaultValues.get(id) }
+      : { state: file?.values, defaults: file?.defaults };
     const values = this.reconcileValues(defaultValues, previousValues.state ?? {}, controlsByPath, previousValues.defaults);
 
-    const previousBaseValues = previous(moved?.baseValues, this.baseValues.get(id), persisted?.baseValues ?? persisted?.values);
-    const baseValues = this.reconcileValues(defaultValues, previousBaseValues.state ?? {}, controlsByPath, previousBaseValues.defaults);
-    const existingPresets = previous(moved?.presets, this.presets.get(id), persisted?.presets);
+    const memoryBase = this.baseValues.get(id);
+    const baseValues = this.reconcileValues(defaultValues, memoryBase ?? previousValues.state ?? {}, controlsByPath, memoryBase ? this.defaultValues.get(id) : previousValues.defaults);
+    const existingPresets = { state: this.presets.get(id), defaults: this.defaultValues.get(id) };
 
     const panel: PanelConfig = { id, name, controls, values, shortcuts: shortcuts ?? {}, kind: options.kind };
     this.panels.set(id, panel);
@@ -587,15 +585,10 @@ class DialStoreClass {
     if (existingPresets.state) {
       this.presets.set(id, this.reconcilePresets(existingPresets.state, defaultValues, controlsByPath, existingPresets.defaults));
     }
-    if (moved || (!this.activePreset.has(id) && persisted?.activePresetId !== undefined)) {
-      this.activePreset.set(id, persisted?.activePresetId ?? null);
-    }
-    if (persisted?.baseName && (moved || !this.baseNames.has(id))) {
-      this.baseNames.set(id, persisted.baseName);
-    }
 
     this.warnShortcutConflicts(id, shortcuts);
-    this.persistPanel(id);
+    // A file that exists follows reconciliation; a Subject nobody has tuned gets its file on the first change.
+    this.writeSubjectFile(id, { onlyIfExists: true });
     this.notify(id);
     this.notifyGlobal();
   }
@@ -608,31 +601,21 @@ class DialStoreClass {
 
     const { controls, controlsByPath, defaultValues } = this.parseConfig(config, shortcuts ?? existing.shortcuts);
     this.configSignatures.set(id, configSignature(config));
-    const moved = this.configurePanelRetention(id, name, options) ? this.loadPersistedPanel(id) : null;
+    this.configurePanelRetention(id, options);
     const previousDefaults = this.defaultValues.get(id);
-    const nextValues = moved?.values
-      ? this.reconcileValues(defaultValues, moved.values, controlsByPath, moved.defaults)
-      : this.reconcileValues(defaultValues, existing.values, controlsByPath, previousDefaults);
+    const nextValues = this.reconcileValues(defaultValues, existing.values, controlsByPath, previousDefaults);
 
     const nextPanel: PanelConfig = { id, name, controls, values: nextValues, shortcuts: shortcuts ?? existing.shortcuts, kind: options.kind ?? existing.kind };
     this.panels.set(id, nextPanel);
     this.controlsByPanel.set(nextPanel, controlsByPath);
     this.snapshots.set(id, { ...nextValues });
 
-    this.baseValues.set(id, moved?.baseValues
-      ? this.reconcileValues(defaultValues, moved.baseValues, controlsByPath, moved.defaults)
-      : this.reconcileValues(defaultValues, this.baseValues.get(id) ?? {}, controlsByPath, previousDefaults));
+    this.baseValues.set(id, this.reconcileValues(defaultValues, this.baseValues.get(id) ?? {}, controlsByPath, previousDefaults));
     this.defaultValues.set(id, defaultValues);
-    this.presets.set(id, moved?.presets
-      ? this.reconcilePresets(moved.presets, defaultValues, controlsByPath, moved.defaults)
-      : this.reconcilePresets(this.presets.get(id) ?? [], defaultValues, controlsByPath, previousDefaults));
-    if (moved) {
-      this.activePreset.set(id, moved.activePresetId ?? null);
-      if (moved.baseName) this.baseNames.set(id, moved.baseName);
-    }
+    this.presets.set(id, this.reconcilePresets(this.presets.get(id) ?? [], defaultValues, controlsByPath, previousDefaults));
 
     this.warnShortcutConflicts(id, shortcuts);
-    this.persistPanel(id);
+    this.writeSubjectFile(id, { onlyIfExists: true });
     this.notify(id);
     this.notifyGlobal();
   }
@@ -664,7 +647,7 @@ class DialStoreClass {
   private releasablePanelState(): Map<string, unknown>[] {
     return [
       this.panelOpenStates, this.snapshots, this.baseValues, this.baseNames,
-      this.defaultValues, this.presets, this.activePreset, this.persistConfigs,
+      this.defaultValues, this.presets, this.activePreset,
       this.panelOrder,
     ];
   }
@@ -712,7 +695,7 @@ class DialStoreClass {
   private restoreReleasedPanel(id: string, name: string, options: DialStorePanelOptions, controls: Map<string, ControlMeta>): void {
     let releasedId = this.releasedPanels.has(id) ? id : undefined;
     // Only a fresh unretained panel adopts another's state; a retained one keeps its own by id.
-    if (!releasedId && options.adoptByName && !options.retainOnUnmount && !options.persist && !this.registrationCounts.has(id) && !this.snapshots.has(id)) {
+    if (!releasedId && options.adoptByName && !options.retainOnUnmount && !this.registrationCounts.has(id) && !this.snapshots.has(id)) {
       for (const [otherId, released] of this.releasedPanels) {
         if (released.name !== name || released.kind !== options.kind || !sameDeclaration(released.controlTypes, controls)) continue;
         releasedId = otherId;
@@ -967,12 +950,6 @@ class DialStoreClass {
     this.commit(panelId);
   }
 
-  /** Where a panel's saved versions persist, if they do. */
-  getPresetStorage(panelId: string): { key: string; storage: 'localStorage' | 'sessionStorage' } | null {
-    const config = this.persistConfigs.get(panelId);
-    return config?.presets ? { key: config.key, storage: config.storage } : null;
-  }
-
   /** Display name of the base version (the values before any saved preset). */
   getBaseName(panelId: string): string {
     return this.baseNames.get(panelId) ?? 'V1';
@@ -1111,7 +1088,7 @@ class DialStoreClass {
   private commit(panelId: string): void {
     const panel = this.panels.get(panelId);
     if (panel) this.snapshots.set(panelId, { ...panel.values });
-    this.persistPanel(panelId);
+    this.writeSubjectFile(panelId);
     this.notify(panelId);
   }
 
@@ -1138,27 +1115,14 @@ class DialStoreClass {
     }
   }
 
-  /** Reports whether the panel moved to a different storage slot. Leaving `persist`
-   * out of the options keeps the current setting; passing it as undefined or false
-   * removes it, which is how a host drops the option. */
-  private configurePanelRetention(id: string, name: string, options: DialStorePanelOptions): boolean {
-    const previous = this.persistConfigs.get(id);
-    if (options.retainOnUnmount) this.retainedPanels.add(id);
-    if (options.retainOnUnmount) this.explicitIds.add(id);
-    else this.explicitIds.delete(id);
-
-    const persistConfig = this.normalizePersistConfig(id, name, options);
-    if (persistConfig) {
-      this.persistConfigs.set(id, persistConfig);
+  private configurePanelRetention(id: string, options: DialStorePanelOptions): void {
+    if (options.retainOnUnmount) {
       this.retainedPanels.add(id);
-      this.listenToOtherTabs();
-    } else if ('persist' in options) {
-      this.persistConfigs.delete(id);
+      this.explicitIds.add(id);
+    } else {
+      this.explicitIds.delete(id);
+      if (options.retainOnUnmount === false) this.retainedPanels.delete(id);
     }
-    if (options.retainOnUnmount === false && !this.persistConfigs.has(id)) this.retainedPanels.delete(id);
-
-    return Boolean(previous && persistConfig &&
-      (previous.key !== persistConfig.key || previous.storage !== persistConfig.storage));
   }
 
   /** `previousDefaults` are the defaults `previousValues` were reconciled against; without
@@ -1196,171 +1160,72 @@ class DialStoreClass {
     }));
   }
 
-  private normalizePersistConfig(id: string, name: string, options: DialStorePanelOptions): PersistConfig | null {
-    const { persist } = options;
-    if (!persist) return null;
-    const settings = typeof persist === 'object' ? persist : {};
-    let key = settings.key;
-    let legacyKey: string | undefined;
-    if (!key) {
-      // A generated id changes with the component tree, so it can't name saved data.
-      if (options.retainOnUnmount === false) {
-        warnOnce(`Panel "${name}" uses persist without an id, so it saves under its name. Pass a stable id to keep two "${name}" panels apart.`);
-        key = `dialkit:${name}`;
-        if (options.legacyId) legacyKey = `dialkit:${options.legacyId}`;
-      } else {
-        key = `dialkit:${id}`;
-      }
+  /** The bridge, when this panel is a Subject with a file: declared with an id that can name one. */
+  private subjectBridge(id: string): SubjectFileBridge | null {
+    if (!this.explicitIds.has(id)) return null;
+    const bridge = subjectFileBridge();
+    if (!bridge) return null;
+    if (!FILE_KEY.test(id)) {
+      warnOnce(`Subject key "${id}" (the panel's id) can't name a file in dialstudio/, so its values are kept in memory only. Use up to 64 letters, digits, "-" and "_", starting with a letter.`);
+      return null;
     }
-    return {
-      key,
-      storage: settings.storage ?? 'localStorage',
-      presets: settings.presets ?? true,
-      legacyKey,
-    };
+    this.followBridge(bridge);
+    return bridge;
   }
 
-  private loadPersistedPanel(id: string): PersistedPanelState | null {
-    const config = this.persistConfigs.get(id);
-    if (!config) return null;
-
-    const storage = this.getStorage(config.storage);
-    if (!storage) return null;
-
-    try {
-      const raw = storage.getItem(config.key) ?? this.moveLegacyData(storage, config);
-      if (!raw) return null;
-      const parsed: unknown = JSON.parse(raw);
-      if (!isRecord(parsed)) return null;
-      if (parsed.version !== 1) {
-        if (typeof parsed.version === 'number' && parsed.version > 1) {
-          this.frozenStorageKeys.add(config.key);
-          warnOnce(`"${config.key}" was saved by a newer DialKit, so it is being left alone and changes stay in memory.`);
-        }
-        return null;
+  private readSubjectFile(id: string, name: string): SubjectFile | null {
+    const bridge = this.subjectBridge(id);
+    if (!bridge) {
+      if (!this.explicitIds.has(id) && subjectFileBridge()) {
+        warnOnce(`"${name}" has no id, which is its Subject key, so its values are not kept in dialstudio/. Give it an id.`);
       }
-      const values = isRecord(parsed.values) ? parsed.values as Record<string, DialValue> : undefined;
-      const presets = config.presets && Array.isArray(parsed.presets)
-        ? parsed.presets.filter((preset): preset is Preset =>
-          isRecord(preset) && typeof preset.id === 'string' && typeof preset.name === 'string' && isRecord(preset.values))
-        : [];
-      return {
-        version: 1,
-        values,
-        baseValues: config.presets && isRecord(parsed.baseValues) ? parsed.baseValues as Record<string, DialValue> : values,
-        presets,
-        activePresetId: presets.some(preset => preset.id === parsed.activePresetId) ? parsed.activePresetId as string : null,
-        baseName: config.presets && typeof parsed.baseName === 'string' ? parsed.baseName : undefined,
-        defaults: isRecord(parsed.defaults) ? parsed.defaults as Record<string, DialValue> : undefined,
-      };
+      return null;
+    }
+    try {
+      return parseSubjectFile(bridge.read(id));
     } catch {
       return null;
     }
   }
 
-  /** Moves what 2.1 saved under a generated id to the panel's key, so it loads once and can't come back stale later. */
-  private moveLegacyData(storage: Storage, config: PersistConfig): string | null {
-    const legacyKey = config.legacyKey;
-    const raw = legacyKey ? storage.getItem(legacyKey) : null;
-    if (!legacyKey || !raw) return null;
+  /** Keep the panel's values in its Subject file. `onlyIfExists`: only bring an existing file up to date. */
+  private writeSubjectFile(id: string, { onlyIfExists = false } = {}): void {
+    const bridge = this.subjectBridge(id);
+    const values = this.snapshots.get(id);
+    if (!bridge || !values || !this.panels.has(id)) return;
     try {
-      storage.setItem(config.key, raw);
-      const thumbnails = storage.getItem(`${legacyKey}:thumbnails`);
-      if (thumbnails) storage.setItem(`${config.key}:thumbnails`, thumbnails);
-      storage.removeItem(legacyKey);
-      storage.removeItem(`${legacyKey}:thumbnails`);
-    } catch {
-      // Storage is full: use the old data now and leave it where it is.
-    }
-    return raw;
-  }
-
-  private persistPanel(id: string): void {
-    const config = this.persistConfigs.get(id);
-    if (!config || this.frozenStorageKeys.has(config.key)) return;
-
-    const storage = this.getStorage(config.storage);
-    if (!storage) return;
-
-    const values = this.snapshots.get(id) ?? this.panels.get(id)?.values;
-    if (!values) return;
-
-    const state: PersistedPanelState = { version: 1, values, defaults: this.defaultValues.get(id) };
-    if (config.presets) {
-      state.baseValues = this.baseValues.get(id) ?? values;
-      state.presets = this.presets.get(id) ?? [];
-      state.activePresetId = this.activePreset.get(id) ?? null;
-      const baseName = this.baseNames.get(id);
-      if (baseName) state.baseName = baseName;
-    }
-
-    const text = JSON.stringify(state);
-    try {
-      storage.setItem(config.key, text);
-    } catch {
-      // Values matter more than their preview images, which share this quota.
-      try {
-        storage.removeItem(`${config.key}:thumbnails`);
-        storage.setItem(config.key, text);
-      } catch {
-        warnOnce(`Couldn't save "${config.key}" to ${config.storage}, so recent changes only exist in memory.`);
-      }
+      if (onlyIfExists && !bridge.read(id)) return;
+      bridge.write(id, { values: cloneDialValue(values), defaults: cloneDialValue(this.defaultValues.get(id) ?? {}) });
+    } catch (error) {
+      warnOnce(`Couldn't keep "${id}" in dialstudio/: ${error instanceof Error ? error.message : error}`);
     }
   }
 
-  private listenToOtherTabs(): void {
-    if (this.listeningToOtherTabs) return;
-    const target = globalThis as unknown as { window?: { addEventListener?: Window['addEventListener'] } };
-    if (typeof target.window?.addEventListener !== 'function') return;
-    this.listeningToOtherTabs = true;
-    target.window.addEventListener('storage', this.handleStorageEvent);
+  private followBridge(bridge: SubjectFileBridge): void {
+    if (this.followedBridge === bridge) return;
+    this.stopFollowing?.();
+    this.followedBridge = bridge;
+    this.stopFollowing = bridge.subscribe((subject, file) => this.adoptSubjectFile(subject, parseSubjectFile(file)));
   }
 
-  /** Another tab saved this panel: show its state rather than overwrite it on our next write. */
-  private handleStorageEvent = (event: StorageEvent): void => {
-    if (event.newValue === null) return;
-    for (const [id, config] of this.persistConfigs) {
-      if (event.key !== config.key || event.storageArea !== this.getStorage(config.storage)) continue;
-      const persisted = this.loadPersistedPanel(id);
-      if (persisted) this.adoptPersisted(id, persisted);
-    }
-  };
-
-  private adoptPersisted(id: string, persisted: PersistedPanelState): void {
+  /** A Subject's file changed on disk: show what it holds now. A deleted file returns the Subject to its defaults. */
+  private adoptSubjectFile(id: string, file: SubjectFile | null): void {
+    if (!this.explicitIds.has(id)) return;
     const panel = this.panels.get(id);
     const defaults = this.defaultValues.get(id);
     const controls = panel && this.controlsByPanel.get(panel);
     if (!panel || !defaults || !controls) {
-      // Not mounted: forget the memory copy so the next registration reads storage.
+      // Not mounted: forget the memory copy so the next registration reads the file.
       this.snapshots.delete(id);
       this.baseValues.delete(id);
-      this.presets.delete(id);
-      this.activePreset.delete(id);
-      this.baseNames.delete(id);
       return;
     }
-    // Another tab's untouched values follow this tab's own defaults.
-    panel.values = this.reconcileValues(defaults, persisted.values ?? {}, controls, persisted.defaults);
-    this.baseValues.set(id, this.reconcileValues(defaults, persisted.baseValues ?? {}, controls, persisted.defaults));
-    this.presets.set(id, this.reconcilePresets(persisted.presets ?? [], defaults, controls, persisted.defaults));
-    this.activePreset.set(id, persisted.activePresetId ?? null);
-    if (persisted.baseName) this.baseNames.set(id, persisted.baseName);
-    this.snapshots.set(id, { ...panel.values });
+    // Untouched values in the file follow this page's own defaults.
+    const values = this.reconcileValues(defaults, file?.values ?? {}, controls, file?.defaults);
+    if (sameDialValue(panel.values, values)) return;
+    panel.values = values;
+    this.snapshots.set(id, { ...values });
     this.notify(id);
-  }
-
-  private getStorage(kind: 'localStorage' | 'sessionStorage'): Storage | null {
-    if (typeof globalThis === 'undefined' || !('window' in globalThis)) {
-      return null;
-    }
-
-    try {
-      return kind === 'sessionStorage'
-        ? globalThis.window?.sessionStorage ?? null
-        : globalThis.window?.localStorage ?? null;
-    } catch {
-      return null;
-    }
   }
 
   private notify(panelId: string): void {
@@ -1479,6 +1344,15 @@ function sameDeclaration(released: Map<string, ControlMeta['type']> | undefined,
   const shared = paths.filter((path) => released.has(path));
   if (!shared.length || shared.some((path) => released.get(path) !== controls.get(path)?.type)) return false;
   return shared.length === paths.length || shared.length === released.size;
+}
+
+/** A Subject file's contents, or null when they are not one. */
+function parseSubjectFile(file: unknown): SubjectFile | null {
+  if (!isRecord(file) || !isRecord(file.values)) return null;
+  return {
+    values: file.values as Record<string, DialValue>,
+    defaults: isRecord(file.defaults) ? file.defaults as Record<string, DialValue> : undefined,
+  };
 }
 
 function configSignature(config: DialConfig): string {

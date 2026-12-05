@@ -4,7 +4,6 @@ import { DialStore, PanelConfig } from '../store/DialStore';
 import { ControlRenderer } from './ControlRenderer';
 import { Folder } from './Folder';
 import { SourceActions } from './SourceActions';
-import { VersionGallery } from './VersionGallery';
 
 interface PanelProps {
   panel: PanelConfig;
@@ -47,10 +46,7 @@ export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange,
   }, [onOpenChange, panel.id]);
 
   const renderControls = () => (
-    <>
-      <VersionGallery panelId={panel.id} theme={theme} />
-      <ControlRenderer panelId={panel.id} controls={panel.controls} values={values} />
-    </>
+    <ControlRenderer panelId={panel.id} controls={panel.controls} values={values} />
   );
 
   // Save changes (while dialstudio/vite is connected) and Copy prompt.

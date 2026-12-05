@@ -5,7 +5,6 @@ import { createPortal } from 'react-dom';
 import { eventWithin, getPopupContainer } from '../dom-root';
 import { motion, AnimatePresence } from 'motion/react';
 import { DialStore, Preset } from '../store/DialStore';
-import { deleteVersion } from '../versions/controller';
 import { ICON_CHEVRON, ICON_TRASH, ICON_PLUS, ICON_CHECK } from '../icons';
 
 interface PresetManagerProps {
@@ -66,7 +65,7 @@ export function PresetManager({ panelId, presets, activePresetId, onAdd }: Prese
 
   const handleDelete = (e: React.MouseEvent, presetId: string) => {
     e.stopPropagation();
-    deleteVersion(panelId, presetId);
+    DialStore.deletePreset(panelId, presetId);
   };
 
   return (

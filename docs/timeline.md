@@ -20,7 +20,6 @@ useDialTimeline(name, config, options);
 | Option | Purpose | Default |
 | --- | --- | --- |
 | `id` | Stable ID for retaining values across mounts | Generated |
-| `persist` | Save timing edits and presets; accepts the panel storage options | `false` |
 | `autoplay` | Play on mount | `true` |
 | `loop` | Wrap to 0 with `true`, or to a time with `{ from: seconds }` | `false` |
 

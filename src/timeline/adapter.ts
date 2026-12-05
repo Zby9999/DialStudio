@@ -1,5 +1,5 @@
 import { DialStore } from '../store/DialStore';
-import type { DialKitPersistOptions, DialValue } from '../store/DialStore';
+import type { DialValue } from '../store/DialStore';
 import type { TimelineMeta, TimelineTransport } from '../store/TimelineStore';
 import { loopSpan, TimelineStore } from '../store/TimelineStore';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
@@ -23,7 +23,6 @@ import {
 
 export interface DialTimelineOptions {
   id?: string;
-  persist?: DialKitPersistOptions;
   /** Start playing on mount. Defaults to true. */
   autoplay?: boolean;
   /**

@@ -42,3 +42,20 @@ export function isLoopbackHostname(hostname: string): boolean {
   const h = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   return h === 'localhost' || h.endsWith('.localhost') || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h) || h === '::1' || /^0{0,4}(:0{0,4}){6}:0{0,3}1$/.test(h);
 }
+
+// ---------- Subject files: where current values are kept (docs/adr/0002) ----------
+
+/** `globalThis[Symbol.for(SUBJECT_FILES_KEY)]` holds the page's bridge to its Subject files (SubjectFileBridge in the store). */
+export const SUBJECT_FILES_KEY = 'dialstudio.subjectFiles';
+/** Page → dev server: keep a Subject's file. Data: `{ work, from, subject, text }`, `from` naming the page. */
+export const SUBJECT_WRITE_EVENT = 'dialstudio:subject-write';
+/** Dev server → pages: a Subject's file changed. Data: `{ work, from, subject, text }`: `from` the page that wrote it, null for a change made outside any page; text null when it was deleted. */
+export const SUBJECT_CHANGED_EVENT = 'dialstudio:subject-changed';
+/** The folder at the project root holding every work's Subject files. */
+export const STUDIO_DIR = 'dialstudio';
+/** The one work a project has until Studios arrive. */
+export const DEFAULT_WORK = 'default';
+/** A Subject or work key that is also a safe file name. */
+export const FILE_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+/** The largest Subject file the dev server writes. */
+export const MAX_SUBJECT_FILE = 1_000_000;

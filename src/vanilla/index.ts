@@ -10,8 +10,6 @@ export { mountSlider, mountSlider as Slider, mountToggle, mountToggle as Toggle,
 export type { SliderProps, ToggleProps, TextControlProps, FolderProps, ButtonGroupProps, SegmentedControlProps } from './controls';
 export { mountSelectControl, mountSelectControl as SelectControl, mountPresetManager, mountPresetManager as PresetManager, mountShortcutsMenu, mountShortcutsMenu as ShortcutsMenu } from './menus';
 export type { SelectControlProps, PresetManagerProps } from './menus';
-export { mountVersionGallery, mountVersionGallery as VersionGallery } from '../versions/gallery';
-export type { VersionGalleryProps, DialVersions } from '../versions/gallery';
 export { mountSpringControl, mountSpringControl as SpringControl, mountTransitionControl, mountTransitionControl as TransitionControl, mountSpringVisualization, mountSpringVisualization as SpringVisualization } from './transitions';
 export type { SpringControlProps, TransitionControlProps, SpringVisualizationProps } from './transitions';
 export { mountColorControl, mountColorControl as ColorControl } from '../color-control';
@@ -24,7 +22,7 @@ export { mountEasingVisualization, mountEasingVisualization as EasingVisualizati
 export type { EasingVisualizationProps } from '../easing-control';
 export { mountShortcutListener } from './shortcuts';
 export { DialStore } from '../store/DialStore';
-export type { SpringConfig, EasingConfig, TransitionConfig, ActionConfig, SelectConfig, ColorConfig, ImageConfig, ImageOption, DialPadAxis, DialPadConfig, DialPadValue, TextConfig, DialKitPersistOptions, ShortcutConfig, ShortcutMode, ShortcutInteraction, Preset, DialValue, DialConfig, DialKitValueUpdates, ResolvedValues, ControlMeta, PanelConfig } from '../store/DialStore';
+export type { SpringConfig, EasingConfig, TransitionConfig, ActionConfig, SelectConfig, ColorConfig, ImageConfig, ImageOption, DialPadAxis, DialPadConfig, DialPadValue, TextConfig, SubjectFile, SubjectFileBridge, ShortcutConfig, ShortcutMode, ShortcutInteraction, Preset, DialValue, DialConfig, DialKitValueUpdates, ResolvedValues, ControlMeta, PanelConfig } from '../store/DialStore';
 export { formatClock } from '../timeline-core';
 export { TimelineStore } from '../store/TimelineStore';
 export type { TimelineMeta, TimelineClipMeta, TimelineClipTrackMeta, TimelineTransport } from '../store/TimelineStore';
