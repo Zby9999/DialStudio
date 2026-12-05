@@ -1,0 +1,24 @@
+# 组件展示页
+
+把 Dialstudio 的每一种控件放进一个页面，用真实组件渲染，用来在工作台里调外观。它用的是本仓库的构建（`../dist`），不是 npm 上的包；React、Motion、Vite 取自仓库根目录的 `node_modules`，不用另装依赖。
+
+```sh
+npm run showcase          # 在仓库根目录：先构建，再在 5180 端口启动
+```
+
+打开 <http://localhost:5180/__dialstudio>（工作台）。改 `src/` 的样式时，另开一个终端跑 `npm run dev`（tsup 监听构建），改完刷新工作台即可。
+
+## 里面有什么
+
+| Subject | 内容 |
+| --- | --- |
+| Basics | 滑杆、checkbox、文本（含占位）、颜色（hex 与 oklch）、下拉、图片、二维拖拽 |
+| Motion | 过渡编辑器：spring（时间与物理两种写法）和 easing |
+| Sections | 展开的、收起的（`_collapsed`）和嵌套的分组 |
+| Actions | 单个按钮，和一个 Section 里连续的按钮（按钮组） |
+
+舞台底部是时间轴 dock（`Intro`）。舞台右侧用真实的 `ButtonGroup` 组件渲染一组按钮，因为侧栏只渲染配置里的控件。
+
+顶栏可以切换浅色、深色和跟随系统。工作台的宿主页目前只跟随系统，所以展示页在舞台里时会直接改宿主页侧栏的 `data-theme` 和底色（同源，见 ADR 0004）。这只是展示页的做法，`src/` 不依赖它。
+
+控件的当前值写在 `showcase/dialstudio/`，不进 git。
