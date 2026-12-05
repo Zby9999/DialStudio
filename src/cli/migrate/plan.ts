@@ -108,7 +108,7 @@ function proposePanel(panel: ExportedPanel, key: string, suggested: Map<string, 
     const leaf = control.path.split('.').pop()!;
     leafKeys.set(leaf, (leafKeys.get(leaf) ?? 0) + 1);
   }
-  for (const { control, folder } of all) {
+  for (const { control, folder, written } of all) {
     if (control.type === 'action' && (isPlaybackName(control.path.split('.').pop()!) || isPlaybackName(control.label))) {
       entries.push([control.path, { replay: true }]);
       continue;
@@ -125,7 +125,8 @@ function proposePanel(panel: ExportedPanel, key: string, suggested: Map<string, 
       : suggested?.get(control.path) ?? (parts.every((p) => KEY.test(p)) ? parts.map((p, i) => (i ? p.charAt(0).toUpperCase() + p.slice(1) : p)).join('') : '');
     if (proposal && used.has(proposal)) proposal = '';
     if (proposal) used.add(proposal);
-    const words = fitLabel(control.label, control.type === 'action' ? 'button' : 'control');
+    // A key that is not an English identifier is the label people saw, as written; an English one, in DialKit's words.
+    const words = fitLabel(KEY.test(written) || control.type === 'action' ? control.label : written, control.type === 'action' ? 'button' : 'control');
     const section = folder === null ? null : fitLabel(folder, 'section').label;
     entries.push([control.path, { subject: key, key: proposal, section, label: words.label, ...(words.hint ? { hint: words.hint } : {}) }]);
   }

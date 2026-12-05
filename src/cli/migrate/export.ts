@@ -103,9 +103,16 @@ export function readExports(files: string[]): DialKitExport {
   return { panels: [...panels.values()], storage, urls };
 }
 
-/** A panel's controls without folders, in order, each with the folder it was in (null at the top). */
-export function leaves(controls: ExportedControl[], folder: string | null = null): { control: ExportedControl; folder: string | null }[] {
-  return controls.flatMap((control) => control.type === 'folder'
-    ? leaves(control.children ?? [], folder === null ? control.label : `${folder} ${control.label}`)
-    : [{ control, folder }]);
+/**
+ * A panel's controls without folders, in order, each with the folder it was in (null at the top; nested folders
+ * joined with a space). DialKit shows a key in words (`ASCII 字符` as "A S C I I 字符", `cellSize` as "Cell Size"):
+ * a folder is named as its key is written, and `written` is a control's own key as written.
+ */
+export function leaves(controls: ExportedControl[], folder: string | null = null): { control: ExportedControl; folder: string | null; written: string }[] {
+  return controls.flatMap((control) => {
+    const written = control.path.split('.').pop()!;
+    return control.type === 'folder'
+      ? leaves(control.children ?? [], folder === null ? written : `${folder} ${written}`)
+      : [{ control, folder, written }];
+  });
 }
