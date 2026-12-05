@@ -1,0 +1,6 @@
+interface:
+  display_name: "Conductor"
+  short_description: "Orchestrate reviewed, committed implementation tasks"
+  default_prompt: "Use $conductor to coordinate this long implementation through independent agents."
+policy:
+  allow_implicit_invocation: false

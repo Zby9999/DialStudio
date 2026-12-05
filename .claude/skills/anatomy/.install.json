@@ -1,0 +1,7 @@
+{
+  "source": "https://github.com/wheresryan22/anatomy",
+  "commit": "e9488296a44211c42701ff71705b7901470ec78f",
+  "installed": "2026-10-18T04:04:30Z",
+  "audit": "clean: no eval, no lifecycle scripts, no credential reads; child_process limited to local Chrome + gh CLI in publish.mjs",
+  "update": "git fetch && git diff e948829..origin/main"
+}

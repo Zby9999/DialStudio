@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# web3d — turn a model into a draggable local page and read back 3D annotations.
+#
+#   web3d init                      install the viewer into ./.web3d
+#   web3d view <model.blend|glb>    export/copy, optimize, serve, open
+#   web3d objects                   list meshes, materials and triangle counts
+#   web3d marks [--json]            print annotations for the current asset
+#   web3d status                    what is running and which asset is current
+#   web3d stop                      stop the local server
+#
+# env: WEB3D_PORT (default 4173), WEB3D_OPEN=0 to skip the browser, WEB3D_ROOT, BLENDER_PATH
+set -euo pipefail
+
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="${WEB3D_ROOT:-$PWD/.web3d}"
+PORT_DEFAULT=4173
+
+die() { echo "web3d: $*" >&2; exit 1; }
+
+blender_bin() {
+  if [ -n "${BLENDER_PATH:-}" ]; then echo "$BLENDER_PATH"; return; fi
+  if [ -x "/Applications/Blender.app/Contents/MacOS/Blender" ]; then
+    echo "/Applications/Blender.app/Contents/MacOS/Blender"; return
+  fi
+  command -v blender || die "Blender not found; set BLENDER_PATH"
+}
+
+server_pid() {
+  [ -f "$ROOT/server.pid" ] && kill -0 "$(cat "$ROOT/server.pid")" 2>/dev/null && cat "$ROOT/server.pid"
+}
+
+cmd_init() {
+  mkdir -p "$ROOT/public/assets" "$ROOT/annotations" "$ROOT/shots"
+  cp -R "$SKILL_DIR/template/public/vendor" "$ROOT/public/" 2>/dev/null || true
+  mkdir -p "$ROOT/public/textures"
+  cp -R "$SKILL_DIR/template/public/textures/." "$ROOT/public/textures/" 2>/dev/null || true
+  cp "$SKILL_DIR/template/public/index.html" "$ROOT/public/index.html"
+  cp "$SKILL_DIR/template/server.mjs" "$ROOT/server.mjs"
+  mkdir -p "$ROOT/tools"
+  cp "$SKILL_DIR/template/tools/export_gltf.py" "$ROOT/tools/export_gltf.py"
+  cp "$SKILL_DIR/template/tools/marks.mjs" "$ROOT/tools/marks.mjs"
+  cp "$SKILL_DIR/template/tools/inspect_glb.mjs" "$ROOT/tools/inspect_glb.mjs"
+  [ -f "$ROOT/.gitignore" ] || printf 'server.log\nserver.pid\npublic/vendor/\n' > "$ROOT/.gitignore"
+  echo "installed $ROOT"
+}
+
+ensure_init() {
+  [ -f "$ROOT/server.mjs" ] || cmd_init >/dev/null
+  # Refresh the page even when .web3d already exists, so a viewer installed
+  # before a UI change picks it up on the next `view` instead of serving the
+  # old markup forever.
+  cp "$SKILL_DIR/template/public/index.html" "$ROOT/public/index.html"
+  mkdir -p "$ROOT/public/textures"
+  cp -R "$SKILL_DIR/template/public/textures/." "$ROOT/public/textures/" 2>/dev/null || true
+}
+
+cmd_view() {
+  local input="${1:-}"
+  [ -n "$input" ] || die "usage: web3d view <model.blend|model.glb>"
+  [ -f "$input" ] || die "no such file: $input"
+  ensure_init
+  mkdir -p "$ROOT/public/assets"
+
+  local base ext asset opt=""
+  base="$(basename "$input")"
+  ext="${base##*.}"
+  base="${base%.*}"
+
+  case "$ext" in
+    blend)
+      asset="$base.glb"
+      echo "exporting $input -> $asset"
+      "$(blender_bin)" -b "$input" --factory-startup --python-exit-code 1 \
+        -P "$ROOT/tools/export_gltf.py" -- "$input" "$ROOT/public/assets/$asset" >"$ROOT/export.log" 2>&1 \
+        || { tail -20 "$ROOT/export.log"; die "export failed (see $ROOT/export.log)"; }
+      ;;
+    glb|gltf)
+      asset="$base.$ext"
+      cp "$input" "$ROOT/public/assets/$asset"
+      ;;
+    *) die "unsupported input: .$ext (want .blend, .glb or .gltf)" ;;
+  esac
+
+  # Draco pass only when a local gltf-transform exists; never reach for the network.
+  local gt="$ROOT/../node_modules/.bin/gltf-transform"
+  if [ -x "$gt" ]; then
+    local compressed="${asset%.*}.opt.glb"
+    if "$gt" optimize "$ROOT/public/assets/$asset" "$ROOT/public/assets/$compressed" \
+        --compress draco --texture-compress webp --texture-size 1024 \
+        >"$ROOT/optimize.log" 2>&1; then
+      opt="$compressed"
+    else
+      echo "compression failed (see $ROOT/optimize.log); serving raw glb"
+    fi
+  else
+    echo "no local gltf-transform; serving raw glb (npm i -D @gltf-transform/cli to compress)"
+  fi
+
+  printf '{"asset":"%s","opt":"%s","source":"%s"}\n' "$asset" "$opt" "$(cd "$(dirname "$input")" && pwd)/$(basename "$input")" > "$ROOT/public/current.json"
+  echo "current asset: $asset${opt:+ (optimized: $opt)}"
+
+  cmd_serve
+}
+
+cmd_serve() {
+  ensure_init
+  [ -f "$ROOT/public/current.json" ] || die "nothing to show yet; run: web3d view <model>"
+  local port="${WEB3D_PORT:-$PORT_DEFAULT}"
+  local pid
+  pid="$(server_pid || true)"
+  if [ -z "$pid" ]; then
+    # A foreign process on the port would surface as a raw EADDRINUSE crash.
+    # LISTEN only: any stray client socket on that port is not a conflict.
+    if command -v lsof >/dev/null 2>&1 && [ -n "$(lsof -ti "tcp:$port" -s "TCP:LISTEN" 2>/dev/null)" ]; then
+      die "port $port is held by another process (pid $(lsof -ti "tcp:$port" -s "TCP:LISTEN" | head -1)); retry with WEB3D_PORT=4181"
+    fi
+    nohup node "$ROOT/server.mjs" --port "$port" >"$ROOT/server.log" 2>&1 </dev/null &
+    echo $! >"$ROOT/server.pid"
+    echo "$port" >"$ROOT/server.port"
+    sleep 1
+    pid="$(server_pid || true)"
+    [ -n "$pid" ] || { tail -20 "$ROOT/server.log"; die "server failed to start"; }
+  fi
+  local url="http://127.0.0.1:$port/index.html"
+  echo "viewer: $url"
+  if [ "${WEB3D_OPEN:-1}" = "1" ] && command -v open >/dev/null 2>&1 && [ -t 1 ]; then
+    open "$url"
+  fi
+}
+
+cmd_objects() {
+  ensure_init
+  local target="${1:-}"
+  if [ -z "$target" ]; then
+    local asset
+    asset="$(node -e "const c=require('$ROOT/public/current.json');console.log(c.asset)" 2>/dev/null || true)"
+    [ -n "$asset" ] || die "no current asset; pass a file: web3d objects path/to/model.glb"
+    target="$ROOT/public/assets/$asset"
+  fi
+  node "$ROOT/tools/inspect_glb.mjs" "$target"
+}
+
+cmd_marks() {
+  local asset
+  asset="$(node -e "const c=require('$ROOT/public/current.json');console.log(c.asset)" 2>/dev/null || true)"
+  [ -n "$asset" ] || die "no current asset; run: web3d view <model>"
+  local file="$ROOT/annotations/${asset//[^a-zA-Z0-9._-]/_}.json"
+  if [ ! -f "$file" ]; then
+    echo "no annotations yet for $asset"
+    return 0
+  fi
+  node "$ROOT/tools/marks.mjs" "$file" "$ROOT" "${1:-}"
+}
+
+cmd_status() {
+  local pid asset port
+  pid="$(server_pid || true)"
+  asset="$(node -e "const c=require('$ROOT/public/current.json');console.log(c.asset,c.opt)" 2>/dev/null || echo "(none)")"
+  # The port belongs to the running process, not to the shell asking about it:
+  # a server started as WEB3D_PORT=4200 stays on 4200 forever, and reporting 4173
+  # here sends people to an address nothing is listening on.
+  port="$(cat "$ROOT/server.port" 2>/dev/null || true)"
+  if [ -z "$port" ] && [ -n "$pid" ] && command -v lsof >/dev/null 2>&1; then
+    port="$(lsof -nP -a -p "$pid" -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR>1{split($9,a,":");print a[2];exit}')"
+  fi
+  echo "root   $ROOT"
+  echo "asset  $asset"
+  if [ -n "$pid" ]; then echo "server pid $pid on port ${port:-${WEB3D_PORT:-$PORT_DEFAULT}}"; else echo "server stopped"; fi
+}
+
+cmd_stop() {
+  local pid
+  pid="$(server_pid || true)"
+  if [ -n "$pid" ]; then
+    kill "$pid" 2>/dev/null || true
+    rm -f "$ROOT/server.pid"
+    echo "stopped $pid"
+  else
+    echo "server not running"
+  fi
+}
+
+sub="${1:-help}"
+shift || true
+case "$sub" in
+  init) cmd_init "$@" ;;
+  view) cmd_view "$@" ;;
+  serve) cmd_serve "$@" ;;
+  objects) cmd_objects "$@" ;;
+  marks) cmd_marks "$@" ;;
+  status) cmd_status "$@" ;;
+  stop) cmd_stop "$@" ;;
+  *) sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# //' ;;
+esac

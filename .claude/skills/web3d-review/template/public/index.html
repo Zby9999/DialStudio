@@ -1,0 +1,2259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3D review</title>
+<style>
+  :root {
+    --bg: #e8e8e8;
+    --ink: #1c1c1c;
+    --muted: #6b6b6b;
+    --green: #00b978;
+    --bad: #c0261c;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font: 12px/1.45 ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    -webkit-font-smoothing: antialiased;
+  }
+  canvas { display: block; }
+
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; z-index: 0; }
+  #stage canvas { touch-action: none; user-select: none; }
+
+  /* loading / failure line. invisible once the model is in. */
+  #boot {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    padding: 0 40px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: pre-line;
+    pointer-events: none;
+  }
+  #boot[hidden] { display: none; }
+  #boot.error { text-transform: none; letter-spacing: 0.02em; color: var(--bad); }
+
+  /* annotate / observe */
+  #modes {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 4;
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: #fff;
+    border-radius: 12px;
+  }
+  #modes button {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--green);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  #modes button.on { background: var(--green); color: #fff; }
+  #modes button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  #modes button.wide { width: auto; padding: 0 9px; font: 600 11px/1 var(--sans, system-ui); letter-spacing: .02em; }
+  #modes svg { width: 14px; height: 14px; display: block; }
+  #modes svg path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.16667;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  #leaders { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+  #leaders line { stroke: var(--green); stroke-width: 1; }
+
+  .card {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    width: 250px;
+    padding: 10px;
+    background: #fff;
+    border: 0.5px solid rgba(0, 0, 0, 0.4);
+    border-radius: 12px;
+    transform-origin: 0 100%;
+  }
+  .card[hidden] { display: none; }
+  .card .note {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .card .note-view { cursor: pointer; min-height: 17px; }
+  .card .note-edit { display: block; resize: none; overflow: hidden; outline: none; padding-right: 34px; }
+  .card:not(.editing) .note-edit { display: none; }
+  .card.editing .note-view { display: none; }
+  /* 10 padding + 24 button + 10 padding: the send button lands centred instead
+     of 3.5px from the top of a one-line card. */
+  .card.editing { min-height: 45px; }
+
+  .card .send {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 99px;
+    background: var(--green);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px);
+    pointer-events: none;
+    transition: opacity 140ms ease, transform 140ms ease, visibility 0s linear 140ms;
+  }
+  .card.editing .send {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+    transition: opacity 140ms ease, transform 140ms ease, visibility 0s;
+  }
+  .card .send:disabled { opacity: 0.3; cursor: default; pointer-events: none; }
+  .card .send svg { width: 14px; height: 14px; display: block; }
+  .card .send svg path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1.16667;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .card .del {
+    position: absolute;
+    right: -7px;
+    top: -7px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 99px;
+    background: #fff;
+    color: var(--muted);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    font: 12px/1 ui-monospace, Menlo, monospace;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease, color 120ms ease;
+  }
+  .card:hover .del { opacity: 1; pointer-events: auto; }
+  .card .del:hover { color: var(--bad); }
+  @media (hover: none) { .card .del { opacity: 1; pointer-events: auto; } }
+
+  /* automation hooks the page does not show */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%);
+    z-index: 6;
+    background: rgba(28, 28, 28, 0.86);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 11px;
+    opacity: 0;
+    transition: opacity 140ms ease;
+    pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+
+/* ---------- render strip ---------- *
+ * The 3D view can show the palette but not the render's brushwork: Kuwahara,
+ * dry brush and Freestyle are EEVEE features with no glTF equivalent. So the
+ * finished stills sit under the viewport, where they are the thing being judged
+ * and the model is the thing being navigated.
+ */
+#stills {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 30;
+  align-items: flex-end;
+}
+#stills button {
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: zoom-in;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  line-height: 0;
+  transition: transform 120ms ease;
+}
+#stills button:hover { transform: translateY(-2px); }
+#stills img { width: 132px; height: 76px; object-fit: cover; display: block; }
+#stills[hidden] { display: none; }
+#lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(20, 22, 21, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-out;
+}
+#lightbox[hidden] { display: none; }
+#lightbox img { max-width: 94vw; max-height: 92vh; box-shadow: 0 12px 48px rgba(0,0,0,.5); }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="boot">载入中</div>
+
+<div id="modes" role="group" aria-label="交互模式">
+  <button id="mode-annotate" type="button" class="on" aria-pressed="true" title="标注：拖动旋转，点击表面加标注">
+    <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7.00001 4.66667V6.41667M7.00001 6.41667V8.16667M7.00001 6.41667H5.25001M7.00001 6.41667H8.75001M2.66503 9.53925C1.70043 8.68228 1.16668 7.56986 1.16668 6.41667C1.16668 3.83932 3.77838 1.75 7.00001 1.75C10.2216 1.75 12.8333 3.83932 12.8333 6.41667C12.8333 8.99401 10.2216 11.0833 7.00001 11.0833C6.5243 11.0833 6.0504 11.0368 5.58881 10.9447L2.91668 12.25L2.66503 9.53925Z" /></svg>
+  </button>
+  <button id="style-toggle" type="button" class="wide" title="切换画风：油画（硬色阶）/ 柔和（带过渡）。快捷键 S">油画</button>
+  <button id="mode-move" type="button" aria-pressed="false" title="观察：只能拖动旋转，点击不新增标注">
+    <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M6.47446 4.8907L6.21634 2.6752C6.11624 2.16957 5.60378 1.83544 5.06951 1.92749C4.53307 2.01983 4.1773 2.50668 4.27483 3.01482L4.91982 7.9644C4.94024 8.12068 4.73998 8.21296 4.62232 8.10154L3.20237 6.75632C2.90831 6.47772 2.44468 6.44138 2.10629 6.67039C1.74241 6.91668 1.6419 7.38778 1.87628 7.74857L2.86888 9.27655C4.98212 12.9468 7.44764 12.9468 8.85651 12.7798C11.47 12.3297 12.2404 9.75401 12.2488 7.8692C12.2506 7.75919 12.25 5.65994 12.2493 4.09912C12.2491 3.62207 11.84 3.23602 11.3355 3.23602C10.8309 3.23602 10.4217 3.62289 10.4217 4.10011V4.50932M6.47446 4.8907L6.5671 6.10678M6.47446 4.8907L6.34181 2.1306C6.31813 1.63815 6.70832 1.21518 7.22755 1.17055C7.77372 1.12359 8.25346 1.5118 8.28875 2.02939L8.36289 3.11591M8.36289 3.11591C8.32684 2.58309 8.76364 2.12751 9.32796 2.10949C9.8788 2.09193 10.341 2.49874 10.3619 3.01954L10.4217 4.50932L10.4991 6.37995M8.36289 3.11591L8.57429 6.21452" /></svg>
+  </button>
+</div>
+
+<svg id="leaders" aria-hidden="true"></svg>
+<div id="toast"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const BG = 0xe8e8e8;
+
+// How much of the frame the model fills. Painted assets sit larger because they
+// are judged on silhouette and banding, not on their surroundings.
+let paintedFill = 0.92;
+
+// Declared here, above applyStageSize(): that function runs at module top level
+// and calls resizePaintPass(), which would hit the temporal dead zone if these
+// lived further down with the rest of the pass code.
+let rtScene = null;
+let rtNormal = null;
+let normalMaterial = null;
+let postScene = null;
+let postCamera = null;
+let postMaterial = null;
+const PIN_PX = 22;        // pin diameter on screen, in CSS px
+const CARD_W = 250;       // card width, matches the design
+const CARD_DX = 44;       // pin -> card corner, both from the design
+const CARD_DY = -102;
+const CARD_GAP = 12;      // clearance between two cards, in CSS px
+const CARD_EDGE = 8;      // clearance from the visible stage edge
+
+const entries = [];       // every card on screen: saved annotations and the open draft
+let editor = null;        // the entry currently in edit mode
+let mode = 'annotate';
+
+// Scratch vectors for projecting pins to screen space.
+const projected = new THREE.Vector3();
+const viewPoint = new THREE.Vector3();
+const toCamera = new THREE.Vector3();
+
+// Overlays are positioned in viewport pixels, while the projection is in
+// canvas pixels. When #stage is inset (the gallery puts a rail on the left),
+// those two spaces differ by the canvas origin: measuring with
+// window.innerWidth put every leader left of its pin.
+function screenOf(world) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  projected.copy(world).project(camera);
+  return {
+    x: rect.left + (projected.x * 0.5 + 0.5) * rect.width,
+    y: rect.top + (-projected.y * 0.5 + 0.5) * rect.height,
+  };
+}
+
+// Pins draw at a fixed screen size while their world footprint is a fraction of
+// a millimetre, so a raycast against the sprite is useless. Pick in screen space.
+function pinAt(clientX, clientY) {
+  let best = null;
+  let bestDistance = PIN_PX / 2 + 6;
+  for (const entry of entries) {
+    if (!entry.pin.visible) continue;
+    const at = screenOf(entry.world);
+    const distance = Math.hypot(clientX - at.x, clientY - at.y);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = entry;
+    }
+  }
+  return best;
+}
+
+const bootEl = document.getElementById('boot');
+const leadersEl = document.getElementById('leaders');
+
+function setBoot(text, isError = false) {
+  if (!text) {
+    bootEl.hidden = true;
+    return;
+  }
+  bootEl.hidden = false;
+  bootEl.textContent = text;
+  bootEl.classList.toggle('error', isError);
+}
+
+let toastTimer = 0;
+function toast(message) {
+  const el = document.getElementById('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+}
+
+/* ---------- renderer / scene / camera ---------- */
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: true, // needed to crop evidence images from the canvas
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const stage = document.createElement('div');
+stage.id = 'stage';
+document.body.appendChild(stage);
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG);
+
+const camera = new THREE.PerspectiveCamera(20, 1, 0.01, 1000);
+camera.position.set(2.4, 1.8, 3.2);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.rotateSpeed = 0.75;
+controls.zoomSpeed = 0.9;
+controls.enablePan = false;
+controls.maxPolarAngle = Math.PI * 0.52;
+let userMoved = false;
+let orbiting = false;
+controls.addEventListener('start', () => {
+  userMoved = true;
+  orbiting = true;
+  applyCursor();
+});
+controls.addEventListener('end', () => {
+  orbiting = false;
+  applyCursor();
+});
+
+// OrbitControls writes an inline cursor of its own, so the cursor is driven from
+// here instead of from a stylesheet rule it would win against.
+function applyCursor() {
+  renderer.domElement.style.cursor = orbiting ? 'grabbing' : mode === 'move' ? 'grab' : 'crosshair';
+}
+
+function applyStageSize() {
+  // Fill the whole viewport: a square stage smaller than the window clips the
+  // model at its own edges as soon as the reviewer zooms in.
+  const width = Math.max(1, window.innerWidth);
+  const height = Math.max(1, window.innerHeight);
+  renderer.setSize(width, height, false);
+  renderer.domElement.style.width = `${width}px`;
+  renderer.domElement.style.height = `${height}px`;
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  // Pins keep a constant screen size, so their scale tracks the viewport height.
+  for (const entry of entries) entry.pin.scale.setScalar(pinScale());
+  resizePaintPass();
+}
+
+// Size before the model loads: frameObject() reads camera.aspect, so a stale
+// aspect here frames for the wrong width and clips the model on narrow windows.
+applyStageSize();
+
+/* ---------- modes ---------- */
+
+const modeButtons = {
+  annotate: document.getElementById('mode-annotate'),
+  move: document.getElementById('mode-move'),
+};
+
+function setMode(next) {
+  mode = next;
+  stage.dataset.mode = next;
+  for (const [name, button] of Object.entries(modeButtons)) {
+    const on = name === next;
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+  }
+  applyCursor();
+}
+
+modeButtons.annotate.addEventListener('click', () => setMode('annotate'));
+modeButtons.move.addEventListener('click', () => setMode('move'));
+setMode('annotate');
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 2.0);
+hemi.position.set(0, 1, 0);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+sun.position.set(3.5, 6, 2.5);
+scene.add(sun);
+
+const view = new THREE.Group();
+scene.add(view);
+
+/* ---------- bounding-box framing ---------- */
+
+// Rendering on demand. A still frame costs the same as a moving one, and a
+// reviewer reading a pinned note leaves the picture still for minutes. Draw only
+// when something actually changed, and keep drawing while damping settles.
+const keyDir = new THREE.Vector3();
+const camForward = new THREE.Vector3();
+const camRight = new THREE.Vector3();
+const camUp = new THREE.Vector3();
+
+let needsRender = true;
+let idleFrames = 0;
+let renderCount = 0;
+let frameStart = performance.now();
+let frameDt = 16;
+
+function requestRender() {
+  needsRender = true;
+  idleFrames = 0;
+}
+
+function frameObject(object, keepOrientation = false) {
+  const box = new THREE.Box3().setFromObject(object);
+  if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1));
+
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const radius = Math.max(size.length() * 0.5, 1e-4);
+
+  const dir = keepOrientation
+    ? camera.position.clone().sub(controls.target).normalize()
+    : new THREE.Vector3(1, 0.62, 1.15).normalize();
+
+  const vTan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const hTan = vTan * camera.aspect;
+  const rightAxis = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize();
+  const upAxis = new THREE.Vector3().crossVectors(dir, rightAxis).normalize();
+  const half = new THREE.Vector3(size.x / 2, size.y / 2, size.z / 2);
+
+  let distance = 0;
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const corner = new THREE.Vector3(sx * half.x, sy * half.y, sz * half.z);
+        const depth = corner.dot(dir);
+        distance = Math.max(
+          distance,
+          Math.abs(corner.dot(rightAxis)) / hTan + depth,
+          Math.abs(corner.dot(upAxis)) / vTan + depth
+        );
+      }
+    }
+  }
+  distance /= paintedFill;
+
+  camera.position.copy(center).addScaledVector(dir, distance);
+  camera.near = Math.max(distance * 0.01, 0.001);
+  camera.far = distance * 20 + radius * 4;
+  camera.updateProjectionMatrix();
+  camera.lookAt(center);
+
+  controls.target.copy(center);
+  controls.minDistance = radius * 0.6;
+  controls.maxDistance = radius * 14;
+  controls.update();
+
+  sun.position.copy(center).addScaledVector(new THREE.Vector3(0.55, 1, 0.4).normalize(), radius * 8);
+  sun.target.position.copy(center);
+  sun.target.updateMatrixWorld();
+  scene.add(sun.target);
+
+  return { center, size, radius };
+}
+
+/* ---------- pins ---------- */
+
+const pinLayer = new THREE.Group();
+scene.add(pinLayer);
+
+let pinMap = null;
+function pinTexture() {
+  if (pinMap) return pinMap;
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+  ctx.fillStyle = '#00b978';
+  ctx.fill();
+  pinMap = new THREE.CanvasTexture(canvas);
+  pinMap.colorSpace = THREE.SRGBColorSpace;
+  return pinMap;
+}
+
+// A sprite with sizeAttenuation off keeps one screen size at any distance:
+//   px = scale * (viewportHeight / 2) / tan(fov / 2)
+function pinScale() {
+  const vTan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  // The sprite's clip-space scale is displayed at the canvas's CSS height,
+  // which is not the window height when #stage is inset.
+  const height = renderer.domElement.getBoundingClientRect().height;
+  return (PIN_PX * 2 * vTan) / Math.max(1, height);
+}
+
+function addPin(world, normal) {
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: pinTexture(),
+      transparent: true,
+      depthTest: false,  // the dot stays readable against the surface it marks
+      depthWrite: false,
+      sizeAttenuation: false,
+    })
+  );
+  // Lift the dot off the surface so it does not z-fight with the face it marks.
+  sprite.position.copy(world);
+  sprite.scale.setScalar(pinScale());
+  sprite.renderOrder = 10;
+  pinLayer.add(sprite);
+  return sprite;
+}
+
+/* ---------- annotation cards ---------- */
+
+const ARROW_UP =
+  '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.91668 6.9283L6.75938 3.01807C6.89227 2.88286 7.10775 2.88286 7.24063 3.01807L11.0833 6.9283M7.00001 11.0833V3.46575" /></svg>';
+
+function makeCard() {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML =
+    '<div class="note note-view"></div>' +
+    '<textarea class="note note-edit" rows="1" aria-label="标注内容"></textarea>' +
+    `<button class="send" type="button" title="保存" aria-label="保存">${ARROW_UP}</button>` +
+    '<button class="del" type="button" title="删除" aria-label="删除">×</button>';
+  document.body.appendChild(card);
+  return card;
+}
+
+function createEntry({ id = null, text = '', world, normal, payload = null }) {
+  const card = makeCard();
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  leadersEl.appendChild(line);
+
+  const entry = {
+    id,
+    text,
+    world: world.clone(),
+    normal: normal.clone(),
+    payload,
+    card,
+    line,
+    pin: addPin(world, normal),
+    view: card.querySelector('.note-view'),
+    edit: card.querySelector('.note-edit'),
+    send: card.querySelector('.send'),
+    del: card.querySelector('.del'),
+    coords: null,
+    height: 45,
+  };
+
+  entry.view.textContent = text;
+  entry.edit.value = text;
+  entries.push(entry);
+  wireCard(entry);
+  measure(entry);
+  return entry;
+}
+
+function wireCard(entry) {
+  entry.view.addEventListener('click', () => startEdit(entry));
+  entry.send.addEventListener('click', () => commit(entry));
+  entry.del.addEventListener('click', (event) => {
+    event.stopPropagation();
+    removeEntry(entry);
+  });
+  entry.edit.addEventListener('input', () => {
+    autosize(entry);
+    entry.send.disabled = entry.edit.value.trim().length === 0;
+    measure(entry);
+    syncOverlays();
+  });
+  entry.edit.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      cancelEdit(entry);
+    }
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      commit(entry);
+    }
+  });
+}
+
+function autosize(entry) {
+  entry.edit.style.height = 'auto';
+  entry.edit.style.height = `${entry.edit.scrollHeight}px`;
+}
+
+function measure(entry) {
+  entry.height = entry.card.offsetHeight;
+}
+
+function startEdit(entry) {
+  if (editor && editor !== entry) closeEditor(editor);
+  editor = entry;
+
+  // The one open card answers to the ids the automation docs drive.
+  entry.card.id = 'composer';
+  entry.edit.id = 'composer-text';
+  entry.send.id = 'composer-save';
+
+  entry.card.classList.add('editing');
+  entry.edit.value = entry.text;
+  entry.send.disabled = entry.edit.value.trim().length === 0;
+
+  if (!entry.coords) {
+    entry.coords = document.createElement('div');
+    entry.coords.id = 'composer-coords';
+    entry.coords.className = 'sr-only';
+    entry.card.appendChild(entry.coords);
+  }
+  const p = entry.payload;
+  entry.coords.textContent =
+    `world ${p.world.join(', ')}\n` + `face ${p.faceIndex} · ${p.material ?? '-'} · ${p.object}`;
+
+  autosize(entry);
+  measure(entry);
+  syncOverlays();
+  entry.edit.focus();
+  entry.edit.setSelectionRange(entry.edit.value.length, entry.edit.value.length);
+}
+
+function closeEditor(entry) {
+  entry.card.classList.remove('editing');
+  if (entry.card.id === 'composer') entry.card.removeAttribute('id');
+  if (entry.edit.id) entry.edit.removeAttribute('id');
+  if (entry.send.id) entry.send.removeAttribute('id');
+  if (entry.coords) {
+    entry.coords.remove();
+    entry.coords = null;
+  }
+  if (editor === entry) editor = null;
+  measure(entry);
+  syncOverlays();
+}
+
+function cancelEdit(entry) {
+  if (!entry.id) {
+    removeEntry(entry, { silent: true });
+    return;
+  }
+  entry.edit.value = entry.text;
+  closeEditor(entry);
+}
+
+function removeEntry(entry, { silent = false } = {}) {
+  const index = entries.indexOf(entry);
+  if (index > -1) entries.splice(index, 1);
+  if (editor === entry) editor = null;
+
+  entry.card.remove();
+  entry.line.remove();
+  pinLayer.remove(entry.pin);
+  entry.pin.material.dispose();
+  syncOverlays();
+
+  if (entry.id && !silent) {
+    fetch(`/api/annotations?asset=${encodeURIComponent(assetName)}&id=${encodeURIComponent(entry.id)}`, {
+      method: 'DELETE',
+    }).catch(() => toast('删除失败'));
+  }
+  if (entry.id) refreshMarks();
+}
+
+function refreshMarks() {
+  if (!window.__web3d) return;
+  window.__web3d.marks = entries.filter((entry) => entry.id).length;
+}
+
+async function commit(entry) {
+  const text = entry.edit.value.trim();
+  if (!text) return;
+
+  if (entry.id) {
+    const response = await fetch('/api/annotations', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ asset: assetName, id: entry.id, text }),
+    });
+    if (!response.ok) {
+      toast(`保存失败 ${response.status}`);
+      return;
+    }
+  } else {
+    const response = await fetch('/api/annotations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ asset: assetName, text, ...entry.payload }),
+    });
+    if (!response.ok) {
+      toast(`保存失败 ${response.status}`);
+      return;
+    }
+    const annotation = await response.json();
+    entry.id = annotation.id;
+  }
+
+  entry.text = text;
+  entry.view.textContent = text;
+  closeEditor(entry);
+  refreshMarks();
+}
+
+/* ---------- annotation capture ---------- */
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let pointerDownAt = null;
+
+function meshList() {
+  const list = [];
+  view.traverse((object) => {
+    if (object.isMesh && object.visible && !object.userData.outline) list.push(object);
+  });
+  return list;
+}
+
+function hitAt(clientX, clientY) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(meshList(), false);
+  return hits[0] || null;
+}
+
+// Barycentric weights let a later re-export recover the same surface point
+// even if triangle or vertex order shifted.
+function barycentricOf(hit) {
+  const geometry = hit.object.geometry;
+  const position = geometry.attributes.position;
+  if (!position || hit.face == null) return null;
+  const a = new THREE.Vector3().fromBufferAttribute(position, hit.face.a).applyMatrix4(hit.object.matrixWorld);
+  const b = new THREE.Vector3().fromBufferAttribute(position, hit.face.b).applyMatrix4(hit.object.matrixWorld);
+  const c = new THREE.Vector3().fromBufferAttribute(position, hit.face.c).applyMatrix4(hit.object.matrixWorld);
+  const v0 = b.clone().sub(a);
+  const v1 = c.clone().sub(a);
+  const v2 = hit.point.clone().sub(a);
+  const d00 = v0.dot(v0);
+  const d01 = v0.dot(v1);
+  const d11 = v1.dot(v1);
+  const d20 = v2.dot(v0);
+  const d21 = v2.dot(v1);
+  const denom = d00 * d11 - d01 * d01 || 1e-9;
+  const v = (d11 * d20 - d01 * d21) / denom;
+  const w = (d00 * d21 - d01 * d20) / denom;
+  return [1 - v - w, v, w].map((n) => Number(n.toFixed(5)));
+}
+
+function uvAt(hit) {
+  const uv = hit.object.geometry?.attributes?.uv;
+  if (!uv || hit.face == null) return null;
+  const { a, b, c } = hit.face;
+  const weights = barycentricOf(hit) || [1, 0, 0];
+  const out = [0, 0];
+  for (let i = 0; i < 3; i += 1) {
+    const index = [a, b, c][i];
+    out[0] += uv.getX(index) * weights[i];
+    out[1] += uv.getY(index) * weights[i];
+  }
+  return out.map((n) => Number(n.toFixed(5)));
+}
+
+function cropAround(clientX, clientY) {
+  const canvas = renderer.domElement;
+  const rect = canvas.getBoundingClientRect();
+  const scale = canvas.width / rect.width;
+  const size = 260;
+  const half = size / 2;
+  const sx = (clientX - rect.left) * scale - half;
+  const sy = (clientY - rect.top) * scale - half;
+
+  const out = document.createElement('canvas');
+  out.width = out.height = size;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#e8e8e8';
+  ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(canvas, sx, sy, size, size, 0, 0, size, size);
+
+  // crosshair marks the exact pixel that was clicked
+  ctx.strokeStyle = 'rgba(0,185,120,0.95)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(half, half, 9, 0, Math.PI * 2);
+  ctx.moveTo(half - 15, half);
+  ctx.lineTo(half - 11, half);
+  ctx.moveTo(half + 11, half);
+  ctx.lineTo(half + 15, half);
+  ctx.moveTo(half, half - 15);
+  ctx.lineTo(half, half - 11);
+  ctx.moveTo(half, half + 11);
+  ctx.lineTo(half, half + 15);
+  ctx.stroke();
+
+  return out.toDataURL('image/png');
+}
+
+function openDraft(hit, clientX, clientY) {
+  const point = hit.point.clone();
+  const normal = hit.face
+    ? hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize()
+    : new THREE.Vector3(0, 1, 0);
+  const local = hit.object.worldToLocal(point.clone());
+  const rect = renderer.domElement.getBoundingClientRect();
+
+  const payload = {
+    world: point.toArray().map((n) => Number(n.toFixed(5))),
+    local: local.toArray().map((n) => Number(n.toFixed(5))),
+    normal: normal.toArray().map((n) => Number(n.toFixed(5))),
+    object: hit.object.name || '(unnamed)',
+    material: Array.isArray(hit.object.material)
+      ? hit.object.material.map((m) => m?.name).join(',')
+      : hit.object.material?.name || null,
+    faceIndex: hit.faceIndex ?? null,
+    triangle: hit.face ? [hit.face.a, hit.face.b, hit.face.c] : null,
+    barycentric: barycentricOf(hit),
+    uv: uvAt(hit),
+    screen: {
+      x: Number(((clientX - rect.left) / rect.width).toFixed(4)),
+      y: Number(((clientY - rect.top) / rect.height).toFixed(4)),
+    },
+    camera: {
+      position: camera.position.toArray().map((n) => Number(n.toFixed(4))),
+      target: controls.target.toArray().map((n) => Number(n.toFixed(4))),
+    },
+    crop: cropAround(clientX, clientY),
+  };
+
+  const entry = createEntry({ world: point, normal, payload });
+  startEdit(entry);
+  return entry;
+}
+
+function addAnnotation(annotation) {
+  requestRender();
+  return createEntry({
+    id: annotation.id,
+    text: annotation.text,
+    world: new THREE.Vector3().fromArray(annotation.world),
+    normal: new THREE.Vector3().fromArray(annotation.normal ?? [0, 1, 0]),
+    payload: annotation,
+  });
+}
+
+/* ---------- pointer plumbing ---------- */
+
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  pointerDownAt = { x: event.clientX, y: event.clientY };
+});
+
+renderer.domElement.addEventListener('pointerup', (event) => {
+  if (!pointerDownAt) return;
+  const moved = Math.hypot(event.clientX - pointerDownAt.x, event.clientY - pointerDownAt.y);
+  pointerDownAt = null;
+  // Only movement means "orbit drag". A long press in place is still a click:
+  // scripted clients send pointerdown and pointerup in separate round trips.
+  if (moved > 4) return;
+
+  // Pins first, so an existing card opens in either mode.
+  const pin = pinAt(event.clientX, event.clientY);
+  if (pin) {
+    startEdit(pin);
+    return;
+  }
+
+  // A click on the surface closes whatever was open.
+  if (editor) cancelEdit(editor);
+  if (mode !== 'annotate') return;
+
+  const hit = hitAt(event.clientX, event.clientY);
+  if (!hit) return; // empty click: no pin, no feedback
+  openDraft(hit, event.clientX, event.clientY);
+});
+
+renderer.domElement.addEventListener('dblclick', () => {
+  if (!view.children.length) return;
+  if (editor) cancelEdit(editor);
+  userMoved = false;
+  frameObject(view.children[0]);
+  syncOverlays();
+});
+
+/* ---------- overlay sync ---------- */
+
+// Sprites are drawn in the render, not in the DOM, so they must be placed
+// before that draw. Doing it only in syncOverlays() (after the render) left a
+// camera jump with the dots one frame behind the leader.
+function placePins() {
+  // This runs before the renderer refreshes camera matrices; visibility uses
+  // matrixWorldInverse, so update it here with the controls' new pose.
+  camera.updateMatrixWorld();
+  for (const entry of entries) {
+    // Behind the camera, or on the far side of the model: drop the dot.
+    viewPoint.copy(entry.world).applyMatrix4(camera.matrixWorldInverse);
+    let visible = viewPoint.z < -camera.near;
+
+    toCamera.copy(camera.position).sub(entry.world);
+    const distance = toCamera.length() || 1e-6;
+    toCamera.divideScalar(distance);
+    if (visible) visible = toCamera.dot(entry.normal) > 0.06;
+
+    // Push the dot toward the camera along the view ray. A view-ray shift does
+    // not move its projection, so the billboard stays on the marked point but
+    // sits in front of the surface instead of half inside it.
+    entry.pin.position.copy(entry.world).addScaledVector(toCamera, distance * 0.025);
+    entry.pin.visible = visible;
+  }
+}
+
+function cardClear(card, placed) {
+  return placed.every((other) => (
+    card.left + card.width + CARD_GAP <= other.left
+    || other.left + other.width + CARD_GAP <= card.left
+    || card.top + card.height + CARD_GAP <= other.top
+    || other.top + other.height + CARD_GAP <= card.top
+  ));
+}
+
+function cardTopOptions(baseTop, height, placed, minTop, maxTop) {
+  const tops = new Set([baseTop, minTop, maxTop]);
+  for (const other of placed) {
+    tops.add(other.top - CARD_GAP - height);
+    tops.add(other.top + other.height + CARD_GAP);
+  }
+  return tops;
+}
+
+// Deterministic separation: a card keeps its side whenever a free vertical slot
+// exists; horizontal moves are the last resort. The editor is placed first by
+// the caller, so it keeps its preferred spot and stays operable.
+function placeCard(item, placed, bounds) {
+  const { width, height, preferredLeft, otherLeft, preferredTop } = item;
+  const minLeft = bounds.left + CARD_EDGE;
+  const maxLeft = Math.max(minLeft, bounds.right - CARD_EDGE - width);
+  const minTop = bounds.top + CARD_EDGE;
+  const maxTop = Math.max(minTop, bounds.bottom - CARD_EDGE - height);
+  const baseTop = Math.min(maxTop, Math.max(minTop, preferredTop));
+
+  const tried = [];
+  for (const rawLeft of [preferredLeft, otherLeft, minLeft, maxLeft]) {
+    const left = Math.min(maxLeft, Math.max(minLeft, rawLeft));
+    if (tried.some((value) => Math.abs(value - left) < 0.5)) continue;
+    tried.push(left);
+
+    let best = null;
+    for (const rawTop of cardTopOptions(baseTop, height, placed, minTop, maxTop)) {
+      if (rawTop < minTop - 0.01 || rawTop > maxTop + 0.01) continue;
+      const top = Math.min(maxTop, Math.max(minTop, rawTop));
+      const card = { left, top, width, height };
+      if (!cardClear(card, placed)) continue;
+      const distance = Math.abs(top - baseTop);
+      if (!best || distance < best.distance || (distance === best.distance && top < best.top)) {
+        best = { top, distance };
+      }
+    }
+    if (best) return { left, top: best.top, width, height };
+  }
+  return { left: tried[0] ?? minLeft, top: baseTop, width, height };
+}
+
+function syncOverlays() {
+  // The leader is projected from the same camera as the dot, so place the
+  // sprites first even when this runs outside the render loop.
+  placePins();
+  const rect = renderer.domElement.getBoundingClientRect();
+  const stageLeft = Math.max(0, rect.left);
+  const stageRight = Math.min(window.innerWidth, rect.right);
+  const stageTop = Math.max(0, rect.top);
+  const stageBottom = Math.min(window.innerHeight, rect.bottom);
+  const bounds = { left: stageLeft, right: stageRight, top: stageTop, bottom: stageBottom };
+
+  // First pass: project and measure. Nothing moves yet, so the real card height
+  // is available (the editing card is taller than a resting card).
+  const items = [];
+  entries.forEach((entry, index) => {
+    let visible = entry.pin.visible;
+    projected.copy(entry.world).project(camera);
+    const x = rect.left + (projected.x * 0.5 + 0.5) * rect.width;
+    const y = rect.top + (-projected.y * 0.5 + 0.5) * rect.height;
+    if (visible && (x < stageLeft - 24 || x > stageRight + 24 || y < stageTop - 24 || y > stageBottom + 24)) visible = false;
+
+    entry.card.hidden = !visible;
+    entry.line.style.display = visible ? '' : 'none';
+    if (!visible) return;
+
+    const box = entry.card.getBoundingClientRect();
+    const width = box.width || CARD_W;
+    const height = box.height || entry.height || 1;
+    const minLeft = stageLeft + CARD_EDGE;
+    const maxRight = stageRight - CARD_EDGE;
+    const maxLeft = Math.max(minLeft, maxRight - width);
+
+    // Card goes to the side the point is on. If that side has no room, use the
+    // other one. Both candidates survive to the collision pass, which only
+    // moves sideways when vertical space is exhausted.
+    let flip = x < (stageLeft + stageRight) / 2;
+    const leftSide = x - CARD_DX - width;
+    const rightSide = x + CARD_DX;
+    if (flip && leftSide < minLeft) flip = false;
+    else if (!flip && rightSide + width > maxRight) flip = true;
+    const clampLeft = (value) => Math.min(maxLeft, Math.max(minLeft, value));
+    const preferredLeft = clampLeft(flip ? leftSide : rightSide);
+    const otherLeft = clampLeft(flip ? rightSide : leftSide);
+    const preferredTop = y + CARD_DY - height;
+
+    items.push({ entry, index, x, y, width, height, preferredLeft, otherLeft, preferredTop });
+  });
+
+  // Fixed order: the editing card first, then creation order. Only the later
+  // card moves around the already placed ones, so one pass is deterministic and
+  // cannot oscillate between frames.
+  items.sort((a, b) => {
+    const ae = a.entry === editor ? 0 : 1;
+    const be = b.entry === editor ? 0 : 1;
+    return ae - be || a.index - b.index;
+  });
+
+  const placed = [];
+  for (const item of items) {
+    const { entry, x, y, width, height } = item;
+    const card = placeCard(item, placed, bounds);
+    placed.push(card);
+
+    const cardOnLeft = card.left + width / 2 < x;
+    const anchorX = cardOnLeft ? card.left + width : card.left;
+    const anchorY = card.top + height;
+    entry.card.style.transform =
+      `translate(${anchorX}px, ${anchorY}px) translate(${cardOnLeft ? '-100%' : '0px'}, -100%)`;
+
+    // Aim at the card corner, then run past it: the card paints over the tail,
+    // so the visible tip lands on the rounded edge. Ending on the corner itself
+    // leaves a gap the 12px radius has cut away.
+    const dx = anchorX - x;
+    const dy = anchorY - y;
+    const length = Math.hypot(dx, dy) || 1;
+    const ux = dx / length;
+    const uy = dy / length;
+    const overshoot = Math.min(24, length * 0.5);
+    entry.line.setAttribute('x2', (anchorX + ux * overshoot).toFixed(1));
+    entry.line.setAttribute('y2', (anchorY + uy * overshoot).toFixed(1));
+    // End on the rim, not under the dot: the SVG layer paints above the pin,
+    // so a line reaching the centre would draw a green chord across it.
+    const rim = PIN_PX / 2;
+    entry.line.setAttribute('x1', (x + ux * rim).toFixed(1));
+    entry.line.setAttribute('y1', (y + uy * rim).toFixed(1));
+  }
+}
+
+
+/* ---------- banded toon shading ---------- *
+ * A painted export names each material after its pigment family and packs that
+ * family's three tones into the name ("fam|blue|<light>|<mid>|<dark>"). The
+ * shader below turns the light direction into a band and shows the tone for that
+ * band. Three real colours are used rather than one colour scaled by a factor:
+ * a factor moves all three channels by the same amount, which pushes a blue
+ * toward cyan and a cream toward grey, and that is exactly why the earlier
+ * attempt read as faded next to the Blender render.
+ */
+
+const BAND_VERTEX = `
+  // The colour attribute carries either a family direction on the unit circle
+  // (0..1 encoding -1..1) or the family's own mid tone, depending on the export.
+  attribute vec3 color;
+  varying vec3 vNormalWorld;
+  varying vec2 vDir;
+  varying vec3 vTint;
+  void main() {
+    vNormalWorld = normalize(mat3(modelMatrix) * normal);
+    vDir = color.xy * 2.0 - 1.0;
+    vTint = color;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const BAND_FRAGMENT = `
+  uniform vec3 uLightColor;
+  uniform vec3 uMidColor;
+  uniform vec3 uDarkColor;
+  // Grown from 7 to 12 when a bird needed twelve families. The ring gets denser,
+  // which is fine: a boundary between two neighbours still lands on their
+  // midpoint, and the shader only ever sees families the export declared.
+  uniform vec3 uLight[12];
+  uniform vec3 uMid[12];
+  uniform vec3 uDark[12];
+  uniform float uFamilyCount;
+  uniform float uSnap;      // 1 = pick the family by nearest tone, not by ring angle
+  uniform float uSingle;    // 1 = one family per material (legacy), no lookup
+  uniform vec3 uLightDir;
+  uniform float uBandA;
+  uniform float uBandB;
+  uniform float uBandSoft;   // width of the tone transition in N.L
+  uniform float uToneSpread; // 1 = palette as exported, below 1 pulls both ends to mid
+  varying vec3 vNormalWorld;
+  varying vec2 vDir;
+  varying vec3 vTint;
+  void main() {
+    // Raw N.L, not half-lambert. Half-lambert squeezes most of a convex body
+    // above 0.8, so almost every pixel lands in the top band and the model reads
+    // flat and pale. The render's own calibration puts 5% of the bird in the
+    // light tone and 32% in the dark one, which is a distribution only raw N.L
+    // can be thresholded into.
+    float ndl = dot(normalize(vNormalWorld), normalize(uLightDir));
+    // The band edge is a shading discontinuity inside a triangle, so MSAA does
+    // not touch it: a bare step draws a 1px staircase along every curved
+    // boundary. fwidth gives exactly one pixel of feather, which keeps the tone
+    // step hard while removing the stairs. Blender did this with band_soft.
+    // fwidth alone gives one pixel of feather, which keeps the step hard. That is
+    // right for a flat fill and wrong next to a render where the light falls off:
+    // the tone change landed as a hard edge with no in-between. uBandSoft widens
+    // the transition to a fraction of N.L, so the bands blend over real surface
+    // distance and the form reads as a gradient with terraces in it.
+    float aa = max(fwidth(ndl) * 0.7, uBandSoft);
+    float toMid = smoothstep(uBandA - aa, uBandA + aa, ndl);
+    float toLight = smoothstep(uBandB - aa, uBandB + aa, ndl);
+
+    vec3 lit = uLightColor, mid = uMidColor, dark = uDarkColor;
+    if (uSingle < 0.5) {
+      // Nearest family direction. The seven points sit 51 degrees apart, so the
+      // midpoint of any two is 77 degrees from the closest third one and the
+      // interpolated value can only ever resolve to a family the face has.
+      float best = uSnap > 0.5 ? 1e9 : -2.0;
+      for (int i = 0; i < 12; i++) {
+        if (float(i) >= uFamilyCount) break;
+        float d;
+        if (uSnap > 0.5) {
+          // Nearest palette tone to the interpolated vertex colour. A blend of
+          // two families moves along the line between their tones, so the nearest
+          // entry is almost always one of the two - which is what a ring of angles
+          // cannot promise, because the midpoint of two angles is equidistant from
+          // a third one and the border grows a stripe of the wrong pigment.
+          vec3 delta = vTint - uMid[i];
+          d = dot(delta, delta);
+          if (d < best) { best = d; lit = uLight[i]; mid = uMid[i]; dark = uDark[i]; }
+        } else {
+          float a = 6.2831853 * float(i) / max(uFamilyCount, 1.0);
+          d = dot(vDir, vec2(cos(a), sin(a)));
+          if (d > best) { best = d; lit = uLight[i]; mid = uMid[i]; dark = uDark[i]; }
+        }
+      }
+    }
+    // The exported palette spans up to 4.5x between its darkest and lightest tone
+    // (umber), and the light tone then went through a 1.08 boost that clipped
+    // cream to pure white. A real render never opens that far: measured on the
+    // Blender frame, the darkest 5% sits at 45.6 and the lightest at 126.0, a span
+    // of 80 against the viewer's 133. uToneSpread pulls both ends toward the mid
+    // tone by the same factor, which closes the gap without touching the hues.
+    vec3 litC = mix(mid, lit, uToneSpread);
+    vec3 darkC = mix(mid, dark, uToneSpread);
+    vec3 tone = mix(darkC, mid, toMid);
+    tone = mix(tone, litC, toLight);
+    gl_FragColor = vec4(tone, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+// The render's key light sits 20 deg to the side and 34 deg above the camera.
+// A fixed world direction cannot reproduce that: turn the model and the whole
+// surface slides into one band, flat again. So the key is rebuilt from the
+// camera every frame, and every viewpoint bands the way the still does.
+const KEY_AZIMUTH = -0.35;
+const KEY_ELEVATION = 0.74;
+const KEY_FORWARD = 0.58;
+
+/* ---------- two ways to paint the same model ---------- *
+ * The soft setting matches the Blender stills band for band: measured against
+ * renders/s1_above.png at the identical camera, it lands within 10% on the 5th,
+ * 50th and 95th percentile of luminance and within 0.015 on saturation. It is
+ * the more faithful one.
+ *
+ * It is not the one that was asked for. At normal viewing distance the hard cut
+ * reads more like oil paint and the soft one reads like pen and wash, because a
+ * painted surface is flat within a stroke and breaks hard to the next stroke,
+ * while a pen drawing gains its depth from a gradient. Both are one URL away.
+ */
+const STYLE_PRESETS = {
+  oil: {
+    label: '油画',
+    bandSoft: 0.004,      // effectively the fwidth feather: a step, not a ramp
+    bandA: 0.56,
+    bandB: 0.82,
+    toneSpread: 1.0,      // palette exactly as exported
+    lightBoost: 1.08,
+    inkWidth: 2.6,        // fixed, as the render's Freestyle line
+    inkWeight: 0,
+    inkFade: 0,
+    creaseThreshold: 0.16,
+    crease: 0.85,
+  },
+  soft: {
+    label: '柔和',
+    bandSoft: 0.20,
+    bandA: 0.28,
+    bandB: 0.50,
+    toneSpread: 0.62,
+    lightBoost: 1.0,
+    inkWidth: 1.8,
+    inkWeight: 1,
+    inkFade: 0.55,
+    creaseThreshold: 0.30,
+    crease: 0.34,
+  },
+};
+let styleName = 'oil';
+
+const BAND_SHARED = () => ({
+  uLightDir: { value: new THREE.Vector3(0, 1, 0) },
+  uFamilyCount: { value: 7 },
+  uSnap: { value: 0 },
+  uBandA: { value: STYLE_PRESETS[styleName].bandA },
+  uBandB: { value: STYLE_PRESETS[styleName].bandB },
+  uBandSoft: { value: STYLE_PRESETS[styleName].bandSoft },
+  uToneSpread: { value: STYLE_PRESETS[styleName].toneSpread },
+});
+
+function applyStyle(name) {
+  const preset = STYLE_PRESETS[name];
+  if (!preset) return null;
+  styleName = name;
+  for (const material of bandedMaterials) {
+    const u = material.uniforms;
+    if (u.uBandSoft) u.uBandSoft.value = preset.bandSoft;
+    if (u.uToneSpread) u.uToneSpread.value = preset.toneSpread;
+    // A material whose export carried its own pair keeps it: that pair was
+    // measured for its palette and is what stops a four-brown bird collapsing
+    // into one step. Everything else follows the style.
+    if (!material.userData.ownBand) {
+      if (u.uBandA) u.uBandA.value = preset.bandA;
+      if (u.uBandB) u.uBandB.value = preset.bandB;
+    }
+    const base = material.userData.baseLight;
+    if (u.uLightColor && base) {
+      u.uLightColor.value.copy(base).multiplyScalar(preset.lightBoost);
+    }
+    const baseArray = material.userData.baseLightArray;
+    if (u.uLight && baseArray) {
+      for (let i = 0; i < 12; i += 1) {
+        u.uLight.value[i].copy(baseArray[i]).multiplyScalar(preset.lightBoost);
+      }
+    }
+  }
+  if (postMaterial) {
+    const u = postMaterial.uniforms;
+    u.uInkWidth.value = preset.inkWidth;
+    u.uInkWeight.value = preset.inkWeight;
+    u.uInkFade.value = preset.inkFade;
+    u.uCreaseThreshold.value = preset.creaseThreshold;
+    u.uCreaseStrength.value = preset.crease * (quality.creaseScale ?? 1);
+  }
+  const button = document.getElementById('style-toggle');
+  if (button) {
+    button.textContent = preset.label;
+    button.setAttribute('aria-pressed', name === 'oil' ? 'false' : 'true');
+    button.title = `当前：${preset.label}。点击切换，快捷键 S`;
+  }
+  requestRender();
+  return preset;
+}
+
+function bandedMaterial(name) {
+  const parts = (name || '').split('|');
+  if (parts[0] !== 'fam') return null;
+  const tone = (hex) => new THREE.Color().setStyle(`#${hex}`);
+  // three.js wants a plain array of Color for a vec3[7], not {value} wrappers.
+  const blank = () => Array.from({ length: 12 }, () => new THREE.Color(1, 1, 1));
+
+  // Two contracts. "fam|<family>|<light>|<mid>|<dark>" is one family per
+  // material (older exports, kept working). "fam|toon|<21 hex>" is the whole
+  // palette with the family carried on the vertices, which lets the family
+  // border fall inside a triangle instead of along its edge.
+  //
+  // A family material may carry two extra fields, its band pair:
+  // "fam|<family>|<light>|<mid>|<dark>|<bandA>|<bandB>". Without them every
+  // material shares BAND_SHARED's pair, which was calibrated on a bird with a
+  // mid-value palette. On the swift - four browns and no colour - the shared pair
+  // parks almost the whole bird in the darkest step and the model reads as a
+  // silhouette. The exporter can write each family's measured pair.
+  if (parts.length === 5 || parts.length === 7) {
+    const own = parts.length === 7;
+    const style = STYLE_PRESETS[styleName];
+    const bandA = own ? Number(parts[5]) : style.bandA;
+    const bandB = own ? Number(parts[6]) : style.bandB;
+    const baseLight = tone(parts[2]);
+    const material = new THREE.ShaderMaterial({
+      name,
+      uniforms: Object.assign({
+        // uLightColor comes in the third argument below: it is the base tone
+        // scaled by the active style's boost, so it has to be built there.
+        uMidColor: { value: tone(parts[3]) },
+        uDarkColor: { value: tone(parts[4]) },
+        uSingle: { value: 1 },
+        uFamilyCount: { value: 0 },
+        uLight: { value: blank() },
+        uMid: { value: blank() },
+        uDark: { value: blank() },
+      }, BAND_SHARED(), {
+        // A per-family pair, when the export carries one, wins over the style.
+        uBandA: { value: Number.isFinite(bandA) ? bandA : style.bandA },
+        uBandB: { value: Number.isFinite(bandB) ? bandB : style.bandB },
+        uLightColor: { value: baseLight.clone().multiplyScalar(style.lightBoost) },
+      }),
+      vertexShader: BAND_VERTEX,
+      fragmentShader: BAND_FRAGMENT,
+      side: THREE.DoubleSide,
+    });
+    // applyStyle needs the unscaled colour to scale from, and needs to know
+    // whether this material's band pair came from the export or from the style.
+    material.userData.baseLight = baseLight;
+    material.userData.ownBand = own && Number.isFinite(bandA) && Number.isFinite(bandB);
+    return material;
+  }
+  if (parts.length >= 3 && parts[1] === 'toon') {
+    // Either one long run of 21 hex or 21 fields of their own, depending on how
+    // the exporter felt like writing it.
+    const hex = parts.slice(2).join('').match(/.{6}/g) || [];
+    // 21 = seven families, 36 = twelve. Anything in between is read as the
+    // largest whole number of families it can hold.
+    if (hex.length < 21) return null;
+    const familyCount = Math.min(12, Math.floor(hex.length / 3));
+    const snap = parts.includes('snap');
+    const style = STYLE_PRESETS[styleName];
+    const base = blank(), mid = blank(), dark = blank();
+    for (let i = 0; i < familyCount; i += 1) {
+      base[i] = tone(hex[i * 3]);
+      mid[i] = tone(hex[i * 3 + 1]);
+      dark[i] = tone(hex[i * 3 + 2]);
+    }
+    const light = base.map((color) => color.clone().multiplyScalar(style.lightBoost));
+    const material = new THREE.ShaderMaterial({
+      name,
+      // BAND_SHARED first: Object.assign copies left to right, so anything after
+      // it wins. Putting the shared block last is how uFamilyCount stayed at its
+      // default 7 while the palette held twelve.
+      uniforms: Object.assign({}, BAND_SHARED(), {
+        uLightColor: { value: light[0] },
+        uMidColor: { value: mid[0] },
+        uDarkColor: { value: dark[0] },
+        uSingle: { value: 0 },
+        uFamilyCount: { value: familyCount },
+        uSnap: { value: snap ? 1 : 0 },
+        uLight: { value: light },
+        uMid: { value: mid },
+        uDark: { value: dark },
+      }),
+      vertexShader: BAND_VERTEX,
+      fragmentShader: BAND_FRAGMENT,
+      side: THREE.DoubleSide,
+    });
+    material.userData.baseLightArray = base;
+    return material;
+  }
+  return null;
+}
+
+/* Fallback for vertex-coloured assets that carry no family materials. */
+let gradientMap = null;
+
+function toonGradient() {
+  if (gradientMap) return gradientMap;
+  const steps = [0.42, 0.72, 1.0];
+  const data = new Uint8Array(steps.length * 4);
+  steps.forEach((value, i) => {
+    const byte = Math.round(value * 255);
+    data.set([byte, byte, byte, 255], i * 4);
+  });
+  gradientMap = new THREE.DataTexture(data, steps.length, 1, THREE.RGBAFormat);
+  gradientMap.minFilter = THREE.NearestFilter;
+  gradientMap.magFilter = THREE.NearestFilter;
+  gradientMap.generateMipmaps = false;
+  gradientMap.needsUpdate = true;
+  return gradientMap;
+}
+
+const bandedMaterials = [];
+
+function shadeToon(root) {
+  let banded = 0;
+  let flat = 0;
+  bandedMaterials.length = 0;
+  root.traverse((object) => {
+    if (!object.isMesh || !object.geometry) return;
+    const material = bandedMaterial(object.material?.name);
+    if (material) {
+      object.material = material;
+      bandedMaterials.push(material);
+      banded += 1;
+      return;
+    }
+    if (object.geometry.getAttribute('color')) {
+      object.material = new THREE.MeshToonMaterial({
+        vertexColors: true,
+        gradientMap: toonGradient(),
+      });
+      flat += 1;
+    }
+  });
+  if (banded) {
+    // The stills are painted on a warm grey-green card; judging the model against
+    // a light studio grey reads as a different exposure even when the tones
+    // match. Same backdrop, same comparison.
+    const backdrop = new THREE.Color('#5C6B66');
+    scene.background = backdrop;
+    document.documentElement.style.setProperty('--bg', '#5C6B66');
+    paintedFill = 1.15;
+  }
+  return { banded, flat };
+}
+
+/* ---------- ink outline ---------- *
+ * Freestyle draws a 2.6px line in #3A2A1E in the render. glTF has nothing to
+ * carry that, so the line is rebuilt from the depth buffer at composite time:
+ * a depth discontinuity is a silhouette, and a Sobel over linearised depth is
+ * enough to outline a decimated mesh without the artefacts an inverted hull
+ * produces on thin feather sheets, where the expanded shell pokes through the
+ * surface it is meant to sit behind.
+ */
+
+const INK_COLOR = '#3A2A1E';
+// Drawn contour: wide, because it carries the weight of the figure.
+const INK_WIDTH = 1.8;
+const INK_THRESHOLD = 0.105;
+// Interior feather folds: narrow and softer, so the wing stops reading as one
+// slab without turning into a wireframe.
+// Quality tiers. `normalPass` is the expensive one: it draws the whole scene a
+// second time. Turning it off falls back to creases derived from the depth buffer
+// alone, which is cheaper but coarser.
+// maxDpr caps the device pixel ratio rather than setting it: forcing a ratio
+// above the display's own would render resolution the screen cannot show.
+// creaseScale multiplies whatever the active style asks for, so downgrading
+// quality never silently redefines the look.
+const QUALITY = {
+  high: { normalPass: true, maxDpr: 2, creaseScale: 1 },
+  medium: { normalPass: false, maxDpr: 1.5, creaseScale: 0.75 },
+  low: { normalPass: false, maxDpr: 1, creaseScale: 0 },
+};
+let quality = { ...QUALITY.high };
+
+const CREASE_WIDTH = 1.1;
+const CREASE_THRESHOLD = 0.30;
+const CREASE_STRENGTH = 0.34;
+
+/* ---------- paint pass ---------- *
+ * Kuwahara picks, for each pixel, the surrounding quadrant with the least
+ * variance and averages inside it: flat areas stay flat, edges stay edges, and
+ * the mid-tones smear into strokes instead of gradients. The dry-brush texture is
+ * multiplied in screen space on top, which is what gives the surface its tooth.
+ *
+ * Everything happens in one pass over the rendered frame. There is no addon to
+ * import and nothing to download, so the viewer still runs offline.
+ */
+
+const PAINT_FRAGMENT = `
+  uniform sampler2D uScene;
+  uniform sampler2D uInk;
+  uniform sampler2D uDepth;
+  uniform sampler2D uNormal;
+  uniform vec2 uCameraPlanes;
+  uniform float uInkWidth;
+  uniform float uInkThreshold;
+  uniform float uCreaseWidth;
+  uniform float uCreaseThreshold;
+  uniform float uCreaseStrength;
+  uniform vec3 uInkColor;
+  uniform float uFocusDepth;   // camera to framing centre; normalises the depth
+  uniform float uInkWeight;    // 0 = flat width everywhere, 1 = full modulation
+  uniform float uInkFade;      // how far the line lifts off dark plumage
+  uniform sampler2D uBrush;
+  uniform vec2 uTexel;
+  uniform float uBrushScale;
+  uniform float uBrushStrength;
+  uniform float uKuwahara;
+  varying vec2 vUv;
+
+  vec3 normalAt(vec2 uv) {
+    return texture2D(uNormal, uv).xyz * 2.0 - 1.0;
+  }
+
+  float linearDepth(vec2 uv) {
+    float raw = texture2D(uDepth, uv).x;
+    float near = uCameraPlanes.x;
+    float far = uCameraPlanes.y;
+    return (near * far) / (far - raw * (far - near));
+  }
+
+  void main() {
+    vec2 step1 = uTexel * 1.7;
+    vec3 best = vec3(0.0);
+    float bestVariance = 1e9;
+
+    for (int q = 0; q < 4; q++) {
+      vec2 dir = vec2(q == 0 || q == 2 ? -1.0 : 1.0,
+                      q < 2 ? -1.0 : 1.0);
+      vec3 sum = vec3(0.0);
+      vec3 sumSq = vec3(0.0);
+      for (int i = -1; i <= 1; i++) {
+        for (int j = -1; j <= 1; j++) {
+          vec2 offset = vec2(float(i), float(j)) * step1 * dir;
+          vec3 c = texture2D(uScene, vUv + offset).rgb;
+          sum += c;
+          sumSq += c * c;
+        }
+      }
+      vec3 mean = sum / 9.0;
+      vec3 variance = abs(sumSq / 9.0 - mean * mean);
+      float total = variance.r + variance.g + variance.b;
+      if (total < bestVariance) {
+        bestVariance = total;
+        best = mean;
+      }
+    }
+
+    vec3 base = texture2D(uScene, vUv).rgb;
+    vec3 color = mix(base, best, uKuwahara);
+
+    vec3 brush = texture2D(uBrush, gl_FragCoord.xy * uTexel * uBrushScale).rgb;
+    float grain = (brush.r + brush.g + brush.b) / 3.0 - 0.5;
+    color *= 1.0 + grain * uBrushStrength;
+
+    // The line goes on last, the way the render composites Freestyle over the
+    // painted frame. Inside the Kuwahara it would just be eaten into a halo.
+    float near = uCameraPlanes.x;
+    float far = uCameraPlanes.y;
+    float centre = linearDepth(vUv);
+    vec3 n0 = normalAt(vUv);
+
+    // Silhouette: a step in depth. Wide on purpose - this is the drawn contour
+    // that gives the figure its weight.
+    //
+    // Freestyle does not draw one width. Two things shift it here, both measured
+    // per pixel:
+    //   - distance. The far wing sits behind the body and its contour thins, the
+    //     way a drawn contour loses weight toward the back of the page.
+    //   - how hard the surface turns under the line. A gentle curve (the belly)
+    //     carries weight; a tight fold (a feather root) nearly closes up.
+    // Both only scale the sampling radius, so the test still finds the same
+    // discontinuities - they just cover more or less screen.
+    float turnA = 1.0 - dot(n0, normalAt(vUv + vec2(uTexel.x, 0.0) * uInkWidth * 3.0));
+    float turnB = 1.0 - dot(n0, normalAt(vUv - vec2(uTexel.x, 0.0) * uInkWidth * 3.0));
+    float turnC = 1.0 - dot(n0, normalAt(vUv + vec2(0.0, uTexel.y) * uInkWidth * 3.0));
+    float turnD = 1.0 - dot(n0, normalAt(vUv - vec2(0.0, uTexel.y) * uInkWidth * 3.0));
+    float turn = max(max(turnA, turnB), max(turnC, turnD));
+    float depthRel = centre / max(uFocusDepth, 1e-4);
+    float widthScale = mix(1.35, 0.72, smoothstep(0.86, 1.18, depthRel));
+    widthScale *= mix(1.12, 0.80, smoothstep(0.10, 0.85, turn));
+    widthScale = mix(1.0, widthScale, uInkWeight);
+
+    float edge = 0.0;
+    vec2 step2 = uTexel * uInkWidth * widthScale;
+    for (int i = 0; i < 4; i++) {
+      vec2 offset = vec2(i == 0 ? -1.0 : (i == 1 ? 1.0 : 0.0),
+                         i == 2 ? -1.0 : (i == 3 ? 1.0 : 0.0)) * step2;
+      edge = max(edge, abs(linearDepth(vUv + offset) - centre));
+    }
+    edge /= max(centre, 1e-4);
+    float silhouette = smoothstep(uInkThreshold, uInkThreshold * 2.2, edge);
+
+    // Creases: a bend in the surface, not a step in depth. Two feathers meeting
+    // share almost the same depth, so depth alone leaves the wing as one slab;
+    // the fold between them only shows in the normal. Narrow and lighter than the
+    // silhouette, the way a drawn interior line sits under the contour.
+    float bend = 0.0;
+    float hits = 0.0;
+    vec2 step3 = uTexel * uCreaseWidth;
+    for (int i = 0; i < 4; i++) {
+      vec2 offset = vec2(i == 0 ? -1.0 : (i == 1 ? 1.0 : 0.0),
+                         i == 2 ? -1.0 : (i == 3 ? 1.0 : 0.0)) * step3;
+      float b = 1.0 - dot(n0, normalAt(vUv + offset));
+      bend = max(bend, b);
+      hits += step(uCreaseThreshold, b);
+    }
+    // A drawn line runs along something. A single bent neighbour is a speck of
+    // decimation noise, so a crease needs at least two of the four directions to
+    // bend: the noise disappears, the feather folds survive.
+    float line = step(1.5, hits);
+    float crease = smoothstep(uCreaseThreshold, uCreaseThreshold * 2.0, bend) * line * uCreaseStrength;
+
+    float ink = max(silhouette, crease);
+    // One flat ink colour turns every dark feather into a solid blot: the line and
+    // the plumage around it are the same value, so the shape survives and the
+    // drawing does not. A painter lifts the line toward the local colour there and
+    // keeps it dark only over light ground. luminance is Rec.709 on the painted
+    // pixel, so the switch happens where the eye sees it.
+    // color is still linear here - the sRGB encode happens at the end of main - so
+    // a Rec.709 dot on it comes out around 0.02..0.15 for the whole bird and every
+    // threshold written in perceptual terms would fire everywhere. Take the root
+    // first, then the number means what it looks like.
+    float ground = pow(dot(color, vec3(0.2126, 0.7152, 0.0722)), 0.4545);
+    vec3 lineColor = mix(uInkColor, color * 1.35, uInkFade * (1.0 - smoothstep(0.16, 0.42, ground)));
+    color = mix(color, lineColor, ink);
+
+    gl_FragColor = vec4(color, 1.0);
+    // The target is an sRGB texture, so the GPU hands us linear values on sample.
+    // Writing them straight out would darken the whole frame one gamma step.
+    #include <colorspace_fragment>
+  }
+`;
+
+function ensurePaintPass() {
+  if (postScene) return;
+  const depth = new THREE.DepthTexture(1, 1);
+  depth.type = THREE.UnsignedIntType;
+  // samples:4 covers geometry edges (silhouette, feather outlines, where the
+  // depth and normal buffers disagree by whole polygons). Shading edges inside
+  // a triangle are handled in the band shader instead - MSAA evaluates those
+  // once per fragment and would change nothing.
+  rtScene = new THREE.WebGLRenderTarget(1, 1, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    type: THREE.UnsignedByteType,
+    depthTexture: depth,
+    samples: 4,
+  });
+  rtNormal = new THREE.WebGLRenderTarget(1, 1, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    type: THREE.UnsignedByteType,
+    samples: 4,
+  });
+  normalMaterial = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+  // The scene draws already-encoded pixels into this target, so the pass reads
+  // and writes them untouched instead of converting twice.
+  rtScene.texture.colorSpace = THREE.SRGBColorSpace;
+
+  const brush = new THREE.TextureLoader().load(
+    'textures/brush.png', undefined, undefined, () => {});
+  brush.wrapS = THREE.RepeatWrapping;
+  brush.wrapT = THREE.RepeatWrapping;
+  brush.colorSpace = THREE.NoColorSpace;
+
+  postMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      uScene: { value: rtScene.texture },
+      uBrush: { value: brush },
+      uDepth: { value: rtScene.depthTexture },
+      uNormal: { value: rtNormal.texture },
+      uCameraPlanes: { value: new THREE.Vector2(camera.near, camera.far) },
+      uInkWidth: { value: STYLE_PRESETS[styleName].inkWidth },
+      uInkThreshold: { value: INK_THRESHOLD },
+      uCreaseWidth: { value: CREASE_WIDTH },
+      uCreaseThreshold: { value: STYLE_PRESETS[styleName].creaseThreshold },
+      uCreaseStrength: { value: STYLE_PRESETS[styleName].crease },
+      uInkColor: { value: new THREE.Color(INK_COLOR) },
+      uFocusDepth: { value: 1 },
+      uInkWeight: { value: STYLE_PRESETS[styleName].inkWeight },
+      uInkFade: { value: STYLE_PRESETS[styleName].inkFade },
+      uTexel: { value: new THREE.Vector2(1, 1) },
+      uBrushScale: { value: 0.45 },
+      uBrushStrength: { value: 0.065 },
+      uKuwahara: { value: 0.0 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }
+    `,
+    fragmentShader: PAINT_FRAGMENT,
+    depthTest: false,
+    depthWrite: false,
+  });
+
+  // Exposed so the paint pass can be tuned from the console without a reload:
+  // window.__web3d.paint.uniforms.uKuwahara.value = 0
+  if (window.__web3d) window.__web3d.paint = postMaterial;
+  if (window.__web3d) window.__web3d.band = bandedMaterials;
+
+  postScene = new THREE.Scene();
+  postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMaterial);
+  quad.frustumCulled = false;
+  postScene.add(quad);
+  resizePaintPass();
+}
+
+function resizePaintPass() {
+  if (!rtScene) return;
+  const width = Math.max(1, fixDpr(renderer.domElement.width));
+  const height = Math.max(1, fixDpr(renderer.domElement.height));
+  rtScene.setSize(width, height);
+  rtNormal.setSize(width, height);
+  if (rtScene.depthTexture) rtScene.depthTexture.needsUpdate = true;
+  postMaterial.uniforms.uTexel.value.set(1 / width, 1 / height);
+}
+
+function fixDpr(value) {
+  return Math.max(1, Math.round(value));
+}
+
+/* ---------- load ---------- */
+
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('./vendor/draco/');
+
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(dracoLoader);
+
+let assetName = 'asset.glb';
+let optName = '';
+let triangleCount = 0;
+
+function countTriangles(root) {
+  let total = 0;
+  root.traverse((object) => {
+    if (!object.isMesh || !object.geometry) return;
+    const geometry = object.geometry;
+    const count = geometry.index ? geometry.index.count : geometry.attributes.position?.count ?? 0;
+    total += count / 3;
+  });
+  return Math.round(total);
+}
+
+try {
+  setBoot('载入中');
+  const current = await fetch('./current.json', { cache: 'no-store' }).then((r) => r.json());
+  assetName = current.asset;
+  optName = current.opt || '';
+  const urls = [current.opt, current.asset].filter(Boolean).map((name) => `assets/${name}`);
+
+  let loaded = null;
+  let lastError = null;
+  for (const url of urls) {
+    try {
+      // A request that neither resolves nor fails leaves the card on 载入中 forever
+      // with no console error - which is what happened when the served glb was
+      // being rewritten underneath a reader. Turn the stall into a visible failure.
+      loaded = await Promise.race([
+        gltfLoader.loadAsync(url),
+        new Promise((_, reject) => setTimeout(
+          () => reject(new Error(`${url} 60 秒没有返回`)), 60000)),
+      ]);
+      assetName = url.split('/').pop();
+      break;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (!loaded) throw lastError || new Error('no asset listed in current.json');
+
+  view.add(loaded.scene);
+  requestRender();
+  shadeToon(loaded.scene);
+  frameObject(loaded.scene);
+  triangleCount = countTriangles(loaded.scene);
+
+  const existing = await fetch(`/api/annotations?asset=${encodeURIComponent(assetName)}`).then((r) => r.json());
+  for (const annotation of existing.annotations || []) addAnnotation(annotation);
+
+  setBoot(null);
+  document.body.dataset.ready = '1';
+  window.__web3d = { ready: true, asset: assetName, triangles: triangleCount, marks: entries.length, mode };
+  // Read-only diagnostics for the annotation check. screenOf() is the same
+  // projection the pin sprite is drawn at, so a leader that misses this point
+  // misses the rendered dot too.
+  window.__web3d.overlay = () => {
+    const canvasRect = renderer.domElement.getBoundingClientRect();
+    return {
+      pinPx: PIN_PX,
+      stage: {
+        left: Math.max(0, canvasRect.left),
+        right: Math.min(window.innerWidth, canvasRect.right),
+        top: Math.max(0, canvasRect.top),
+        bottom: Math.min(window.innerHeight, canvasRect.bottom),
+      },
+      cards: entries.map((entry) => {
+        const cardRect = entry.card.getBoundingClientRect();
+        const editRect = entry.card.classList.contains('editing')
+          ? entry.card.querySelector('.note-edit').getBoundingClientRect()
+          : null;
+        return {
+          text: entry.card.querySelector('.note-view').textContent,
+          visible: entry.pin.visible && !entry.card.hidden,
+          editing: entry.card.classList.contains('editing'),
+          pin: screenOf(entry.world),
+          card: { x: cardRect.x, y: cardRect.y, w: cardRect.width, h: cardRect.height },
+          edit: editRect ? { x: editRect.x, y: editRect.y, w: editRect.width, h: editRect.height } : null,
+          line: {
+            x1: Number(entry.line.getAttribute('x1')),
+            y1: Number(entry.line.getAttribute('y1')),
+            x2: Number(entry.line.getAttribute('x2')),
+            y2: Number(entry.line.getAttribute('y2')),
+          },
+        };
+      }),
+    };
+  };
+  window.__web3d.quality = quality;
+  window.__web3d.applyQuality = (name) => {
+    const preset = QUALITY[name];
+    if (!preset) return null;
+    quality = window.__web3d.quality = { ...preset };
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
+    applyStageSize();
+    if (postMaterial) {
+      postMaterial.uniforms.uCreaseStrength.value =
+        STYLE_PRESETS[styleName].crease * (preset.creaseScale ?? 1);
+    }
+    requestRender();
+    return quality;
+  };
+  // Frame the model from an explicit eye/target pair. Comparing the viewer against
+  // a Blender render needs the same viewpoint, and a drag cannot hit 8 degrees of
+  // elevation on a 20 degree lens to the pixel. Also useful for grabbing a figure
+  // at a repeatable camera. Optional up defaults to the current camera up.
+  window.__web3d.setCamera = (eye, target, fov, up) => {
+    // Flush a pending drag with damping off, then place the camera. A second
+    // update() syncs OrbitControls through its public API; renderFrame() calls
+    // update() again, so the internal state must already agree with this pose.
+    const wasDamping = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.update();
+    if (Array.isArray(eye) && eye.length === 3) camera.position.set(eye[0], eye[1], eye[2]);
+    if (Array.isArray(target) && target.length === 3) controls.target.set(target[0], target[1], target[2]);
+    if (typeof fov === 'number') { camera.fov = fov; }
+    if (Array.isArray(up) && up.length === 3) camera.up.set(up[0], up[1], up[2]);
+    camera.near = Math.max(camera.position.distanceTo(controls.target) * 0.01, 0.001);
+    camera.far = camera.position.distanceTo(controls.target) * 40;
+    camera.updateProjectionMatrix();
+    camera.lookAt(controls.target);
+    controls.update();
+    controls.enableDamping = wasDamping;
+    userMoved = true;
+    requestRender();
+    return { eye: camera.position.toArray(), target: controls.target.toArray(), fov: camera.fov, up: camera.up.toArray() };
+  };
+  // Repeatable anatomical views in glTF world space. The Blender pipeline works
+  // with bills at +Y and backs at +Z; export rotates that to bills at -Z and
+  // backs at +Y. The bounding sphere keeps the whole bird in frame even with
+  // the wings spread.
+  // Repeatable anatomical views. glTF export is Y-up, and a generated bird may
+  // have any yaw. Find its bill material to establish forward instead of assuming
+  // a fixed world axis. Models without a bill use the usual glTF axes.
+  function anatomicalFrame() {
+    const box = new THREE.Box3().setFromObject(view);
+    const center = box.getCenter(new THREE.Vector3());
+    const up = new THREE.Vector3(0, 1, 0);
+    // Bills sit at -Z after the Blender export (the pipeline's own convention).
+    // A +Z fallback pointed every view at the tail, so front and back came out
+    // swapped for any model that keeps its paint in one material and therefore
+    // has no fam|bill| mesh to measure.
+    const front = new THREE.Vector3(0, 0, -1);
+    const billBox = new THREE.Box3();
+    let hasBill = false;
+    view.traverse((object) => {
+      if (!object.isMesh) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      if (!materials.some((material) => material?.name?.startsWith('fam|bill|'))) return;
+      billBox.union(new THREE.Box3().setFromObject(object));
+      hasBill = true;
+    });
+    if (hasBill && !billBox.isEmpty()) {
+      front.copy(billBox.getCenter(new THREE.Vector3()).sub(center));
+      front.y = 0;
+      if (front.lengthSq() > 1e-8) front.normalize();
+      else front.set(0, 0, 1);
+    }
+    const right = new THREE.Vector3().crossVectors(up, front).normalize();
+    return { center, up, front, right };
+  }
+  window.__web3d.setView = (name) => {
+    if (!view.children.length) return null;
+    const { center, up, front, right } = anatomicalFrame();
+    const directions = {
+      front,
+      back: front.clone().negate(),
+      side: right,
+      right,
+      left: right.clone().negate(),
+      above: up,
+      below: up.clone().negate(),
+      three_quarter: right.clone().addScaledVector(up, 0.65).add(front).normalize(),
+    };
+    const direction = directions[name];
+    if (!direction) return null;
+    const box = new THREE.Box3().setFromObject(view);
+    const radius = Math.max(box.getSize(new THREE.Vector3()).length() * 0.5, 1e-4);
+    const vTan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const hTan = vTan * camera.aspect;
+    const distance = radius / Math.min(vTan, hTan) / paintedFill;
+    const eye = center.clone().addScaledVector(direction, distance);
+    const cameraUp = name === 'above' ? front : name === 'below' ? front.clone().negate() : up;
+    return window.__web3d.setCamera(eye.toArray(), center.toArray(), camera.fov, cameraUp.toArray());
+  };
+  const wantedView = new URLSearchParams(location.search).get('view');
+  if (wantedView) window.__web3d.setView(wantedView);
+  // Tuning a uniform from the console changes nothing until the next frame, and
+  // the viewer only draws when something moves. One call to redraw.
+  window.__web3d.draw = () => { requestRender(); };
+  window.__web3d.bounds = () => {
+    const box = new THREE.Box3().setFromObject(view);
+    const c = box.getCenter(new THREE.Vector3());
+    const s = box.getSize(new THREE.Vector3());
+    return { center: c.toArray(), size: s.toArray() };
+  };
+  window.__web3d.setPixelRatio = (ratio) => {
+    renderer.setPixelRatio(ratio);
+    applyStageSize();
+  };
+  window.__web3d.bench = (runs = 20) => {
+    const gl = renderer.getContext();
+    const pixel = new Uint8Array(4);
+    // gl.finish() does not actually block on Metal-backed WebGL, which reports
+    // absurd times. Reading a pixel forces the queue to drain.
+    const drain = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    renderFrame();
+    drain();
+    const start = performance.now();
+    for (let i = 0; i < runs; i += 1) {
+      renderFrame();
+      drain();
+    }
+    return Number(((performance.now() - start) / runs).toFixed(2));
+  };
+
+  // Pick a tier on the machine that is actually running. ?q=high|medium|low
+  // overrides the guess.
+  //
+  // Thresholds alone are a bad judge: on a 1M-triangle mesh the extra normal
+  // pass costs a fraction of a millisecond, so dropping it buys nothing while
+  // taking the feather creases away. Measure what each downgrade actually saves
+  // and only spend the quality when it buys real time.
+  // Painting style. ?style=oil is the hard-cut default, ?style=soft the one that
+  // matches the Blender stills. S toggles without a reload.
+  const wantedStyle = new URLSearchParams(location.search).get('style');
+  window.__web3d.setStyle = (name) => applyStyle(name);
+  window.__web3d.style = () => styleName;
+  if (wantedStyle && STYLE_PRESETS[wantedStyle]) applyStyle(wantedStyle);
+  else applyStyle(styleName);
+
+  document.getElementById('style-toggle')?.addEventListener('click', () => {
+    applyStyle(styleName === 'oil' ? 'soft' : 'oil');
+  });
+  window.addEventListener('keydown', (event) => {
+    const target = event.target;
+    const typing = target instanceof HTMLElement
+      && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 's' || event.key === 'S') {
+      event.preventDefault();
+      applyStyle(styleName === 'oil' ? 'soft' : 'oil');
+    }
+  });
+
+  const forced = new URLSearchParams(location.search).get('q');
+  if (forced && QUALITY[forced]) {
+    window.__web3d.applyQuality(forced);
+  } else {
+    window.__web3d.bench(4);
+    const cost = window.__web3d.bench(6);
+    let normalGain = 0;
+    if (cost > 24) {
+      quality.normalPass = false;
+      const without = window.__web3d.bench(6);
+      quality.normalPass = true;
+      normalGain = (cost - without) / cost;
+      // Under a fifth of the frame, the normal pass is not why it is slow.
+      if (normalGain >= 0.2) {
+        quality.normalPass = false;
+        quality.creaseScale = 0.75;
+      }
+    }
+    // Resolution is never downgraded automatically. This page exists to be
+    // looked at, renders on demand, and costs nothing while the camera is still
+    // - a canvas at 1x on a 2x display is the browser upscaling the whole image,
+    // which reads as "blurry model", not as "fast". Slower machines drag at a
+    // lower frame rate and can pass ?q=low if they want it.
+    window.__web3d.detected = {
+      cost,
+      normalGain: Number(normalGain.toFixed(3)),
+      normalPass: quality.normalPass,
+      dpr: window.devicePixelRatio,
+    };
+    requestRender();
+  }
+
+  syncOverlays();
+  watchAsset();
+} catch (error) {
+  setBoot(`模型没加载出来\n${error?.message || error}`, true);
+  console.warn('[viewer]', error);
+}
+
+/* ---------- live reload ---------- *
+ * Re-exporting the model used to leave the viewer serving a stale copy, which is
+ * the fastest way to spend an hour tuning a texture nobody can see. Poll the
+ * served file and swap it in place, keeping the camera where the reviewer left it.
+ */
+
+let assetVersion = null;
+
+function disposeTree(root) {
+  root.traverse((object) => {
+    if (!object.isMesh) return;
+    object.geometry?.dispose();
+    for (const material of [].concat(object.material ?? [])) {
+      for (const value of Object.values(material)) {
+        if (value && value.isTexture) value.dispose();
+      }
+      material.dispose?.();
+    }
+  });
+}
+
+async function reloadAsset() {
+  const urls = [optName, assetName].filter(Boolean).map((name) => `assets/${name}`);
+  let loaded = null;
+  for (const url of urls) {
+    try {
+      loaded = await gltfLoader.loadAsync(url);
+      break;
+    } catch {
+      // Try the next candidate; a half-written glb during export is normal.
+    }
+  }
+  if (!loaded) return false;
+
+  for (const child of [...view.children]) {
+    view.remove(child);
+    disposeTree(child);
+  }
+  view.add(loaded.scene);
+  requestRender();
+  triangleCount = countTriangles(loaded.scene);
+
+  // Pins live in their own layer and keep their world coordinates, so they
+  // survive the swap untouched.
+  setBoot(null);
+  // Merge, do not replace. This runs again every time the exported glb changes,
+  // and assigning a fresh object here used to drop setCamera, draw, setStyle and
+  // applyQuality on the first hot reload - the page kept working, the console
+  // helpers silently vanished.
+  window.__web3d = Object.assign({}, window.__web3d, {
+    ready: true,
+    asset: assetName,
+    triangles: triangleCount,
+    marks: entries.filter((entry) => entry.id).length,
+    mode,
+    reloads: (window.__web3d?.reloads ?? 0) + 1,
+  });
+  return true;
+}
+
+async function watchAsset() {
+  const read = async () => {
+    const info = await fetch('./api/asset-version', { cache: 'no-store' }).then((r) => r.json());
+    return `${info.asset}:${info.mtimeMs}:${info.size}`;
+  };
+  assetVersion = await read().catch(() => null);
+  window.__web3d = { ...window.__web3d, assetVersion };
+
+  setInterval(async () => {
+    const next = await read().catch(() => null);
+    if (!next || next === assetVersion) return;
+    // Only move the baseline once the swap lands, so a half-written file during
+    // export is retried instead of being silently skipped.
+    if (await reloadAsset()) assetVersion = next;
+  }, 2000);
+}
+
+/* ---------- resize + loop ---------- */
+
+window.addEventListener('resize', () => {
+  requestRender();
+  applyStageSize();
+  if (view.children.length && !userMoved) frameObject(view.children[0]);
+  for (const entry of entries) measure(entry);
+  syncOverlays();
+});
+
+function renderFrame() {
+  const damping = controls.update();
+  if (damping) requestRender();
+  placePins();
+  if (bandedMaterials.length) {
+    camForward.copy(controls.target).sub(camera.position).normalize();
+    camRight.crossVectors(camForward, camera.up).normalize();
+    camUp.crossVectors(camRight, camForward).normalize();
+    keyDir.copy(camForward).multiplyScalar(-KEY_FORWARD)
+      .addScaledVector(camUp, KEY_ELEVATION)
+      .addScaledVector(camRight, KEY_AZIMUTH)
+      .normalize();
+    for (const material of bandedMaterials) material.uniforms.uLightDir.value.copy(keyDir);
+    if (postMaterial) {
+      // The planes move whenever the model is re-framed, and the depth the paint
+      // pass linearises against has to move with them. They used to be sampled
+      // once at creation.
+      postMaterial.uniforms.uCameraPlanes.value.set(camera.near, camera.far);
+      postMaterial.uniforms.uFocusDepth.value = camera.position.distanceTo(controls.target);
+    }
+  }
+  if (bandedMaterials.length) {
+    ensurePaintPass();
+    renderer.setRenderTarget(rtScene);
+    renderer.render(scene, camera);
+    if (quality.normalPass) {
+      // Second pass for surface normals: the paint pass needs them to find the
+      // folds between feathers, which a depth buffer cannot see.
+      scene.overrideMaterial = normalMaterial;
+      renderer.setRenderTarget(rtNormal);
+      renderer.render(scene, camera);
+      scene.overrideMaterial = null;
+    }
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, postCamera);
+  } else {
+    renderer.render(scene, camera);
+  }
+  renderCount += 1;
+  if (window.__web3d) window.__web3d.renderCount = renderCount;
+}
+
+controls.addEventListener('change', requestRender);
+
+renderer.setAnimationLoop(() => {
+  if (!needsRender) {
+    frameStart = performance.now();
+    return;
+  }
+  needsRender = false;
+  renderFrame();
+  syncOverlays();
+  // Frame cost, so a change to the pass can be judged on more than vibes.
+  const fps = window.__web3d;
+  if (fps) {
+    frameDt = frameDt * 0.9 + (performance.now() - frameStart) * 0.1;
+    fps.frameMs = Number(frameDt.toFixed(2));
+  }
+  frameStart = performance.now();
+});
+
+/* ---------- render strip ---------- */
+
+const STILLS = ['side', 'three_quarter', 'front', 'above'];
+
+(async () => {
+  const strip = document.getElementById('stills');
+  const lightbox = document.getElementById('lightbox');
+  const lightboxImg = lightbox.querySelector('img');
+  const found = [];
+  for (const name of STILLS) {
+    const src = `renders/s1_${name}.png`;
+    const ok = await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(src);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+    if (ok) found.push([name, ok]);
+  }
+  if (!found.length) return;
+  for (const [name, src] of found) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.title = name.replace('_', ' ');
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = name;
+    button.append(img);
+    button.addEventListener('click', () => {
+      lightboxImg.src = src;
+      lightbox.hidden = false;
+    });
+    strip.append(button);
+  }
+  strip.hidden = false;
+  lightbox.addEventListener('click', () => {
+    lightbox.hidden = true;
+    lightboxImg.removeAttribute('src');
+  });
+})();
+</script>
+
+<div id="stills" hidden></div>
+<div id="lightbox" hidden><img alt=""></div>
+</body>
+</html>
