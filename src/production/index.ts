@@ -4,6 +4,7 @@
 // timeline dock, the controls, the interface fonts) is left out, so it renders nothing.
 import type { DialRoot as DevDialRoot } from '../components/DialRoot';
 import type { DialTimeline as DevDialTimeline } from '../components/Timeline/DialTimeline';
+import type { useStageAspect as devUseStageAspect } from '../hooks/useStageAspect';
 import { installBuiltValues } from './values';
 
 installBuiltValues();
@@ -19,6 +20,9 @@ export { DEFAULT_DETENT_PX } from '../default-marker';
 
 /** Renders nothing in production: the controls belong to the workbench. */
 const nothing = (): null => null;
+
+/** No stage in production: the page fills its window whatever aspect it declares. */
+export const useStageAspect: typeof devUseStageAspect = () => {};
 
 export const DialRoot = nothing as typeof DevDialRoot;
 export const DialTimeline = nothing as typeof DevDialTimeline;

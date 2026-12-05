@@ -9,7 +9,9 @@ import { listenForShortcuts } from '../shortcut-utils';
 import { SOURCE_WRITER_EVENT } from '../writer/protocol';
 import { createWorkbenchKeys, isRedo, isToggleSidebar, isUndo } from './keys';
 import { DialStore } from '../store/DialStore';
-import { PLAYBAR_STORE_KEY, STAGE_ATTRIBUTE } from './protocol';
+import { PLAYBAR_STORE_KEY, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE } from './protocol';
+import { notAnAspect, parseStageAspect } from './aspect';
+import { warnOnce } from '../store/shared';
 import { createPlaybarView } from '../playbar/bar';
 import { playbarShortcuts } from '../playbar/keys';
 import { PLAYBAR_READY_EVENT, type PlaybarStoreType } from '../playbar/store';
@@ -21,6 +23,8 @@ const TOGGLE_KEYS = isMac ? '⌘\\' : 'Ctrl+\\';
 const NO_DIALSTUDIO = '舞台里的页面没有加载 Dialstudio。';
 /** How long a page may take after `load` to create its store before the sidebar says it has none. */
 const NOTE_AFTER_MS = 3000;
+/** The declared aspect as width / height, on the stage area, for the layout in html.ts. */
+const ASPECT_PROPERTY = '--dialstudio-stage-aspect';
 
 /** A page path under the dev server's base; anything else falls back to the base. */
 function pagePath(requested: string | null, base: string): string {
@@ -44,11 +48,15 @@ function buildLayout(container: HTMLElement) {
   stage.setAttribute(STAGE_ATTRIBUTE, '');
   stage.className = 'dialstudio-stage';
   stage.title = '舞台';
+  // Where the stage may go; a stage with a fixed aspect is centred in it (Ticket #18).
+  const stageFrame = doc.createElement('div');
+  stageFrame.className = 'dialstudio-stage-frame';
+  stageFrame.append(stage);
   const stageArea = doc.createElement('main');
   stageArea.className = 'dialstudio-stage-area';
   // The play bar (Ticket #24) below the stage, in the stage area: it shortens the stage, so it covers none of the page.
   const playbar = createPlaybarView(doc);
-  stageArea.append(stage, playbar.element);
+  stageArea.append(stageFrame, playbar.element);
 
   const sidebar = doc.createElement('aside');
   sidebar.className = 'dialstudio-sidebar';
@@ -65,12 +73,12 @@ function buildLayout(container: HTMLElement) {
   const expand = button(doc, 'dialstudio-sidebar-expand', '展开侧栏', '⟨');
   container.classList.add('dialstudio-workbench');
   container.append(stageArea, sidebar, expand);
-  return { stage, sidebar, content, collapse, expand, playbar };
+  return { stage, stageArea, sidebar, content, collapse, expand, playbar };
 }
 
 export function mountWorkbench(container: HTMLElement): void {
   const base = container.dataset.base || '/';
-  const { stage, sidebar, content, collapse, expand, playbar } = buildLayout(container);
+  const { stage, stageArea, sidebar, content, collapse, expand, playbar } = buildLayout(container);
 
   const setOpen = (open: boolean) => {
     container.dataset.sidebar = open ? 'open' : 'closed';
@@ -137,6 +145,7 @@ export function mountWorkbench(container: HTMLElement): void {
       setPlaybarStore(null);
     });
     bindPlaybar(win);
+    followAspect(win, stageArea);
     win.addEventListener(SOURCE_WRITER_EVENT, relayWriter);
     keepStageInAddress(win, base);
     const loadedAt = Date.now();
@@ -183,6 +192,40 @@ function stageStore(): typeof DialStore | null {
     return DialStore;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Size the stage to the aspect the page in it declares on its root element (Ticket #18), now and whenever it changes,
+ * until the page leaves. The layout itself is CSS (html.ts), so it holds as the window, the sidebar or the play bar
+ * change the room around it.
+ */
+function followAspect(win: Window, stageArea: HTMLElement): void {
+  let root: HTMLElement;
+  try {
+    root = win.document.documentElement;
+  } catch {
+    // Another origin: nothing of it can be read, so it declares nothing.
+    showAspect(stageArea, null);
+    return;
+  }
+  const read = () => showAspect(stageArea, root.getAttribute(STAGE_ASPECT_ATTRIBUTE));
+  read();
+  const observer = new MutationObserver(read);
+  observer.observe(root, { attributes: true, attributeFilter: [STAGE_ASPECT_ATTRIBUTE] });
+  win.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+}
+
+function showAspect(stageArea: HTMLElement, declared: string | null): void {
+  const ratio = parseStageAspect(declared);
+  if (ratio === null || declared === null) {
+    // The functions never write one that is not an aspect; the HTML may.
+    if (declared !== null) warnOnce(notAnAspect(declared));
+    delete stageArea.dataset.aspect;
+    stageArea.style.removeProperty(ASPECT_PROPERTY);
+  } else {
+    stageArea.dataset.aspect = declared.trim();
+    stageArea.style.setProperty(ASPECT_PROPERTY, String(ratio));
   }
 }
 
