@@ -45,9 +45,8 @@ export function detentValue(
   const fraction = (position: number) => Math.max(0, Math.min(1, width > 0 ? position / width : 0));
   const at = defaultFraction(defaultValue, min, max);
   if (at === null) return { value: min + fraction(x) * (max - min), held: false };
-  const position = detentPosition(x, at * width, width);
-  if (position === at * width) return { value: defaultValue!, held: true };
-  return { value: min + fraction(position) * (max - min), held: false };
+  if (Math.abs(x - at * width) <= DEFAULT_DETENT_PX / 2) return { value: defaultValue!, held: true };
+  return { value: min + fraction(detentPosition(x, at * width, width)) * (max - min), held: false };
 }
 
 /** Where a default sits along a track, 0 to 1, or null when there is none to mark. */

@@ -83,4 +83,4 @@ export type {
   ControlMeta,
   PanelConfig,
 } from './store/DialStore';
-export { DEFAULT_DETENT_PX, detentPosition, detentValue, defaultFraction, resetTarget } from './default-marker';
+export { DEFAULT_DETENT_PX } from './default-marker';

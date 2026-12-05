@@ -116,7 +116,7 @@ export function Slider({
     const { min, max, step, defaultValue } = latest.current;
     const rect = wrapperRectRef.current;
     if (!rect) return { value, committed: value };
-    const nativeWidth = wrapperRef.current ? wrapperRef.current.offsetWidth : rect.width;
+    const nativeWidth = wrapperRef.current?.offsetWidth || 1;
     const drag = detentValue((clientX - rect.left) / scaleRef.current, nativeWidth, min, max, defaultValue);
     return { value: drag.value, committed: drag.held ? drag.value : roundValue(drag.value, step, min, max) };
   };
