@@ -82,8 +82,8 @@ const sections = {
   wrap: true,
 } satisfies SubjectConfig;
 
-// Subject 5: its label shares its first letter with Sections' (Spacing, Sections), so the workbench's initials bar
-// shows both as two letters (Sp, Se). /lone.html is a page with a single Subject, where the bar is not shown.
+// Subject 5: its label, Spacing, starts with the letter of the Subject labelled Sections, so the workbench's
+// initials bar shows both with two letters (Sp, Se). /lone.html is a page with a single Subject, where the bar is not shown.
 const spacing = {
   padding: [16, 0, 48, 1],
   inset: [0, 0, 32, 1],

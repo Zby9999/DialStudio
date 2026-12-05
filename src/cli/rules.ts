@@ -11,7 +11,7 @@
 import { CommandError } from './subjects';
 import type { SectionData } from '../store/structure';
 import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
-import { charactersMessage, estimateLabelWidth, isOverLimit, overLimitMessage, type LabelKind } from '../label-limits';
+import { estimateLabelWidth, isOverLimit, notEnglishMessage, overLimitMessage, type LabelKind } from '../label-limits';
 
 export type { LabelKind } from '../label-limits';
 
@@ -27,8 +27,8 @@ const NAMES: Record<LabelKind, string> = { subject: 'the Subject label', section
 export function checkLabel(kind: LabelKind, label: string, where: string, hint?: (label: string) => string): string {
   if (!label.trim()) throw new CommandError(`${where}: ${NAMES[kind]} is empty`);
   if (/[\r\n]/.test(label)) throw new CommandError(`${where}: ${NAMES[kind]} is on more than one line`);
-  const characters = charactersMessage(kind, label, where);
-  if (characters) throw new CommandError(`${where}: ${characters}`);
+  const notEnglish = notEnglishMessage(kind, label, where);
+  if (notEnglish) throw new CommandError(`${where}: ${notEnglish}`);
   const width = estimateLabelWidth(label);
   if (isOverLimit(kind, width)) throw new CommandError(`${where}: ${overLimitMessage(kind, label, width, hint?.(label))}`);
   return label;

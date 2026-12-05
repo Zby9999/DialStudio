@@ -32,24 +32,19 @@ export function subjectInitials(subjects: readonly SidebarSubject[]): Map<string
     const label = characters(subject.label);
     chars.set(subject.id, label.length ? label : characters(subject.id));
   }
+  // How many characters each button shows; grown together while any two buttons would read the same.
   const counts = new Map<string, number>([...chars.keys()].map((id) => [id, 1]));
-  for (let grown = true; grown;) {
-    grown = false;
-    const sharing = new Map<string, string[]>();
-    for (const [id, label] of chars) {
-      const shown = initial(label, counts.get(id)!);
-      sharing.set(shown, [...(sharing.get(shown) ?? []), id]);
-    }
-    for (const ids of sharing.values()) {
-      if (ids.length < 2) continue;
-      for (const id of ids) {
-        if (counts.get(id)! >= chars.get(id)!.length) continue;
-        counts.set(id, counts.get(id)! + 1);
-        grown = true;
-      }
-    }
+  const shown = () => new Map([...chars].map(([id, label]) => [id, initial(label, counts.get(id) ?? 1)]));
+  for (;;) {
+    const byInitial = new Map<string, string[]>();
+    for (const [id, text] of shown()) byInitial.set(text, [...(byInitial.get(text) ?? []), id]);
+    const growing = [...byInitial.values()]
+      .filter((ids) => ids.length > 1)
+      .flat()
+      .filter((id) => (counts.get(id) ?? 1) < (chars.get(id)?.length ?? 0));
+    if (!growing.length) return shown();
+    for (const id of growing) counts.set(id, (counts.get(id) ?? 1) + 1);
   }
-  return new Map([...chars].map(([id, label]) => [id, initial(label, counts.get(id)!)]));
 }
 
 /** The Subject the sidebar shows: the one last chosen while it is on the page, else the first. Undefined for none. */

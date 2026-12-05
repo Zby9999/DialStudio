@@ -109,12 +109,6 @@ export function isOverLimit(kind: LabelKind, width: number): boolean {
   return width > LABEL_LIMITS[kind] + 0.01;
 }
 
-/**
- * The kinds whose labels are English only (#64): a Subject's, which the initials bar shows by its first letter.
- * Controls, Sections, options and the values of a pair default to Chinese and may use any character.
- */
-const ENGLISH_ONLY: ReadonlySet<LabelKind> = new Set(['subject']);
-
 /** English, for a label: printable ASCII, from " " to "~" (letters, digits, spaces, "-", "_", "&" and the like). */
 const ENGLISH = /^[\x20-\x7e]*$/;
 
@@ -132,10 +126,11 @@ function englishExample(key: string): string {
 }
 
 /**
- * The sentence both layers use, after `<where>: `, for a label in characters its kind does not allow; null when it
- * has none. `key` is what the label names (the Subject's key), for an English example to write instead.
+ * The sentence both layers use, after `<where>: `, for a Subject label that is not English (#64); null when it is, and
+ * for every other kind, whose labels default to Chinese and may use any character. Only a Subject's label is English:
+ * the initials bar shows its first letter. `key` is the Subject's key, for an English example to write instead.
  */
-export function charactersMessage(kind: LabelKind, label: string, key: string): string | null {
-  if (!ENGLISH_ONLY.has(kind) || ENGLISH.test(label)) return null;
+export function notEnglishMessage(kind: LabelKind, label: string, key: string): string | null {
+  if (kind !== 'subject' || ENGLISH.test(label)) return null;
   return `the label ${JSON.stringify(label)} is not English, and ${NAMES[kind]} is English only (letters, digits, spaces and ASCII punctuation); write it in English, for example ${JSON.stringify(englishExample(key))}`;
 }

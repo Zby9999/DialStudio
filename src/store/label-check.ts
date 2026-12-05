@@ -2,7 +2,7 @@
 // the font it is drawn in and lists the ones over their limit, and the Subject labels not in English
 // (src/label-limits.ts). The command line is the first layer; this catches what got past it: a Subject file edited by
 // hand, a Subject label or an option label in the code.
-import { LABEL_FONTS, charactersMessage, isOverLimit, labelKindOf, overLimitMessage, type LabelKind } from '../label-limits';
+import { LABEL_FONTS, isOverLimit, labelKindOf, notEnglishMessage, overLimitMessage, type LabelKind } from '../label-limits';
 import type { ControlMeta } from './DialStore';
 
 let context: CanvasRenderingContext2D | null | undefined;
@@ -36,8 +36,8 @@ export function labelErrors(id: string, name: string, controls: readonly Control
     errors.push(`${where}: ${overLimitMessage(kind, label, width, hint)}`);
   };
   // The Subject's label, declared in the code with its key and mirrored into its file, is English only.
-  const characters = charactersMessage('subject', name, id);
-  if (characters) errors.push(`Subject ${JSON.stringify(id)}: ${characters}`);
+  const notEnglish = notEnglishMessage('subject', name, id);
+  if (notEnglish) errors.push(`Subject ${JSON.stringify(id)}: ${notEnglish}`);
   else check('subject', name, `Subject ${JSON.stringify(id)}`);
   const visit = (list: readonly ControlMeta[]) => {
     for (const control of list) {
