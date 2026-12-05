@@ -1,0 +1,62 @@
+// The sidebar's contents in the workbench: the initials bar on the left, one button per Subject, and the
+// chosen Subject's Sections beside it (Ticket #12). A lone Subject gets no bar.
+import { useState, useSyncExternalStore } from 'react';
+import { DialRoot } from '../components/DialRoot';
+import { DialStore, type PanelConfig } from '../store/DialStore';
+import { keepChosenSubject, readChosenSubject, shownSubject, subjectInitials, type SidebarSubject } from './subjects';
+
+const subscribe = (listener: () => void) => DialStore.subscribeGlobal(listener);
+const getPanels = () => DialStore.getPanels('panel');
+
+/** The Subjects the bar lists, in the page's order. Archived Subjects (#13) are to be left out here. */
+function sidebarSubjects(panels: readonly PanelConfig[]): SidebarSubject[] {
+  return panels.map((panel) => ({ id: panel.id, label: panel.name }));
+}
+
+function storage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+export function WorkbenchSidebar() {
+  const panels = useSyncExternalStore(subscribe, getPanels, getPanels);
+  // The person's last choice, kept even while its Subject is off the page, so it comes back with it.
+  const [chosen, setChosen] = useState(() => readChosenSubject(storage()));
+  const subjects = sidebarSubjects(panels);
+  const shown = shownSubject(subjects, chosen);
+  const initials = subjectInitials(subjects);
+
+  const choose = (id: string) => {
+    setChosen(id);
+    keepChosenSubject(storage(), id);
+  };
+
+  return (
+    <div className="dialstudio-sidebar-body">
+      {subjects.length > 1 && (
+        <nav className="dialkit-root dialstudio-subjects" data-theme="system" data-dialstudio-subjects="" aria-label="Subject">
+          {subjects.map((subject) => (
+            <button
+              key={subject.id}
+              type="button"
+              className="dialstudio-subject"
+              data-subject={subject.id}
+              title={subject.label}
+              aria-label={subject.label}
+              aria-pressed={subject.id === shown}
+              onClick={() => choose(subject.id)}
+            >
+              {initials.get(subject.id)}
+            </button>
+          ))}
+        </nav>
+      )}
+      <div className="dialstudio-sidebar-panel">
+        <DialRoot mode="inline" theme="system" productionEnabled subject={shown} />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,5 @@
+{
+  "values": { "fontSize": 32 },
+  "defaults": { "fontSize": 32 },
+  "structure": { "controls": { "fontSize": { "label": "字号" } } }
+}

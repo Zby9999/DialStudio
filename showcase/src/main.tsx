@@ -79,6 +79,13 @@ const sections = {
   wrap: true,
 } satisfies SubjectConfig;
 
+// Subject 5: shares its first letter with Sections, so the workbench's initials bar shows both as two
+// characters (Se, Sp). /lone.html is a page with a single Subject, where the bar is not shown.
+const spacing = {
+  padding: [16, 0, 48, 1],
+  inset: [0, 0, 32, 1],
+} satisfies SubjectConfig;
+
 const timelineConfig = {
   card: {
     at: 0.2,
@@ -112,6 +119,7 @@ function Showcase() {
   const m = useDialKit('Motion', motionConfig, { id: 'motion' });
   const s = useDialKit('Sections', sections, { id: 'sections' });
   useDialKit('Actions', actions, { id: 'actions', onAction: (path) => setLog(path) });
+  const sp = useDialKit('Spacing', spacing, { id: 'spacing' });
   const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true });
 
   const card = t.card.current;
@@ -135,6 +143,7 @@ function Showcase() {
             </button>
           ))}
         </div>
+        <a className="showcase-link" href="/lone.html">只有一个 Subject 的页面</a>
         {!inWorkbench && (
           <a className="showcase-link" href="/__dialstudio">在工作台中打开</a>
         )}
@@ -161,7 +170,7 @@ function Showcase() {
           </figcaption>
         </figure>
 
-        <section className="showcase-grid" style={{ gap: s.gap, gridTemplateColumns: `repeat(${s.columns}, 56px)` }}>
+        <section className="showcase-grid" style={{ gap: s.gap, gridTemplateColumns: `repeat(${s.columns}, 56px)`, padding: sp.padding, margin: sp.inset }}>
           {Array.from({ length: s.columns * 2 }, (_, i) => (
             <span key={i} style={{ background: b.accent, borderRadius: radius, opacity: 0.25 + (i % 4) * 0.15 }} />
           ))}
