@@ -9,7 +9,8 @@ import path from 'node:path';
 import { DEFAULT_WORK, FILE_KEY, MAX_SUBJECT_FILE, STUDIO_DIR } from '../writer/protocol';
 
 export type SubjectTexts = Record<string, string>;
-export type SubjectSnapshot = Record<string, { text: string; writtenAt: number | null }>;
+/** Every Subject file by Subject: its compact text, or null when the file is there but not a Subject file (half-saved by an editor), and its mtime. */
+export type SubjectSnapshot = Record<string, { text: string | null; writtenAt: number | null }>;
 
 export interface SubjectFiles {
   /** `dialstudio/works/<work>`. */
@@ -58,6 +59,12 @@ export function createSubjectFiles(root: string): SubjectFiles {
   // Writes queued or under way, per Subject: what the disk holds meanwhile is this process's own, half way.
   const writing = new Map<string, number>();
   let queue = Promise.resolve();
+  /** Run `task` after everything queued before it; a failure does not stop the queue. */
+  const enqueue = <T>(task: () => T | Promise<T>): Promise<T> => {
+    const run = queue.then(task);
+    queue = run.then(() => {}, () => {});
+    return run;
+  };
 
   const fileOf = (subject: string) => path.join(dir, `${subject}.json`);
   const readCompact = (file: string): string | null => {
@@ -94,7 +101,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
       if (compact === null) return Promise.reject(new Error(`the file for "${subject}" is not a Subject file`));
       // One write at a time, in the order sent, so the last values sent are the ones on disk.
       writing.set(subject, (writing.get(subject) ?? 0) + 1);
-      const run = queue.then(async () => {
+      const run = enqueue(async () => {
         const file = fileOf(subject);
         const onDisk = readCompact(file);
         if (onDisk === compact) {
@@ -118,34 +125,36 @@ export function createSubjectFiles(root: string): SubjectFiles {
         if (left > 0) writing.set(subject, left);
         else writing.delete(subject);
       });
+      // The next task waits for the bookkeeping above too.
       queue = run.then(() => {}, () => {});
       return run;
     },
     snapshot() {
-      const run = queue.then(() => {
+      return enqueue(() => {
         const files: SubjectSnapshot = {};
         let names: string[] = [];
         try {
           names = fs.readdirSync(dir);
-        } catch {
-          return files;
+        } catch (error) {
+          // No folder: no Subject has a file yet. Anything else is not an answer the page could trust.
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') return files;
+          throw error;
         }
         for (const name of names.sort()) {
           const subject = name.endsWith('.json') ? name.slice(0, -5) : '';
           if (!FILE_KEY.test(subject)) continue;
           const file = path.join(dir, name);
-          const text = readCompact(file);
-          if (text === null) continue;
           let writtenAt: number | null = null;
           try {
             writtenAt = fs.statSync(file).mtimeMs;
-          } catch {}
-          files[subject] = { text, writtenAt };
+          } catch {
+            continue;
+          }
+          // Half-saved by an editor is still there: the page keeps what it has, as the watcher does.
+          files[subject] = { text: readCompact(file), writtenAt };
         }
         return files;
       });
-      queue = run.then(() => {}, () => {});
-      return run;
     },
     owns(file) {
       const resolved = path.resolve(file);
@@ -200,7 +209,9 @@ export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broad
 
 /**
  * Answer a page's SUBJECT_SYNC_EVENT: every Subject file as it is now, addressed to that page. `reply` must go out on
- * the same channel, in order, as the confirmations of the page's writes (`keepSubjectWrite`'s broadcast).
+ * the same channel, in order, as the confirmations of the page's writes (`keepSubjectWrite`'s broadcast). Those go out
+ * as each write settles, before the queue moves on to the snapshot; were one to come after the answer instead, the
+ * page would take its own write as a change from elsewhere, which its merge leaves as it is.
  */
 export function answerSubjectSync(files: SubjectFiles, data: unknown, reply: (snapshot: { work: string; to: string; files: SubjectSnapshot }) => void, onError: (message: string) => void): void {
   if (!isRecord(data) || data.work !== DEFAULT_WORK || typeof data.from !== 'string') return;

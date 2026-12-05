@@ -25,7 +25,7 @@ function page(subjects) {
   const channel = { send: (event, data) => sent.push({ event, data }), on: (event, listener) => handlers.set(event, listener), ready: (listener) => ready.push(listener) };
   const context = vm.createContext({ channel, window: { addEventListener() {} }, setTimeout: (fn) => timers.push(fn), clearTimeout() {}, console });
   vm.runInContext(subjectBridgeCode(Object.fromEntries(Object.entries(subjects).map(([k, v]) => [k, JSON.stringify(v)]))), context);
-  const inner = vm.runInContext("globalThis", context)[Symbol.for("dialstudio.subjectFiles")];
+  const inner = vm.runInContext('globalThis', context)[Symbol.for('dialstudio.subjectFiles')];
   // Objects from the sandbox are of another realm: compare them as plain JSON.
   const bridge = { read: (subject) => JSON.parse(JSON.stringify(inner.read(subject))), write: (subject, file) => inner.write(subject, file), subscribe: (l) => inner.subscribe(l) };
   const heard = [];
@@ -35,8 +35,9 @@ function page(subjects) {
     connect() { for (const listener of ready) listener(); },
     sent: (event) => sent.filter((m) => m.event === event).map((m) => m.data),
     flush() { for (const run of timers.splice(0)) run(); },
+    // `files` by Subject; null for a file that is there but half-saved.
     answer(id, files) {
-      handlers.get('dialstudio:subject-snapshot')({ work: 'default', to: id, files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { text: JSON.stringify(v), writtenAt: 1 }])) });
+      handlers.get('dialstudio:subject-snapshot')({ work: 'default', to: id, files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { text: v === null ? null : JSON.stringify(v), writtenAt: 1 }])) });
     },
   };
 }
@@ -81,6 +82,19 @@ function page(subjects) {
   assert.deepEqual(JSON.parse(write.base), { values: { size: 7, gap: 20 } });
 }
 
+// A file that is there but half-saved when the page connects is not taken as gone: the page keeps its own changes.
+{
+  const p = page({ hero: { values: { size: 40 } } });
+  p.connect();
+  const id = p.sent('dialstudio:subject-sync')[0].from;
+  p.bridge.write('hero', { values: { size: 41 } });
+  p.answer(id, { hero: null });
+  assert.deepEqual(p.bridge.read('hero'), { values: { size: 41 } });
+  assert.deepEqual(p.heard, []);
+  p.flush();
+  assert.deepEqual(JSON.parse(p.sent('dialstudio:subject-write')[0].text), { values: { size: 41 } }, 'its change still goes to disk');
+}
+
 // The server answers only after the writes queued before the question have landed, and the answer does not hide
 // the change from the watcher (other pages still hear about it).
 {
@@ -98,6 +112,8 @@ function page(subjects) {
     assert.equal(answers[0].files.hero.text, '{"values":{"size":41}}', 'the answer holds the write queued before it');
     assert.equal(typeof answers[0].files.hero.writtenAt, 'number');
     const file = path.join(files.dir, 'hero.json');
+    fs.writeFileSync(file, '{"values": {"si');
+    assert.deepEqual((await files.snapshot()).hero.text, null, 'a half-saved file is answered as there but unreadable');
     fs.writeFileSync(file, JSON.stringify({ values: { size: 7 } }));
     await files.snapshot();
     assert.deepEqual(files.changed(file)?.text, '{"values":{"size":7}}', 'the watcher still reports a change the answer already read');

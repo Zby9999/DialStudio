@@ -64,7 +64,8 @@ export const SUBJECT_SYNC_EVENT = 'dialstudio:subject-sync';
 /**
  * Dev server → the page that asked: `{ work, to, files }`, `to` the asking page's id and `files` every Subject file
  * of the work by Subject, as `{ text, writtenAt }` (compact text, mtime). A Subject the page knows that is missing
- * here has no file any more.
+ * here has no file any more; `text` null is a file that is there but not a Subject file (half-saved), which the page
+ * leaves as it has it.
  */
 export const SUBJECT_SNAPSHOT_EVENT = 'dialstudio:subject-snapshot';
 /** The folder at the project root holding every work's Subject files. */

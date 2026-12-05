@@ -173,8 +173,9 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
     const entry = (subject) => (Object.hasOwn(files, subject) ? files[subject] : null);
     for (const subject of new Set([...disk.keys(), ...Object.keys(files)])) {
       const file = entry(subject);
-      const text = file && typeof file.text === 'string' ? file.text : null;
-      adopt(subject, text, file && typeof file.writtenAt === 'number' ? file.writtenAt : null);
+      // There but not a Subject file (half-saved by an editor): keep what this page has until the next save.
+      if (file && typeof file.text !== 'string') continue;
+      adopt(subject, file ? file.text : null, file && typeof file.writtenAt === 'number' ? file.writtenAt : null);
     }
   });
   channel.ready(() => channel.send(${JSON.stringify(SUBJECT_SYNC_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page }));

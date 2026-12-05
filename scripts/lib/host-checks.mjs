@@ -168,9 +168,11 @@ export async function checkChangeBeforeConnect({ browser, url, file, host, kind 
   // The file changes while the page is not connected yet.
   const { page, release } = await openPage(true);
   assert.equal(await shown(page), start, `${host}: the held page read the file on load`);
+  // Any value other than the one the page read.
   const changed = start === 33 ? 34 : 33;
   setOnDisk(changed);
   await until(async () => (await shown(observer)) === changed, `${host}: the change event went out`);
+  // Time for a stray event to arrive, were the page connected after all.
   await page.waitForTimeout(200);
   assert.equal(await shown(page), start, `${host}: the held page did not hear about it`);
   release();
@@ -180,12 +182,14 @@ export async function checkChangeBeforeConnect({ browser, url, file, host, kind 
   // The file changes, and the page, not connected yet, changes the value itself from what it read: the page's change
   // is the newer one and stays, on the page and in the file.
   const second = await openPage(true);
-  setOnDisk(7);
-  await until(async () => (await shown(observer)) === 7, `${host}: the second change event went out`);
+  const theirs = 7;
+  setOnDisk(theirs);
+  await until(async () => (await shown(observer)) === theirs, `${host}: the second change event went out`);
   await second.page.getByRole('slider', { name: 'Size', exact: true }).focus();
   await second.page.keyboard.press('ArrowRight');
   const mine = changed + 1;
   assert.equal(await shown(second.page), mine, `${host}: the page changed the value itself`);
+  // Longer than the page's write interval (200 ms): its write has gone out (Vite: waits in the held socket).
   await second.page.waitForTimeout(400);
   second.release();
   await until(() => values().size === mine, `${host}: the file ends with the page's own change (${mine})`);
