@@ -17,6 +17,7 @@ import {
 import 'dialstudio/styles.css';
 import './showcase.css';
 import { hostDocument, useShowcaseTheme } from './theme';
+import { useThemeTokens } from './tokens';
 
 const IMAGES = [
   { value: '/images/dunes.svg', label: 'Dunes' },
@@ -107,6 +108,7 @@ const THEMES: Array<{ value: DialTheme; label: string }> = [
 
 function Showcase() {
   const [theme, setTheme] = useShowcaseTheme();
+  useThemeTokens();
   const [log, setLog] = useState('—');
   const inWorkbench = hostDocument() !== null;
 
