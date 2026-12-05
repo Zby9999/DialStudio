@@ -15,10 +15,10 @@ function Clock() {
   return (
     <div className="showcase">
       <header className="showcase-bar">
-        <strong>播放条（可拖动）</strong>
+        <strong>Play bar (scrub)</strong>
         <code>{time.toFixed(2)}s</code>
-        <a className="showcase-link" href="/replay.html">只有重播</a>
-        <a className="showcase-link" href="/">回到组件展示</a>
+        <a className="showcase-link" href="/replay.html">Replay only</a>
+        <a className="showcase-link" href="/">Back to the showcase</a>
       </header>
       <main className="showcase-stage">
         <figure

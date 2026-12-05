@@ -11,7 +11,7 @@ function Bare() {
   const v = useDialKit('No tokens', { fill: { type: 'color', default: '#e11d48' } }, { id: 'tokensBare' });
   return (
     <div style={{ padding: 16 }}>
-      <p><strong>没有颜色 token 的页面</strong> · <a href="/tokens.html">回到颜色 token</a></p>
+      <p><strong>A page without color tokens</strong> · <a href="/tokens.html">Back to color tokens</a></p>
       <figure style={{ width: 120, height: 120, margin: 0, background: v.fill }} />
       <DialRoot position="top-right" />
     </div>

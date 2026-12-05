@@ -31,13 +31,13 @@ function Poster() {
         fontFamily: 'system-ui, sans-serif',
       }}
     >
-      <a href="/" style={{ alignSelf: 'flex-start', color: 'inherit', fontSize: '2.4vw' }}>回到组件展示</a>
+      <a href="/" style={{ alignSelf: 'flex-start', color: 'inherit', fontSize: '2.4vw' }}>Back to the showcase</a>
       <h1 style={{ margin: 0, fontSize: `${v.titleSize}vw`, lineHeight: 0.9, letterSpacing: '-0.03em' }}>
         Dial
         <br />
         Studio
       </h1>
-      <p style={{ margin: 0, fontSize: '3vw' }}>3:4 · 舞台按页面声明的比例显示</p>
+      <p style={{ margin: 0, fontSize: '3vw' }}>3:4 · the stage keeps the aspect the page declares</p>
       <DialRoot position="top-right" />
     </div>
   );

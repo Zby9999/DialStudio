@@ -14,8 +14,8 @@ function Lone() {
   return (
     <div className="showcase">
       <header className="showcase-bar">
-        <strong>单个 Subject</strong>
-        <a className="showcase-link" href="/">回到组件展示</a>
+        <strong>One Subject</strong>
+        <a className="showcase-link" href="/">Back to the showcase</a>
       </header>
       <main className="showcase-stage">
         <figure className="showcase-card" style={{ width: v.size, height: v.size, borderRadius: v.radius }} />
