@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { DialStore, checkSubjectDeclaration, flattenDialValueUpdates, resolveDialValues } from '../store/DialStore';
+import { DialStore, SubjectDeclarationError, checkSubjectDeclaration, flattenDialValueUpdates, resolveDialValues } from '../store/DialStore';
+import { isDevDefault } from '../env';
 import type {
   SubjectConfig,
   DialKitValueUpdates,
@@ -47,6 +48,14 @@ export function useDialKitController<T extends SubjectConfig>(
   options: UseDialOptions
 ): DialKitController<T> {
   checkSubjectDeclaration('useDialKit', name, config, options?.id);
+  // A second, different declaration under a key already taken fails here, during render, so the error points at
+  // this call. Once this instance has registered, a change to its own declaration is a hot update, not a clash.
+  const registeredRef = useRef(false);
+  if (isDevDefault && !registeredRef.current && options?.id !== undefined) {
+    const conflict = DialStore.declarationConflict(options.id, name, config);
+    if (conflict) throw new SubjectDeclarationError(conflict);
+  }
+  useEffect(() => { registeredRef.current = true; }, []);
   const { panelId, flatValues, serializedConfig } = useDialStorePanel(name, config, {
     id: options?.id,
     defaultCollapsed: options?.defaultCollapsed,

@@ -189,6 +189,7 @@ try {
     nested: /broken\.layout is a group of controls in code/,
     dot: /broken\.layout\.gap: a control key can't contain "\."/,
     duplicate: /Subject key "broken" is declared twice with different controls or labels \("主视觉" and "背景"\)/,
+    'duplicate-later': /Subject key "broken" is declared twice with different controls or labels \("主视觉" and "背景"\)/,
     'vanilla-no-key': /createDialKit\("卡片", …\): the Subject has no key/,
     'vanilla-nested': /brokenCard\.shadow is a group of controls in code/,
     'vanilla-duplicate': /Subject key "brokenCard" is declared twice with different controls or labels \("卡片" and "另一张卡片"\)/,
@@ -201,11 +202,11 @@ try {
     await until(() => thrown.some((text) => expected.test(text)), `${name}: the declaration fails in development, naming where`);
     const error = thrown.find((text) => expected.test(text));
     assert.ok(error.startsWith('SubjectDeclarationError: [dialstudio] '), `${name}: a SubjectDeclarationError (${error})`);
-    if (name.startsWith('vanilla')) assert.match(error, /errors\.js/, `${name}: the stack points at the declaring call`);
+    if (name.startsWith('vanilla') || name === 'duplicate-later') assert.match(error, /errors\.js/, `${name}: the stack points at the declaring call`);
     await broken.close();
   }
 
-  console.log('Structure as data: Sections, labels and hints from the file, live, with values untouched; one Subject in two places; React, vanilla and the workbench; 8 broken declarations refused');
+  console.log('Structure as data: Sections, labels and hints from the file, live, with values untouched; one Subject in two places; React, vanilla and the workbench; 9 broken declarations refused');
 } finally {
   await browser.close();
   await server.close();

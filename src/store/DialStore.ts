@@ -136,7 +136,7 @@ export type ControlMeta = {
   hint?: string;
 };
 
-/** Paths of the folders that show a Subject's Sections start with this; no control key can (see checkSubjectDeclaration). */
+/** A Section is drawn as a group (`type: 'folder'`, inherited) whose path starts with this; no control key can (see checkSubjectDeclaration). */
 export const SECTION_PATH_PREFIX = '§';
 
 export type PanelConfig = {
@@ -178,8 +178,8 @@ export type SubjectFile = {
   values: Record<string, DialValue>;
   defaults?: Record<string, DialValue>;
   /**
-   * Sections, labels and hints (src/store/structure.ts, docs/adr/0003). People and commands write it; the page
-   * only reads it, and writes back what it read.
+   * Sections, labels and hints (src/store/structure.ts, docs/adr/0003). Until the `dialstudio` commands for it
+   * exist (#9, #10), people edit it by hand; the page only reads it, and writes back what it read.
    */
   structure?: unknown;
   /** What the code declares, mirrored for the command line; the page rewrites it, nothing reads it back. */
@@ -553,7 +553,7 @@ export function checkSubjectDeclaration(call: string, label: unknown, config: Di
       throw new SubjectDeclarationError(`${key}.${control}: a control key can't contain "." or start with "${SECTION_PATH_PREFIX}". A value's path is the Subject key and the control key, nothing more.`);
     }
     if (control === '_collapsed' || (isRecord(value) && !isLeafConfigValue(value))) {
-      throw new SubjectDeclarationError(`${key}.${control} is a group of controls in code. Sections are data, not code (docs/adr/0003): declare its controls directly in ${call}, then put them in a Section under "structure" in dialstudio/works/default/${key}.json.`);
+      throw new SubjectDeclarationError(`${key}.${control} is a group of controls in code. Sections are data, not code (docs/adr/0003): declare its controls directly in ${call}, then put them in a Section under "structure" in dialstudio/works/default/${key}.json (by hand until dialstudio has a command for it).`);
     }
   }
 }
@@ -569,8 +569,8 @@ class DialStoreClass {
   private panelOpenStates = new Map<string, boolean>();
   private panels: Map<string, PanelConfig> = new Map();
   private controlsByPanel = new WeakMap<PanelConfig, Map<string, ControlMeta>>();
-  /** Each panel's controls as the code declares them, flat and in order, before its structure arranges them. */
-  private declaredByPanel = new WeakMap<PanelConfig, ControlMeta[]>();
+  /** Each Subject's controls as the code declares them, flat and in order, before its structure arranges them. */
+  private declaredBySubject = new WeakMap<PanelConfig, ControlMeta[]>();
   /** Each Subject's `structure` as its file holds it, kept verbatim so writing the file back never changes it. */
   private structures: Map<string, unknown> = new Map();
   private panelsSnapshot: PanelConfig[] = [];
@@ -608,13 +608,12 @@ class DialStoreClass {
 
   registerPanel(id: string, name: string, config: DialConfig, shortcuts?: Record<string, ShortcutConfig>, options: DialStorePanelOptions = {}): void {
     const signature = configSignature(name, config);
-    const registered = this.panels.get(id);
     // One key, one Subject: rendering it again needs the same declaration; a different one is another Subject
     // under a key already taken.
-    if (registered && registered.kind !== 'timeline' && options.kind !== 'timeline' && this.configSignatures.get(id) !== signature) {
-      const message = `Subject key "${id}" is declared twice with different controls or labels ("${registered.name}" and "${name}"). Keys are unique in a project; a Subject rendered in several places is declared the same way in each.`;
-      if (isDevDefault) throw new SubjectDeclarationError(message);
-      warnOnce(message);
+    const conflict = options.kind === 'timeline' ? null : this.declarationConflict(id, name, config);
+    if (conflict) {
+      if (isDevDefault) throw new SubjectDeclarationError(conflict);
+      warnOnce(conflict);
     }
     const parsed = this.parseConfig(config, shortcuts);
     const { defaultValues } = parsed;
@@ -654,7 +653,7 @@ class DialStoreClass {
     const panel: PanelConfig = { id, name, controls, values, shortcuts: shortcuts ?? {}, kind: options.kind };
     this.panels.set(id, panel);
     this.controlsByPanel.set(panel, controlsByPath);
-    this.declaredByPanel.set(panel, parsed.controls);
+    this.declaredBySubject.set(panel, parsed.controls);
     this.snapshots.set(id, { ...values });
     this.baseValues.set(id, baseValues);
     this.defaultValues.set(id, defaultValues);
@@ -687,7 +686,7 @@ class DialStoreClass {
     const nextPanel: PanelConfig = { id, name, controls, values: nextValues, shortcuts: shortcuts ?? existing.shortcuts, kind: options.kind ?? existing.kind };
     this.panels.set(id, nextPanel);
     this.controlsByPanel.set(nextPanel, controlsByPath);
-    this.declaredByPanel.set(nextPanel, parsed.controls);
+    this.declaredBySubject.set(nextPanel, parsed.controls);
     this.snapshots.set(id, { ...nextValues });
 
     this.baseValues.set(id, this.reconcileValues(defaultValues, this.baseValues.get(id) ?? {}, controlsByPath, previousDefaults));
@@ -793,6 +792,16 @@ class DialStoreClass {
   subscribePanelMoves(listener: (from: string, to: string) => void): () => void {
     this.panelMoveListeners.add(listener);
     return () => { this.panelMoveListeners.delete(listener); };
+  }
+
+  /**
+   * Why declaring `name` and `config` under the Subject key `id` would clash with the Subject already registered
+   * under it, or null when it would not: one key, one Subject, declared the same way wherever it is rendered.
+   */
+  declarationConflict(id: string, name: string, config: DialConfig): string | null {
+    const registered = this.panels.get(id);
+    if (!registered || registered.kind === 'timeline' || this.configSignatures.get(id) === configSignature(name, config)) return null;
+    return `Subject key "${id}" is declared twice with different controls or labels ("${registered.name}" and "${name}"). Keys are unique in a project; a Subject rendered in several places is declared the same way in each.`;
   }
 
   /** Undefined delegates the initial state to DialRoot.defaultOpen. */
@@ -1280,7 +1289,7 @@ class DialStoreClass {
         values: cloneDialValue(values),
         defaults: cloneDialValue(this.defaultValues.get(id) ?? {}),
         ...(structure === undefined ? {} : { structure: cloneDialValue(structure) }),
-        declared: declaredSubject(panel, this.declaredByPanel.get(panel) ?? []),
+        declared: declaredSubject(panel, this.declaredBySubject.get(panel) ?? []),
       });
     } catch (error) {
       warnOnce(`Couldn't keep "${id}" in dialstudio/: ${error instanceof Error ? error.message : error}`);
@@ -1331,12 +1340,12 @@ class DialStoreClass {
     // Sections, labels or hints changed: the sidebar follows, the values and the code stay as they are.
     if (!sameDialValue(this.structures.get(id) ?? null, file?.structure ?? null)) {
       this.structures.set(id, file?.structure === undefined ? undefined : cloneDialValue(file.structure));
-      const declared = this.declaredByPanel.get(panel) ?? [];
+      const declared = this.declaredBySubject.get(panel) ?? [];
       const { controls: arranged, controlsByPath } = this.arrangeControls(id, declared, panel.kind);
       const next: PanelConfig = { ...panel, controls: arranged };
       this.panels.set(id, next);
       this.controlsByPanel.set(next, controlsByPath);
-      this.declaredByPanel.set(next, declared);
+      this.declaredBySubject.set(next, declared);
       this.notify(id);
       this.notifyGlobal();
     }
@@ -1345,7 +1354,7 @@ class DialStoreClass {
 
   /**
    * A Subject's controls as the sidebar shows them: those in no Section first, in declaration order, then each
-   * Section of its structure as a folder (path `§<label>`), with labels and hints from the structure. A control
+   * Section of its structure as a group (path `§<label>`), with labels and hints from the structure. A control
    * without a label shows its key, and in development, with the dev server keeping files, gets a warning:
    * labels are data (docs/adr/0003). Timelines keep their declaration as it is.
    */
@@ -1362,25 +1371,25 @@ class DialStoreClass {
     const arrangement = arrange([...byKey.keys()], this.structures.get(id));
     const where = `dialstudio/works/default/${id}.json`;
     for (const problem of arrangement.problems) warnOnce(`Subject "${id}": ${problem} (${where}).`);
-    const dress = (key: string): ControlMeta => {
+    const withWords = (key: string): ControlMeta => {
       const control = byKey.get(key)!;
       const words = arrangement.words.get(key);
       return { ...control, label: words?.label ?? control.label, ...(words?.hint ? { hint: words.hint } : {}) };
     };
     const controls: ControlMeta[] = [
-      ...arrangement.loose.map(dress),
+      ...arrangement.loose.map(withWords),
       ...arrangement.sections.map((section): ControlMeta => ({
         type: 'folder',
         path: `${SECTION_PATH_PREFIX}${section.label}`,
         label: section.label,
         defaultOpen: true,
-        children: section.controls.map(dress),
+        children: section.controls.map(withWords),
       })),
     ];
     if (isDevDefault && subjectFileBridge() && FILE_KEY.test(id)) {
       const unlabeled = declared.filter((control) => control.type !== 'folder' && !arrangement.words.get(control.path)?.label).map((control) => control.path);
       if (unlabeled.length) {
-        warnOnce(`Subject "${id}": ${unlabeled.join(', ')} ${unlabeled.length === 1 ? 'has' : 'have'} no label, so the key is shown. Labels are data (docs/adr/0003): add them under "structure.controls" in ${where}.`);
+        warnOnce(`Subject "${id}": ${unlabeled.join(', ')} ${unlabeled.length === 1 ? 'has' : 'have'} no label, so the key is shown. Labels are data (docs/adr/0003): add them under "structure.controls" in ${where} (by hand until dialstudio has a command for it).`);
       }
     }
     return { controls, controlsByPath: index(controls) };

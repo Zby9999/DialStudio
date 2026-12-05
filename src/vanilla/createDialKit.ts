@@ -37,6 +37,7 @@ let nextId = 0;
  */
 export function createDialKit<T extends SubjectConfig>(name: string, config: T, options: CreateDialOptions): DialKitController<T> {
   checkSubjectDeclaration('createDialKit', name, config, options?.id);
+  // Plain JavaScript may still omit the options; production then gives the Subject a generated key.
   options = options ?? ({} as CreateDialOptions);
   // Not derived from the name: renaming a panel must not discard its tuned values.
   const id = options.id ?? `vanilla-${++nextId}`;

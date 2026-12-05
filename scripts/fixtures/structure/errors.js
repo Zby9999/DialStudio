@@ -34,8 +34,17 @@ function Second() {
   return null;
 }
 
+function Later() {
+  // The clashing declaration mounts after the first one has registered.
+  const [shown, setShown] = React.useState(false);
+  React.useEffect(() => { setTimeout(() => setShown(true), 50); }, []);
+  return shown ? React.createElement(Second) : null;
+}
+
 if (vanilla[which]) vanilla[which]();
-else {
+else if (which === 'duplicate-later') {
+  createRoot(document.getElementById('app')).render(React.createElement(React.Fragment, null, React.createElement(First), React.createElement(Later)));
+} else {
   const children = which === 'duplicate' ? [React.createElement(First, { key: 1 }), React.createElement(Second, { key: 2 })] : [React.createElement(Broken, { key: 1 })];
   createRoot(document.getElementById('app')).render(React.createElement(React.Fragment, null, ...children, React.createElement(DialRoot, { key: 'root' })));
 }

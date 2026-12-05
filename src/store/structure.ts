@@ -14,7 +14,7 @@
 // The page and the command line both read it through this module, so they agree on where a control is.
 // Nothing here imports from the page or Node.
 
-/** One control's words, by control key. */
+/** One control's label and hint, by control key. */
 export type ControlWords = { label?: string; hint?: string };
 
 /** A Section: a label and the keys of its controls, in order. */
@@ -33,7 +33,7 @@ export type Arrangement = {
   /** Sections with at least one declared control, in order. */
   sections: SectionData[];
   /** Label and hint by key, for keys that have one. */
-  words: Map<string, { label?: string; hint?: string }>;
+  words: Map<string, ControlWords>;
   /** Mistakes in the structure, one sentence each (a key in two Sections, a Section with no label...). */
   problems: string[];
 };
@@ -42,7 +42,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value : undefined);
+const nonEmpty = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value : undefined);
 
 /**
  * Place the declared keys by the structure. Anything unusable in it (not an object, a Section without a label, a
@@ -51,7 +51,7 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
  */
 export function arrange(declared: readonly string[], structure: unknown): Arrangement {
   const known = new Set(declared);
-  const words = new Map<string, { label?: string; hint?: string }>();
+  const words = new Map<string, ControlWords>();
   const problems: string[] = [];
   const sections: SectionData[] = [];
   const placed = new Set<string>();
@@ -64,8 +64,8 @@ export function arrange(declared: readonly string[], structure: unknown): Arrang
   if (isRecord(data.controls)) {
     for (const [key, entry] of Object.entries(data.controls)) {
       if (!known.has(key) || !isRecord(entry)) continue;
-      const label = text(entry.label);
-      const hint = text(entry.hint);
+      const label = nonEmpty(entry.label);
+      const hint = nonEmpty(entry.hint);
       if (label || hint) words.set(key, { ...(label ? { label } : {}), ...(hint ? { hint } : {}) });
     }
   } else if (data.controls !== undefined) {
@@ -75,7 +75,7 @@ export function arrange(declared: readonly string[], structure: unknown): Arrang
   if (Array.isArray(data.sections)) {
     const labels = new Set<string>();
     data.sections.forEach((entry, index) => {
-      const label = isRecord(entry) ? text(entry.label) : undefined;
+      const label = isRecord(entry) ? nonEmpty(entry.label) : undefined;
       if (!isRecord(entry) || !label) {
         problems.push(`Section ${index + 1} has no label, so it was skipped`);
         return;

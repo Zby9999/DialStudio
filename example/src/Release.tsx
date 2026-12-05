@@ -31,7 +31,7 @@ const features = [
 ];
 
 function ReleaseContent() {
-  const values = useDialKit('Release', {
+  const values = useDialKit('发布页', {
     fontSize: [910, 200, 1000, 10],
     fontWeight: [900, 100, 900, 100],
     scale: [7.2, 0, 12, 1],
