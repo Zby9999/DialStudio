@@ -20,7 +20,7 @@ import { WorkbenchSidebar } from './Sidebar';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const TOGGLE_KEYS = isMac ? '⌘\\' : 'Ctrl+\\';
-const NO_DIALSTUDIO = '舞台里的页面没有加载 Dialstudio。';
+const NO_DIALSTUDIO = 'The page in the stage does not load Dialstudio.';
 /** How long a page may take after `load` to create its store before the sidebar says it has none. */
 const NOTE_AFTER_MS = 3000;
 /** The declared aspect as width / height, on the stage area, for the layout in html.ts. */
@@ -47,7 +47,7 @@ function buildLayout(container: HTMLElement) {
   const stage = doc.createElement('iframe');
   stage.setAttribute(STAGE_ATTRIBUTE, '');
   stage.className = 'dialstudio-stage';
-  stage.title = '舞台';
+  stage.title = 'Stage';
   // Where the stage may go; a stage with a fixed aspect is centred in it (Ticket #18).
   const stageFrame = doc.createElement('div');
   stageFrame.className = 'dialstudio-stage-frame';
@@ -61,16 +61,16 @@ function buildLayout(container: HTMLElement) {
   const sidebar = doc.createElement('aside');
   sidebar.className = 'dialstudio-sidebar';
   sidebar.setAttribute('data-dialstudio-sidebar', '');
-  sidebar.setAttribute('aria-label', '侧栏');
+  sidebar.setAttribute('aria-label', 'Sidebar');
   const header = doc.createElement('div');
   header.className = 'dialstudio-sidebar-header';
-  const collapse = button(doc, 'dialstudio-sidebar-toggle', '收起侧栏', '⟩');
+  const collapse = button(doc, 'dialstudio-sidebar-toggle', 'Collapse sidebar', '⟩');
   header.append(collapse);
   const content = doc.createElement('div');
   content.className = 'dialstudio-sidebar-content';
   sidebar.append(header, content);
 
-  const expand = button(doc, 'dialstudio-sidebar-expand', '展开侧栏', '⟨');
+  const expand = button(doc, 'dialstudio-sidebar-expand', 'Expand sidebar', '⟨');
   container.classList.add('dialstudio-workbench');
   container.append(stageArea, sidebar, expand);
   return { stage, stageArea, sidebar, content, collapse, expand, playbar };

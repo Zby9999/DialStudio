@@ -183,11 +183,11 @@ try {
     fails(['add', 'hero.x', 'slider', '5', '--label', '间'], 'error: hero.x: slider takes <default> <min> <max> [<step>], numbers; got 5');
     fails(['add', 'hero.x', 'toggle', 'maybe', '--label', '间'], 'error: hero.x: toggle takes true or false, got "maybe"');
     fails(['add', 'hero.x', 'color', 'bluish', '--label', '间'], 'error: hero.x: "bluish" is not a color (use #rrggbb, rgb(), hsl() or oklch())');
-    fails(['add', 'hero.x', 'select', '--label', '间'], 'error: hero.x: select needs at least one option: select <option> [<option>...], each value or value=标签');
+    fails(['add', 'hero.x', 'select', '--label', '间'], 'error: hero.x: select needs at least one option: select <option> [<option>...], each value or value=label');
     fails(['add', 'hero.x', 'select', 'a', 'a', '--label', '间'], 'error: hero.x: option "a" is listed twice');
     fails(['add', 'hero.x', 'select', 'a', 'b', '--default', 'c', '--label', '间'], 'error: hero.x: default "c" is not an option (a, b)');
     // The XY pad was removed (#56): the refusal gives the pair that adds the same position.
-    fails(['add', 'hero.offset', 'pad', '--label', '偏移'], 'error: the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add hero.offset pair offsetX=0,-1,1,0.01 offsetY=0,-1,1,0.01 --names 水平,垂直 --label <标签>', 2);
+    fails(['add', 'hero.offset', 'pad', '--label', '偏移'], 'error: the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add hero.offset pair offsetX=0,-1,1,0.01 offsetY=0,-1,1,0.01 --names 水平,垂直 --label <label>', 2);
     fails(['add', 'hero.x', 'transition', 'fast', '--label', '间'], 'error: hero.x: a transition is JSON, e.g. {"type":"spring","visualDuration":0.3,"bounce":0.2}');
     fails(['add', 'hero.x', 'action', 'go', '--label', '间'], 'error: hero.x: action takes no value, got go');
     // Playback is the play bar's (Ticket #24): a button named for it is refused by its key or by its label.
@@ -197,10 +197,10 @@ try {
     fails(['add', 'hero.go', 'action', '--label', '重 播'], `error: hero.go: a play, pause or replay button ${playbar}`);
     fails(['add', 'hero.go', 'action', '--label', 'Play'], `error: hero.go: a play, pause or replay button ${playbar}`);
     fails(['add', 'hero.go', 'action', '--label', '播放/暂停'], `error: hero.go: a play, pause or replay button ${playbar}`);
-    fails(['add', 'hero.x', 'toggle'], 'error: hero.x needs --label <标签>: the name people see in the sidebar', 2);
+    fails(['add', 'hero.x', 'toggle'], 'error: hero.x needs --label <label>: the name people see in the sidebar', 2);
     fails(['add', 'hero.x', 'toggle', '--label', '  '], 'error: hero.x: the label is empty');
     fails(['add', 'hero.x', 'toggle', '--label', '间', '--section', ''], 'error: hero.x: the Section label is empty');
-    fails(['add', 'hero.x', '--label', '间'], 'error: hero.x needs a type; usage: dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>]', 2);
+    fails(['add', 'hero.x', '--label', '间'], 'error: hero.x needs a type; usage: dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>]', 2);
     fails(['add', 'heor.x', 'toggle', '--label', '间'], 'error: no Subject "heor" in the source; did you mean hero?');
     fails(['add', 'zzz.x', 'toggle', '--label', '间'], 'error: no Subject "zzz" in the source (Subjects: backdrop, card, dynamic, hero, title, twin); to make one: dialstudio add zzz --label <English label> --file <file>');
     fails(['add', 'dynamic.x', 'toggle', '--label', '间'],
@@ -222,7 +222,7 @@ try {
 
   test('add <subject>: a new Subject next to the only one in a file, or after the imports of a vanilla file', () => {
     let out = ok(['add', 'panel', '--label', 'Panel', '--file', 'src/extra.js']);
-    assert.equal(out, 'added Subject panel "Panel" (src/extra.js:3)\nadd controls: dialstudio add panel.<control> <type> ... --label <标签>\n');
+    assert.equal(out, 'added Subject panel "Panel" (src/extra.js:3)\nadd controls: dialstudio add panel.<control> <type> ... --label <label>\n');
     assert.equal(source('extra.js'), [
       "import { createDialRoot, createDialKit } from 'dialstudio/vanilla';",
       '',
@@ -236,14 +236,14 @@ try {
     assert.ok(source('extra.js').includes("const panel = createDialKit('Panel', { size: [10, 0, 20] }, { id: 'panel' });"));
 
     out = ok(['add', 'fog', '--label', 'Fog', '--file', 'src/scene.js']);
-    assert.equal(out, 'added Subject fog "Fog" (src/scene.js:4)\nadd controls: dialstudio add fog.<control> <type> ... --label <标签>\n');
+    assert.equal(out, 'added Subject fog "Fog" (src/scene.js:4)\nadd controls: dialstudio add fog.<control> <type> ... --label <label>\n');
     assert.ok(source('scene.js').includes("}, { id: 'backdrop' });\nconst fog = createDialKit('Fog', {}, { id: 'fog' });\nbackdrop.subscribe"), source('scene.js'));
   });
 
   test('add <subject> --beside: in the same component as another Subject, a free name for the variable', () => {
     fs.appendFileSync(path.join(project, 'src/App.tsx'), 'export const footer = 1;\n');
     const out = ok(['add', 'footer', '--label', 'Footer', '--beside', 'hero']);
-    assert.equal(out, 'added Subject footer "Footer" (src/App.tsx:15)\nadd controls: dialstudio add footer.<control> <type> ... --label <标签>\n');
+    assert.equal(out, 'added Subject footer "Footer" (src/App.tsx:15)\nadd controls: dialstudio add footer.<control> <type> ... --label <label>\n');
     assert.ok(source('App.tsx').includes("  }, { id: 'hero' });\n  const footerParams = useDialKit('Footer', {}, { id: 'footer' });\n  return <h1"), source('App.tsx'));
     assert.equal(ok(['add', 'footer.height', 'slider', '48', '0', '120', '--label', '高度']), 'added footer.height slider 48 (0..120 step 10) "高度" (src/App.tsx:15)\nin code: footerParams.height\n');
   });

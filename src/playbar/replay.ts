@@ -13,7 +13,7 @@ export type PlaybarSource = {
 /** The page's own store, for a panel drawn by the page itself. */
 export const pagePlaybar: PlaybarSource = { get: () => PlaybarStore, subscribe: () => () => {} };
 
-export const REPLAY_LABEL = '重播';
+export const REPLAY_LABEL = 'Replay';
 export const REPLAY_GLYPH = '↺';
 
 /** The store the title bar replays, or null when it shows no replay button (no replay, or a clock). */
