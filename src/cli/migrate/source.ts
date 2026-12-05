@@ -342,8 +342,11 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
     // The flat config, in DialKit's order, each value written as the code wrote it.
     const indent = lineIndent(mod.text, (site.config.properties as N[])[0]?.start ?? site.config.start);
     const closing = lineIndent(mod.text, site.config.start);
-    const entries = edit.controls.map(([from, key]) => `${indent}${key}: ${mod.text.slice(configValue(site.config!, from)!.start, configValue(site.config!, from)!.end)},`);
-    s.overwrite(site.config.start, site.config.end, `{${mod.eol}${entries.join(mod.eol)}${mod.eol}${closing}}`);
+    const written = edit.controls.map(([from, key]) => `${key}: ${mod.text.slice(configValue(site.config!, from)!.start, configValue(site.config!, from)!.end)}`);
+    const oneLine = !/\n/.test(mod.text.slice(site.config.start, site.config.end));
+    s.overwrite(site.config.start, site.config.end, oneLine
+      ? `{ ${written.join(', ')} }`
+      : `{${mod.eol}${written.map((entry) => `${indent}${entry},`).join(mod.eol)}${mod.eol}${closing}}`);
     const nameNode = unwrap(site.call.arguments[0]);
     if (nameNode) s.overwrite(nameNode.start, nameNode.end, str(edit.label));
     const keys = new Map(edit.controls);
@@ -438,8 +441,10 @@ function enclosingStatement(mod: Mod, node: N): N {
  */
 function removeProperty(s: MagicString, mod: Mod, props: N[], prop: N, object: N): void {
   const i = props.indexOf(prop);
-  const start = i > 0 ? afterComma(mod.text, props[i - 1].end) : object.start + 1;
-  s.remove(start, afterComma(mod.text, prop.end));
+  const end = afterComma(mod.text, prop.end);
+  // The last one, written without a trailing comma: the comma before it goes, so none is left dangling.
+  if (i > 0 && i === props.length - 1 && end === prop.end) s.remove(props[i - 1].end, prop.end);
+  else s.remove(i > 0 ? afterComma(mod.text, props[i - 1].end) : object.start + 1, end);
 }
 
 function lineStartIfOwnLine(text: string, offset: number): number {

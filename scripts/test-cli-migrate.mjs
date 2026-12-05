@@ -129,6 +129,7 @@ try {
     assert.ok(code.includes('Object.assign(cardFeel, { radius: v.radius, shadow: v.shadow, fill: v.fill });'), code);
     assert.ok(code.includes('opacity: v.visible ? 1 : 0, borderColor: v.borderColor'), code);
     assert.ok(!/dialkit/.test(code), 'no dialkit left');
+    assert.ok(read('src/Chip.tsx').includes('useDialKit("Chip", { gap: [4, 0, 16, 1] }, { id: "chip" });'), read('src/Chip.tsx'));
   });
 
   test('--write: what it cannot do is reported, and the code it cannot read is left as it was', () => {

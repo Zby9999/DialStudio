@@ -483,6 +483,27 @@
       "defaults": {
         "light.power": 1
       }
+    },
+    {
+      "id": "chip",
+      "name": "Chip",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "slider",
+          "path": "gap",
+          "label": "Gap",
+          "min": 0,
+          "max": 16,
+          "step": 1
+        }
+      ],
+      "values": {
+        "gap": 4
+      },
+      "defaults": {
+        "gap": 4
+      }
     }
   ],
   "storage": {
