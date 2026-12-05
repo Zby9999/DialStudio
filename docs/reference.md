@@ -250,6 +250,43 @@ card "卡片"
 
 When the page is running with the Vite plugin or through the dev proxy (Next.js, a site without a bundler), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
 
+### Adding controls and Subjects
+
+`dialstudio add` adds a control in one step: it puts the declaration into the config of the Subject with that key in the source (found by key, in `.js`, `.jsx`, `.ts`, `.tsx` and inline `<script>`, never by line), writes the label, hint and Section into the Subject's file with its value, default and declaration, and prints the path to read the value by. What is left is wiring the value into the component.
+
+```sh
+dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint 卡片投影的模糊半径
+# added card.shadow slider 12 (0..40 step 1) "阴影" in section "外观" (src/Card.tsx:9)
+# in code: card.shadow
+```
+
+| Type | Values | Declared as |
+| --- | --- | --- |
+| `slider` | `<default> <min> <max> [<step>]` | `[12, 0, 40]` |
+| `toggle` | `[true\|false]` (false) | `true` |
+| `text` | `[<default>]` | `'Hello'` |
+| `color` | `[<default>]` (`#000000`) | `'#223344'` |
+| `select` | `<option>...`, each `value` or `value=标签`; `--default <value>` (the first) | `{ type: 'select', options: [...] }` |
+| `image` | `[<url>...]`; `--default <url>` | `{ type: 'image', options: [...] }` |
+| `pad` | `[<x>] [<y>]`, each `<default>,<min>,<max>[,<step>]` (0,-1,1) | `{ type: 'pad', x: [0, -1, 1] }` |
+| `transition` | `[<json>]` (a spring, 0.3 s, bounce 0.2) | `{ type: 'spring', visualDuration: 0.3, bounce: 0.2 }` |
+| `action` | none | `{ type: 'action' }` |
+
+`--label` is required; `--section` puts the control in that Section, made at the end if there is none by that label; without it the control is in no Section. The control key is letters, digits and `_`, starting with a letter. A key the Subject already has, a value outside its range or of the wrong type, an unknown type or Subject: refused with one line saying why, and neither the source nor the file changes. The source and the Subject file are written together, the file first. `in code:` is how the declaring call's result is named: `card.shadow` for `const card = useDialKit(...)`, `card.values.shadow` for `const card = createDialKit(...)`. `--json` gives the same as an object.
+
+A config the command cannot change, such as one built by a function call, is refused with the line to write into it by hand; then `--no-code` records the label, Section and value without touching the source. A config held in a constant, also an imported one, is changed where the constant is defined.
+
+A new Subject goes beside an existing one, in the same component or scope, or after the imports of a vanilla module that imports `dialstudio/vanilla`:
+
+```sh
+dialstudio add footer --label 页脚 --beside hero      # const footer = useDialKit('页脚', {}, { id: 'footer' }); after hero's
+dialstudio add panel --label 面板 --file src/scene.js # in a file with one Subject, or a vanilla module
+```
+
+A React file with no Subject yet is refused with the line to put in the component, since a hook must go inside one. The variable is the key, or the key with `Dials` after it when the file already uses that name.
+
+The running page follows: the Subject file reaches it as with `set`, and the source change as a hot update (React Fast Refresh, Next.js) or a reload (a module that accepts no hot update). `dialstudio serve` reloads its pages when one of the site's files changes, since a site without a bundler has no hot update.
+
 For custom preset interfaces (the timeline's Versions menu uses these), use `DialStore.savePreset`, `loadPreset`, `deletePreset`, `renamePreset`, `getPresets`, `getActivePresetId`, and `clearActivePreset`. `renamePreset(id, null, name)` renames V1. `hasEdits(id)` says whether the visible values differ from what the selected version holds, and `keepEdits(id)` makes them part of it. Presets last for the page's lifetime.
 
 ## Save changes

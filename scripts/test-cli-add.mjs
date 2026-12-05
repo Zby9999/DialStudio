@@ -106,6 +106,11 @@ try {
     });
   });
 
+  test('add: a config imported from another module is changed in that module', () => {
+    assert.equal(ok(['add', 'title.weight', 'slider', '400', '100', '900', '100', '--label', '字重']), 'added title.weight slider 400 (100..900 step 100) "字重" (src/config.ts:3)\nin code: title.weight\n');
+    assert.equal(source('config.ts'), 'export const TITLE = {\n  size: [40, 0, 100],\n  weight: [400, 100, 900, 100],\n};\n');
+  });
+
   test('add: vanilla createDialKit, a one-line config; the code path reads .values', () => {
     const out = ok(['add', 'backdrop.tint', 'color', '#223344', '--label', '底色']);
     assert.equal(out, 'added backdrop.tint color "#223344" "底色" (src/scene.js:3)\nin code: backdrop.values.tint\n');
@@ -187,7 +192,7 @@ try {
     fails(['add', 'hero.x', 'toggle', '--label', '间', '--section', ''], 'error: hero.x: the Section label is empty');
     fails(['add', 'hero.x', '--label', '间'], 'error: hero.x needs a type; usage: dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>]', 2);
     fails(['add', 'heor.x', 'toggle', '--label', '间'], 'error: no Subject "heor" in the source; did you mean hero?');
-    fails(['add', 'zzz.x', 'toggle', '--label', '间'], 'error: no Subject "zzz" in the source (Subjects: backdrop, card, dynamic, hero); to make one: dialstudio add zzz --label <标签> --file <file>');
+    fails(['add', 'zzz.x', 'toggle', '--label', '间'], 'error: no Subject "zzz" in the source (Subjects: backdrop, card, dynamic, hero, title); to make one: dialstudio add zzz --label <标签> --file <file>');
     fails(['add', 'dynamic.x', 'toggle', '--label', '间'],
       'error: dynamic\'s config is not an object literal the command can change (src/App.tsx:24); write x: false into it by hand, then run the same command with --no-code to record the rest');
   });
