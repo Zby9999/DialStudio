@@ -140,7 +140,7 @@ try {
   assert.deepEqual((await layout('card')).open, { 外观: 'true' }, '--expanded leaves an open Section open');
 
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('Command line, live organize: move, label, hint and Section rename and order reach the sidebar at once with no reload; a collapsed Section starts closed (React and vanilla) and --expanded opens it again');
+  console.log('Command line, live organize: move, label, hint and Section rename and order reach the sidebar at once with no reload; a collapsed Section starts closed (React and vanilla), even on a page loaded right after the command, and follows a change while the page is open');
 } finally {
   await browser.close();
   await server.close();
