@@ -1,17 +1,17 @@
-# 当前值只存在旁路 JSON 文件里
+# Current values live only in sidecar JSON files
 
-每个作品的当前值存在提交进 git 的旁路 JSON 文件里，这是当前值唯一的存放处；代码里的字面量只表示默认值。每次改动自动留存，上游的 localStorage 持久化整个删除。
+Each Work's current values are stored in sidecar JSON files committed to git, and these are the only place current values live; literals in the code mean default values only. Every change is kept automatically, and upstream's localStorage persistence is deleted entirely.
 
-用户在上游遇到的问题都出在"值有两个来源"上：localStorage 里的值盖住代码里的默认值，agent 改了代码不生效，或者 agent 一改值就丢。agent 也够不着 localStorage，只能绕路让用户复制粘贴。
+The problems the user ran into upstream all came from "values having two sources": values in localStorage covered the defaults in the code, an agent's change to the code did not take effect, or a value was lost as soon as an agent changed it. Agents also cannot reach localStorage, so they had to work around it by having the user copy and paste.
 
 ## Considered Options
 
-- **把上游的手动写回源码改成自动**：能白用上游约 2450 行 AST 写回代码，代码里永远是真实值。放弃的原因：同一画面的多个作品各有一套值，在源码里没处存；代码里的值永远等于当前值，"默认值"就失去了来源；每次拖动都改源码会引发热更新回环；动态写法的配置写不回去。
-- **保留 localStorage**：agent 无法访问，正是现状的问题。
+- **Make upstream's manual write-back to source automatic**: it would reuse upstream's roughly 2,450 lines of AST write-back for free, and the code would always hold the real values. Rejected because: several Works of the same picture each have their own set of values, and the source has nowhere to keep them; if the values in the code always equal the current values, "default value" loses its source; changing the source on every drag sets off a hot-update loop; and configuration written dynamically cannot be written back.
+- **Keep localStorage**: agents cannot access it, which is exactly the problem today.
 
 ## Consequences
 
-上游的 AST 写回保留，但只用于"保存"（把当前值定为新的默认值）这一个显式操作。生产构建需要读取 JSON 才能得到当前值。
+Upstream's AST write-back stays, but is used only for "Save" (making the current values the new default values), one explicit operation. A production build has to read the JSON to get the current values.
 
 ## Implementation notes (Ticket #20)
 

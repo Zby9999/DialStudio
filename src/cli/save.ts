@@ -1,5 +1,5 @@
 // `dialstudio save <subject>... | --all` (Ticket #15): make current values the code's new defaults. Saving is the
-// one explicit operation that changes defaults (GLOSSARY: 保存), and the one use of the source writer (docs/adr/0002):
+// one explicit operation that changes defaults (GLOSSARY: Save), and the one use of the source writer (docs/adr/0002):
 // nothing else in Dialstudio writes a default into the source.
 //
 // For each Subject, every value that differs from its default (as the Subject file has them) is written into the

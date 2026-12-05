@@ -1,4 +1,4 @@
-// npm run appearance:save — the checkpoint of #50: save the Appearance Subject's current values (GLOSSARY: 保存),
+// npm run appearance:save — the checkpoint of #50: save the Appearance Subject's current values (GLOSSARY: Save),
 // that is, make them the design variables' values in src/styles/theme.css. The Subject's defaults are read from
 // theme.css, so afterwards they equal the values, and the look is the same everywhere theme.css is used.
 //

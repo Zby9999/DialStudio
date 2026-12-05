@@ -1,4 +1,4 @@
-// Replay in the title bar (#58; GLOSSARY: 播放条). A page that can only start over (replay only) gets no play bar:
+// Replay in the title bar (#58; GLOSSARY: Play bar). A page that can only start over (replay only) gets no play bar:
 // the workbench's sidebar, or the floating panel of a page opened directly, has a replay button in its title bar,
 // the row with the shown Subject's title and the toolbar. Replay is one callback for the whole page, so one
 // button there covers every Subject and stays put whichever is shown. A page with a clock keeps replay on the bar.

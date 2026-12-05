@@ -1,16 +1,16 @@
-# 分组、标签等结构信息是数据，不写在代码里
+# Structure such as grouping and labels is data, not code
 
-代码里只声明每个控件的键名、类型、范围和默认值，值的访问路径是平的（`hero.dotSize`）。控件属于哪个 Section、排第几、标签、提示、是否归档，都和当前值一样存在 JSON 里。添加、移动、改名、归档只能通过 `dialstudio` 命令完成。
+The code declares only each control's key, type, range and default value, and the path to a value is flat (`hero.dotSize`). Which Section a control belongs to, its position, label, hint and whether it is archived are all stored in JSON, like the current values. Adding, moving, renaming and archiving are done only through `dialstudio` commands.
 
-上游的分组就是配置对象的嵌套，值的访问路径跟着嵌套走，所以把一个控件移到别的分组既要改配置又要改所有用到它的代码。这让"整理"又慢又容易出错，而 agent 做添加、修改、整理的速度正是本项目的性能目标（相对上游 ≥10 倍）。结构变成数据后，整理是一条命令，不改代码，不触发热更新；命令同时是名字长度和分组容量的第一道校验。
+Upstream's grouping is the nesting of the configuration object, and the path to a value follows the nesting, so moving a control to another group means changing both the configuration and every piece of code that uses it. That makes "organizing" slow and error-prone, and the speed at which an agent adds, changes and organizes is exactly this project's performance goal (≥10× upstream). With structure as data, organizing is one command, with no code change and no hot update; the command is also the first check on name length and Section capacity.
 
 ## Considered Options
 
-- **结构留在代码里，由命令改写源码**：整理速度相近，光读代码就能看到完整面板。放弃的原因：动态写法的配置改写不了，每次整理都触发热更新。
+- **Keep structure in the code and have commands rewrite the source**: organizing would be about as fast, and reading the code alone would show the whole panel. Rejected because: configuration written dynamically cannot be rewritten, and every organizing step would trigger a hot update.
 
 ## Consequences
 
-光读代码看不到标签和分组，要用 `dialstudio list`。手写声明而没走命令的控件，在补上标签之前会在开发期报警。
+Reading the code alone does not show labels and grouping; `dialstudio list` does. A control declared by hand without going through a command warns in development until it gets a label.
 
 ## Implementation notes (Ticket #13)
 

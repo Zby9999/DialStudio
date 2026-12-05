@@ -1,4 +1,4 @@
-// The play bar's clock (Ticket #24; GLOSSARY: 播放条). One per page, a page singleton like DialStore, so the
+// The play bar's clock (Ticket #24; GLOSSARY: Play bar). One per page, a page singleton like DialStore, so the
 // workbench's host page reaches it in the stage (`stage.contentWindow[Symbol.for(PLAYBAR_STORE_KEY)]`) and drives
 // it with plain function calls (docs/adr/0004). It runs in the page's realm: the page's requestAnimationFrame
 // advances the time, so a page that draws from the time draws it in the same frame.
