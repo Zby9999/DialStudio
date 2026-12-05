@@ -19,6 +19,13 @@ interface FolderProps {
 
 export function Folder({ title, children, open, defaultOpen = true, isRoot = false, inline = false, onOpenChange, toolbar, panelHeightOffset = 0 }: FolderProps) {
   const [localOpen, setIsOpen] = useState(defaultOpen);
+  // A new default takes over at once; until it changes again, opening and closing is the person's. (A Section whose
+  // `collapsed` changes in its Subject file, even one arriving just after the page loaded the file as it was.)
+  const [prevDefaultOpen, setPrevDefaultOpen] = useState(defaultOpen);
+  if (prevDefaultOpen !== defaultOpen) {
+    setPrevDefaultOpen(defaultOpen);
+    setIsOpen(defaultOpen);
+  }
   const isOpen = open ?? localOpen;
   const isCollapsed = !isOpen;
   const contentRef = useRef<HTMLDivElement>(null);
