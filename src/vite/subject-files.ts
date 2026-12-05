@@ -15,8 +15,13 @@ export type SubjectSnapshot = Record<string, { text: string | null; writtenAt: n
 export interface SubjectFiles {
   /** `dialstudio/works/<work>`. */
   readonly dir: string;
-  /** Every Subject file of the work as compact JSON text, keyed by Subject. Unreadable files are left out. */
+  /**
+   * Every Subject file of the work as compact JSON text, keyed by Subject. Unreadable files are left out. Changes
+   * nothing: a page load reading a file someone just edited does not keep the watcher from telling the open pages.
+   */
   read(): SubjectTexts;
+  /** Take every Subject file as it is now as already known, so `changed` reports only what changes after. */
+  baseline(): void;
   /**
    * Keep a Subject's file. Resolves once it is on disk with its compact text, or null when nothing changed.
    * `base` is what the page believes the file holds (compact text, null for no file). When the file holds
@@ -54,7 +59,8 @@ export function compactSubjectText(text: string): string | null {
 
 export function createSubjectFiles(root: string): SubjectFiles {
   const dir = path.join(root, STUDIO_DIR, 'works', DEFAULT_WORK);
-  // Compact text of each file as this process last wrote or read it, to tell its own writes from others'.
+  // Compact text of each file as this process last wrote it or reported it changed, to tell its own writes from
+  // others'. Never what a page load read: that would hide an edit from the pages already open.
   const known = new Map<string, string | null>();
   // Writes queued or under way, per Subject: what the disk holds meanwhile is this process's own, half way.
   const writing = new Map<string, number>();
@@ -75,24 +81,30 @@ export function createSubjectFiles(root: string): SubjectFiles {
     }
   };
 
+  /** Every Subject file's compact text (null: there but not a Subject file), by Subject in name order. */
+  const readAll = (): [string, string | null][] => {
+    let names: string[] = [];
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      return [];
+    }
+    return names
+      .sort()
+      .map((name) => (name.endsWith('.json') ? name.slice(0, -5) : ''))
+      .filter((subject) => FILE_KEY.test(subject))
+      .map((subject) => [subject, readCompact(fileOf(subject))]);
+  };
+
   return {
     dir,
     read() {
       const texts: SubjectTexts = {};
-      let names: string[] = [];
-      try {
-        names = fs.readdirSync(dir);
-      } catch {
-        return texts;
-      }
-      for (const name of names.sort()) {
-        const subject = name.endsWith('.json') ? name.slice(0, -5) : '';
-        if (!FILE_KEY.test(subject)) continue;
-        const text = readCompact(path.join(dir, name));
-        known.set(subject, text);
-        if (text !== null) texts[subject] = text;
-      }
+      for (const [subject, text] of readAll()) if (text !== null) texts[subject] = text;
       return texts;
+    },
+    baseline() {
+      for (const [subject, text] of readAll()) known.set(subject, text);
     },
     write(subject, text, base) {
       if (!FILE_KEY.test(subject)) return Promise.reject(new Error(`"${subject}" can't name a Subject file`));
