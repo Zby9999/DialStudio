@@ -115,11 +115,29 @@ try {
   await sidebar.locator('.dialkit-control[data-dial-panel="hero"][data-dial-path="gap"]').waitFor({ state: 'attached' });
   await until(async () => same((await layout('hero')).open, { 颜色: 'true', 排版: 'true' }), 'after --expanded, 颜色 starts open');
 
-  // Vanilla: the same field, the same initial state.
+  // Vanilla: the same field, the same initial state. A page opened right after the command, before the dev server
+  // has seen the file change, still ends up with the Section as the file says (Ticket #10 follow-up: it once
+  // loaded the file as it was and kept the Section open). Ten rounds, so a race shows.
+  for (let round = 0; round < 10; round++) {
+    const collapsed = round % 2 === 0;
+    dialstudio('section', 'card', '外观', collapsed ? '--collapsed' : '--expanded');
+    await bench.goto(new URL('__dialstudio?page=/vanilla.html', base).href);
+    await sidebar.locator('.dialkit-control[data-dial-panel="card"][data-dial-path="radius"]').waitFor({ state: 'attached' });
+    await until(async () => same((await layout('card')).open, { 外观: String(!collapsed) }), `vanilla, round ${round + 1}: 外观 starts ${collapsed ? 'collapsed' : 'open'}`, 3000);
+  }
+
+  // A Section's collapsed field changed while the page is open closes or opens it at once; a person's own
+  // opening and closing then wins until the field changes again.
   dialstudio('section', 'card', '外观', '--collapsed');
-  await bench.goto(new URL('__dialstudio?page=/vanilla.html', base).href);
-  await sidebar.locator('.dialkit-control[data-dial-panel="card"][data-dial-path="radius"]').waitFor({ state: 'attached' });
-  await until(async () => same((await layout('card')).open, { 外观: 'false' }), 'vanilla: 外观 starts collapsed');
+  await until(async () => same((await layout('card')).open, { 外观: 'false' }), 'section --collapsed closes the open Section on the running page');
+  await sidebar.locator('.dialkit-folder-header', { hasText: '外观' }).click();
+  await until(async () => same((await layout('card')).open, { 外观: 'true' }), 'a click still opens it');
+  dialstudio('label', 'card.radius', '半径');
+  await sidebar.getByRole('slider', { name: '半径', exact: true }).waitFor();
+  assert.deepEqual((await layout('card')).open, { 外观: 'true' }, 'another change to the structure leaves it as the person set it');
+  dialstudio('section', 'card', '外观', '--expanded');
+  await bench.waitForTimeout(300);
+  assert.deepEqual((await layout('card')).open, { 外观: 'true' }, '--expanded leaves an open Section open');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Command line, live organize: move, label, hint and Section rename and order reach the sidebar at once with no reload; a collapsed Section starts closed (React and vanilla) and --expanded opens it again');
