@@ -1,0 +1,22 @@
+{
+  "values": {
+    "size": 60
+  },
+  "defaults": {
+    "size": 40
+  },
+  "declared": {
+    "label": "主视觉",
+    "controls": {
+      "size": { "type": "slider", "min": 0, "max": 100, "step": 1 }
+    }
+  },
+  "structure": {
+    "sections": [
+      { "label": "布局", "controls": ["size"] }
+    ],
+    "controls": {
+      "size": { "label": "大小" }
+    }
+  }
+}

@@ -1,0 +1,540 @@
+// `dialstudio add` (Ticket #9): one command adds a control, or a Subject.
+//
+//   dialstudio add hero.gap slider 8 0 32 --label 间距 --section 布局 --hint 标题与正文之间
+//
+// puts `gap: [8, 0, 32]` into the config of the Subject whose key is `hero` (found by key in the source, never by
+// line), writes the label, hint and Section into dialstudio/works/default/hero.json (`structure`, docs/adr/0003),
+// together with the value, default and declaration the page would write, and prints the path to read it by. The
+// agent then only wires the value into its component.
+//
+//   dialstudio add footer --label 页脚 --beside hero      (or --file <file>)
+//
+// adds a Subject: a new useDialKit / createDialKit call right after another Subject's (same component, same scope),
+// or after the imports of a vanilla module that imports dialstudio/vanilla. Anywhere else (a React file with no
+// Subject yet, where a hook must go inside some component) it is refused with the line to write by hand.
+//
+// Everything is checked before anything is written; the source and the Subject file are then written as one change
+// (writeFiles), the Subject file first, so a running page already knows the label when the hot update brings the
+// control. A running page follows both: the dev server pushes the Subject file, the hot update the source.
+import fs from 'node:fs';
+import path from 'node:path';
+import MagicString from 'magic-string';
+import { parseColor } from '../color';
+import { normalizePadValue, type DialPadAxis } from '../dial-pad';
+import { inferStep } from '../numeric';
+import { DECLARING, Loader, derefNode, findCallSites, findKey, lineOf, unwrap, type CallSite, type Mod, type N } from '../source/module';
+import { Plan, Session, Skip, fmtKey, fmtLiteral, fmtNumber, fmtString, objectQuote, ownLineIndent, quoteOf, usesAsConst } from '../source/emit';
+import { createFsHost } from '../writer/host';
+import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl } from '../writer/protocol';
+import { checkLabel, checkPlacement } from './rules';
+import { CommandError, isRecord, isTransition, nearest, writeFiles, type Json, type Subject } from './subjects';
+
+export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>] [--json]
+                                                    add a control: declared in the source, labelled and placed in the
+                                                    Subject file; prints the path to read it by. Types and values:
+                                                      slider <default> <min> <max> [<step>]   toggle [true|false]
+                                                      text [<default>]   color [<default>]   transition [<json>]   action
+                                                      select <option>... [--default <option>]  (option: value or value=标签)
+                                                      image [<url>...] [--default <url>]
+                                                      pad [<x default,min,max[,step]>] [<y ...>]
+                                                    --no-code: only record it, for a config written by hand
+  dialstudio add <subject> --label <标签> (--beside <subject> | --file <file>)
+                                                    add a Subject next to another, or in a vanilla module`;
+
+const CONTROL_USAGE = 'dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>]';
+const TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pad', 'transition', 'action'] as const;
+type ControlType = (typeof TYPES)[number];
+const CONTROL_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
+const DEFAULT_TRANSITION = { type: 'spring', visualDuration: 0.3, bounce: 0.2 };
+
+type Options = { label?: string; section?: string; hint?: string; default?: string; file?: string; beside?: string; noCode: boolean };
+
+/** A control as the command will declare it. `code` writes it in the source, given the quote and `as const` style there. */
+type Spec = {
+  type: ControlType;
+  code: (quote: string, asConst: boolean) => string;
+  /** What the page mirrors into `declared.controls`; null for a button, which holds no value. */
+  declared: DeclaredControl | null;
+  /** Its default, which is also its first current value; undefined for a button. */
+  value: Json | undefined;
+  /** For the output: `slider 8 (0..32 step 1)`. */
+  summary: string;
+};
+
+/** A Subject declaration in the source. */
+type Site = { key: string; site: CallSite; rel: string; line: number };
+
+export async function add(project: string, cwd: string, args: string[], json: boolean, subjects: Subject[]): Promise<string> {
+  const { positional, options } = parseAddOptions(args);
+  const [target, type, ...values] = positional;
+  if (!target) throw new CommandError(`usage:\n${ADD_USAGE}`, 2);
+  return target.includes('.')
+    ? addControl(project, target, type, values, options, json, subjects)
+    : addSubject(project, cwd, target, positional.slice(1), options, json, subjects);
+}
+
+function parseAddOptions(args: string[]): { positional: string[]; options: Options } {
+  const options: Options = { noCode: false };
+  const positional: string[] = [];
+  const valued = { '--label': 'label', '--section': 'section', '--hint': 'hint', '--default': 'default', '--file': 'file', '--beside': 'beside' } as const;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const eq = arg.indexOf('=');
+    const name = (eq > 0 ? arg.slice(0, eq) : arg) as keyof typeof valued;
+    if (name in valued) {
+      const value = eq > 0 ? arg.slice(eq + 1) : args[++i];
+      if (value === undefined) throw new CommandError(`${name} needs a value`, 2);
+      options[valued[name]] = value;
+    } else if (arg === '--no-code') options.noCode = true;
+    else if (/^--[a-z]/.test(arg)) throw new CommandError(`unknown option ${arg}; usage:\n${ADD_USAGE}`, 2);
+    else positional.push(arg);
+  }
+  return { positional, options };
+}
+
+// ---------- add a control ----------
+
+async function addControl(project: string, target: string, type: string | undefined, values: string[], options: Options, json: boolean, subjects: Subject[]): Promise<string> {
+  const dot = target.indexOf('.');
+  const subjectKey = target.slice(0, dot);
+  const key = target.slice(dot + 1);
+  if (!CONTROL_KEY.test(key)) throw new CommandError(`control key ${JSON.stringify(key)} must be letters, digits and "_", starting with a letter`);
+  if (!type) throw new CommandError(`${target} needs a type; usage: ${CONTROL_USAGE}`, 2);
+  if (!(TYPES as readonly string[]).includes(type)) throw new CommandError(`unknown control type ${JSON.stringify(type)}; use ${TYPES.slice(0, -1).join(', ')} or ${TYPES[TYPES.length - 1]}`, 2);
+  if (options.label === undefined) throw new CommandError(`${target} needs --label <标签>: the name people see in the sidebar`, 2);
+  const spec = parseSpec(target, type as ControlType, values, options);
+  const label = checkLabel(type === 'action' ? 'button' : 'control', options.label, target);
+  const section = options.section === undefined ? null : checkLabel('section', options.section, target);
+  const hint = options.hint?.trim() ? options.hint : null;
+
+  const scan = await scanSource(project);
+  const sites = scan.sites.filter((site) => site.key === subjectKey);
+  const subject = subjects.find((candidate) => candidate.key === subjectKey);
+  if (!sites.length && !(options.noCode && subject)) throw noSubject(subjectKey, scan.sites);
+
+  // The key must be new: in every config object of the Subject, and in the declaration the page last wrote.
+  const configs: { mod: Mod; obj: N; site: Site }[] = [];
+  for (const site of sites) {
+    const node = site.site.configNode;
+    const found = node ? derefNode(scan.loader, site.site.mod, node) : null;
+    if (!found?.ok || found.node.type !== 'ObjectExpression') {
+      if (options.noCode) continue;
+      const quote = stringQuote(site.site.nameNode);
+      throw new CommandError(`${subjectKey}'s config is not an object literal the command can change (${site.rel}:${site.line}); write ${fmtKey(key, quote)}: ${spec.code(quote, false)} into it by hand, then run the same command with --no-code to record the rest`);
+    }
+    if (configs.some((config) => config.mod.file === found.mod.file && config.obj.start === found.node.start)) continue;
+    const hit = findKey(scan.loader, found.mod, found.node, key);
+    if (hit.where !== 'none') {
+      const at = hit.where === 'prop' ? { mod: found.mod, node: hit.prop } : hit.ref;
+      throw new CommandError(`${subjectKey} already has a control "${key}" (${rel(project, at.mod.file)}:${lineOf(at.mod.text, at.node.start)})`);
+    }
+    configs.push({ mod: found.mod, obj: found.node, site });
+  }
+  const declaredControls = isRecord(subject?.file.declared) && isRecord(subject!.file.declared.controls) ? subject!.file.declared.controls : null;
+  if (declaredControls ? key in declaredControls : subject && key in subject.file.values) {
+    throw new CommandError(`${subjectKey} already has a control "${key}" (${rel(project, subject!.filePath)})`);
+  }
+  checkPlacement({ key: subjectKey, sections: subject?.sections ?? [] }, section, key);
+
+  // Source: the declaration after the config's last property.
+  const writes: { file: string; text: string }[] = [];
+  let where: { file: string; line: number } | null = null;
+  if (!options.noCode) {
+    const session = new Session();
+    const texts = new Map<N, string>();
+    for (const { mod, obj, site } of configs) {
+      const quote = objectQuote(obj, stringQuote(site.site.nameNode));
+      const text = spec.code(quote, usesAsConst(mod, obj));
+      texts.set(obj, `${fmtKey(key, quote)}: ${text}`);
+      const plan = new Plan();
+      plan.insert(mod, obj, key, text);
+      try {
+        session.commit(plan);
+      } catch (error) {
+        if (error instanceof Skip) throw new CommandError(`${subjectKey}.${key} can't be added to ${rel(project, mod.file)}: ${error.message}`);
+        throw error;
+      }
+    }
+    const files = session.finish();
+    for (const { file } of files) {
+      const why = scan.host.writable(file);
+      if (why) throw new CommandError(`${rel(project, file)} can't be written: ${why}`);
+    }
+    writes.push(...files);
+    const first = configs[0];
+    const after = files.find((file) => file.file === first.mod.file)!.text;
+    where = { file: rel(project, first.mod.file), line: lineOf(after, after.indexOf(texts.get(first.obj)!, first.obj.start)) };
+  }
+
+  // Subject file: value, default, declaration, label, hint, Section.
+  const subjectLabel = sites.map((site) => site.site.name).find((name): name is string => typeof name === 'string') ?? subject?.label ?? subjectKey;
+  writes.unshift(subjectFileWithControl(project, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section));
+  writeFiles(writes);
+
+  const code = codePath(sites[0], key) ?? `${subjectKey}.${key}`;
+  const path_ = `${subjectKey}.${key}`;
+  if (json) return JSON.stringify({ path: path_, code, type: spec.type, default: spec.value ?? null, label, hint, section, file: where?.file ?? null, line: where?.line ?? null }) + '\n';
+  const placed = `${spec.summary} ${JSON.stringify(label)}${section === null ? '' : ` in section ${JSON.stringify(section)}`}`;
+  const head = where
+    ? `added ${path_} ${placed} (${where.file}:${where.line})`
+    : `recorded ${path_} ${placed} (source not changed: declare ${fmtKey(key, "'")}: ${spec.code("'", false)} in it)`;
+  return `${head}\nin code: ${code}\n`;
+}
+
+/** The Subject file with the new control: created when the Subject has none yet; every other field kept. */
+function subjectFileWithControl(
+  project: string, subjectKey: string, subject: Subject | undefined, subjectLabel: string,
+  key: string, spec: Spec, words: { label: string; hint: string | null }, section: string | null,
+): { file: string; text: string } {
+  if (!FILE_KEY.test(subjectKey)) throw new CommandError(`Subject key ${JSON.stringify(subjectKey)} can't name a file; fix its { id } in the source first`);
+  const filePath = subjectFilePath(project, subjectKey);
+  if (!subject && fs.existsSync(filePath)) throw new CommandError(`${rel(project, filePath)} is not a Subject file the command can read; fix or remove it first`);
+  const file: Record<string, Json> = subject
+    ? structuredClone(subject.file)
+    : { values: {}, defaults: {}, declared: { label: subjectLabel, controls: {} } };
+  const where = rel(project, filePath);
+  if (spec.value !== undefined) {
+    (file.values as Record<string, Json>)[key] = spec.value;
+    if (file.defaults === undefined) file.defaults = {};
+    if (isRecord(file.defaults)) file.defaults[key] = spec.value;
+  }
+  if (spec.declared && isRecord(file.declared) && isRecord(file.declared.controls)) file.declared.controls[key] = spec.declared as unknown as Json;
+
+  const structure = file.structure ?? {};
+  if (!isRecord(structure)) throw new CommandError(`"structure" in ${where} is not an object; fix it first`);
+  if (section !== null) {
+    const sections = structure.sections ?? [];
+    if (!Array.isArray(sections)) throw new CommandError(`"structure.sections" in ${where} is not a list; fix it first`);
+    const entry = sections.find((candidate) => isRecord(candidate) && candidate.label === section);
+    if (entry && isRecord(entry)) {
+      if (entry.controls === undefined) entry.controls = [];
+      if (!Array.isArray(entry.controls)) throw new CommandError(`Section "${section}" in ${where} has no list of controls; fix it first`);
+      entry.controls.push(key);
+    } else sections.push({ label: section, controls: [key] });
+    structure.sections = sections;
+  }
+  const controls = structure.controls ?? {};
+  if (!isRecord(controls)) throw new CommandError(`"structure.controls" in ${where} is not an object; fix it first`);
+  controls[key] = words.hint === null ? { label: words.label } : { label: words.label, hint: words.hint };
+  delete structure.controls;
+  structure.controls = controls; // after "sections"
+  file.structure = structure;
+  return { file: filePath, text: JSON.stringify(file, null, 2) + '\n' };
+}
+
+/** What the agent writes in the component to read the value, from how the declaring call's result is named. */
+function codePath(site: Site | undefined, key: string): string | null {
+  if (!site) return null;
+  const { mod, node, callee } = site.site;
+  const parent = mod.parents.get(node);
+  const owner = parent?.type === 'VariableDeclarator' && parent.id.type === 'Identifier' ? parent.id.name as string : null;
+  if (!owner) return null;
+  // Hooks return the values; createDialKit and the controllers return a controller whose values are in `.values`.
+  return callee.startsWith('use') ? `${owner}.${key}` : `${owner}.values.${key}`;
+}
+
+// ---------- control types ----------
+
+function parseSpec(name: string, type: ControlType, values: string[], options: Options): Spec {
+  const fail = (message: string): never => { throw new CommandError(`${name}: ${message}`); };
+  const atMostOne = () => { if (values.length > 1) fail(`${type} takes one value; quote it if it has spaces`); };
+  if (options.default !== undefined && type !== 'select' && type !== 'image') fail(`--default is for select and image; give the ${type}'s default as its value`);
+  const typed = (quote: string, asConst: boolean, kind: string, rest: Record<string, unknown>) => {
+    const entries = [`type: ${fmtString(kind, quote)}${asConst ? ' as const' : ''}`];
+    for (const [field, value] of Object.entries(rest)) if (value !== undefined) entries.push(`${field}: ${fmtLiteral(value, quote)}`);
+    return `{ ${entries.join(', ')} }`;
+  };
+  switch (type) {
+    case 'slider': {
+      const numbers = values.map(Number);
+      if ((values.length !== 3 && values.length !== 4) || numbers.some((number, i) => !Number.isFinite(number) || values[i].trim() === '')) {
+        fail(`slider takes <default> <min> <max> [<step>], numbers; got ${values.join(' ') || 'nothing'}`);
+      }
+      const [initial, min, max, step] = numbers;
+      if (min >= max) fail(`min ${min} is not below max ${max}`);
+      if (step !== undefined && !(step > 0)) fail(`step ${step} must be a number above 0`);
+      if (initial < min || initial > max) fail(`default ${initial} is outside ${min}..${max}`);
+      const resolved = step ?? inferStep(min, max);
+      return {
+        type,
+        code: () => `[${numbers.map((number) => fmtNumber(number)).join(', ')}]`,
+        declared: { type, min, max, step: resolved },
+        value: initial,
+        summary: `slider ${initial} (${min}..${max} step ${resolved})`,
+      };
+    }
+    case 'toggle': {
+      atMostOne();
+      const text = values[0] ?? 'false';
+      if (text !== 'true' && text !== 'false') fail(`toggle takes true or false, got ${JSON.stringify(text)}`);
+      return { type, code: () => text, declared: { type }, value: text === 'true', summary: `toggle ${text}` };
+    }
+    case 'text': {
+      atMostOne();
+      const text = values[0] ?? '';
+      // A plain string that reads as a color would become a color control (the store's rule), so it is spelled out.
+      const looksLikeColor = !!parseColor(text) && text.trim().toLowerCase() !== 'transparent';
+      return {
+        type,
+        code: (quote, asConst) => (looksLikeColor ? typed(quote, asConst, 'text', { default: text }) : fmtString(text, quote)),
+        declared: { type },
+        value: text,
+        summary: `text ${JSON.stringify(text)}`,
+      };
+    }
+    case 'color': {
+      atMostOne();
+      const text = (values[0] ?? '#000000').trim();
+      if (!parseColor(text)) fail(`${JSON.stringify(values[0])} is not a color (use #rrggbb, rgb(), hsl() or oklch())`);
+      const plain = text.toLowerCase() !== 'transparent';
+      return {
+        type,
+        code: (quote, asConst) => (plain ? fmtString(text, quote) : typed(quote, asConst, 'color', { default: text })),
+        declared: { type },
+        value: text,
+        summary: `color ${JSON.stringify(text)}`,
+      };
+    }
+    case 'select': {
+      if (!values.length) fail('select needs at least one option: select <option> [<option>...], each value or value=标签');
+      const options_ = values.map((text): string | { value: string; label: string } => {
+        const eq = text.indexOf('=');
+        if (eq < 0) return text;
+        const label = checkLabel('option', text.slice(eq + 1), name);
+        return { value: text.slice(0, eq), label };
+      });
+      const keys = options_.map((option) => (typeof option === 'string' ? option : option.value));
+      const twice = keys.find((value, i) => keys.indexOf(value) !== i);
+      if (twice !== undefined) fail(`option ${JSON.stringify(twice)} is listed twice`);
+      if (keys.some((value) => !value)) fail('an option has no value');
+      const chosen = options.default ?? keys[0];
+      if (!keys.includes(chosen)) fail(`default ${JSON.stringify(chosen)} is not an option (${keys.join(', ')})`);
+      return {
+        type,
+        code: (quote, asConst) => typed(quote, asConst, 'select', { options: options_, default: chosen === keys[0] ? undefined : chosen }),
+        declared: { type, options: options_ },
+        value: chosen,
+        summary: `select ${JSON.stringify(chosen)}`,
+      };
+    }
+    case 'image': {
+      const chosen = options.default ?? values[0] ?? '';
+      return {
+        type,
+        code: (quote, asConst) => typed(quote, asConst, 'image', { options: values.length ? values : undefined, default: chosen === (values[0] ?? '') ? undefined : chosen }),
+        declared: values.length ? { type, options: [...values] } : { type },
+        value: chosen,
+        summary: `image ${JSON.stringify(chosen)}`,
+      };
+    }
+    case 'pad': {
+      if (values.length > 2) fail(`pad takes at most two axes, x then y; got ${values.join(' ')}`);
+      const [x, y] = values.map((text, i) => padAxis(text, i ? 'y' : 'x', fail));
+      const value = normalizePadValue(undefined, { x, y });
+      return {
+        type,
+        code: (quote, asConst) => typed(quote, asConst, 'pad', { x, y }),
+        declared: { type, ...(x ? { x } : {}), ...(y ? { y } : {}) },
+        value,
+        summary: `pad ${JSON.stringify(value)}`,
+      };
+    }
+    case 'transition': {
+      atMostOne();
+      let transition: Record<string, unknown> = DEFAULT_TRANSITION;
+      if (values.length) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(values[0]);
+        } catch {
+          parsed = undefined;
+        }
+        if (!isTransition(parsed)) fail(`a transition is JSON, e.g. ${JSON.stringify(DEFAULT_TRANSITION)}`);
+        transition = parsed as Record<string, unknown>;
+      }
+      const { type: kind, ...rest } = transition;
+      return {
+        type,
+        code: (quote, asConst) => typed(quote, asConst, kind as string, rest),
+        declared: { type },
+        value: transition as Json,
+        summary: `transition ${JSON.stringify(transition)}`,
+      };
+    }
+    case 'action':
+      if (values.length) fail(`action takes no value, got ${values.join(' ')}`);
+      return { type, code: (quote, asConst) => typed(quote, asConst, 'action', {}), declared: null, value: undefined, summary: 'action' };
+  }
+}
+
+/** `0,-1,1` or `0.5,0,1,0.1`, checked the way the pad itself checks its axes. */
+function padAxis(text: string, axis: 'x' | 'y', fail: (message: string) => never): DialPadAxis {
+  const parts = text.split(',').map((part) => part.trim());
+  const numbers = parts.map(Number);
+  if ((parts.length !== 3 && parts.length !== 4) || parts.some((part, i) => part === '' || !Number.isFinite(numbers[i]))) {
+    fail(`a pad axis is <default>,<min>,<max>[,<step>], got ${JSON.stringify(text)}`);
+  }
+  const [initial, min, max, step] = numbers;
+  if (min >= max) fail(`${axis} min ${min} is not below max ${max}`);
+  if (step !== undefined && !(step > 0)) fail(`${axis} step ${step} must be a number above 0`);
+  if (initial < min || initial > max) fail(`${axis} default ${initial} is outside ${min}..${max}`);
+  return step === undefined ? [initial, min, max] : [initial, min, max, step];
+}
+
+// ---------- add a Subject ----------
+
+async function addSubject(project: string, cwd: string, key: string, extra: string[], options: Options, json: boolean, subjects: Subject[]): Promise<string> {
+  if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);
+  if (extra.length) throw new CommandError(`a new Subject takes no type or value (${extra.join(' ')}); add its controls afterwards with: dialstudio add ${key}.<control> <type> ...`, 2);
+  if (options.label === undefined) throw new CommandError(`${key} needs --label <标签>: the name people see in the sidebar`, 2);
+  const label = checkLabel('subject', options.label, key);
+  if (options.file === undefined && options.beside === undefined) throw new CommandError('say where the new Subject goes: --file <file> or --beside <subject>', 2);
+
+  const scan = await scanSource(project);
+  const existing = scan.sites.find((site) => site.key === key);
+  if (existing) throw new CommandError(`Subject "${key}" already exists (${existing.rel}:${existing.line})`);
+  const filePath = subjectFilePath(project, key);
+  if (subjects.some((subject) => subject.key === key) || fs.existsSync(filePath)) throw new CommandError(`Subject "${key}" already has a file (${rel(project, filePath)})`);
+
+  let mod: Mod;
+  let beside: Site | undefined;
+  if (options.beside !== undefined) {
+    beside = scan.sites.find((site) => site.key === options.beside);
+    if (!beside) throw noSubject(options.beside, scan.sites);
+    mod = beside.site.mod;
+  } else {
+    const file = path.resolve(cwd, options.file!);
+    if (!fs.existsSync(file)) throw new CommandError(`no file ${options.file}`);
+    const loaded = scan.host.files.isProjectFile(file) ? await scan.loader.preload(file) : null;
+    if (!loaded) throw new CommandError(`${options.file} is not a source file of this project the command can read (${scan.loader.failures.get(file) ?? 'outside it, ignored, or not .js, .jsx, .ts, .tsx or .html'})`);
+    mod = loaded;
+    const here = scan.sites.filter((site) => site.site.mod.file === mod.file).sort((a, b) => a.site.node.start - b.site.node.start);
+    if (here.length > 1) throw new CommandError(`${rel(project, mod.file)} declares several Subjects (${here.map((site) => site.key).join(', ')}); say which one the new one goes beside: --beside <subject>`);
+    beside = here[0];
+  }
+
+  const where = rel(project, mod.file);
+  const name = variableName(key, mod.text);
+  const ms = new MagicString(mod.text);
+  let statement: string;
+  let at: number;
+  if (beside) {
+    const { site } = beside;
+    const quote = stringQuote(site.nameNode);
+    const callee = unwrap(site.node.callee)!;
+    statement = `const ${name} = ${mod.text.slice(callee.start, callee.end)}(${fmtString(label, quote)}, {}, { id: ${fmtString(key, quote)} });`;
+    const host = site.node.type === 'CallExpression' && site.nameNode === site.node.arguments[0] ? statementOf(mod, site.node) : null;
+    if (!host) throw new CommandError(`${beside.key} is not declared in a statement of its own (${beside.rel}:${beside.line}), so there is no safe place beside it; add this line by hand: ${statement}`);
+    at = lineEndAfter(mod.text, host.end);
+    ms.appendLeft(at, `${mod.eol}${ownLineIndent(mod.text, host.start) ?? ''}${statement}`);
+  } else {
+    const vanilla = (mod.ast.program.body as N[]).find((node) => node.type === 'ImportDeclaration' && node.source.value === 'dialstudio/vanilla' && node.importKind !== 'type');
+    const react = /\.[jt]sx$/i.test(mod.file) || [...mod.dialkitImports.values()].some((entry) => entry.source === 'dialstudio');
+    if (!vanilla || mod.blocks) {
+      if (react) {
+        throw new CommandError(`${where} has no Subject to put ${key} beside, and a hook must go inside a component; add this line to the component that uses it: const ${name} = useDialKit(${fmtString(label, "'")}, {}, { id: ${fmtString(key, "'")} }); (import { useDialKit } from 'dialstudio')`);
+      }
+      throw new CommandError(`${where} has no Subject to put ${key} beside and does not import dialstudio/vanilla; add this line where the page sets up its Subjects: const ${name} = createDialKit(${fmtString(label, "'")}, {}, { id: ${fmtString(key, "'")} }); (DialKit.createDialKit on a site without a bundler)`);
+    }
+    const specifiers = vanilla.specifiers as N[];
+    const quote = quoteOf(vanilla.source) ?? "'";
+    const named = specifiers.find((specifier) => specifier.type === 'ImportSpecifier' && (specifier.imported.name ?? specifier.imported.value) === 'createDialKit');
+    const namespace = specifiers.find((specifier) => specifier.type === 'ImportNamespaceSpecifier');
+    const last = [...specifiers].reverse().find((specifier) => specifier.type === 'ImportSpecifier');
+    let callee: string;
+    if (named) callee = named.local.name;
+    else if (namespace) callee = `${namespace.local.name}.createDialKit`;
+    else if (last && !/\bcreateDialKit\b/.test(mod.text)) {
+      callee = 'createDialKit';
+      ms.appendLeft(last.end, ', createDialKit');
+    } else {
+      throw new CommandError(`${where} has no named import from dialstudio/vanilla to add createDialKit to; add these lines by hand: import { createDialKit } from 'dialstudio/vanilla'; const ${name} = createDialKit(${fmtString(label, "'")}, {}, { id: ${fmtString(key, "'")} });`);
+    }
+    statement = `const ${name} = ${callee}(${fmtString(label, quote)}, {}, { id: ${fmtString(key, quote)} });`;
+    const lastImport = [...(mod.ast.program.body as N[])].reverse().find((node) => node.type === 'ImportDeclaration')!;
+    at = lineEndAfter(mod.text, lastImport.end);
+    ms.appendLeft(at, `${mod.eol}${mod.eol}${statement}`);
+  }
+  const text = ms.toString();
+  const line = lineOf(text, text.indexOf(statement, at));
+  const why = scan.host.writable(mod.file);
+  if (why) throw new CommandError(`${where} can't be written: ${why}`);
+  const file = { values: {}, defaults: {}, declared: { label, controls: {} } };
+  writeFiles([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }]);
+
+  if (json) return JSON.stringify({ subject: key, label, code: name, file: where, line }) + '\n';
+  return `added Subject ${key} ${JSON.stringify(label)} (${where}:${line})\nadd controls: dialstudio add ${key}.<control> <type> ... --label <标签>\n`;
+}
+
+/** The statement a declaring call is part of, when that statement sits directly in a block or the module. */
+function statementOf(mod: Mod, call: N): N | null {
+  let node = call;
+  for (let parent = mod.parents.get(node); parent; node = parent, parent = mod.parents.get(node)) {
+    if (parent.type === 'Program' || parent.type === 'BlockStatement' || parent.type === 'StaticBlock') {
+      return ['VariableDeclaration', 'ExpressionStatement', 'ExportNamedDeclaration'].includes(node.type) ? node : null;
+    }
+    // A call inside a function, a condition or a JSX expression has no statement of its own to sit beside.
+    if (!['VariableDeclarator', 'VariableDeclaration', 'ExportNamedDeclaration', 'ExpressionStatement', 'AwaitExpression', 'TSAsExpression', 'TSSatisfiesExpression', 'ParenthesizedExpression'].includes(parent.type)) return null;
+  }
+  return null;
+}
+
+/** Where to append after `end`: the end of its line when only a comment or spaces follow, else `end` itself. */
+function lineEndAfter(text: string, end: number): number {
+  let lineEnd = text.indexOf('\n', end);
+  if (lineEnd < 0) lineEnd = text.length;
+  if (text[lineEnd - 1] === '\r') lineEnd--;
+  return /^[ \t]*(\/\/.*)?$/.test(text.slice(end, lineEnd)) ? lineEnd : end;
+}
+
+const RESERVED = new Set('break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static implements interface package private protected public await arguments eval'.split(' '));
+
+/** A variable for the new Subject: its key in camelCase, or with "Dials" after it when the file already uses that name. */
+function variableName(key: string, text: string): string {
+  const base = key.replace(/[-_]+([A-Za-z0-9])/g, (_, c: string) => c.toUpperCase()).replace(/[-_]/g, '');
+  const used = (name: string) => RESERVED.has(name) || new RegExp(`(^|[^\\w$])${name.replace(/\$/g, '\\$')}($|[^\\w$])`).test(text);
+  for (const candidate of [base, `${base}Dials`]) if (!used(candidate)) return candidate;
+  for (let n = 2; ; n++) if (!used(`${base}Dials${n}`)) return `${base}Dials${n}`;
+}
+
+// ---------- the source, as the command sees it ----------
+
+/** Every Subject declaration in the project's source (useDialKit, createDialKit and the controllers, with an `id`). */
+async function scanSource(project: string) {
+  const host = createFsHost(project);
+  const loader = new Loader(host);
+  const sites: Site[] = [];
+  for (const file of await host.candidates()) {
+    const text = host.read(file) as string | null;
+    if (text === null || !DECLARING.test(text)) continue;
+    const mod = await loader.preload(file);
+    if (!mod) continue;
+    for (const site of findCallSites(loader, mod)) {
+      if (site.kind !== 'panel' || typeof site.id !== 'string') continue;
+      sites.push({ key: site.id, site, rel: rel(project, file), line: lineOf(mod.text, site.node.start) });
+    }
+  }
+  return { host, loader, sites };
+}
+
+function noSubject(key: string, sites: Site[]): CommandError {
+  const keys = [...new Set(sites.map((site) => site.key))].sort();
+  const near = nearest(key, keys);
+  if (near) return new CommandError(`no Subject "${key}" in the source; did you mean ${near}?`);
+  const known = keys.length ? ` (Subjects: ${keys.join(', ')})` : '';
+  return new CommandError(`no Subject "${key}" in the source${known}; to make one: dialstudio add ${key} --label <标签> --file <file>`);
+}
+
+/** The quote a call's label is written with, for new strings beside it. */
+function stringQuote(node: N | undefined): string {
+  const quote = quoteOf(node);
+  return quote === '"' ? '"' : "'";
+}
+
+function subjectFilePath(project: string, key: string): string {
+  return path.join(project, STUDIO_DIR, 'works', DEFAULT_WORK, `${key}.json`);
+}
+
+function rel(project: string, file: string): string {
+  return path.relative(project, file).split(path.sep).join('/');
+}

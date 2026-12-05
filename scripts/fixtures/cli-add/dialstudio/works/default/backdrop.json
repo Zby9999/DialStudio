@@ -1,0 +1,14 @@
+{
+  "values": {
+    "blur": 4
+  },
+  "defaults": {
+    "blur": 4
+  },
+  "declared": {
+    "label": "背景",
+    "controls": {
+      "blur": { "type": "slider", "min": 0, "max": 20, "step": 1 }
+    }
+  }
+}
