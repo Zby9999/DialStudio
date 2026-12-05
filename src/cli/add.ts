@@ -103,7 +103,7 @@ async function addControl(project: string, target: string, type: string | undefi
   if (!(TYPES as readonly string[]).includes(type)) throw new CommandError(`unknown control type ${JSON.stringify(type)}; use ${TYPES.slice(0, -1).join(', ')} or ${TYPES[TYPES.length - 1]}`, 2);
   if (options.label === undefined) throw new CommandError(`${target} needs --label <标签>: the name people see in the sidebar`, 2);
   const spec = parseSpec(target, type as ControlType, values, options);
-  const label = checkLabel(type === 'action' ? 'button' : 'control', options.label, target);
+  const label = checkLabel(type === 'action' ? 'button' : 'control', options.label, target, (said) => `--label <短标签> --hint ${JSON.stringify(said)}`);
   const section = options.section === undefined ? null : checkLabel('section', options.section, target);
   const hint = options.hint?.trim() ? options.hint : null;
 

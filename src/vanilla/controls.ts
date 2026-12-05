@@ -4,7 +4,6 @@ import { observeTextSize } from '../text-autosize';
 import { createPanelSectionTransition, observePanelHeader } from '../panel-size';
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
-import { syncTruncatedTitle } from '../truncated-title';
 import { defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
 import { ICON_CHECK, ICON_CLOSE, ICON_CHEVRON, ICON_PANEL } from '../icons';
 import type { ShortcutConfig } from '../store/DialStore';
@@ -277,7 +276,6 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
   dot.setAttribute('aria-hidden', 'true');
   const label = element('span', 'dialkit-slider-label');
   const labelText = element('span', 'dialkit-slider-label-text');
-  labelText.addEventListener('mouseenter', () => syncTruncatedTitle(labelText, props.label));
   const display = element('span', 'dialkit-slider-value');
   const input = element('input', 'dialkit-slider-input');
   input.type = 'text';

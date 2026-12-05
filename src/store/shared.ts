@@ -18,6 +18,15 @@ export function warnOnce(message: string): void {
   console.warn(`[dialstudio] ${message}`);
 }
 
+const errored = new Set<string>();
+
+/** A development error that does not stop the page (a label over its limit) surfaces once. */
+export function errorOnce(message: string): void {
+  if (errored.has(message)) return;
+  errored.add(message);
+  console.error(`[dialstudio] ${message}`);
+}
+
 /** A throwing subscriber must not stop other subscribers or the store's own work. */
 export function callListeners<A extends unknown[]>(
   listeners: Iterable<(...args: A) => void> | undefined,

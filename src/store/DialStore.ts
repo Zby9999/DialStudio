@@ -1,7 +1,8 @@
 import { inferStep, roundValue } from '../numeric';
 import { parseColor } from '../color';
 import { normalizePadValue, type DialPadConfig, type DialPadValue } from '../dial-pad';
-import { callListeners, pageSingleton, warnOnce } from './shared';
+import { callListeners, errorOnce, pageSingleton, warnOnce } from './shared';
+import { labelErrors } from './label-check';
 import { arrange } from './structure';
 import { isDevDefault } from '../env';
 import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
@@ -146,6 +147,8 @@ export type PanelConfig = {
   values: Record<string, DialValue>;
   shortcuts: Record<string, ShortcutConfig>;
   kind?: 'timeline';
+  /** In development: each label of the Subject over its limit (Ticket #11), to show above its controls. */
+  labelErrors?: string[];
 };
 
 type Listener = () => void;
@@ -401,6 +404,7 @@ export function formatLabel(key: string): string {
 }
 
 export { inferStep };
+export { estimateLabelWidth, LABEL_LIMITS, LABEL_FONTS, LABEL_FONT_SIZES, type LabelKind } from '../label-limits';
 
 function isSliderTuple(value: unknown): value is [number, number, number, number?] {
   return Array.isArray(value) && value.length <= 4 && typeof value[0] === 'number';
@@ -643,7 +647,7 @@ class DialStoreClass {
     const baseValues = this.reconcileValues(defaultValues, memoryBase ?? previousValues.state ?? {}, controlsByPath, memoryBase ? this.defaultValues.get(id) : previousValues.defaults);
     const existingPresets = { state: this.presets.get(id), defaults: this.defaultValues.get(id) };
 
-    const panel: PanelConfig = { id, name, controls, values, shortcuts: shortcuts ?? {}, kind: options.kind };
+    const panel = this.withLabelErrors({ id, name, controls, values, shortcuts: shortcuts ?? {}, kind: options.kind });
     this.panels.set(id, panel);
     this.controlsByPanel.set(panel, controlsByPath);
     this.declaredBySubject.set(panel, parsed.controls);
@@ -676,7 +680,7 @@ class DialStoreClass {
     const previousDefaults = this.defaultValues.get(id);
     const nextValues = this.reconcileValues(defaultValues, existing.values, controlsByPath, previousDefaults);
 
-    const nextPanel: PanelConfig = { id, name, controls, values: nextValues, shortcuts: shortcuts ?? existing.shortcuts, kind: options.kind ?? existing.kind };
+    const nextPanel = this.withLabelErrors({ id, name, controls, values: nextValues, shortcuts: shortcuts ?? existing.shortcuts, kind: options.kind ?? existing.kind });
     this.panels.set(id, nextPanel);
     this.controlsByPanel.set(nextPanel, controlsByPath);
     this.declaredBySubject.set(nextPanel, parsed.controls);
@@ -1335,7 +1339,7 @@ class DialStoreClass {
       this.structures.set(id, file?.structure === undefined ? undefined : cloneDialValue(file.structure));
       const declared = this.declaredBySubject.get(panel) ?? [];
       const { controls: arranged, controlsByPath } = this.arrangeControls(id, declared, panel.kind);
-      const next: PanelConfig = { ...panel, controls: arranged };
+      const next = this.withLabelErrors({ ...panel, controls: arranged });
       this.panels.set(id, next);
       this.controlsByPanel.set(next, controlsByPath);
       this.declaredBySubject.set(next, declared);
@@ -1343,6 +1347,18 @@ class DialStoreClass {
       this.notifyGlobal();
     }
     if (kept) this.writeSubjectFile(id);
+  }
+
+  /**
+   * In development, a panel with `labelErrors` listing its labels over their limits (Ticket #11), each also written
+   * to the console once. In production, and for timelines, nothing is checked.
+   */
+  private withLabelErrors(panel: PanelConfig): PanelConfig {
+    const { labelErrors: _previous, ...rest } = panel;
+    if (!isDevDefault || panel.kind === 'timeline') return rest;
+    const errors = labelErrors(panel.id, panel.name, panel.controls, SECTION_PATH_PREFIX);
+    for (const error of errors) errorOnce(`${error}; shorten it, and put any explanation in the hint (dialstudio hint).`);
+    return errors.length ? { ...rest, labelErrors: errors } : rest;
   }
 
   /**

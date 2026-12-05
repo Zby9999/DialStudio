@@ -63,8 +63,8 @@ const motionConfig = {
 const actions = {
   shuffle: { type: 'action', label: 'Shuffle' },
   replay: { type: 'action', label: 'Replay' },
-  randomize: { type: 'action', label: 'Randomize' },
-  reset: { type: 'action', label: 'Reset values' },
+  randomize: { type: 'action', label: 'Random' },
+  reset: { type: 'action', label: 'Reset' },
 } satisfies SubjectConfig;
 
 // Subject 4: controls meant for Sections. Sections are data, not code (docs/adr/0003): they come from "structure"

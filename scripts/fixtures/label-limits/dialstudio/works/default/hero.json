@@ -1,0 +1,47 @@
+{
+  "values": {
+    "angle": 10,
+    "shape": "a",
+    "visible": true,
+    "tint": "#ff0000",
+    "title": "Hi"
+  },
+  "defaults": {
+    "angle": 10,
+    "shape": "a",
+    "visible": true,
+    "tint": "#ff0000",
+    "title": "Hi"
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "标题文字的排版设置",
+        "controls": [
+          "angle",
+          "shape"
+        ]
+      }
+    ],
+    "controls": {
+      "angle": {
+        "label": "静止时的上下角度（度，正数从上往下看）"
+      },
+      "shape": {
+        "label": "形状"
+      },
+      "replay": {
+        "label": "重新播放动画"
+      },
+      "visible": {
+        "label": "显示"
+      },
+      "tint": {
+        "label": "色调"
+      },
+      "title": {
+        "label": "标题"
+      }
+    }
+  }
+}

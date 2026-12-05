@@ -1,0 +1,104 @@
+// Run after npm run build. Label limits, the first of two layers (Ticket #11): every command that writes a label
+// (add, label, move --section, section --rename, copy, a new Subject, a select's option labels) refuses one wider
+// than its limit, saying the limit, the label's width and, where the thing has a hint, the --hint to put the
+// explanation in. Width is by how the label renders, not by its count of characters: a CJK character or full-width
+// punctuation mark counts 1, a Latin letter about half. Works on a copy of scripts/fixtures/cli-organize; a refused
+// command changes nothing.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const cli = path.join(root, 'dist/writer/cli.js');
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-label-limits-')));
+const project = path.join(scratch, 'project');
+fs.cpSync(path.join(root, 'scripts/fixtures/cli-organize'), project, { recursive: true });
+
+function run(args) {
+  const result = spawnSync(process.execPath, [cli, ...args], { cwd: project, encoding: 'utf8' });
+  return { code: result.status, out: result.stdout, err: result.stderr };
+}
+function ok(args) {
+  const result = run(args);
+  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
+  return result.out;
+}
+function snapshot() {
+  const out = {};
+  const visit = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visit(full);
+      else out[path.relative(project, full)] = fs.readFileSync(full, 'utf8');
+    }
+  };
+  visit(project);
+  return out;
+}
+function fails(args, message) {
+  const before = snapshot();
+  const result = run(args);
+  assert.equal(result.code, 1, `dialstudio ${args.join(' ')} exits 1 (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.err, `error: ${message}\n`, `dialstudio ${args.join(' ')} says why`);
+  assert.deepEqual(snapshot(), before, `dialstudio ${args.join(' ')} leaves every file as it was`);
+}
+
+let passed = 0;
+function test(name, body) {
+  body();
+  passed++;
+  console.log(`  ✓ ${name}`);
+}
+
+try {
+  test('label: a control label wider than 6 CJK characters is refused, with its width and the hint to move the explanation into', () => {
+    fails(['label', 'hero.gap', '静止时的上下角度（度，正数从上往下看）'],
+      'hero.gap: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "静止时的上下角度（度，正数从上往下看）"');
+    assert.equal(ok(['label', 'hero.gap', '上下角度']), 'hero.gap "间距" → "上下角度"\n');
+  });
+
+  test('width is by how the label renders: CJK and full-width punctuation count 1, Latin letters about half, so mixed and English labels are measured, not counted', () => {
+    // 8 characters, but 6.6 wide: "Hero " is about 2.6 at 13px.
+    fails(['label', 'hero.gap', 'Hero 标题大小'],
+      'hero.gap: the label "Hero 标题大小" is 6.6 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "Hero 标题大小"');
+    // 15 characters of English, 7.9 wide (measured in Chrome at 13px).
+    fails(['label', 'hero.gap', 'Background blur'],
+      'hero.gap: the label "Background blur" is 7.9 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "Background blur"');
+    // Full-width brackets and comma are as wide as a CJK character, but the second of two in a row takes half:
+    // 8 characters, 7.5 wide.
+    fails(['label', 'hero.gap', '角度（度），正数'],
+      'hero.gap: the label "角度（度），正数" is 7.5 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "角度（度），正数"');
+    // Within the limit, though longer in characters than some refused above.
+    for (const fits of ['Blur radius', '字号（px）', '角度（度）', 'Hero 标题', '六个汉字宽度']) ok(['label', 'hero.gap', fits]);
+  });
+
+  test('add: a control, a button, a Section and option labels over their limits are refused before anything is written', () => {
+    fails(['add', 'hero.angle', 'slider', '0', '0', '90', '--label', '静止时的上下角度（度）'],
+      'hero.angle: the label "静止时的上下角度（度）" is 11 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <短标签> --hint "静止时的上下角度（度）"');
+    // An action's label is a button's: 4.
+    fails(['add', 'hero.replay', 'action', '--label', '重新播放动画'],
+      'hero.replay: the label "重新播放动画" is 6 wide, over the 4 a button label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <短标签> --hint "重新播放动画"');
+    fails(['add', 'hero.angle', 'slider', '0', '0', '90', '--label', '角度', '--section', '静止时候的姿态角度'],
+      'hero.angle: the label "静止时候的姿态角度" is 9 wide, over the 6 a Section label may be (a CJK character counts 1); shorten it');
+    fails(['add', 'hero.shape', 'select', 'a=圆形', 'b=带圆角的长方形卡片', '--label', '形状'],
+      'hero.shape: the label "带圆角的长方形卡片" is 9 wide, over the 6 an option label may be (a CJK character counts 1); shorten it');
+    ok(['add', 'hero.replay', 'action', '--label', '重播', '--no-code']);
+  });
+
+  test('a new Subject, a copy, a move into a new Section and a Section rename are held to the same limits', () => {
+    fails(['add', 'footer', '--label', '页面底部的版权信息', '--beside', 'hero'],
+      'footer: the label "页面底部的版权信息" is 9 wide, over the 6 a Subject label may be (a CJK character counts 1); shorten it');
+    fails(['copy', 'hero', 'heroHover', '--label', '鼠标悬停时的主视觉'],
+      'heroHover: the label "鼠标悬停时的主视觉" is 9 wide, over the 6 a Subject label may be (a CJK character counts 1); shorten it');
+    fails(['move', 'hero.size', '--section', '标题文字的排版设置'],
+      'hero.size: the label "标题文字的排版设置" is 9 wide, over the 6 a Section label may be (a CJK character counts 1); shorten it');
+    fails(['section', 'hero', '布局', '--rename', '标题文字的排版设置'],
+      'hero section "布局": the label "标题文字的排版设置" is 9 wide, over the 6 a Section label may be (a CJK character counts 1); shorten it');
+  });
+
+  console.log(`label limits on the command line: ${passed} passed`);
+} finally {
+  fs.rmSync(scratch, { recursive: true, force: true });
+}
