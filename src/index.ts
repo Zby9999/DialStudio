@@ -10,6 +10,9 @@ export type { DialPosition, DialMode, DialTheme } from './components/DialRoot';
 export { usePlaybar, usePlaybarReplay } from './hooks/usePlaybar';
 export type { UsePlaybarOptions } from './hooks/usePlaybar';
 
+// The stage's fixed aspect in the workbench (Ticket #18)
+export { useStageAspect } from './hooks/useStageAspect';
+
 // Timeline (prototype)
 export { useDialTimeline } from './hooks/useDialTimeline';
 export type {

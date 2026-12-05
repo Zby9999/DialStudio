@@ -28,6 +28,8 @@ npm run showcase          # 在仓库根目录：先构建，再在 5180 端口�
 
 顶栏的"颜色 token"打开 `tokens.html`（#23）：页面根元素上有几个颜色变量（`--brand`、`--accent`、`--ink`，`--space` 是长度，不列出）。Subject「Tokens」（`tokens`）有三个颜色控件（自选、品牌色、无 token），对应四种状态：`pick` 的弹层里列出页面的 token（有 token），当前是自选的颜色，在弹层里可以点选 token 或自选新色；`chosen` 选中了 `--brand`，值是引用 `var(--brand)`（选中 token）；`none` 在配置里写了 `tokens: []`，只有取色器；顶栏的"没有 token 的页面"打开 `tokens-bare.html`，页面根元素上没有颜色变量，颜色控件退回只有取色器（没有 token 时退回）。顶栏的"换品牌色"改页面上 `--brand` 的值，`chosen` 的色块和舞台里的方块跟着变，值仍是引用。
 
+顶栏的"海报（3:4）"打开 `poster.html`（#18）：页面用 `useStageAspect('3:4')` 声明固定比例，工作台里舞台按 3:4 显示，在可用区域里居中，四周是四周底色（`--dialstudio-surround`）；改窗口大小、收起或展开侧栏、拖 Appearance 的侧栏宽度，比例都不变。海报按 `vw` 排版，所以随舞台缩放。Subject「Poster」（`poster`）调底色、文字色、标题字号和留白。直接打开 `poster.html` 时页面照常占满窗口。
+
 主页舞台底部是时间轴 dock（`Intro`）。舞台右侧用真实的 `ButtonGroup` 组件渲染一组按钮，因为侧栏只渲染配置里的控件。
 
 顶栏可以切换浅色、深色和跟随系统。工作台的宿主页目前只跟随系统，所以展示页在舞台里时会直接改宿主页侧栏的 `data-theme`，以及宿主页 `<html>` 的 `data-theme`（宿主页自己的颜色，见 `theme.css` 的 `.dialstudio-host`；同源，见 ADR 0004）。这只是展示页的做法，`src/` 不依赖它。
