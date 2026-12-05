@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { checkHost } from './lib/host-checks.mjs';
+import { checkChangeBeforeConnect, checkHost } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -81,6 +81,9 @@ try {
   assert.deepEqual([redirect.statusCode, redirect.headers.location], [301, 'vendor/'], 'a folder without its slash is redirected, relative to itself');
   assert.equal(await request(`${origin}/escape/`), 404, 'an index.html that links outside the folder is not served');
   assert.equal(JSON.parse(fs.readFileSync(path.join(project, 'dialstudio/works/default/hero.json'), 'utf8')).values.size, 70, 'the refused writes changed nothing');
+
+  // A change to the file before the page's EventSource connects (#54).
+  await checkChangeBeforeConnect({ browser, url: `${origin}/`, file: path.join(project, 'dialstudio/works/default/hero.json'), host: 'bundler-free', kind: 'events' });
 
   console.log(`Bundler-free site: dialstudio serve gives the workbench and Subject files; a drag is kept, set reaches the page in ${latency} ms without a reload, values survive a reload, the file matches the other hosts, foreign requests are refused`);
 } finally {

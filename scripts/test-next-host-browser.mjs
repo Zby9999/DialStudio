@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
-import { checkHost, until } from './lib/host-checks.mjs';
+import { checkChangeBeforeConnect, checkHost, until } from './lib/host-checks.mjs';
 import { prepareNextFixture } from './lib/next-fixture.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
@@ -78,6 +78,9 @@ try {
   await until(async () => (await stage.locator('#label').innerText()) === 'second', 'Next\'s hot update reaches the page in the stage', 30_000);
   assert.equal(await (await frame()).evaluate(() => window.__load), load, 'a hot update, not a reload');
   assert.equal(await stage.locator('#size').innerText(), '70', 'the value is kept across the hot update');
+
+  // A change to the file before the page's EventSource connects (#54).
+  await checkChangeBeforeConnect({ browser, url: `${origin}/`, file: path.join(project, 'dialstudio/works/default/hero.json'), host: 'Next.js', kind: 'events' });
 
   console.log(`Next.js: withDialKit gives the workbench and Subject files beside next dev; a drag is kept, set reaches the page in ${latency} ms without a reload, values survive a reload, the file matches the other hosts, hot updates pass through`);
 } finally {

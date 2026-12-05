@@ -5,7 +5,9 @@
 //
 //   page → proxy: POST WRITE_PATH, `{ event, data }`, one at a time in the order sent
 //                 (the server refuses a write whose base is out of date, so order matters as it does on a socket);
-//   proxy → page: an EventSource on EVENTS_PATH, one `{ event, data }` per message.
+//   proxy → page: an EventSource on EVENTS_PATH, one `{ event, data }` per message. Each time it opens, the page
+//                 asks for every Subject file (SUBJECT_SYNC_EVENT, by POST like a write); the answer comes to every
+//                 page over the EventSource, addressed to the one that asked.
 import { subjectBridgeCode } from '../vite/client';
 import { WORKBENCH_PATH } from '../workbench/protocol';
 
@@ -19,7 +21,10 @@ export function proxyClientCode(subjects: Record<string, string>): string {
 if (typeof window === 'undefined' || typeof EventSource !== 'function') return;
 const channel = (() => {
   const listeners = new Map();
+  const ready = [];
   const events = new EventSource(${JSON.stringify(EVENTS_PATH)});
+  // Open: the server now sends this page every change. Also after a reconnect (the proxy restarted).
+  events.onopen = () => { for (const listener of ready) listener(); };
   events.onmessage = (message) => {
     let parsed;
     try { parsed = JSON.parse(message.data); } catch { return; }
@@ -48,6 +53,9 @@ const channel = (() => {
     on(event, listener) {
       if (!listeners.has(event)) listeners.set(event, []);
       listeners.get(event).push(listener);
+    },
+    ready(listener) {
+      ready.push(listener);
     },
   };
 })();
