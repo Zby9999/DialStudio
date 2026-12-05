@@ -14,8 +14,8 @@ npm run showcase          # 在仓库根目录：先构建，再在 5180 端口�
 | --- | --- |
 | Basics | 滑杆、checkbox、文本（含占位）、颜色（hex 与 oklch）、下拉、图片、二维拖拽 |
 | Motion | 过渡编辑器：spring（时间与物理两种写法）和 easing |
-| Sections | 展开的、收起的（`_collapsed`）和嵌套的分组 |
-| Actions | 单个按钮，和一个 Section 里连续的按钮（按钮组） |
+| Sections | 布局、阴影等控件；Section 是数据，写在 `dialstudio/works/default/sections.json` 的 `structure` 里（ADR 0003），代码里不能嵌套 |
+| Actions | 单个按钮，和连续的按钮（按钮组） |
 
 舞台底部是时间轴 dock（`Intro`）。舞台右侧用真实的 `ButtonGroup` 组件渲染一组按钮，因为侧栏只渲染配置里的控件。
 
