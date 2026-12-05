@@ -104,6 +104,13 @@ function controlIn(subjects: Subject[], subject: Subject, name: string): Control
   return control;
 }
 
+/** A pair's values are placed with it (src/pair.ts): moving one, or placing beside one, means the pair. */
+function refuseValueOfPair(control: Control): void {
+  if (control.pair === null) return;
+  const pair = control.path.slice(0, -control.key.length) + control.pair;
+  throw new CommandError(`${control.path} is a value of the pair ${pair}; move the pair: dialstudio move ${pair} …`);
+}
+
 // ---------- move ----------
 
 const MOVE_USAGE = 'dialstudio move <subject.control>... (--section <Section> | --no-section) [--before|--after <control>]';
@@ -112,6 +119,7 @@ function move(subjects: Subject[], args: string[], json: boolean): string {
   const { positional, values, flags } = parseFlags(args, ['--section', '--before', '--after'], ['--no-section'], MOVE_USAGE);
   if (!positional.length) throw new CommandError(`usage: ${MOVE_USAGE}`, 2);
   const picked = positional.map((name) => resolveControl(subjects, name));
+  for (const { control } of picked) refuseValueOfPair(control);
   const subject = picked[0].subject;
   if (picked.some((entry) => entry.subject !== subject)) throw new CommandError(`move controls of one Subject at a time (${positional.join(', ')})`, 2);
   const moved = [...new Set(picked.map((entry) => entry.control.key))];
@@ -127,6 +135,7 @@ function move(subjects: Subject[], args: string[], json: boolean): string {
     throw new CommandError(`say where ${names} goes: --section <Section>, --no-section, or --before/--after <control>`, 2);
   }
   const anchor = anchorName === undefined ? null : controlIn(subjects, subject, anchorName);
+  if (anchor) refuseValueOfPair(anchor);
   if (anchor && moved.includes(anchor.key)) {
     throw new CommandError(moved.length === 1 ? `${anchor.path} can't go ${after ? 'after' : 'before'} itself` : `${anchor.path} is one of the controls being moved`, 2);
   }
@@ -187,7 +196,8 @@ function label(subjects: Subject[], args: string[], json: boolean): string {
   }
   if (positional.length !== 2) throw new CommandError(`usage: ${usage}`, 2);
   const { subject, control } = resolveControl(subjects, positional[0]);
-  const text = checkLabel(labelKindOf(control.type), positional[1], control.path, (said) => `dialstudio hint ${control.path} ${JSON.stringify(said)}`);
+  // One value of a pair shows its name in a short track: the limit of a value's name.
+  const text = checkLabel(control.pair === null ? labelKindOf(control.type) : 'part', positional[1], control.path, (said) => `dialstudio hint ${control.path} ${JSON.stringify(said)}`);
   setWords(subject, control, { label: text }, `relabelling ${control.path}`);
   if (json) return JSON.stringify({ path: control.path, label: text, from: control.label }) + '\n';
   return `${control.path} ${control.label === null ? '(no label)' : JSON.stringify(control.label)} → ${JSON.stringify(text)}\n`;

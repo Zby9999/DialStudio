@@ -262,6 +262,8 @@ export interface SliderProps {
   shortcutActive?: boolean;
   /** The declared default: marked with a dot on the track, and a drag holds there for a moment (the detent). */
   defaultValue?: number;
+  /** The accessible name, when the label alone is not enough (one value of a pair: "内边距 左"). Defaults to the label. */
+  ariaLabel?: string;
 }
 export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<SliderProps> {
   let props = initial;
@@ -380,7 +382,7 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     handle.style.transform = `translateY(-50%) scale(${active ? 1 : 0.25}, ${active && dodge ? 0.75 : 1})`;
     handle.style.transition = 'opacity 150ms, transform 200ms';
     track.classList.toggle('dialkit-slider-active', active);
-    track.setAttribute('aria-label', props.label);
+    track.setAttribute('aria-label', props.ariaLabel ?? props.label);
     track.setAttribute('aria-valuemin', String(min));
     track.setAttribute('aria-valuemax', String(max));
     track.setAttribute('aria-valuenow', String(props.value));
@@ -389,7 +391,7 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     label.replaceChildren(labelText);
     appendShortcut(label, props.shortcut, props.shortcutActive);
     display.textContent = formatted();
-    input.setAttribute('aria-label', `${props.label} value`);
+    input.setAttribute('aria-label', `${props.ariaLabel ?? props.label} value`);
     const defaultAt = defaultFraction(props.defaultValue, min, max);
     dot.style.display = defaultAt === null ? 'none' : '';
     if (defaultAt !== null)

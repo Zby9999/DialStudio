@@ -111,6 +111,13 @@ function set(subjects: Subject[], args: string[], json: boolean): string {
     values[change.control.key] = change.value;
     bySubject.set(change.subject, values);
   }
+  // A locked pair keeps its two values equal (src/pair.ts): the value set carries the other along.
+  for (const [subject, values] of bySubject) {
+    for (const note of keepPairsLocked(subject, values)) {
+      const change = changes.find((candidate) => candidate.subject === subject && candidate.control.key === note.on);
+      if (change) change.note = change.note ? `${change.note}; ${note.text}` : note.text;
+    }
+  }
   for (const [subject, values] of bySubject) {
     if (!Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) bySubject.delete(subject);
   }
@@ -119,6 +126,36 @@ function set(subjects: Subject[], args: string[], json: boolean): string {
   return changes.map(({ control, value, note }) => sameJson(control.value, value)
     ? `${control.path} = ${show(value)} (unchanged)\n`
     : `${control.path} ${show(control.value)} → ${show(value)}${note ? ` (${note})` : ''}\n`).join('');
+}
+
+/**
+ * Make a set keep each locked pair of `subject` equal, adding the value that follows to `values`. Refused when both
+ * values are given different values while the pair stays locked. Returns a note for the output per carried value.
+ */
+function keepPairsLocked(subject: Subject, values: Record<string, Control['value']>): { on: string; text: string }[] {
+  const notes: { on: string; text: string }[] = [];
+  for (const pair of subject.controls) {
+    if (pair.type !== 'pair' || !pair.declared?.lock || !pair.declared.keys) continue;
+    const merged = { ...subject.file.values, ...values };
+    if (merged[pair.key] !== true) continue;
+    const [a, b] = pair.declared.keys;
+    const path = (key: string) => `${subject.key}.${key}`;
+    if (a in values && b in values) {
+      if (!sameJson(values[a], values[b])) {
+        throw new CommandError(`${pair.path} is locked, so ${path(a)} and ${path(b)} stay equal; give them one value, or unlock first: dialstudio set ${pair.path} unlocked`);
+      }
+    } else if (a in values || b in values) {
+      const [from, to] = a in values ? [a, b] : [b, a];
+      if (!sameJson(merged[to] ?? null, values[from])) {
+        values[to] = values[from];
+        notes.push({ on: from, text: `locked: ${path(to)} too` });
+      }
+    } else if (pair.key in values && !sameJson(merged[b] ?? null, merged[a] ?? null)) {
+      notes.push({ on: pair.key, text: `${path(b)} follows ${path(a)}: ${show(merged[b] ?? null)} → ${show(merged[a] ?? null)}` });
+      values[b] = merged[a];
+    }
+  }
+  return notes;
 }
 
 /** The Subject's line, then a line per control; controls in a Section come under a `section "<label>"` line. */
@@ -136,8 +173,11 @@ function subjectText(subject: Subject, controls: Control[]): string {
       ? `  section ${JSON.stringify(control.section)}${limitText(entry?.controls.length ?? 0, MAX_CONTROLS_PER_SECTION, 'controls')}${entry?.collapsed ? ' collapsed' : ''}\n`
       : '';
     section = control.section;
-    const indent = section === null ? '  ' : '    ';
-    return `${opens}${indent}${control.key}${label} = ${valueText(control)} ${declarationText(control)}${hint}\n`;
+    const indent = (section === null ? '  ' : '    ') + (control.pair === null ? '' : '  ');
+    // A pair without a lock has no value of its own.
+    if (control.type === 'pair' && !control.declared?.lock) return `${opens}${indent}${control.key}${label} ${declarationText(control)}${hint}\n`;
+    const declaration = control.pair === null ? declarationText(control) : `value of ${control.pair}`;
+    return `${opens}${indent}${control.key}${label} = ${valueText(control)} ${declaration}${hint}\n`;
   }).join('');
 }
 
@@ -150,7 +190,8 @@ function subjectJson(subject: Subject, controls: Control[]) {
     controls: controls.map((control) => {
       const { declared } = control;
       const extra: Record<string, unknown> = {};
-      for (const field of ['min', 'max', 'step', 'options', 'x', 'y'] as const) if (declared?.[field] !== undefined) extra[field] = declared[field];
+      for (const field of ['min', 'max', 'step', 'options', 'x', 'y', 'keys', 'lock'] as const) if (declared?.[field] !== undefined) extra[field] = declared[field];
+      if (control.pair !== null) extra.pair = control.pair;
       return { key: control.key, path: control.path, label: control.label, hint: control.hint, section: control.section, type: control.type, value: control.value, default: control.default, ...extra };
     }),
   };
@@ -162,9 +203,10 @@ function limitText(count: number, max: number, things: string): string {
   return state === null ? '' : ` (${count} ${things}: ${state === 'full' ? 'full' : `over the limit of ${max}`})`;
 }
 
-/** `60 (default 40)`, or `true (default)` when they are equal. */
+/** `60 (default 40)`, or `true (default)` when they are equal; a pair's lock reads `locked` or `unlocked`. */
 function valueText(control: Control): string {
-  return sameJson(control.value, control.default) ? `${show(control.value)} (default)` : `${show(control.value)} (default ${show(control.default)})`;
+  const text = (value: Control['value']) => (control.type === 'pair' ? (value === true ? 'locked' : 'unlocked') : show(value));
+  return sameJson(control.value, control.default) ? `${text(control.value)} (default)` : `${text(control.value)} (default ${text(control.default)})`;
 }
 
 function declarationText(control: Control): string {
@@ -183,6 +225,8 @@ function declarationText(control: Control): string {
       };
       return `pad x ${axis(declared.x)}, y ${axis(declared.y)}`;
     }
+    case 'pair':
+      return `pair ${(declared.keys ?? []).join(', ')} ${range(declared.min, declared.max, declared.step)}${declared.lock ? ', lock' : ''}`;
     default:
       return declared.type;
   }

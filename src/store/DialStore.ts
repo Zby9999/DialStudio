@@ -9,6 +9,8 @@ import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
 import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 export type { SubjectStructure, SectionData, ControlWords } from './structure';
 export type { DialPadAxis, DialPadConfig, DialPadValue } from '../dial-pad';
+import { enforcePairLocks, isPairConfigValue, pairKeys, type PairConfig, type PairMeta } from '../pair';
+export type { PairConfig, PairLock, PairMeta } from '../pair';
 
 // Lightweight state store with subscriptions for dialkit
 
@@ -61,7 +63,7 @@ export type TextConfig = {
   placeholder?: string;
 };
 
-export type DialValue = number | boolean | string | SpringConfig | EasingConfig | ActionConfig | SelectConfig | ColorConfig | ImageConfig | TextConfig | DialPadConfig | DialPadValue;
+export type DialValue = number | boolean | string | SpringConfig | EasingConfig | ActionConfig | SelectConfig | ColorConfig | ImageConfig | TextConfig | DialPadConfig | DialPadValue | PairConfig;
 
 export type DialConfig = {
   [key: string]: DialValue | [number, number, number, number?] | DialConfig;
@@ -75,10 +77,17 @@ export type SubjectConfig = {
   [key: string]: DialValue | [number, number, number, number?];
 };
 
-export type ResolvedValues<T extends DialConfig> = {
+/** A pair's two values, each under its own key (src/pair.ts). */
+type PairValues<T> = {
+  [K in keyof T as T[K] extends PairConfig ? keyof T[K]['of'] & string : never]: number;
+};
+
+export type ResolvedValues<T extends DialConfig> = PairValues<T> & {
   [K in keyof T]: T[K] extends [number, number, number, number?]
     ? number
-    : T[K] extends SpringConfig
+    : T[K] extends PairConfig
+      ? boolean
+      : T[K] extends SpringConfig
       ? TransitionConfig
       : T[K] extends EasingConfig
         ? TransitionConfig
@@ -95,10 +104,12 @@ export type ResolvedValues<T extends DialConfig> = {
                   : T[K];
 };
 
-export type DialKitValueUpdates<T extends DialConfig> = {
+export type DialKitValueUpdates<T extends DialConfig> = Partial<PairValues<T>> & {
   [K in keyof T as K extends '_collapsed' ? never : K]?: T[K] extends [number, number, number, number?]
     ? number
-    : T[K] extends SpringConfig | EasingConfig
+    : T[K] extends PairConfig
+      ? boolean
+      : T[K] extends SpringConfig | EasingConfig
       ? TransitionConfig
       : T[K] extends ActionConfig
         ? never
@@ -122,7 +133,7 @@ export type ShortcutConfig = {
 };
 
 export type ControlMeta = {
-  type: 'slider' | 'toggle' | 'transition' | 'folder' | 'action' | 'select' | 'color' | 'image' | 'text' | 'pad';
+  type: 'slider' | 'toggle' | 'transition' | 'folder' | 'action' | 'select' | 'color' | 'image' | 'text' | 'pad' | 'pair';
   path: string;
   label: string;
   min?: number;
@@ -133,6 +144,11 @@ export type ControlMeta = {
   options?: (string | { value: string; label: string })[];
   placeholder?: string;
   pad?: DialPadConfig;
+  /**
+   * A paired control's value keys and lock (src/pair.ts). Its two values are its `children`, as sliders with the
+   * pair's range, whose paths are their keys; the pair's own path holds the lock's state when a lock is declared.
+   */
+  pair?: PairMeta;
   shortcut?: ShortcutConfig;
   /** The control's hint from the Subject's structure, shown on hover. */
   hint?: string;
@@ -250,6 +266,10 @@ function resolveConfigValues(
     if (key === '_collapsed') continue;
     const path = prefix ? `${prefix}.${key}` : key;
 
+    if (isPairConfigValue(configValue)) {
+      // Each value under its own key, beside the lock's state under the pair's.
+      for (const [member, value] of pairDefaults(configValue)) result[member] = flatValues[member] ?? value;
+    }
     if (isLeafConfigValue(configValue)) {
       result[key] = flatValues[path] ?? configDefaultValue(configValue);
     } else if (typeof configValue === 'object' && configValue !== null && !Array.isArray(configValue)) {
@@ -267,6 +287,11 @@ function flattenConfigUpdates(
   values: Record<string, DialValue>
 ): void {
   for (const [key, configValue] of Object.entries(config)) {
+    if (isPairConfigValue(configValue)) {
+      for (const member of pairKeys(configValue)) {
+        if (updates[member] !== undefined) values[member] = updates[member] as DialValue;
+      }
+    }
     if (key === '_collapsed' || !(key in updates)) continue;
 
     const nextValue = updates[key];
@@ -309,8 +334,15 @@ export function isLeafConfigValue(value: unknown): boolean {
     isColorConfigValue(value) ||
     isImageConfigValue(value) ||
     isTextConfigValue(value) ||
-    isPadConfigValue(value)
+    isPadConfigValue(value) ||
+    isPairConfigValue(value)
   );
+}
+
+/** A pair's two values with their defaults, kept in its range, in order. */
+function pairDefaults(config: PairConfig): [string, number][] {
+  const [min, max, step] = config.range ?? [];
+  return pairKeys(config).map((key) => [key, sliderRange([config.of?.[key] ?? 0, min as number, max as number, step]).initial]);
 }
 
 /** Defaults shared by the store and the values returned before a panel mounts. */
@@ -321,6 +353,8 @@ function configDefaultValue(value: DialConfig[string]): DialValue {
   if (isImageConfigValue(value)) return value.default ?? getFirstOptionValue(value.options ?? []);
   if (isTextConfigValue(value)) return value.default ?? '';
   if (isPadConfigValue(value)) return normalizePadValue(undefined, value);
+  // The lock's state; a pair without a lock is never locked.
+  if (isPairConfigValue(value)) return value.lock === 'locked';
   return value as DialValue;
 }
 
@@ -462,6 +496,7 @@ const CONTROL_FIELDS: Record<string, readonly string[]> = {
   image: ['options', 'default'],
   text: ['default', 'placeholder'],
   pad: ['x', 'y', 'labels'],
+  pair: ['of', 'range', 'lock'],
 };
 
 /**
@@ -475,6 +510,7 @@ function coerceControlValue(value: unknown, control: ControlMeta): DialValue | u
       if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
       return roundValue(value, control.step ?? 0, control.min, control.max);
     case 'toggle':
+    case 'pair':
       return typeof value === 'boolean' ? value : undefined;
     case 'pad':
       return normalizePadValue(value, control.pad);
@@ -556,6 +592,37 @@ export function checkSubjectDeclaration(call: string, label: unknown, config: Di
     }
     if (control === '_collapsed' || (isRecord(value) && !isLeafConfigValue(value))) {
       throw new SubjectDeclarationError(`${key}.${control} is a group of controls in code. Sections are data, not code (docs/adr/0003): declare its controls directly in ${call}, then put them in a Section with dialstudio move ${key}.<control> --section <Section> (it writes "structure" in dialstudio/works/default/${key}.json).`);
+    }
+    if (isPairConfigValue(value)) checkPairDeclaration(key, control, value, config);
+  }
+}
+
+/** A pair names exactly two values, each a key of its own that nothing else in the Subject uses, over a numeric range. */
+function checkPairDeclaration(subject: string, control: string, value: PairConfig, config: DialConfig): void {
+  const where = `${subject}.${control}`;
+  const example = `{ type: 'pair', of: { padLeft: 16, padRight: 16 }, range: [0, 64], lock: 'unlocked' }`;
+  const members = isRecord(value.of) ? Object.entries(value.of) : [];
+  if (members.length !== 2 || members.some(([, initial]) => typeof initial !== 'number' || !Number.isFinite(initial))) {
+    throw new SubjectDeclarationError(`${where}: a pair names exactly two values with numeric defaults in "of", e.g. ${example}.`);
+  }
+  const range = value.range;
+  if (!Array.isArray(range) || range.length < 2 || range.length > 3 || !range.every((part) => typeof part === 'number' && Number.isFinite(part)) || !(range[1] > range[0]) || (range[2] !== undefined && !(range[2] > 0))) {
+    throw new SubjectDeclarationError(`${where}: a pair's "range" is [min, max, step?] with min below max, e.g. ${example}.`);
+  }
+  if (value.lock !== undefined && value.lock !== 'locked' && value.lock !== 'unlocked') {
+    throw new SubjectDeclarationError(`${where}: "lock" is 'locked' or 'unlocked' (its starting state), or left out for no lock.`);
+  }
+  // Each value is read by its own key, so it is a key of the Subject like any control's.
+  const others = new Set(Object.keys(config));
+  for (const [other, otherValue] of Object.entries(config)) {
+    if (other !== control && isPairConfigValue(otherValue) && isRecord(otherValue.of)) for (const member of Object.keys(otherValue.of)) others.add(member);
+  }
+  for (const [member] of members) {
+    if (member.includes('.') || member.startsWith(SECTION_PATH_PREFIX)) {
+      throw new SubjectDeclarationError(`${where}: the value key "${member}" can't contain "." or start with "${SECTION_PATH_PREFIX}".`);
+    }
+    if (others.has(member)) {
+      throw new SubjectDeclarationError(`${where}: the value key "${member}" is already a key of ${subject}. Each value of a pair is read by its own key (${subject}.${member}), so it must be unique in the Subject.`);
     }
   }
 }
@@ -852,6 +919,7 @@ class DialStoreClass {
 
     const controls = this.controlsByPanel.get(panel);
     let changed = false;
+    const touched = new Set<string>();
 
     for (const [path, value] of Object.entries(updates)) {
       const control = controls?.get(path);
@@ -867,9 +935,12 @@ class DialStoreClass {
       if (sameDialValue(panel.values[path], next)) continue;
 
       panel.values[path] = next;
+      touched.add(path);
       changed = true;
     }
 
+    // A locked pair keeps its two values equal: the one just set carries the other.
+    if (changed && controls) enforcePairLocks(lockedPairs(controls), panel.values, touched);
     if (changed) this.commit(panelId);
   }
 
@@ -1382,13 +1453,18 @@ class DialStoreClass {
     };
     if (kind === 'timeline' || !this.explicitIds.has(id)) return { controls: declared, controlsByPath: index(declared) };
     const byKey = new Map(declared.map((control) => [control.path, control]));
-    const arrangement = arrange([...byKey.keys()], this.structures.get(id));
+    const members = declared.flatMap((control) => (control.type === 'pair' ? control.children ?? [] : []));
+    const arrangement = arrange([...byKey.keys()], this.structures.get(id), members.map((member) => member.path));
     const where = `dialstudio/works/default/${id}.json`;
     for (const problem of arrangement.problems) warnOnce(`Subject "${id}": ${problem} (${where}).`);
-    const withWords = (key: string): ControlMeta => {
-      const control = byKey.get(key)!;
-      const words = arrangement.words.get(key);
+    const named = (control: ControlMeta): ControlMeta => {
+      const words = arrangement.words.get(control.path);
       return { ...control, label: words?.label ?? control.label, ...(words?.hint ? { hint: words.hint } : {}) };
+    };
+    // A pair's values are named in the structure like controls, by their own keys.
+    const withWords = (key: string): ControlMeta => {
+      const control = named(byKey.get(key)!);
+      return control.type === 'pair' ? { ...control, children: control.children?.map(named) } : control;
     };
     const controls: ControlMeta[] = [
       ...arrangement.loose.map(withWords),
@@ -1411,7 +1487,7 @@ class DialStoreClass {
       }
     }
     if (isDevDefault && subjectFileBridge() && FILE_KEY.test(id)) {
-      const unlabeled = declared.filter((control) => control.type !== 'folder' && !arrangement.words.get(control.path)?.label).map((control) => control.path);
+      const unlabeled = [...declared, ...members].filter((control) => control.type !== 'folder' && !arrangement.words.get(control.path)?.label).map((control) => control.path);
       if (unlabeled.length) {
         warnOnce(`Subject "${id}": ${unlabeled.join(', ')} ${unlabeled.length === 1 ? 'has' : 'have'} no label, so the key is shown. Labels are data (docs/adr/0003): add them with dialstudio label ${id}.<control> <标签> ("structure.controls" in ${where}).`);
       }
@@ -1498,6 +1574,16 @@ class DialStoreClass {
           control = { type: 'text', path, label, placeholder: value.placeholder };
         } else if (isPadConfigValue(value)) {
           control = { type: 'pad', path, label, pad: value };
+        } else if (isPairConfigValue(value)) {
+          const [rawMin, rawMax, rawStep] = value.range ?? [];
+          const members = pairDefaults(value).map(([member, initial]): ControlMeta => {
+            const { min, max, step } = sliderRange([initial, rawMin as number, rawMax as number, rawStep], (problem) => warnOnce(`Pair "${path}" ${problem}.`));
+            defaultValues[member] = initial;
+            return { type: 'slider', path: member, label: formatLabel(member), min, max, step };
+          });
+          const { min, max, step } = members[0];
+          control = { type: 'pair', path, label, min, max, step, pair: { keys: pairKeys(value), ...(value.lock ? { lock: value.lock } : {}) }, children: members };
+          for (const member of members) controlsByPath.set(member.path, member);
         } else if (typeof value === 'string') {
           // Auto-detect: hex color vs text
           if (parseColor(value) && value !== 'transparent') {
@@ -1527,7 +1613,8 @@ class DialStoreClass {
         }
         controls.push(control);
         controlsByPath.set(path, control);
-        if (control.type === 'folder') continue;
+        // Without a lock a pair's own key holds nothing.
+        if (control.type === 'folder' || (control.type === 'pair' && !control.pair?.lock)) continue;
         defaultValues[path] = cloneDialValue(configDefaultValue(value));
       }
 
@@ -1555,6 +1642,15 @@ class DialStoreClass {
   }
 }
 
+/** The pairs among a panel's controls that declare a lock, for enforcePairLocks. */
+function lockedPairs(controls: Map<string, ControlMeta>): { key: string; keys: [string, string] }[] {
+  const pairs: { key: string; keys: [string, string] }[] = [];
+  for (const control of controls.values()) {
+    if (control.type === 'pair' && control.pair?.lock) pairs.push({ key: control.path, keys: control.pair.keys });
+  }
+  return pairs;
+}
+
 /** Whether a released panel's controls and a newcomer's look like one declaration before and after an edit. */
 function sameDeclaration(released: Map<string, ControlMeta['type']> | undefined, controls: Map<string, ControlMeta>): boolean {
   if (!released) return false;
@@ -1579,7 +1675,11 @@ function declaredSubject(panel: PanelConfig, declared: ControlMeta[]): DeclaredS
 
 function declaredControl(control: ControlMeta): DeclaredControl {
   const declared: DeclaredControl = { type: control.type as DeclaredControl['type'] };
-  if (control.type === 'slider') Object.assign(declared, { min: control.min, max: control.max, step: control.step });
+  if (control.type === 'slider' || control.type === 'pair') Object.assign(declared, { min: control.min, max: control.max, step: control.step });
+  if (control.type === 'pair' && control.pair) {
+    declared.keys = [...control.pair.keys];
+    if (control.pair.lock) declared.lock = control.pair.lock;
+  }
   if (control.options) declared.options = cloneDialValue(control.options);
   if (control.type === 'pad') {
     if (control.pad?.x) declared.x = [...control.pad.x];

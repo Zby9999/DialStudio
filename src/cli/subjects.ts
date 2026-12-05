@@ -28,6 +28,8 @@ export type Control = {
   value: Json;
   default: Json;
   declared: DeclaredControl | null;
+  /** For one value of a paired control (src/pair.ts): the pair's key. It is named like a control but placed with its pair. */
+  pair: string | null;
 };
 
 export type Subject = {
@@ -101,27 +103,42 @@ function toSubject(key: string, file: Subject['file'], filePath: string): Subjec
   const defaults = isRecord(file.defaults) ? file.defaults : {};
   const declared = readDeclared(file.declared);
   const keys = declared ? Object.keys(declared.controls) : Object.keys(file.values);
-  const arrangement = arrange(keys, file.structure);
+  const members = keys.flatMap((control) => pairMembersOf(declared?.controls[control]));
+  const arrangement = arrange(keys, file.structure, members);
   const sections = sectionByKey(arrangement);
   const ordered = [...arrangement.loose, ...arrangement.sections.flatMap((section) => section.controls)];
-  const controls = ordered.map((control): Control => {
+  const toControl = (control: string, meta: DeclaredControl | null, section: string | null, pair: string | null): Control => {
     const value = control in file.values ? file.values[control] : defaults[control] ?? null;
     const fallback = defaults[control] ?? value;
-    const meta = declared?.controls[control] ?? null;
     const words = arrangement.words.get(control);
     return {
       key: control,
       path: `${key}.${control}`,
       label: words?.label ?? null,
       hint: words?.hint ?? null,
-      section: sections.get(control) ?? null,
+      section,
       type: meta?.type ?? jsonType(fallback),
       value,
       default: fallback,
       declared: meta,
+      pair,
     };
+  };
+  // A pair is followed by its two values, each a slider over the pair's range.
+  const controls = ordered.flatMap((control): Control[] => {
+    const meta = declared?.controls[control] ?? null;
+    const section = sections.get(control) ?? null;
+    const own = toControl(control, meta, section, null);
+    if (meta?.type !== 'pair') return [own];
+    const range: DeclaredControl = { type: 'slider', min: meta.min, max: meta.max, step: meta.step };
+    return [own, ...pairMembersOf(meta).map((member) => toControl(member, range, section, control))];
   });
   return { key, label: declared?.label ?? null, controls, keys, sections: arrangement.sections, file, filePath };
+}
+
+/** The value keys of a declared pair; none for anything else. */
+function pairMembersOf(meta: DeclaredControl | undefined | null): string[] {
+  return meta?.type === 'pair' && Array.isArray(meta.keys) ? meta.keys.filter((key) => typeof key === 'string') : [];
 }
 
 function readDeclared(value: unknown): DeclaredSubject | null {
@@ -222,6 +239,14 @@ export function parseValue(control: Control, text: string): { value: Json; note?
       return { value: text };
     case 'pad':
       return parsePad(control, text);
+    case 'pair': {
+      // A pair's own value is its lock; its two values are set by their own keys.
+      const members = pairMembersOf(control.declared).map((member) => `${control.path.slice(0, -control.key.length)}${member}`);
+      if (!control.declared?.lock) throw new CommandError(`${name} has no lock; set its values: ${members.join(', ')}`);
+      if (text === 'locked' || text === 'true') return { value: true };
+      if (text === 'unlocked' || text === 'false') return { value: false };
+      throw new CommandError(`${name} is a pair: set its lock to locked or unlocked, or set its values: ${members.join(', ')}`);
+    }
     case 'transition': {
       const value = parseJson(text);
       if (value !== undefined && isTransition(value)) return { value };

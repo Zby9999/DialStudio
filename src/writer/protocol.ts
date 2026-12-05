@@ -70,7 +70,7 @@ export const MAX_SUBJECT_FILE = 1_000_000;
  * they are data, in the file's `structure` (src/store/structure.ts, docs/adr/0003).
  */
 export type DeclaredControl = {
-  type: 'slider' | 'toggle' | 'transition' | 'select' | 'color' | 'image' | 'text' | 'pad';
+  type: 'slider' | 'toggle' | 'transition' | 'select' | 'color' | 'image' | 'text' | 'pad' | 'pair';
   min?: number;
   max?: number;
   step?: number;
@@ -79,6 +79,13 @@ export type DeclaredControl = {
   /** pad: the [default, min, max, step?] of each axis, as declared. */
   x?: [number, number, number, number?];
   y?: [number, number, number, number?];
+  /**
+   * pair: its two value keys, in order (their values and defaults are under those keys in the file), with `min`,
+   * `max` and `step` shared by both; `lock` when a lock is declared, its starting state (the lock's current state is
+   * the pair's own value).
+   */
+  keys?: [string, string];
+  lock?: 'locked' | 'unlocked';
 };
 
 /** `declared` in a Subject file: the Subject's label (declared in code with its key) and its controls by key, in declaration order. */

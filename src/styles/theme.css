@@ -3105,6 +3105,58 @@
 }
 
 /* A value that came from elsewhere (an agent's `dialstudio set`): a short ring on the control. */
+/* The paired control (Ticket #22): its label, then its two values as short sliders, the lock between them when
+   declared. Plain, from the design variables; its look belongs to the visual line. */
+.dialkit-pair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dialkit-pair-label {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.dialkit-pair-part {
+  flex: 1;
+  min-width: 0;
+}
+
+.dialkit-pair-part .dialkit-slider {
+  padding: 0 8px;
+  gap: 4px;
+}
+
+.dialkit-pair-lock {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dial-radius);
+  background: transparent;
+  color: var(--dial-text-tertiary);
+  cursor: pointer;
+}
+
+.dialkit-pair-lock:hover {
+  background: var(--dial-surface);
+}
+
+.dialkit-pair-lock[aria-pressed="true"] {
+  color: var(--dial-text-primary);
+}
+
+.dialkit-pair-lock svg {
+  width: 14px;
+  height: 14px;
+}
+
+.dialkit-pair-part[data-dial-flash] > *,
 .dialkit-control[data-dial-flash] > * {
   animation: dialkit-flash 900ms ease-out;
   border-radius: var(--dial-radius);
@@ -3116,6 +3168,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dialkit-pair-part[data-dial-flash] > *,
   .dialkit-control[data-dial-flash] > * { animation: none; box-shadow: 0 0 0 2px var(--dial-focus-ring); }
 }
 

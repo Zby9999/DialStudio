@@ -1,0 +1,26 @@
+{
+  "values": {
+    "padLeft": 30,
+    "padRight": 16,
+    "padding": false,
+    "marginTop": 8,
+    "marginBottom": 24
+  },
+  "defaults": {
+    "padLeft": 16,
+    "padRight": 16,
+    "padding": false,
+    "marginTop": 8,
+    "marginBottom": 24
+  },
+  "structure": {
+    "controls": {
+      "padding": { "label": "内边距" },
+      "padLeft": { "label": "左" },
+      "padRight": { "label": "右" },
+      "margin": { "label": "外边距" },
+      "marginTop": { "label": "上" },
+      "marginBottom": { "label": "下" }
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { mountDialPad } from '../dial-pad-control';
 import type { DialPadValue } from '../dial-pad';
 import { mountFolder, mountSlider, mountTextControl, mountToggle } from './controls';
 import { mountSelectControl } from './menus';
+import { mountPairControl } from './pair';
 import { mountTransitionControl, type TransitionControlProps } from './transitions';
 import { subscribeShortcut, type ActiveShortcut } from './shortcuts';
 import { element, svg, type Mounted } from './dom';
@@ -108,6 +109,9 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           break;
         case 'pad':
           mount(mountDialPad, () => ({ ...control.pad, label: control.label, value: value() as DialPadValue, onChange: change }));
+          break;
+        case 'pair':
+          mount(mountPairControl, () => ({ panelId: props.panelId, control, values: props.values }));
           break;
         case 'transition':
           mount(mountTransitionControl, () => ({ panelId: props.panelId, path: control.path, label: control.label, value: value() as TransitionConfig, durationControl: props.transitionDuration, onChange: change }));
