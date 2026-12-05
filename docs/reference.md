@@ -245,7 +245,7 @@ While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (N
 }
 ```
 
-The page rewrites `declared` whenever the code changes, and writes `structure` back as it read it; edit `values` and `structure`. `default` is the project's one work. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. The file is the same on every setup. Without the plugin or the proxy (a production build, a Next.js page opened on `next dev`'s own port, a page another server serves), values live in memory for the page's lifetime. Open state is never written.
+The page rewrites `declared` whenever the code changes, and writes `structure` back as it read it; edit `values` and `structure`. `default` is the project's one work. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. The file is the same on every setup. In development without the plugin or the proxy (a Next.js page opened on `next dev`'s own port, a page another dev server serves), values live in memory for the page's lifetime. A production page reads the files' current values and writes nothing (see [Production](#production)). Open state is never written.
 
 ### The workbench with Next.js and without a bundler
 
@@ -255,6 +255,16 @@ Vite serves the workbench itself. For Next.js and for sites without a bundler, D
 - **No bundler**: `npx dialstudio serve [<folder>] [--port <n>]` serves the folder (default: the current one) as a static site and prints `Page:` and `Workbench:` addresses. Values go in `<folder>/dialstudio/`. Files and folders whose names start with `.` are not served, and nothing outside the folder is, so a page that loads `../shared/x.js` needs the parent folder served. A plain site has no hot updates; reload the stage to see code changes.
 
 The proxy listens on `localhost` only and answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]`; it takes a Subject file only from a page of its own origin.
+
+### Production
+
+A production page has the current values in the Subject files and none of the workbench: no panel, sidebar, play bar, timeline dock, label check, Subject file bridge or interface fonts. What it reads is each file's `values` (with the `defaults` they were last reconciled against, so a default changed in code since then is followed as in development); Sections, labels and `declared` stay behind. The page writes nothing, and `setValue` changes values only until it reloads.
+
+- **Vite**: `vite build` with `dialkit()` in the config puts the values of `dialstudio/works/default/` into the build, read when the build starts. Without the plugin the page shows the defaults.
+- **Next.js**: `next build` with `withDialKit` does the same, through `env` (`DIALSTUDIO_VALUES`); the server-rendered HTML already has the current values.
+- **No bundler**: the vendored browser build, on any server other than `dialstudio serve`, reads `/dialstudio/works/default/<id>.json` when a Subject is created, so deploy the `dialstudio/` folder with the site. The request is synchronous, so the first values the page draws are the current ones; a Subject without a file keeps its defaults. For a site under a sub-path, say where the folder's parent is on the script tag: `<script src="vendor/dialstudio/browser.global.js" data-dialstudio-root="/my-site/"></script>`. The browser build itself is the same file as in development; it draws nothing there because no dev server put its bridge in the page.
+
+`dialstudio` and `dialstudio/vanilla` have a `production` export condition, which Vite, webpack, Turbopack and esbuild (with `conditions: ["production"]`) pick for production builds; it is the same API, with every component that draws the workbench rendering nothing (`productionEnabled` has no effect there). `dialstudio/styles.css` resolves to an empty stylesheet in production. Values change in production only when the files change and the site is built (or, without a bundler, deployed) again.
 
 ### Sections, labels and hints
 

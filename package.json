@@ -13,10 +13,12 @@
     ".": {
       "import": {
         "types": "./dist/index.d.ts",
+        "production": "./dist/production/index.js",
         "default": "./dist/index.js"
       },
       "require": {
         "types": "./dist/index.d.cts",
+        "production": "./dist/production/index.cjs",
         "default": "./dist/index.cjs"
       }
     },
@@ -80,19 +82,27 @@
         "default": "./dist/writer/index.cjs"
       }
     },
-    "./styles.css": "./dist/styles.css",
+    "./styles.css": {
+      "production": "./dist/production/styles.css",
+      "default": "./dist/styles.css"
+    },
     "./vanilla": {
       "import": {
         "types": "./dist/vanilla/index.d.ts",
+        "production": "./dist/production/vanilla.js",
         "default": "./dist/vanilla/index.js"
       },
       "require": {
         "types": "./dist/vanilla/index.d.cts",
+        "production": "./dist/production/vanilla.cjs",
         "default": "./dist/vanilla/index.cjs"
       }
     },
     "./vanilla/browser.js": "./dist/vanilla/browser.global.js",
-    "./vanilla/styles.css": "./dist/vanilla/styles.css"
+    "./vanilla/styles.css": {
+      "production": "./dist/production/styles.css",
+      "default": "./dist/vanilla/styles.css"
+    }
   },
   "bin": {
     "dialstudio": "./dist/writer/cli.js"

@@ -715,6 +715,8 @@ class DialStoreClass {
   private retainedPanels: Set<string> = new Set();
   /** Panels declared with an `id` option. Every adapter retains exactly those. The id is the Subject key its file is named by. */
   private explicitIds: Set<string> = new Set();
+  /** getInitialValues' answers, per Subject, with what they were computed from. */
+  private initialValues = new Map<string, { key: string; values: Record<string, DialValue> }>();
   private configSignatures: Map<string, string> = new Map();
   /** The bridge whose external changes this store follows. */
   private followedBridge: SubjectFileBridge | null = null;
@@ -1072,6 +1074,30 @@ class DialStoreClass {
     // Return the snapshot for useSyncExternalStore compatibility
     // Use stable EMPTY_VALUES to avoid infinite loop in React 19
     return this.snapshots.get(panelId) ?? EMPTY_VALUES;
+  }
+
+  /**
+   * A Subject's values before it registers: its snapshot once registered, else what registering would give it now
+   * (its file's values reconciled with the declaration), without registering. The first render, on the server
+   * included, then shows the current values instead of the defaults (Ticket #20). The same object until the
+   * declaration or the file changes, for `useSyncExternalStore`.
+   */
+  getInitialValues(id: string, config: DialConfig): Record<string, DialValue> {
+    const snapshot = this.snapshots.get(id);
+    if (snapshot) return snapshot;
+    const bridge = FILE_KEY.test(id) ? subjectFileBridge() : null;
+    let file: SubjectFile | null = null;
+    try {
+      file = parseSubjectFile(bridge?.read(id));
+    } catch {}
+    const key = configSignature('', config) + '\n' + (file ? JSON.stringify([file.values, file.defaults]) : '');
+    const cached = this.initialValues.get(id);
+    if (cached?.key === key) return cached.values;
+    const { defaultValues, controlsByPath } = this.parseConfig(config);
+    const values = this.reconcileValues(defaultValues, file?.values ?? {}, controlsByPath, file?.defaults);
+    keepLockedPairsEqual(controlsByPath, values);
+    this.initialValues.set(id, { key, values });
+    return values;
   }
 
   getPanels(kind?: 'panel' | 'timeline'): PanelConfig[] {
