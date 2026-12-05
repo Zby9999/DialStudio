@@ -89,7 +89,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     for (const stream of streams) stream.write(line);
   };
   const stopWatching = watchSubjectFiles(files, (change) => broadcast(SUBJECT_CHANGED_EVENT, { work: DEFAULT_WORK, from: null, ...change }));
-  const stopWatchingSite = served ? watchServedFiles(served, path.join(root, STUDIO_DIR), () => broadcast(SOURCE_CHANGED_EVENT, null)) : () => {};
+  const stopWatchingSite = served ? watchServedFiles(served, path.join(root, STUDIO_DIR), logger, () => broadcast(SOURCE_CHANGED_EVENT, null)) : () => {};
   const keepAlive = setInterval(() => {
     for (const stream of streams) stream.write(': keep-alive\n\n');
   }, 25_000);
@@ -450,7 +450,8 @@ function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: str
  * Follow a served site's own files (not `dialstudio/`, dot-files, `node_modules` or files being written aside), and
  * call `onChange` once a burst of changes settles. Where the platform cannot watch a folder tree, nothing reloads.
  */
-function watchServedFiles(dir: string, studio: string, onChange: () => void): () => void {
+function watchServedFiles(dir: string, studio: string, logger: Logger, onChange: () => void): () => void {
+  const off = (why: string) => logger.warn(`[dialstudio] pages won't reload when the site's files change (${why}); reload them by hand`);
   const skip = [path.resolve(studio), fs.existsSync(studio) ? fs.realpathSync(studio) : null].filter(Boolean) as string[];
   let timer: NodeJS.Timeout | null = null;
   let watcher: fs.FSWatcher | null = null;
@@ -464,9 +465,14 @@ function watchServedFiles(dir: string, studio: string, onChange: () => void): ()
       timer = setTimeout(onChange, 100);
       timer.unref();
     });
-    watcher.on('error', () => watcher?.close());
-  } catch {
+    watcher.on('error', (error) => {
+      watcher?.close();
+      watcher = null;
+      off(error.message);
+    });
+  } catch (error) {
     watcher = null;
+    off(error instanceof Error ? error.message : String(error));
   }
   return () => {
     watcher?.close();

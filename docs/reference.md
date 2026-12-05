@@ -250,6 +250,8 @@ card "卡片"
 
 When the page is running with the Vite plugin or through the dev proxy (Next.js, a site without a bundler), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
 
+For custom preset interfaces (the timeline's Versions menu uses these), use `DialStore.savePreset`, `loadPreset`, `deletePreset`, `renamePreset`, `getPresets`, `getActivePresetId`, and `clearActivePreset`. `renamePreset(id, null, name)` renames V1. `hasEdits(id)` says whether the visible values differ from what the selected version holds, and `keepEdits(id)` makes them part of it. Presets last for the page's lifetime.
+
 ### Adding controls and Subjects
 
 `dialstudio add` adds a control in one step: it puts the declaration into the config of the Subject with that key in the source (found by key, in `.js`, `.jsx`, `.ts`, `.tsx` and inline `<script>`, never by line), writes the label, hint and Section into the Subject's file with its value, default and declaration, and prints the path to read the value by. What is left is wiring the value into the component.
@@ -283,11 +285,9 @@ dialstudio add footer --label 页脚 --beside hero      # const footer = useDial
 dialstudio add panel --label 面板 --file src/scene.js # in a file with one Subject, or a vanilla module
 ```
 
-A React file with no Subject yet is refused with the line to put in the component, since a hook must go inside one. The variable is the key, or the key with `Dials` after it when the file already uses that name.
+A React file with no Subject yet is refused with the line to put in the component, since a hook must go inside one. The variable is the key, or the key with `Params` after it when the file already uses that name.
 
-The running page follows: the Subject file reaches it as with `set`, and the source change as a hot update (React Fast Refresh, Next.js) or a reload (a module that accepts no hot update). `dialstudio serve` reloads its pages when one of the site's files changes, since a site without a bundler has no hot update.
-
-For custom preset interfaces (the timeline's Versions menu uses these), use `DialStore.savePreset`, `loadPreset`, `deletePreset`, `renamePreset`, `getPresets`, `getActivePresetId`, and `clearActivePreset`. `renamePreset(id, null, name)` renames V1. `hasEdits(id)` says whether the visible values differ from what the selected version holds, and `keepEdits(id)` makes them part of it. Presets last for the page's lifetime.
+The running page follows: the Subject file reaches it as with `set`, and the source change as a hot update (React Fast Refresh, Next.js) or a reload (a module that accepts no hot update). `dialstudio serve` reloads its pages when any of the site's files changes (not `dialstudio/`, dot-files or `node_modules`), since a site without a bundler has no hot update; where the system cannot watch a folder tree it says so once and pages must be reloaded by hand.
 
 ## Save changes
 

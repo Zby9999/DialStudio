@@ -25,9 +25,9 @@ import { inferStep } from '../numeric';
 import { DECLARING, Loader, derefNode, findCallSites, findKey, lineOf, unwrap, type CallSite, type Mod, type N } from '../source/module';
 import { Plan, Session, Skip, fmtKey, fmtLiteral, fmtNumber, fmtString, objectQuote, ownLineIndent, quoteOf, usesAsConst } from '../source/emit';
 import { createFsHost } from '../writer/host';
-import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl } from '../writer/protocol';
+import { FILE_KEY, type DeclaredControl } from '../writer/protocol';
 import { checkLabel, checkPlacement } from './rules';
-import { CommandError, isRecord, isTransition, nearest, writeFiles, type Json, type Subject } from './subjects';
+import { CommandError, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
 
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>] [--json]
                                                     add a control: declared in the source, labelled and placed in the
@@ -169,6 +169,8 @@ async function addControl(project: string, target: string, type: string | undefi
   // Subject file: value, default, declaration, label, hint, Section.
   const subjectLabel = sites.map((site) => site.site.name).find((name): name is string => typeof name === 'string') ?? subject?.label ?? subjectKey;
   writes.unshift(subjectFileWithControl(project, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section));
+  // A running page may have written the Subject file (a drag) since it was read: then start over rather than lose that.
+  if (subject && !sameJson(readJson(subject.filePath), subject.file)) throw new CommandError(`${rel(project, subject.filePath)} changed while adding ${subjectKey}.${key}; nothing was written, run the command again`);
   writeFiles(writes);
 
   const code = codePath(sites[0], key) ?? `${subjectKey}.${key}`;
@@ -205,6 +207,10 @@ function subjectFileWithControl(
   if (section !== null) {
     const sections = structure.sections ?? [];
     if (!Array.isArray(sections)) throw new CommandError(`"structure.sections" in ${where} is not a list; fix it first`);
+    // A key left in a Section by a control that is gone would be listed twice.
+    for (const candidate of sections) {
+      if (isRecord(candidate) && Array.isArray(candidate.controls)) candidate.controls = candidate.controls.filter((item) => item !== key);
+    }
     const entry = sections.find((candidate) => isRecord(candidate) && candidate.label === section);
     if (entry && isRecord(entry)) {
       if (entry.controls === undefined) entry.controls = [];
@@ -227,6 +233,7 @@ function codePath(site: Site | undefined, key: string): string | null {
   if (!site) return null;
   const { mod, node, callee } = site.site;
   const parent = mod.parents.get(node);
+  if (parent?.type === 'VariableDeclarator' && parent.id.type === 'ObjectPattern' && callee.startsWith('use')) return `${key} (add it to the names taken from ${callee}(…))`;
   const owner = parent?.type === 'VariableDeclarator' && parent.id.type === 'Identifier' ? parent.id.name as string : null;
   if (!owner) return null;
   // Hooks return the values; createDialKit and the controllers return a controller whose values are in `.values`.
@@ -388,7 +395,7 @@ async function addSubject(project: string, cwd: string, key: string, extra: stri
   if (extra.length) throw new CommandError(`a new Subject takes no type or value (${extra.join(' ')}); add its controls afterwards with: dialstudio add ${key}.<control> <type> ...`, 2);
   if (options.label === undefined) throw new CommandError(`${key} needs --label <标签>: the name people see in the sidebar`, 2);
   const label = checkLabel('subject', options.label, key);
-  if (options.file === undefined && options.beside === undefined) throw new CommandError('say where the new Subject goes: --file <file> or --beside <subject>', 2);
+  if ((options.file === undefined) === (options.beside === undefined)) throw new CommandError('say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
 
   const scan = await scanSource(project);
   const existing = scan.sites.find((site) => site.key === key);
@@ -489,12 +496,12 @@ function lineEndAfter(text: string, end: number): number {
 
 const RESERVED = new Set('break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static implements interface package private protected public await arguments eval'.split(' '));
 
-/** A variable for the new Subject: its key in camelCase, or with "Dials" after it when the file already uses that name. */
+/** A variable for the new Subject: its key in camelCase, or with "Params" after it when the file already uses that name. */
 function variableName(key: string, text: string): string {
   const base = key.replace(/[-_]+([A-Za-z0-9])/g, (_, c: string) => c.toUpperCase()).replace(/[-_]/g, '');
   const used = (name: string) => RESERVED.has(name) || new RegExp(`(^|[^\\w$])${name.replace(/\$/g, '\\$')}($|[^\\w$])`).test(text);
-  for (const candidate of [base, `${base}Dials`]) if (!used(candidate)) return candidate;
-  for (let n = 2; ; n++) if (!used(`${base}Dials${n}`)) return `${base}Dials${n}`;
+  for (const candidate of [base, `${base}Params`]) if (!used(candidate)) return candidate;
+  for (let n = 2; ; n++) if (!used(`${base}Params${n}`)) return `${base}Params${n}`;
 }
 
 // ---------- the source, as the command sees it ----------
@@ -531,8 +538,12 @@ function stringQuote(node: N | undefined): string {
   return quote === '"' ? '"' : "'";
 }
 
-function subjectFilePath(project: string, key: string): string {
-  return path.join(project, STUDIO_DIR, 'works', DEFAULT_WORK, `${key}.json`);
+function readJson(file: string): Json {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')) as Json;
+  } catch {
+    return null;
+  }
 }
 
 function rel(project: string, file: string): string {

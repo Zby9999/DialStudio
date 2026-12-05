@@ -64,9 +64,14 @@ export function findProject(from: string, root?: string): string {
   throw new CommandError(`no dialstudio/works folder in ${path.resolve(from)} or above it; open the page with the dev server once, or pass --root <project>`);
 }
 
+/** Where a Subject of the default work keeps its file. */
+export function subjectFilePath(project: string, key: string): string {
+  return path.join(project, STUDIO_DIR, 'works', DEFAULT_WORK, `${key}.json`);
+}
+
 /** Every Subject of the default work, by key. Files that are not Subject files are skipped. */
 export function readSubjects(project: string): Subject[] {
-  const dir = path.join(project, STUDIO_DIR, 'works', DEFAULT_WORK);
+  const dir = path.dirname(subjectFilePath(project, 'x'));
   let names: string[] = [];
   try {
     names = fs.readdirSync(dir);
@@ -268,22 +273,9 @@ export function isTransition(value: unknown): boolean {
  * renamed, so a failure to write leaves them all as they were.
  */
 export function writeValues(changes: Map<Subject, Record<string, Json>>): void {
-  const staged: { subject: Subject; file: Subject['file']; temp: string }[] = [];
-  try {
-    for (const [subject, values] of changes) {
-      const file = { ...subject.file, values: { ...subject.file.values, ...values } };
-      const temp = `${subject.filePath}.${process.pid}.tmp`;
-      fs.writeFileSync(temp, JSON.stringify(file, null, 2) + '\n');
-      staged.push({ subject, file, temp });
-    }
-  } catch (error) {
-    for (const { temp } of staged) fs.rmSync(temp, { force: true });
-    throw error;
-  }
-  for (const { subject, file, temp } of staged) {
-    fs.renameSync(temp, subject.filePath);
-    subject.file = file;
-  }
+  const files = [...changes].map(([subject, values]) => ({ subject, file: { ...subject.file, values: { ...subject.file.values, ...values } } }));
+  writeFiles(files.map(({ subject, file }) => ({ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' })));
+  for (const { subject, file } of files) subject.file = file;
 }
 
 export function sameJson(a: Json, b: Json): boolean {
@@ -305,6 +297,7 @@ export function writeFiles(writes: { file: string; text: string }[]): void {
     for (const { file, text } of writes) {
       const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
       const temp = `${file}.${process.pid}.tmp`;
+      fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(temp, text);
       staged.push({ file, temp, before });
       if (before !== null) fs.chmodSync(temp, fs.statSync(file).mode & 0o7777);

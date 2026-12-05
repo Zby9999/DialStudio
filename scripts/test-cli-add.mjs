@@ -111,6 +111,11 @@ try {
     assert.equal(source('config.ts'), 'export const TITLE = {\n  size: [40, 0, 100],\n  weight: [400, 100, 900, 100],\n};\n');
   });
 
+  test('add: a Subject declared in two places gets the control in both, so they stay one declaration', () => {
+    ok(['add', 'twin.pad', 'slider', '2', '0', '8', '--label', '内距']);
+    assert.equal(source('Twice.tsx').split("useDialKit('双', { gap: [4, 0, 10], pad: [2, 0, 8] }, { id: 'twin' })").length, 3);
+  });
+
   test('add: vanilla createDialKit, a one-line config; the code path reads .values', () => {
     const out = ok(['add', 'backdrop.tint', 'color', '#223344', '--label', '底色']);
     assert.equal(out, 'added backdrop.tint color "#223344" "底色" (src/scene.js:3)\nin code: backdrop.values.tint\n');
@@ -192,7 +197,7 @@ try {
     fails(['add', 'hero.x', 'toggle', '--label', '间', '--section', ''], 'error: hero.x: the Section label is empty');
     fails(['add', 'hero.x', '--label', '间'], 'error: hero.x needs a type; usage: dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>]', 2);
     fails(['add', 'heor.x', 'toggle', '--label', '间'], 'error: no Subject "heor" in the source; did you mean hero?');
-    fails(['add', 'zzz.x', 'toggle', '--label', '间'], 'error: no Subject "zzz" in the source (Subjects: backdrop, card, dynamic, hero, title); to make one: dialstudio add zzz --label <标签> --file <file>');
+    fails(['add', 'zzz.x', 'toggle', '--label', '间'], 'error: no Subject "zzz" in the source (Subjects: backdrop, card, dynamic, hero, title, twin); to make one: dialstudio add zzz --label <标签> --file <file>');
     fails(['add', 'dynamic.x', 'toggle', '--label', '间'],
       'error: dynamic\'s config is not an object literal the command can change (src/App.tsx:24); write x: false into it by hand, then run the same command with --no-code to record the rest');
   });
@@ -234,8 +239,8 @@ try {
     fs.appendFileSync(path.join(project, 'src/App.tsx'), 'export const footer = 1;\n');
     const out = ok(['add', 'footer', '--label', '页脚', '--beside', 'hero']);
     assert.equal(out, 'added Subject footer "页脚" (src/App.tsx:15)\nadd controls: dialstudio add footer.<control> <type> ... --label <标签>\n');
-    assert.ok(source('App.tsx').includes("  }, { id: 'hero' });\n  const footerDials = useDialKit('页脚', {}, { id: 'footer' });\n  return <h1"), source('App.tsx'));
-    assert.equal(ok(['add', 'footer.height', 'slider', '48', '0', '120', '--label', '高度']), 'added footer.height slider 48 (0..120 step 10) "高度" (src/App.tsx:15)\nin code: footerDials.height\n');
+    assert.ok(source('App.tsx').includes("  }, { id: 'hero' });\n  const footerParams = useDialKit('页脚', {}, { id: 'footer' });\n  return <h1"), source('App.tsx'));
+    assert.equal(ok(['add', 'footer.height', 'slider', '48', '0', '120', '--label', '高度']), 'added footer.height slider 48 (0..120 step 10) "高度" (src/App.tsx:15)\nin code: footerParams.height\n');
   });
 
   test('add <subject>: refused when it cannot be placed safely, with the line to write by hand', () => {
@@ -245,7 +250,8 @@ try {
     fails(['add', 'hero', '--label', '又一个', '--file', 'src/extra.js'], 'error: Subject "hero" already exists (src/App.tsx:9)');
     fails(['add', 'bad key', '--label', '坏', '--file', 'src/extra.js'], 'error: Subject key "bad key" must be up to 64 letters, digits, "-" and "_", starting with a letter');
     fails(['add', 'banner', '--file', 'src/extra.js'], 'error: banner needs --label <标签>: the name people see in the sidebar', 2);
-    fails(['add', 'banner', '--label', '横幅'], 'error: say where the new Subject goes: --file <file> or --beside <subject>', 2);
+    fails(['add', 'banner', '--label', '横幅'], 'error: say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
+    fails(['add', 'banner', '--label', '横幅', '--file', 'src/extra.js', '--beside', 'hero'], 'error: say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
     fails(['add', 'banner', '--label', '横幅', '--file', 'src/nope.js'], 'error: no file src/nope.js');
   });
 

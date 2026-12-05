@@ -13,7 +13,8 @@
 // clip holds one step-list per property track (each with its own cycle and
 // phase offset). Untouched properties hold their prior value through a step.
 
-import { cloneDialValue, formatLabel, inferStep, isHexColor, resolveDialValues } from './store/DialStore';
+import { cloneDialValue, formatLabel, isHexColor, resolveDialValues } from './store/DialStore';
+import { inferStep } from './numeric';
 import type { DialConfig, DialValue, ResolvedValues, TransitionConfig } from './store/DialStore';
 import {
   clamp,
