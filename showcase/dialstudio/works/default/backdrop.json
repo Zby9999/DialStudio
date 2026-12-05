@@ -1,0 +1,48 @@
+{
+  "values": {
+    "dot": 1,
+    "spacing": 20
+  },
+  "defaults": {
+    "dot": 1,
+    "spacing": 20
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "网点",
+        "controls": [
+          "dot",
+          "spacing"
+        ]
+      }
+    ],
+    "controls": {
+      "dot": {
+        "label": "大小",
+        "hint": "为 0 时没有网点"
+      },
+      "spacing": {
+        "label": "间距"
+      }
+    },
+    "archived": true
+  },
+  "declared": {
+    "label": "Backdrop",
+    "controls": {
+      "dot": {
+        "type": "slider",
+        "min": 0,
+        "max": 4,
+        "step": 0.5
+      },
+      "spacing": {
+        "type": "slider",
+        "min": 8,
+        "max": 48,
+        "step": 1
+      }
+    }
+  }
+}

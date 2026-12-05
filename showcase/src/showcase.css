@@ -54,16 +54,16 @@ body { font: 13px/1.5 system-ui, -apple-system, sans-serif; }
   gap: 24px;
   padding: 32px 16px 200px;
 }
+.showcase-hero { justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 100%; }
 .showcase-card {
-  justify-self: center;
   max-width: 100%;
   margin: 0;
   padding: 8px;
   box-sizing: border-box;
 }
 .showcase-card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
-.showcase-card figcaption { padding: 8px 4px 2px; font-weight: 600; font-size: 15px; }
-.showcase-card small { display: block; font-weight: 400; color: var(--sc-muted); }
+.showcase-caption { margin: 0; padding: 8px 4px 2px; font-weight: 600; font-size: 15px; text-align: center; }
+.showcase-caption small { display: block; font-weight: 400; color: var(--sc-muted); }
 
 .showcase-grid { grid-column: 1; display: grid; align-content: start; }
 .showcase-grid span { aspect-ratio: 1; }

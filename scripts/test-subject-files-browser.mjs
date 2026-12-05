@@ -166,6 +166,34 @@ try {
   await open();
   assert.equal(await shown(), 12, 'a reload after the edit shows the edited value');
 
+  // A page that loads after an edit but before the watcher reports it reads the edit, and the page already open still
+  // hears about it. The open page's own write first, so the next load reads the files again.
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await until(() => readFile().values.size === 13, 'the open page wrote its change');
+  await page.waitForTimeout(400);
+  const held = [];
+  const emit = server.watcher.emit;
+  server.watcher.emit = function (event, changed, ...rest) {
+    if (typeof changed === 'string' && path.basename(changed) === 'hero.json') {
+      held.push([event, changed, ...rest]);
+      return true;
+    }
+    return emit.call(this, event, changed, ...rest);
+  };
+  // The whole file, so the later page has nothing of its own to write (a write of its own would tell every page).
+  fs.writeFileSync(file, JSON.stringify({ ...readFile(), values: { size: 21 } }, null, 2) + '\n');
+  const late = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  late.on('pageerror', (error) => errors.push(error.message));
+  await late.goto(server.resolvedUrls.local[0]);
+  await until(async () => Number(await late.locator('#size').innerText()) === 21, 'a page loaded before the watcher event reads the edit');
+  await until(() => held.length > 0, 'the watcher saw the edit');
+  server.watcher.emit = emit;
+  for (const args of held) server.watcher.emit(...args);
+  await until(async () => (await shown()) === 21, 'the page already open follows the edit the later page read on load');
+  await late.close();
+  assert.equal(readFile().values.size, 21, 'neither page wrote over the edit');
+
   // The code changes (Ticket #6): the range narrows below the tuned value and a control is added, then removed.
   // The page clamps the tuned value into the new range, and the file keeps nothing of the removed control.
   const main = path.join(project, 'main.js');

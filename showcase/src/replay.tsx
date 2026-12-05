@@ -17,10 +17,10 @@ function ReplayOnly() {
   return (
     <div className="showcase">
       <header className="showcase-bar">
-        <strong>播放条（只有重播）</strong>
-        <code>第 {run + 1} 次</code>
-        <a className="showcase-link" href="/playbar.html">可拖动</a>
-        <a className="showcase-link" href="/">回到组件展示</a>
+        <strong>Play bar (replay only)</strong>
+        <code>run {run + 1}</code>
+        <a className="showcase-link" href="/playbar.html">Scrub</a>
+        <a className="showcase-link" href="/">Back to the showcase</a>
       </header>
       <main className="showcase-stage">
         <motion.figure

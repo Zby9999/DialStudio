@@ -117,6 +117,10 @@ function page(subjects) {
     fs.writeFileSync(file, JSON.stringify({ values: { size: 7 } }));
     await files.snapshot();
     assert.deepEqual(files.changed(file)?.text, '{"values":{"size":7}}', 'the watcher still reports a change the answer already read');
+    // So does a page load (the Vite client module, the proxy's HTML prelude) between the edit and the watcher's event.
+    fs.writeFileSync(file, JSON.stringify({ values: { size: 8 } }));
+    assert.deepEqual(files.read(), { hero: '{"values":{"size":8}}' });
+    assert.deepEqual(files.changed(file)?.text, '{"values":{"size":8}}', 'the watcher still reports a change a page load already read');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
