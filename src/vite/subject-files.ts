@@ -15,8 +15,10 @@ export interface SubjectFiles {
   readonly dir: string;
   /** Every Subject file of the work as compact JSON text, keyed by Subject. Unreadable files are left out. */
   read(): SubjectTexts;
-  /** Keep a Subject's file. Resolves once it is on disk; skips a write that changes nothing. */
-  write(subject: string, text: string): Promise<void>;
+  /** Keep a Subject's file. Resolves once it is on disk, with its compact text, or null when nothing changed. */
+  write(subject: string, text: string): Promise<string | null>;
+  /** Whether a watcher event's path is one of the work's Subject files. */
+  owns(file: string): boolean;
   /**
    * A file event under `dir`. Returns the Subject and its compact text (null when deleted) when the change did not
    * come from `write`, so the page should hear about it; null otherwise.
@@ -35,10 +37,12 @@ export function compactSubjectText(text: string): string | null {
   }
 }
 
-export function createSubjectFiles(root: string, work = DEFAULT_WORK): SubjectFiles {
-  const dir = path.join(root, STUDIO_DIR, 'works', work);
+export function createSubjectFiles(root: string): SubjectFiles {
+  const dir = path.join(root, STUDIO_DIR, 'works', DEFAULT_WORK);
   // Compact text of each file as this process last wrote or read it, to tell its own writes from others'.
   const known = new Map<string, string | null>();
+  // Writes queued or under way, per Subject: what the disk holds meanwhile is this process's own, half way.
+  const writing = new Map<string, number>();
   let queue = Promise.resolve();
 
   const fileOf = (subject: string) => path.join(dir, `${subject}.json`);
@@ -75,27 +79,37 @@ export function createSubjectFiles(root: string, work = DEFAULT_WORK): SubjectFi
       const compact = compactSubjectText(text);
       if (compact === null) return Promise.reject(new Error(`the file for "${subject}" is not a Subject file`));
       // One write at a time, in the order sent, so the last values sent are the ones on disk.
+      writing.set(subject, (writing.get(subject) ?? 0) + 1);
       const run = queue.then(async () => {
         const file = fileOf(subject);
         if (readCompact(file) === compact) {
           known.set(subject, compact);
-          return;
+          return null;
         }
-        known.set(subject, compact);
         await fs.promises.mkdir(dir, { recursive: true });
         // Pretty, with a trailing newline, for readable diffs; written whole and renamed into place, so a reader
         // (the watcher, git, an agent) never sees half a file.
         const temp = `${file}.${process.pid}.tmp`;
         await fs.promises.writeFile(temp, JSON.stringify(JSON.parse(compact), null, 2) + '\n');
         await fs.promises.rename(temp, file);
+        known.set(subject, compact);
+        return compact;
+      }).finally(() => {
+        const left = (writing.get(subject) ?? 1) - 1;
+        if (left > 0) writing.set(subject, left);
+        else writing.delete(subject);
       });
-      queue = run.catch(() => {});
+      queue = run.then(() => {}, () => {});
       return run;
     },
+    owns(file) {
+      const resolved = path.resolve(file);
+      return path.dirname(resolved) === dir && resolved.endsWith('.json') && FILE_KEY.test(path.basename(resolved, '.json'));
+    },
     changed(file) {
-      if (path.dirname(path.resolve(file)) !== dir || !file.endsWith('.json')) return null;
       const subject = path.basename(file, '.json');
-      if (!FILE_KEY.test(subject)) return null;
+      // While this process writes the file, events are its own; the write itself tells the pages.
+      if (!this.owns(file) || writing.has(subject)) return null;
       const text = readCompact(file);
       // A file that is there but not a Subject file is likely half-saved by an editor: wait for the next save.
       if (text === null && fs.existsSync(file)) return null;

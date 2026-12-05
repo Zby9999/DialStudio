@@ -177,7 +177,6 @@ export interface SubjectFileBridge {
   subscribe(listener: (subject: string, file: SubjectFile | null) => void): () => void;
 }
 
-
 function subjectFileBridge(): SubjectFileBridge | null {
   const bridge = (globalThis as Record<symbol, unknown>)[Symbol.for(SUBJECT_FILES_KEY)];
   return bridge && typeof (bridge as SubjectFileBridge).read === 'function' ? bridge as SubjectFileBridge : null;
@@ -1167,7 +1166,7 @@ class DialStoreClass {
     const bridge = subjectFileBridge();
     if (!bridge) return null;
     if (!FILE_KEY.test(id)) {
-      warnOnce(`Panel id "${id}" can't name a file in dialstudio/, so its values are kept in memory only. Use up to 64 letters, digits, "-" and "_", starting with a letter.`);
+      warnOnce(`Subject key "${id}" (the panel's id) can't name a file in dialstudio/, so its values are kept in memory only. Use up to 64 letters, digits, "-" and "_", starting with a letter.`);
       return null;
     }
     this.followBridge(bridge);
@@ -1178,7 +1177,7 @@ class DialStoreClass {
     const bridge = this.subjectBridge(id);
     if (!bridge) {
       if (!this.explicitIds.has(id) && subjectFileBridge()) {
-        warnOnce(`Panel "${name}" has no id, so its values are not kept in dialstudio/. Give it an id.`);
+        warnOnce(`"${name}" has no id, which is its Subject key, so its values are not kept in dialstudio/. Give it an id.`);
       }
       return null;
     }

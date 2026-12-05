@@ -380,7 +380,7 @@ export interface SourceActionView {
 
 export interface SourceActionsView {
   save: SourceActionView & {
-    /** Nothing to save: render as aria-disabled (the version gallery owns the real `disabled`). */
+    /** Nothing to save: render as aria-disabled, which keeps it focusable. */
     disabled: boolean;
     /** A save is under way (for at least SAVE_MIN_MS): render aria-busy. Clicks are ignored until it shows its result. */
     busy: boolean;

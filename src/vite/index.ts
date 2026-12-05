@@ -196,10 +196,10 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
         // A Subject file changed: the next page load must read it, and a page already open hears about changes it
         // did not make. Vite sees these files too but does nothing with them: they are in no module graph.
         const onFile = (file: string) => {
-          if (path.dirname(path.resolve(file)) !== subjects.dir) return;
+          if (!subjects.owns(file)) return;
           invalidateClient(server);
           const change = subjects.changed(file);
-          if (change) server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: { work: DEFAULT_WORK, ...change } });
+          if (change) server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: { work: DEFAULT_WORK, from: null, ...change } });
         };
         server.watcher.add(subjects.dir);
         for (const event of ['add', 'change', 'unlink'] as const) server.watcher.on(event, onFile);
@@ -282,7 +282,11 @@ function writeSubject(server: ViteDevServer, files: SubjectFiles, data: unknown,
   }
   if (!isObj(data) || data.work !== DEFAULT_WORK || typeof data.subject !== 'string' || typeof data.text !== 'string') return;
   const subject = data.subject;
-  files.write(subject, data.text).catch((error) => {
+  const from = typeof data.from === 'string' ? data.from : null;
+  // Every open page hears about it; the page that sent it knows it already and skips it.
+  files.write(subject, data.text).then((text) => {
+    if (text !== null) server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: { work: DEFAULT_WORK, from, subject, text } });
+  }, (error) => {
     logger.error(`[dialstudio] couldn't keep the values of "${subject}": ${error instanceof Error ? error.message : error}`, { timestamp: true });
   });
 }

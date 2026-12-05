@@ -117,15 +117,38 @@ try {
   assert.equal(await shown(), dragged + 1);
   await until(() => readFile().values.size === dragged + 1, 'the file follows a keyboard change');
 
+  // A second page on the same work follows the first page's writes, and the first follows the second's.
+  const other = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  other.on('pageerror', (error) => errors.push(error.message));
+  await other.goto(server.resolvedUrls.local[0]);
+  await other.locator('#size').waitFor();
+  assert.equal(Number(await other.locator('#size').innerText()), dragged + 1, 'a second page opens on the file value');
+  await page.keyboard.press('ArrowLeft');
+  await until(async () => Number(await other.locator('#size').innerText()) === dragged, 'the second page follows the first page');
+  await other.getByRole('slider', { name: 'Size', exact: true }).focus();
+  await other.keyboard.press('ArrowRight');
+  await until(async () => (await shown()) === dragged + 1, 'the first page follows the second page');
+  await until(() => readFile().values.size === dragged + 1, 'the file holds the second page\'s value');
+  await other.close();
+
   // A reload reads the file.
   await open();
   assert.equal(await shown(), dragged + 1, 'after a reload the page shows the file value');
+
+  // The folder did not exist when this dev server started; an edit to the file it now holds still reaches the page.
+  fs.writeFileSync(file, JSON.stringify({ values: { size: 7 }, defaults: { size: 40 } }, null, 2) + '\n');
+  await until(async () => (await shown()) === 7, 'the open page follows an edit made before any restart');
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await until(() => readFile().values.size === 8, 'the page writes again after following an edit');
+  await open();
+  assert.equal(await shown(), 8, 'a reload reads the latest write');
 
   // So does a dev server restart.
   await server.close();
   server = await startServer();
   await open();
-  assert.equal(await shown(), dragged + 1, 'after a restart the page shows the file value');
+  assert.equal(await shown(), 8, 'after a restart the page shows the file value');
 
   // An edit to the file shows up in the open page, without a reload.
   const before = await page.evaluate(() => window.__load);
@@ -142,7 +165,7 @@ try {
   // Nothing went to browser storage.
   assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0], 'no browser storage');
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('Subject files: drag, coalesced writes, reload, restart, external edit and no browser storage passed');
+  console.log('Subject files: drag, coalesced writes, reload, restart, two pages, external edit and no browser storage passed');
 } finally {
   await browser.close();
   await server.close();

@@ -47,9 +47,9 @@ export function isLoopbackHostname(hostname: string): boolean {
 
 /** `globalThis[Symbol.for(SUBJECT_FILES_KEY)]` holds the page's bridge to its Subject files (SubjectFileBridge in the store). */
 export const SUBJECT_FILES_KEY = 'dialstudio.subjectFiles';
-/** Page → dev server: keep a Subject's file. Data: `{ work, subject, text }`. */
+/** Page → dev server: keep a Subject's file. Data: `{ work, from, subject, text }`, `from` naming the page. */
 export const SUBJECT_WRITE_EVENT = 'dialstudio:subject-write';
-/** Dev server → page: a Subject's file changed on disk. Data: `{ work, subject, text }`, text null when it was deleted. */
+/** Dev server → pages: a Subject's file changed. Data: `{ work, from, subject, text }`: `from` the page that wrote it, null for a change made outside any page; text null when it was deleted. */
 export const SUBJECT_CHANGED_EVENT = 'dialstudio:subject-changed';
 /** The folder at the project root holding every work's Subject files. */
 export const STUDIO_DIR = 'dialstudio';

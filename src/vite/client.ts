@@ -39,6 +39,8 @@ ${save ? writerCode : ''}
 
 function filesCode(subjects: Record<string, string>): string {
   return `  const FILES = Symbol.for(${JSON.stringify(SUBJECT_FILES_KEY)});
+  // This page, so the changes it made itself are not taken back from the server, even an older one mid-drag.
+  const page = Math.random().toString(36).slice(2);
   // Compact JSON of each Subject file: what the page last read, wrote or was told is on disk.
   const texts = new Map(Object.entries(${JSON.stringify(subjects)}));
   const pending = new Map();
@@ -47,7 +49,7 @@ function filesCode(subjects: Record<string, string>): string {
   const flush = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    for (const [subject, text] of pending) hot.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, subject, text });
+    for (const [subject, text] of pending) hot.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page, subject, text });
     pending.clear();
   };
   const bridge = {
@@ -68,7 +70,7 @@ function filesCode(subjects: Record<string, string>): string {
     },
   };
   hot.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
-    if (!change || change.work !== ${JSON.stringify(DEFAULT_WORK)} || typeof change.subject !== 'string') return;
+    if (!change || change.work !== ${JSON.stringify(DEFAULT_WORK)} || change.from === page || typeof change.subject !== 'string') return;
     const text = typeof change.text === 'string' ? change.text : null;
     // A write of this page's still on its way wins over an older file.
     if (pending.has(change.subject) || (texts.get(change.subject) ?? null) === text) return;
