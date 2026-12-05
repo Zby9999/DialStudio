@@ -1,0 +1,30 @@
+{
+  "values": {
+    "power": 1,
+    "warmth": 0.5
+  },
+  "defaults": {
+    "power": 1,
+    "warmth": 0.5
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "灯光",
+        "controls": [
+          "power",
+          "warmth"
+        ],
+        "collapsed": true
+      }
+    ],
+    "controls": {
+      "power": {
+        "label": "亮度"
+      },
+      "warmth": {
+        "label": "色温"
+      }
+    }
+  }
+}
