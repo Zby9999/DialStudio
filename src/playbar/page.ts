@@ -4,7 +4,8 @@
 import { isDevDefault } from '../env';
 import { isInStage } from '../workbench/stage';
 import { createPlaybarView, type PlaybarView } from './bar';
-import { playbarKey } from './keys';
+import { playbarShortcuts } from './keys';
+import { createWorkbenchKeys } from '../workbench/keys';
 import { PlaybarStore, type PlaybarEntry } from './store';
 
 let attached = 0;
@@ -30,31 +31,9 @@ function showFloating(): void {
   view.element.setAttribute('data-floating', '');
   view.bind(PlaybarStore);
 
-  // The same keys as in the workbench (src/playbar/keys.ts), taken before the page's own listeners.
-  const claimed = new Set<string>();
-  const onKey = (event: KeyboardEvent) => {
-    if (event.type === 'keyup') {
-      if (claimed.delete(event.code)) event.preventDefault();
-      return;
-    }
-    const key = PlaybarStore.getState().mode === 'clock' ? playbarKey(event) : null;
-    if (!key) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    claimed.add(event.code);
-    if (event.repeat && key === 'toggle') return;
-    if (key === 'toggle') PlaybarStore.toggle();
-    else PlaybarStore.step(key === 'forward' ? 1 : -1);
-  };
-  window.addEventListener('keydown', onKey, true);
-  window.addEventListener('keyup', onKey, true);
-  floating = {
-    view,
-    stop: () => {
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('keyup', onKey, true);
-    },
-  };
+  // The same keys as in the workbench, claimed the same way: before the page's own listeners, keyup included.
+  const keys = createWorkbenchKeys(playbarShortcuts(() => PlaybarStore));
+  floating = { view, stop: keys.stop };
   const mount = () => { if (floating?.view === view) document.body.append(view.element); };
   if (document.body) mount();
   else document.addEventListener('DOMContentLoaded', mount, { once: true });

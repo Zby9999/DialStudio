@@ -32,7 +32,9 @@ export const PLAYBAR_READY_EVENT = 'dialstudio:playbar';
 const IDLE: PlaybarState = { mode: null, duration: 0, time: 0, playing: false };
 
 class PlaybarStoreClass {
-  private entries: PlaybarEntry[] = [];
+  /** Who takes part, in registration order; the last is shown. A slot keeps its place when its entry is updated. */
+  private slots: { entry: PlaybarEntry }[] = [];
+  private slotOf = new WeakMap<PlaybarEntry, { entry: PlaybarEntry }>();
   private state: PlaybarState = IDLE;
   private listeners = new Set<() => void>();
   private frame: number | null = null;
@@ -40,20 +42,22 @@ class PlaybarStoreClass {
 
   /** Take part with `entry` until the returned function runs. A clock starts playing from 0. The latest entry is the one shown. */
   register(entry: PlaybarEntry): () => void {
-    if (entry.mode === 'clock' && !(Number.isFinite(entry.duration) && entry.duration > 0)) {
+    if (entry.mode === 'clock' && !validDuration(entry.duration)) {
       warnOnce(`the play bar needs a duration in seconds above 0, got ${entry.duration}`);
     }
-    if (this.entries.length) warnOnce('more than one play bar on the page: the last one declared is shown');
-    this.entries.push(entry);
+    if (this.slots.length) warnOnce('more than one play bar on the page: the last one declared is shown');
+    const slot = { entry };
+    this.slots.push(slot);
+    this.slotOf.set(entry, slot);
     this.show(entry, true);
     return () => {
-      const at = this.entries.indexOf(entry);
+      const at = this.slots.indexOf(slot);
       if (at < 0) return;
-      const wasShown = at === this.entries.length - 1;
-      this.entries.splice(at, 1);
+      const wasShown = at === this.slots.length - 1;
+      this.slots.splice(at, 1);
       if (!wasShown) return;
-      const next = this.entries[this.entries.length - 1];
-      if (next) this.show(next, false);
+      const next = this.slots[this.slots.length - 1];
+      if (next) this.show(next.entry, false);
       else {
         this.stopFrames();
         this.set(IDLE);
@@ -61,12 +65,13 @@ class PlaybarStoreClass {
     };
   }
 
-  /** Change what a registered entry says (a new duration or callback) without starting over. */
-  update(entry: PlaybarEntry, next: PlaybarEntry): void {
-    const at = this.entries.indexOf(entry);
-    if (at < 0) return;
-    this.entries[at] = next;
-    if (at === this.entries.length - 1) this.show(next, false);
+  /** Change what `registered` (the entry first given to `register`) says, such as a new duration, without starting over: the time and whether it plays are kept. */
+  update(registered: PlaybarEntry, next: PlaybarEntry): void {
+    const slot = this.slotOf.get(registered);
+    const at = slot ? this.slots.indexOf(slot) : -1;
+    if (!slot || at < 0) return;
+    slot.entry = next;
+    if (at === this.slots.length - 1) this.show(next, false);
   }
 
   getState = (): PlaybarState => this.state;
@@ -111,7 +116,7 @@ class PlaybarStoreClass {
 
   /** Start over: a clock goes to 0 and plays; the page's replay callback runs either way. */
   replay(): void {
-    const entry = this.entries[this.entries.length - 1];
+    const entry = this.slots[this.slots.length - 1]?.entry;
     if (!entry) return;
     if (this.state.mode === 'clock') {
       this.stopFrames();
@@ -127,7 +132,7 @@ class PlaybarStoreClass {
       this.set({ mode: 'replay', duration: 0, time: 0, playing: false });
       return;
     }
-    const duration = Number.isFinite(entry.duration) && entry.duration > 0 ? entry.duration : 0;
+    const duration = validDuration(entry.duration) ? entry.duration : 0;
     if (fresh || this.state.mode !== 'clock') {
       this.set({ mode: 'clock', duration, time: 0, playing: duration > 0 });
       if (duration > 0) this.startFrames();
@@ -161,6 +166,10 @@ class PlaybarStoreClass {
     if (this.frame !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.frame);
     this.frame = null;
   }
+}
+
+function validDuration(duration: number): boolean {
+  return Number.isFinite(duration) && duration > 0;
 }
 
 function clamp(value: number, min: number, max: number): number {

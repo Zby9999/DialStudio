@@ -6,7 +6,7 @@ const WORDS = ['播放', '暂停', '继续', '重播', 'replay', 'play', 'pause'
 
 /**
  * A button name made only of playback words: 播放, 暂停, 继续, 重播, replay, play, pause, alone or run together
- * ("PlayPause", "播放/暂停", "继续播放"). Case, spaces and separators (`_ - / 、 & +`) are ignored. A name that
+ * ("PlayPause", "播放/暂停", "继续播放"). Case, spaces and separators (`_ - / 、 & + |`) are ignored. A name that
  * only contains one ("playSpeed", "display") is not playback.
  */
 export function isPlaybackName(name: string): boolean {

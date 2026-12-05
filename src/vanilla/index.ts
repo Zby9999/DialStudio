@@ -4,8 +4,6 @@ export { createDialRoot, DialRoot } from './DialRoot';
 export type { DialRootOptions, DialPosition, DialMode, DialTheme } from './DialRoot';
 export { createPlaybar, createPlaybarReplay } from './createPlaybar';
 export type { CreatePlaybarOptions, PlaybarController } from './createPlaybar';
-export { PlaybarStore } from '../playbar/store';
-export type { PlaybarState } from '../playbar/store';
 export { createDialTimeline } from './createDialTimeline';
 export type { CreateDialTimelineOptions, DialTimelineController, DialTimelineUpdateOptions } from './createDialTimeline';
 export { mountControlRenderer, mountControlRenderer as ControlRenderer } from './ControlRenderer';

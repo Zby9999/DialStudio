@@ -209,13 +209,39 @@ try {
     await page.locator('.dialstudio-sidebar-header').click({ position: { x: 200, y: 10 } });
     await keysCheck('focus in the sidebar');
 
+    // Space with the bar's own play button focused toggles once, not twice (the shortcut and the button's click).
+    await toggle.focus();
+    const wasLabel = await toggle.getAttribute('aria-label');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(50);
+    assert.notEqual(await toggle.getAttribute('aria-label'), wasLabel, 'Space on the bar\'s play button toggles once');
+    if ((await toggle.getAttribute('aria-label')) === '暂停') await page.keyboard.press('Space');
+    // Holding → steps a frame per key repeat.
+    await page.mouse.click(box.x + box.width / 2, y);
+    await page.locator('.dialstudio-sidebar-header').click({ position: { x: 200, y: 10 } });
+    const held = Math.round((await drawnNextFrame()).time / FRAME);
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.up('ArrowRight');
+    near((await drawnNextFrame()).time, (held + 3) * FRAME, 1e-9, 'holding → steps a frame per repeat');
+
+    // A new duration keeps the time and whether it plays: tuning the length does not start over.
+    await page.mouse.click(box.x + box.width / 4, y);
+    const kept = (await drawnNextFrame()).time;
+    await frame().evaluate(() => window.__setDuration(3));
+    await until(async () => (await bar.locator('[data-playbar="time"]').innerText()).endsWith('3.00s'), 'the bar shows the new duration');
+    assert.equal((await drawnNextFrame()).time, kept, 'a new duration keeps the time');
+    assert.equal(await toggle.getAttribute('aria-label'), '播放', 'and leaves it paused');
+    await frame().evaluate(() => window.__setDuration(2));
+
     // On a control, the key is the control's: the page's own button, a slider in the sidebar.
     const before = (await drawnNextFrame()).time;
     await frame().locator('#own').focus();
     await pageKeys();
     await page.keyboard.press('Space');
     await page.keyboard.press('ArrowRight');
-    assert.deepEqual((await pageKeys()).filter((code) => /Space|Arrow/.test(code)), ['Space', 'ArrowRight'], 'keys on the page\'s button are the page\'s');
+    assert.deepEqual((await pageKeys()).filter((code) => /Space|Arrow/.test(code)), ['Space', 'up:Space', 'ArrowRight', 'up:ArrowRight'], 'keys on the page\'s button are the page\'s');
     assert.equal(await toggle.getAttribute('aria-label'), '播放');
     await page.locator('[data-dialstudio-sidebar]').getByRole('slider', { name: 'Size' }).focus();
     await page.keyboard.press('ArrowRight');
@@ -301,7 +327,7 @@ try {
     const track = await bar.locator('[data-playbar="track"]').boundingBox();
     await page.mouse.click(track.x + track.width / 2, track.y + track.height / 2);
     near(await pageTime(), 1, 1e-3, 'a click on the track jumps');
-    assert.deepEqual((await page.evaluate(() => window.__keys)).filter((code) => /Space|Arrow/.test(code)), [], 'the page does not also get the play bar\'s keys');
+    assert.deepEqual((await page.evaluate(() => window.__keys)).filter((code) => /Space|Arrow/.test(code)), [], 'the page does not also get the play bar\'s keys, keyup included');
     await page.close();
     console.log('  ✓ opened directly: a floating bar at the bottom of the window, keys and scrubbing');
   }

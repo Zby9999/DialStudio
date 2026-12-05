@@ -7,6 +7,8 @@
 export interface WorkbenchShortcut {
   match(event: KeyboardEvent): boolean;
   run(): void;
+  /** Run again on each key repeat while held (stepping frames); otherwise once per press. */
+  repeat?: boolean;
 }
 
 // Elements that use keys themselves: a key pressed on one belongs to it.
@@ -29,7 +31,7 @@ export function createWorkbenchKeys(shortcuts: WorkbenchShortcut[]) {
     if (!shortcut) return;
     take(event);
     claimed.add(event.code);
-    if (!event.repeat) shortcut.run();
+    if (!event.repeat || shortcut.repeat) shortcut.run();
   };
 
   let stage: Window | null = null;
@@ -74,6 +76,13 @@ export function createWorkbenchKeys(shortcuts: WorkbenchShortcut[]) {
       claimed.clear();
       win.addEventListener('keydown', claim, true);
       win.addEventListener('keyup', claim, true);
+    },
+    /** Stop listening in this document. */
+    stop() {
+      window.removeEventListener('keydown', claim, true);
+      window.removeEventListener('keyup', claim, true);
+      window.removeEventListener('keydown', forward);
+      window.removeEventListener('keyup', forward);
     },
   };
 }

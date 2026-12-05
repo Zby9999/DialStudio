@@ -19,17 +19,25 @@ const getTime = () => PlaybarStore.getState().time;
 export function usePlaybar(options: UsePlaybarOptions): number {
   const onReplay = useRef(options.onReplay);
   onReplay.current = options.onReplay;
-  const entry = useRef<PlaybarEntry | null>(null);
   const { duration } = options;
+  // The entry as registered, which identifies it to the store, and the duration last given.
+  const registered = useRef<{ entry: PlaybarEntry; duration: number } | null>(null);
   useEffect(() => {
-    const own: PlaybarEntry = { mode: 'clock', duration, onReplay: () => onReplay.current?.() };
-    entry.current = own;
-    const detach = attachPlaybar(own);
+    const entry: PlaybarEntry = { mode: 'clock', duration, onReplay: () => onReplay.current?.() };
+    registered.current = { entry, duration };
+    const detach = attachPlaybar(entry);
     return () => {
-      entry.current = null;
+      registered.current = null;
       detach();
     };
-    // A new duration is a new clock; the replay callback is read when it runs.
+    // Registered once; a new duration is an update below, which keeps the time (tuning the length must not start over).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const own = registered.current;
+    if (!own || own.duration === duration) return;
+    own.duration = duration;
+    PlaybarStore.update(own.entry, { ...own.entry, duration } as PlaybarEntry);
   }, [duration]);
   return useSyncExternalStore(PlaybarStore.subscribe, getTime, getTime);
 }

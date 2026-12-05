@@ -9,7 +9,9 @@ window.__replays = 0;
 window.__drawn = [];
 function App() {
   const hero = useDialKit('Hero', { size: [40, 0, 100, 1] }, { id: 'hero' });
-  const time = usePlaybar({ duration: 2, onReplay: () => { window.__replays++; } });
+  const [duration, setDuration] = React.useState(2);
+  window.__setDuration = setDuration;
+  const time = usePlaybar({ duration, onReplay: () => { window.__replays++; } });
   React.useLayoutEffect(() => { window.__drawn.push(time); });
   return React.createElement(
     React.Fragment,
@@ -26,3 +28,4 @@ createRoot(document.getElementById('app')).render(React.createElement(App));
 // Every key the page heard.
 window.__keys = [];
 window.addEventListener('keydown', (event) => window.__keys.push(event.code));
+window.addEventListener('keyup', (event) => window.__keys.push(`up:${event.code}`));

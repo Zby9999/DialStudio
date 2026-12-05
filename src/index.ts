@@ -9,8 +9,6 @@ export type { DialPosition, DialMode, DialTheme } from './components/DialRoot';
 // Play bar (Ticket #24): the page renders at its time, or only replays
 export { usePlaybar, usePlaybarReplay } from './hooks/usePlaybar';
 export type { UsePlaybarOptions } from './hooks/usePlaybar';
-export { PlaybarStore } from './playbar/store';
-export type { PlaybarState } from './playbar/store';
 
 // Timeline (prototype)
 export { useDialTimeline } from './hooks/useDialTimeline';

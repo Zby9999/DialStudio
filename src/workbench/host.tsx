@@ -10,7 +10,7 @@ import { SOURCE_WRITER_EVENT } from '../writer/protocol';
 import { createWorkbenchKeys, isToggleSidebar } from './keys';
 import { PLAYBAR_STORE_KEY, STAGE_ATTRIBUTE } from './protocol';
 import { createPlaybarView } from '../playbar/bar';
-import { playbarKey, type PlaybarKey } from '../playbar/keys';
+import { playbarShortcuts } from '../playbar/keys';
 import { PLAYBAR_READY_EVENT, type PlaybarStoreType } from '../playbar/store';
 import { WorkbenchSidebar } from './Sidebar';
 
@@ -80,15 +80,9 @@ export function mountWorkbench(container: HTMLElement): void {
   expand.addEventListener('click', () => setOpen(true));
   // The play bar's keys, while the page in the stage has a clock (src/playbar/keys.ts).
   let playbarStore: PlaybarStoreType | null = null;
-  const playbarShortcut = (key: PlaybarKey, run: (store: PlaybarStoreType) => void) => ({
-    match: (event: KeyboardEvent) => playbarStore?.getState().mode === 'clock' && playbarKey(event) === key,
-    run: () => { if (playbarStore) run(playbarStore); },
-  });
   const keys = createWorkbenchKeys([
     { match: isToggleSidebar, run: () => setOpen(container.dataset.sidebar !== 'open') },
-    playbarShortcut('toggle', (store) => store.toggle()),
-    playbarShortcut('back', (store) => store.step(-1)),
-    playbarShortcut('forward', (store) => store.step(1)),
+    ...playbarShortcuts(() => playbarStore),
   ]);
 
   // The sidebar's components and the controls' own shortcuts, bound to the document now in the stage.
@@ -158,7 +152,9 @@ export function mountWorkbench(container: HTMLElement): void {
       playbar.bind(playbarStore);
     };
     take();
-    if (!playbarStore) win.addEventListener(PLAYBAR_READY_EVENT, take, { once: true });
+    if (playbarStore) return;
+    win.addEventListener(PLAYBAR_READY_EVENT, take, { once: true });
+    win.addEventListener('pagehide', () => win.removeEventListener(PLAYBAR_READY_EVENT, take), { once: true });
   };
 
   stage.src = pagePath(new URLSearchParams(window.location.search).get('page'), base);
