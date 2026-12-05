@@ -36,6 +36,8 @@ export type Subject = {
   label: string | null;
   /** In the order the sidebar shows them: those in no Section first, then each Section's. */
   controls: Control[];
+  /** Control keys in the order the code declares them (or the file lists values, with no declaration yet). */
+  keys: string[];
   sections: SectionData[];
   /** The file as read, so a write keeps every field it does not change. */
   file: Record<string, Json> & { values: Record<string, Json> };
@@ -119,7 +121,7 @@ function toSubject(key: string, file: Subject['file'], filePath: string): Subjec
       declared: meta,
     };
   });
-  return { key, label: declared?.label ?? null, controls, sections: arrangement.sections, file, filePath };
+  return { key, label: declared?.label ?? null, controls, keys, sections: arrangement.sections, file, filePath };
 }
 
 function readDeclared(value: unknown): DeclaredSubject | null {
@@ -276,6 +278,17 @@ export function writeValues(changes: Map<Subject, Record<string, Json>>): void {
   const files = [...changes].map(([subject, values]) => ({ subject, file: { ...subject.file, values: { ...subject.file.values, ...values } } }));
   writeFiles(files.map(({ subject, file }) => ({ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' })));
   for (const { subject, file } of files) subject.file = file;
+}
+
+/** Refuse to write a Subject's file that a running page (a drag) wrote since the command read it. */
+export function checkUnchanged(subject: Subject, what: string): void {
+  let now: Json = null;
+  try {
+    now = JSON.parse(fs.readFileSync(subject.filePath, 'utf8')) as Json;
+  } catch {
+    // Gone or unreadable: it changed.
+  }
+  if (!sameJson(now, subject.file)) throw new CommandError(`${STUDIO_DIR}/works/${DEFAULT_WORK}/${subject.key}.json changed while ${what}; nothing was written, run the command again`);
 }
 
 export function sameJson(a: Json, b: Json): boolean {

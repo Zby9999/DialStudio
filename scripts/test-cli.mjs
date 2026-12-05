@@ -80,7 +80,7 @@ try {
     assert.deepEqual(list.subjects.map((subject) => subject.key), ['backdrop', 'hero', 'legacy']);
     const hero = list.subjects[1];
     assert.equal(hero.label, '主视觉');
-    assert.deepEqual(hero.sections, [{ label: '布局', controls: ['gap', 'origin'] }, { label: '外观', controls: ['tint', 'visible'] }]);
+    assert.deepEqual(hero.sections, [{ label: '布局', controls: ['gap', 'origin'], capacity: null }, { label: '外观', controls: ['tint', 'visible'], capacity: null }]);
     assert.deepEqual(hero.controls.map((control) => control.key), ['size', 'mode', 'title', 'enter', 'gap', 'origin', 'tint', 'visible'], 'in the order the sidebar shows them');
     assert.deepEqual(hero.controls[0], { key: 'size', path: 'hero.size', label: '大小', hint: '主标题的字号', section: null, type: 'slider', value: 60, default: 40, min: 0, max: 100, step: 0.5 });
     assert.deepEqual(hero.controls[4], { key: 'gap', path: 'hero.gap', label: '间距', hint: null, section: '布局', type: 'slider', value: 8, default: 8, min: 0, max: 32, step: 1 });

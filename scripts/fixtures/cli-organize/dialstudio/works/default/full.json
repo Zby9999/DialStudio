@@ -1,0 +1,296 @@
+{
+  "values": {
+    "c1": 0,
+    "c2": 0,
+    "c3": 0,
+    "c4": 0,
+    "c5": 0,
+    "c6": 0,
+    "c7": 0,
+    "c8": 0,
+    "c9": 0,
+    "c10": 0,
+    "c11": 0,
+    "c12": 0,
+    "d1": 0,
+    "d2": 0,
+    "d3": 0,
+    "d4": 0,
+    "d5": 0,
+    "d6": 0,
+    "d7": 0,
+    "e": 0
+  },
+  "defaults": {
+    "c1": 0,
+    "c2": 0,
+    "c3": 0,
+    "c4": 0,
+    "c5": 0,
+    "c6": 0,
+    "c7": 0,
+    "c8": 0,
+    "c9": 0,
+    "c10": 0,
+    "c11": 0,
+    "c12": 0,
+    "d1": 0,
+    "d2": 0,
+    "d3": 0,
+    "d4": 0,
+    "d5": 0,
+    "d6": 0,
+    "d7": 0,
+    "e": 0
+  },
+  "declared": {
+    "label": "满",
+    "controls": {
+      "c1": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c2": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c3": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c4": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c5": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c6": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c7": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c8": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c9": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c10": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c11": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "c12": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "d1": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "d2": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "d3": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "d4": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "d5": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "d6": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "d7": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "e": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "一",
+        "controls": [
+          "c1",
+          "c2",
+          "c3",
+          "c4",
+          "c5",
+          "c6",
+          "c7",
+          "c8",
+          "c9",
+          "c10",
+          "c11",
+          "c12"
+        ]
+      },
+      {
+        "label": "二",
+        "controls": [
+          "d1"
+        ]
+      },
+      {
+        "label": "三",
+        "controls": [
+          "d2"
+        ]
+      },
+      {
+        "label": "四",
+        "controls": [
+          "d3"
+        ]
+      },
+      {
+        "label": "五",
+        "controls": [
+          "d4"
+        ]
+      },
+      {
+        "label": "六",
+        "controls": [
+          "d5"
+        ]
+      },
+      {
+        "label": "七",
+        "controls": [
+          "d6"
+        ]
+      },
+      {
+        "label": "八",
+        "controls": [
+          "d7"
+        ]
+      }
+    ],
+    "controls": {
+      "c1": {
+        "label": "C1"
+      },
+      "c2": {
+        "label": "C2"
+      },
+      "c3": {
+        "label": "C3"
+      },
+      "c4": {
+        "label": "C4"
+      },
+      "c5": {
+        "label": "C5"
+      },
+      "c6": {
+        "label": "C6"
+      },
+      "c7": {
+        "label": "C7"
+      },
+      "c8": {
+        "label": "C8"
+      },
+      "c9": {
+        "label": "C9"
+      },
+      "c10": {
+        "label": "C10"
+      },
+      "c11": {
+        "label": "C11"
+      },
+      "c12": {
+        "label": "C12"
+      },
+      "d1": {
+        "label": "D1"
+      },
+      "d2": {
+        "label": "D2"
+      },
+      "d3": {
+        "label": "D3"
+      },
+      "d4": {
+        "label": "D4"
+      },
+      "d5": {
+        "label": "D5"
+      },
+      "d6": {
+        "label": "D6"
+      },
+      "d7": {
+        "label": "D7"
+      },
+      "e": {
+        "label": "E"
+      }
+    }
+  }
+}
