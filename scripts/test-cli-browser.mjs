@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { heroFileText } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -82,7 +83,8 @@ try {
 
   // The page gave its Subject a file on load; the command line lists it.
   await until(() => readFile('hero').declared, 'the running page wrote the Subject file');
-  assert.equal(dialstudio('list'), 'hero "Hero"\n  size "Size" = 40 (default) slider 0..100 step 1\n  gap "Gap" = 8 (default) slider 0..32 step 1\n');
+  // No structure yet: the controls have no label (the sidebar shows their keys) and no Section.
+  assert.equal(dialstudio('list'), 'hero "Hero"\n  size (no label) = 40 (default) slider 0..100 step 1\n  gap (no label) = 8 (default) slider 0..32 step 1\n');
 
   // set: the open page shows it, without a reload or a hot update, and the file holds it.
   const load = await page.evaluate(() => window.__load);
@@ -91,6 +93,8 @@ try {
   await until(async () => (await shown('size')) === 70, 'the running page shows the value set by the command');
   const latency = Date.now() - started;
   assert.equal(readFile('hero').values.size, 70, 'the file holds the new value');
+  // The same text as the Next.js and bundler-free hosts write for the same Subject (scripts/lib/host-checks.mjs).
+  assert.equal(fs.readFileSync(path.join(works, 'hero.json'), 'utf8'), heroFileText({ size: 70, gap: 8 }), 'the file\'s text, as on every host');
   assert.deepEqual(await page.evaluate(() => [window.__load, window.__hmr]), [load, []], 'no reload and no hot update');
   assert.equal(await page.getByRole('slider', { name: 'Size', exact: true }).getAttribute('aria-valuenow'), '70', 'the control shows it too');
 

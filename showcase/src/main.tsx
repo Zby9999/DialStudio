@@ -10,7 +10,7 @@ import {
   DialTimeline,
   useDialKit,
   useDialTimeline,
-  type DialConfig,
+  type SubjectConfig,
   type DialTheme,
   type TimelineConfig,
 } from 'dialstudio';
@@ -47,46 +47,37 @@ const basics = {
   },
   cover: { type: 'image', options: IMAGES },
   offset: { type: 'pad', x: [0, -1, 1, 0.01], y: [0, -1, 1, 0.01], labels: { x: 'Offset X', y: 'Offset Y' } },
-} satisfies DialConfig;
+} satisfies SubjectConfig;
 
 // Subject 2: the transition editor, both spring forms and an easing curve.
 const motionConfig = {
   enter: { type: 'spring', visualDuration: 0.4, bounce: 0.25 },
   settle: { type: 'spring', stiffness: 220, damping: 22, mass: 1 },
   fade: { type: 'easing', duration: 0.3, ease: [0.25, 0.1, 0.25, 1] },
-} satisfies DialConfig;
+} satisfies SubjectConfig;
 
-// Subject 3: a lone button, then a Section whose consecutive actions stack into a button group.
+// Subject 3: a lone button, then consecutive actions, which stack into a button group (put them in one Section
+// in showcase/dialstudio/works/default/actions.json to see the group under a title).
 const actions = {
   shuffle: { type: 'action', label: 'Shuffle' },
-  buttonGroup: {
-    replay: { type: 'action', label: 'Replay' },
-    randomize: { type: 'action', label: 'Randomize' },
-    reset: { type: 'action', label: 'Reset values' },
-  },
-} satisfies DialConfig;
+  replay: { type: 'action', label: 'Replay' },
+  randomize: { type: 'action', label: 'Randomize' },
+  reset: { type: 'action', label: 'Reset values' },
+} satisfies SubjectConfig;
 
-// Subject 4: Sections open, collapsed, and nested.
+// Subject 4: controls meant for Sections. Sections are data, not code (docs/adr/0003): they come from "structure"
+// in showcase/dialstudio/works/default/sections.json, e.g.
+// { "sections": [{ "label": "布局", "controls": ["gap", "columns"] }, { "label": "阴影", "controls": ["shadowBlur", "shadowSpread", "shadowTint"] }] }
 const sections = {
-  layout: {
-    gap: [12, 0, 48, 1],
-    columns: [3, 1, 6, 1],
-  },
-  shadow: {
-    _collapsed: true,
-    blur: [16, 0, 64],
-    spread: [0, -16, 16, 1],
-    tint: '#000000',
-  },
-  advanced: {
-    _collapsed: true,
-    jitter: [0.2, 0, 1],
-    nested: {
-      depth: [2, 0, 8, 1],
-      wrap: true,
-    },
-  },
-} satisfies DialConfig;
+  gap: [12, 0, 48, 1],
+  columns: [3, 1, 6, 1],
+  shadowBlur: [16, 0, 64],
+  shadowSpread: [0, -16, 16, 1],
+  shadowTint: '#000000',
+  jitter: [0.2, 0, 1],
+  depth: [2, 0, 8, 1],
+  wrap: true,
+} satisfies SubjectConfig;
 
 const timelineConfig = {
   card: {
@@ -161,7 +152,7 @@ function Showcase() {
             borderRadius: radius,
             outline: b.outline ? `2px solid ${b.accent}` : 'none',
             background: b.surface,
-            boxShadow: `0 ${s.shadow.blur / 3}px ${s.shadow.blur}px ${s.shadow.spread}px ${s.shadow.tint}55`,
+            boxShadow: `0 ${s.shadowBlur / 3}px ${s.shadowBlur}px ${s.shadowSpread}px ${s.shadowTint}55`,
             width: b.size * 3,
             transition: `transform ${'visualDuration' in m.enter ? m.enter.visualDuration ?? 0.3 : 0.3}s`,
           }}
@@ -173,8 +164,8 @@ function Showcase() {
           </figcaption>
         </figure>
 
-        <section className="showcase-grid" style={{ gap: s.layout.gap, gridTemplateColumns: `repeat(${s.layout.columns}, 56px)` }}>
-          {Array.from({ length: s.layout.columns * 2 }, (_, i) => (
+        <section className="showcase-grid" style={{ gap: s.gap, gridTemplateColumns: `repeat(${s.columns}, 56px)` }}>
+          {Array.from({ length: s.columns * 2 }, (_, i) => (
             <span key={i} style={{ background: b.accent, borderRadius: radius, opacity: 0.25 + (i % 4) * 0.15 }} />
           ))}
         </section>

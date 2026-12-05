@@ -130,6 +130,35 @@ export function createSubjectFiles(root: string): SubjectFiles {
   };
 }
 
+/** A page's request to keep a Subject's file, as both transports carry it (Vite's socket, the dev proxy's POST). */
+export type SubjectWrite = { work: string; from: string | null; subject: string; text: string; base: string | null | undefined };
+
+/** The write in a page's message, or a reason it is not one. */
+export function parseSubjectWrite(data: unknown): SubjectWrite | string {
+  if (!isRecord(data)) return 'not an object';
+  if (data.work !== DEFAULT_WORK) return `unknown work ${JSON.stringify(data.work)}`;
+  if (typeof data.subject !== 'string' || typeof data.text !== 'string') return 'no subject or text';
+  return {
+    work: DEFAULT_WORK,
+    subject: data.subject,
+    text: data.text,
+    from: typeof data.from === 'string' ? data.from : null,
+    base: typeof data.base === 'string' || data.base === null ? data.base : undefined,
+  };
+}
+
+/**
+ * Keep a page's write and tell every page: the sender skips its own; a file someone else changed in between goes to
+ * every page, the sender included, as a change from outside (`from: null`).
+ */
+export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broadcast: (change: { work: string; from: string | null; subject: string; text: string }) => void, onError: (message: string) => void): void {
+  files.write(write.subject, write.text, write.base).then((written) => {
+    if (written) broadcast({ work: DEFAULT_WORK, from: written.external ? null : write.from, subject: write.subject, text: written.text });
+  }, (error) => {
+    onError(`couldn't keep the values of "${write.subject}": ${error instanceof Error ? error.message : error}`);
+  });
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -1,0 +1,25 @@
+{
+  "values": {
+    "size": 60,
+    "gap": 8,
+    "tint": "#ff0000",
+    "radius": 4
+  },
+  "defaults": {
+    "size": 40,
+    "gap": 8,
+    "tint": "#ff0000",
+    "radius": 4
+  },
+  "structure": {
+    "sections": [
+      { "label": "布局", "controls": ["gap"] },
+      { "label": "颜色", "controls": ["tint"] }
+    ],
+    "controls": {
+      "size": { "label": "大小", "hint": "主标题的字号" },
+      "gap": { "label": "间距" },
+      "tint": { "label": "色调" }
+    }
+  }
+}

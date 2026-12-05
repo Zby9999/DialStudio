@@ -1,7 +1,8 @@
-import { DialStore, flattenDialValueUpdates, resolveDialValues } from '../store/DialStore';
-import type { DialConfig, DialKitValueUpdates, DialValue, ResolvedValues, ShortcutConfig } from '../store/DialStore';
+import { DialStore, checkSubjectDeclaration, flattenDialValueUpdates, resolveDialValues } from '../store/DialStore';
+import type { SubjectConfig, DialKitValueUpdates, DialValue, ResolvedValues, ShortcutConfig } from '../store/DialStore';
 export interface CreateDialOptions {
-  id?: string;
+  /** The Subject's key: a stable English name, unique in the project, naming its file in dialstudio/. */
+  id: string;
   defaultCollapsed?: boolean;
   onAction?: (action: string) => void;
   shortcuts?: Record<string, ShortcutConfig>;
@@ -12,7 +13,7 @@ export interface DialKitUpdateOptions {
   onAction?: (action: string) => void;
   shortcuts?: Record<string, ShortcutConfig>;
 }
-export interface DialKitController<T extends DialConfig> {
+export interface DialKitController<T extends SubjectConfig> {
   readonly id: string;
   readonly values: ResolvedValues<T>;
   getValues(): ResolvedValues<T>;
@@ -28,8 +29,16 @@ export interface DialKitController<T extends DialConfig> {
   destroy(): void;
 }
 let nextId = 0;
-/** A framework-free panel with explicit subscriptions and lifecycle. */
-export function createDialKit<T extends DialConfig>(name: string, config: T, options: CreateDialOptions = {}): DialKitController<T> {
+/**
+ * A framework-free Subject with explicit subscriptions and lifecycle:
+ * `createDialKit('主视觉', { size: [40, 0, 100] }, { id: 'hero' })`. `name` is the Subject's label, `id` its key;
+ * the controls are flat, and their Sections, labels and hints are data in `dialstudio/works/default/<id>.json`
+ * (docs/adr/0003). In development a missing label or key, or a nested group of controls, throws here.
+ */
+export function createDialKit<T extends SubjectConfig>(name: string, config: T, options: CreateDialOptions): DialKitController<T> {
+  checkSubjectDeclaration('createDialKit', name, config, options?.id);
+  // Plain JavaScript may still omit the options; production then gives the Subject a generated key.
+  options = options ?? ({} as CreateDialOptions);
   // Not derived from the name: renaming a panel must not discard its tuned values.
   const id = options.id ?? `vanilla-${++nextId}`;
   let currentName = name;
@@ -84,6 +93,7 @@ export function createDialKit<T extends DialConfig>(name: string, config: T, opt
       if (destroyed)
         return;
       const { name: nextName, ...rest } = nextOptions;
+      checkSubjectDeclaration('updateConfig', nextName ?? currentName, next, options.id);
       currentName = nextName ?? currentName;
       currentConfig = next;
       settings = { ...settings, ...rest };

@@ -1,11 +1,13 @@
 // The Subject files of a project's default work, as the command line sees them: read, checked, written.
 // Each file is `dialstudio/works/default/<subject>.json` (docs/adr/0002); `declared` in it is the page's
-// mirror of what the code declares (DeclaredSubject), which is what values are checked against.
+// mirror of what the code declares (DeclaredSubject), which is what values are checked against, and
+// `structure` holds Sections, labels and hints (src/store/structure.ts, docs/adr/0003).
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseColor } from '../color';
 import { normalizePadValue, resolvePadAxis } from '../dial-pad';
 import { roundValue } from '../numeric';
+import { arrange, sectionByKey, type SectionData } from '../store/structure';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -16,7 +18,11 @@ export type Control = {
   key: string;
   /** `subject.key`, the name every command takes. */
   path: string;
+  /** From the Subject's structure; null when it has none. */
   label: string | null;
+  hint: string | null;
+  /** The label of the Section it is in, or null. */
+  section: string | null;
   /** A declared control type, or for an undeclared one the JSON type of its default. */
   type: DeclaredControl['type'] | 'number' | 'boolean' | 'string' | 'object';
   value: Json;
@@ -26,8 +32,11 @@ export type Control = {
 
 export type Subject = {
   key: string;
+  /** Declared in code with the key; null when the page has not written the declaration yet. */
   label: string | null;
+  /** In the order the sidebar shows them: those in no Section first, then each Section's. */
   controls: Control[];
+  sections: SectionData[];
   /** The file as read, so a write keeps every field it does not change. */
   file: Record<string, Json> & { values: Record<string, Json> };
   filePath: string;
@@ -85,21 +94,27 @@ function toSubject(key: string, file: Subject['file'], filePath: string): Subjec
   const defaults = isRecord(file.defaults) ? file.defaults : {};
   const declared = readDeclared(file.declared);
   const keys = declared ? Object.keys(declared.controls) : Object.keys(file.values);
-  const controls = keys.map((control): Control => {
+  const arrangement = arrange(keys, file.structure);
+  const sections = sectionByKey(arrangement);
+  const ordered = [...arrangement.loose, ...arrangement.sections.flatMap((section) => section.controls)];
+  const controls = ordered.map((control): Control => {
     const value = control in file.values ? file.values[control] : defaults[control] ?? null;
     const fallback = defaults[control] ?? value;
     const meta = declared?.controls[control] ?? null;
+    const words = arrangement.words.get(control);
     return {
       key: control,
       path: `${key}.${control}`,
-      label: meta?.label ?? null,
+      label: words?.label ?? null,
+      hint: words?.hint ?? null,
+      section: sections.get(control) ?? null,
       type: meta?.type ?? jsonType(fallback),
       value,
       default: fallback,
       declared: meta,
     };
   });
-  return { key, label: declared?.label ?? null, controls, file, filePath };
+  return { key, label: declared?.label ?? null, controls, sections: arrangement.sections, file, filePath };
 }
 
 function readDeclared(value: unknown): DeclaredSubject | null {

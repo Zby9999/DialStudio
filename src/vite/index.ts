@@ -20,9 +20,9 @@ import MagicString from 'magic-string';
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 import { createSourceHost, isLoopback, isObj, parseRequest, projectFiles, saveOffLine, saveOffReason, saveOnLine, saveRequest, type Logger, type Reply as SaveReply } from '../host';
 import { APPLY_EVENT, RESULT_EVENT, clientCode } from './client';
-import { createSubjectFiles, type SubjectFiles } from './subject-files';
+import { createSubjectFiles, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from './subject-files';
 import { DEFAULT_WORK, SUBJECT_CHANGED_EVENT, SUBJECT_WRITE_EVENT } from '../writer/protocol';
-import { WORKBENCH_SCRIPT, WORKBENCH_STYLES, workbenchHtml } from '../workbench/html';
+import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { WORKBENCH_PATH } from '../workbench/protocol';
 
 /** The client's module id. The plugin adds it by itself; importing it by hand is only needed when DialKit is loaded from outside the project (node_modules, a CDN). */
@@ -286,16 +286,10 @@ function writeSubject(server: ViteDevServer, files: SubjectFiles, data: unknown,
     logger.warn(`[dialstudio] refused to write a Subject file for ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
     return;
   }
-  if (!isObj(data) || data.work !== DEFAULT_WORK || typeof data.subject !== 'string' || typeof data.text !== 'string') return;
-  const subject = data.subject;
-  const from = typeof data.from === 'string' ? data.from : null;
-  // Every open page hears about it; the page that sent it knows it already and skips it.
-  const base = typeof data.base === 'string' || data.base === null ? data.base : undefined;
-  files.write(subject, data.text, base).then((written) => {
-    // A file changed elsewhere meanwhile goes to every page, the sender included, as a change from outside.
-    if (written) server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: { work: DEFAULT_WORK, from: written.external ? null : from, subject, text: written.text } });
-  }, (error) => {
-    logger.error(`[dialstudio] couldn't keep the values of "${subject}": ${error instanceof Error ? error.message : error}`, { timestamp: true });
+  const write = parseSubjectWrite(data);
+  if (typeof write === 'string') return;
+  keepSubjectWrite(files, write, (change) => server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: change }), (message) => {
+    logger.error(`[dialstudio] ${message}`, { timestamp: true });
   });
 }
 
@@ -310,11 +304,7 @@ const distDir = () => path.resolve(typeof __dirname === 'string' ? __dirname : p
 function serveWorkbench(server: ViteDevServer): void {
   const base = server.config.base?.startsWith('/') ? server.config.base.replace(/\/?$/, '/') : '/';
   const prefix = base + WORKBENCH_PATH;
-  const files: Record<string, [file: string, type: string]> = {
-    [WORKBENCH_SCRIPT]: ['workbench/browser.js', 'text/javascript'],
-    [`${WORKBENCH_SCRIPT}.map`]: ['workbench/browser.js.map', 'application/json'],
-    [WORKBENCH_STYLES]: ['styles.css', 'text/css'],
-  };
+  const files = WORKBENCH_FILES;
   server.middlewares.use((req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;

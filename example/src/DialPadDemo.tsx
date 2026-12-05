@@ -6,7 +6,7 @@ import './dialpad.css';
 
 function Demo() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const dial = useDialKitController('DialPad', {
+  const dial = useDialKitController('二维拖拽', {
     position: { type: 'pad' },
     interaction: { type: 'select', options: ['Position', 'Tilt'], default: 'Position' },
   }, { id: 'dialpad-demo' });

@@ -31,17 +31,28 @@ export const WRITE_INTERVAL_MS = 200;
 export function clientCode({ save, subjects }: { save: boolean; subjects: Record<string, string> }): string {
   return `const hot = import.meta.hot;
 if (hot && typeof window !== 'undefined') {
-${filesCode(subjects)}
+  const channel = hot;
+${subjectBridgeCode(subjects)}
 ${save ? writerCode : ''}
 }
 `;
 }
 
-function filesCode(subjects: Record<string, string>): string {
+/** Embedded in a script: JSON whose `<` cannot close the script element it sits in (the proxy inlines it in HTML). */
+function scriptJson(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+}
+
+/**
+ * The Subject file bridge, as script text for the page. It expects `channel` in scope: `send(event, data)` to the
+ * dev server and `on(event, listener)` for what the server broadcasts. Vite's HMR socket is one; the dev proxy for
+ * Next.js and bundler-free sites (src/proxy) gives another over HTTP. Messages and their order are the same.
+ */
+export function subjectBridgeCode(subjects: Record<string, string>): string {
   return `  const FILES = Symbol.for(${JSON.stringify(SUBJECT_FILES_KEY)});
   // This page, so the changes it made itself are not taken back from the server, even an older one mid-drag.
   const page = Math.random().toString(36).slice(2);
-  const embedded = Object.entries(${JSON.stringify(subjects)});
+  const embedded = Object.entries(${scriptJson(subjects)});
   // Compact JSON of each Subject file: the page's own version, which may be ahead of the disk.
   const texts = new Map(embedded);
   // What the disk holds as far as this page knows: what it read, a write of its own the server confirmed, or a
@@ -58,7 +69,7 @@ function filesCode(subjects: Record<string, string>): string {
     timer = null;
     for (const [subject, text] of pending) {
       const base = expected.has(subject) ? expected.get(subject) : null;
-      hot.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page, subject, text, base });
+      channel.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page, subject, text, base });
       expected.set(subject, text);
     }
     pending.clear();
@@ -68,7 +79,9 @@ function filesCode(subjects: Record<string, string>): string {
     if (timer === null) timer = setTimeout(flush, ${WRITE_INTERVAL_MS});
   };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  // Theirs, with this page's own changes not yet on disk laid over it, control by control.
+  // Theirs, with this page's own changes not yet on disk laid over it, control by control. The page owns only
+  // values, defaults and declared; everything else (the structure: Sections, labels, hints) is theirs, since the
+  // page only writes back what it read.
   const merge = (subject, theirs) => {
     const mineText = texts.get(subject);
     if (mineText === undefined || mineText === disk.get(subject)) return theirs;
@@ -78,7 +91,9 @@ function filesCode(subjects: Record<string, string>): string {
     for (const [key, value] of Object.entries(mine.values ?? {})) {
       if (!same(value, base.values?.[key])) values[key] = value;
     }
-    return { ...theirs, ...mine, values };
+    const owned = {};
+    for (const key of ['defaults', 'declared']) if (key in mine) owned[key] = mine[key];
+    return { ...theirs, ...owned, values };
   };
   const bridge = {
     read(subject) {
@@ -96,7 +111,7 @@ function filesCode(subjects: Record<string, string>): string {
       return () => listeners.delete(listener);
     },
   };
-  hot.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
+  channel.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
     if (!change || change.work !== ${JSON.stringify(DEFAULT_WORK)} || typeof change.subject !== 'string') return;
     const subject = change.subject;
     const text = typeof change.text === 'string' ? change.text : null;

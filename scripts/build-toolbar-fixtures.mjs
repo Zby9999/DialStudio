@@ -9,15 +9,17 @@ const out = path.resolve(
   process.env.DIALKIT_FIXTURE_DIR || ".toolbar-fixtures",
 );
 fs.mkdirSync(out, { recursive: true });
-const config = `{ title: 'Original', group: { amount: [10, 0, 100] } }`;
+const config = `{ title: 'Original', amount: [10, 0, 100] }`;
 const entries = {
-  react: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DialRoot,useDialKit} from 'dialstudio'; function App(){useDialKit('Fixture',${config});return React.createElement(DialRoot,{defaultOpen:true,theme:'light'});}createRoot(document.getElementById('app')).render(React.createElement(App));`,
-  vanilla: `import {createDialKit,createDialRoot} from 'dialstudio/vanilla';createDialKit('Fixture',${config});createDialRoot({defaultOpen:true,theme:'light'});`,
+  react: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DialRoot,useDialKit} from 'dialstudio'; function App(){useDialKit('Fixture',${config},{id:'fixture'});return React.createElement(DialRoot,{defaultOpen:true,theme:'light'});}createRoot(document.getElementById('app')).render(React.createElement(App));`,
+  vanilla: `import {createDialKit,createDialRoot} from 'dialstudio/vanilla';createDialKit('Fixture',${config},{id:'fixture'});createDialRoot({defaultOpen:true,theme:'light'});`,
 };
 const timelineConfig = `{ enter: { at: 0, duration: 0.5, from: { opacity: 0 }, to: { opacity: 1 } } }`;
 for (const name of ["react", "vanilla"]) {
   let source = entries[name]
     .replaceAll(config, timelineConfig)
+    // Timelines are not Subjects: they keep their declaration as it was (no key needed).
+    .replaceAll(",{id:'fixture'}", "")
     .replaceAll("DialRoot", "DialTimeline")
     .replaceAll("useDialKit", "useDialTimeline")
     .replaceAll("createDialKit", "createDialTimeline");

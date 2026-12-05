@@ -76,6 +76,8 @@ export type {
   Preset,
   DialValue,
   DialConfig,
+  SubjectConfig,
+  SubjectStructure,
   DialKitValueUpdates,
   ResolvedValues,
   ControlMeta,

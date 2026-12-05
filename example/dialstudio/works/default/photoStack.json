@@ -1,0 +1,90 @@
+{
+  "values": {},
+  "structure": {
+    "sections": [
+      {
+        "label": "文字",
+        "controls": [
+          "title",
+          "subtitle"
+        ]
+      },
+      {
+        "label": "后方照片",
+        "controls": [
+          "photoShape",
+          "backOffsetX",
+          "backOffsetY",
+          "backScale",
+          "backOverlay"
+        ]
+      },
+      {
+        "label": "阴影",
+        "controls": [
+          "shadowTint",
+          "shadowScale",
+          "shadowOpacity",
+          "shadowBlur",
+          "shadowY"
+        ]
+      },
+      {
+        "label": "动效",
+        "controls": [
+          "transitionSpring",
+          "next"
+        ]
+      }
+    ],
+    "controls": {
+      "title": {
+        "label": "标题"
+      },
+      "subtitle": {
+        "label": "副标题"
+      },
+      "shadowTint": {
+        "label": "阴影色"
+      },
+      "photoShape": {
+        "label": "照片比例"
+      },
+      "backOffsetX": {
+        "label": "横向偏移",
+        "hint": "后方照片相对前一张的水平位移"
+      },
+      "backOffsetY": {
+        "label": "纵向偏移"
+      },
+      "backScale": {
+        "label": "缩放"
+      },
+      "backOverlay": {
+        "label": "遮罩",
+        "hint": "压暗后方照片的不透明度"
+      },
+      "shadowScale": {
+        "label": "大小"
+      },
+      "shadowOpacity": {
+        "label": "浓度"
+      },
+      "shadowBlur": {
+        "label": "模糊"
+      },
+      "shadowY": {
+        "label": "下移"
+      },
+      "transitionSpring": {
+        "label": "切换弹簧"
+      },
+      "darkMode": {
+        "label": "深色"
+      },
+      "next": {
+        "label": "下一张"
+      }
+    }
+  }
+}

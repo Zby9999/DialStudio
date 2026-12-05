@@ -33,11 +33,11 @@ export function ControlRenderer({ panelId, controls, values, transitionDuration 
   const shortcutCtx = useContext(ShortcutContext);
 
   // Every control but a folder sits in a `display: contents` row carrying its panel and path, for the
-  // highlight and the hold in control-presence.ts.
+  // highlight and the hold in control-presence.ts, and its hint, which the browser shows on hover.
   const renderControl = (control: ControlMeta) => {
     const inner = renderInner(control);
     if (control.type === 'folder' || !inner) return inner;
-    return <div key={control.path} className="dialkit-control" {...controlAttributes(panelId, control.path)}>{inner}</div>;
+    return <div key={control.path} className="dialkit-control" title={control.hint} {...controlAttributes(panelId, control.path)}>{inner}</div>;
   };
 
   const renderInner = (control: ControlMeta) => {
