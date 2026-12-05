@@ -180,7 +180,7 @@ The dock sits at the bottom of the viewport and works independently of the param
 | `visible` | Uncontrolled | Set visibility from the host app |
 | `onVisibilityChange` | — | Receive visibility changes |
 | `defaultOpen` | `true` | Start timeline sections expanded |
-| `productionEnabled` | Development only; always enabled in vanilla | Render the editor |
+| `productionEnabled` | Development only (vanilla browser build: while `dialstudio serve` serves the page) | Render the editor |
 
 The toolbar includes play/pause, replay, the version menu, collapse, and icon buttons for **Copy prompt** and, when the [save helper](reference.md#save-changes) is running, **Save changes**. When `DialRoot` is also mounted, its timeline button shows or hides the dock. Visibility does not affect playback. In vanilla, use `dock.setVisible(boolean)` or controlled `dock.update({ visible, onVisibilityChange })`.
 

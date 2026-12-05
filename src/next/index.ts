@@ -4,7 +4,8 @@
 //     and the Subject files under `dialstudio/`; it forwards everything else to `next dev`, so open the
 //     page through it for current values to be kept;
 //   - DialKit's source writer for Save changes, and tells the browser bundle how to reach it.
-// Nothing happens for `next build`, `next start` or any other command: the config passes through untouched.
+// `next build` gets the current values in `env` (src/production); `next start` and any other command get the config
+// untouched.
 //
 // How Next loads the config (checked in Next 15.5 and 16.5):
 //   - `next dev` 15: once in the CLI process, then in the forked server process
@@ -15,14 +16,17 @@
 // address is reused across restarts (see ../writer/state.ts). Next's own bundlers (Turbopack
 // and webpack) inline `env`, so no bundler plugin is needed.
 import path from 'node:path';
+import { PRODUCTION_VALUES_ENV, productionPayload } from '../production/payload';
+import { createSubjectFiles } from '../vite/subject-files';
 import { WRITER_ENV, saveOffLine, saveOnLine, startSavedDevProxy, startSavedWriter, type DevProxy, type Writer } from '../host';
 
 const PHASE_DEVELOPMENT_SERVER = 'phase-development-server';
+const PHASE_PRODUCTION_BUILD = 'phase-production-build';
 const SINGLETON = Symbol.for('dialkit.next.writer');
 const PROXY = Symbol.for('dialstudio.next.proxy');
 
 export interface WithDialKitOptions {
-  /** Project root the writer may write under. Default: the directory `next dev` runs in. */
+  /** Project root: its `dialstudio/` folder holds the Subject files, and the writer may write under it. Default: the directory `next` runs in. */
   root?: string;
   /** Fixed port for the writer. Default: the one this project used last, else a free one. */
   port?: number;
@@ -85,6 +89,12 @@ function startProxyOnce(options: WithDialKitOptions): Promise<DevProxy | null> {
 export function withDialKit<C extends object>(config: ConfigInput<C> = {} as C, options: WithDialKitOptions = {}) {
   return async (phase: string, context: ConfigContext): Promise<C> => {
     const base = (typeof config === 'function' ? await (config as (phase: string, context: ConfigContext) => C | Promise<C>)(phase, context) : await config) as C & AnyConfig;
+    // A production build carries the current values of the Subject files, and nothing else of them, for the
+    // production entry to read (Ticket #20, src/production): Next inlines `env` in every bundle.
+    if (phase === PHASE_PRODUCTION_BUILD) {
+      const root = path.resolve(options.root ?? process.cwd());
+      return { ...base, env: { ...base.env, [PRODUCTION_VALUES_ENV]: productionPayload(createSubjectFiles(root).read()) } };
+    }
     if (phase !== PHASE_DEVELOPMENT_SERVER || !isDevServerProcess()) return base;
     // Current values are kept whether or not Save changes is on (docs/adr/0002).
     await startProxyOnce(options);

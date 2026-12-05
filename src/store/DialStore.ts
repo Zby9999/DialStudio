@@ -717,6 +717,8 @@ class DialStoreClass {
   private retainedPanels: Set<string> = new Set();
   /** Panels declared with an `id` option. Every adapter retains exactly those. The id is the Subject key its file is named by. */
   private explicitIds: Set<string> = new Set();
+  /** getInitialValues' answers, per Subject, with what they were computed from. */
+  private initialValues = new Map<string, { key: string; values: Record<string, DialValue> }>();
   private configSignatures: Map<string, string> = new Map();
   /** The bridge whose external changes this store follows. */
   private followedBridge: SubjectFileBridge | null = null;
@@ -777,8 +779,7 @@ class DialStoreClass {
     const previousValues = memory
       ? { state: memory, defaults: this.defaultValues.get(id) }
       : { state: file?.values, defaults: file?.defaults };
-    const values = this.reconcileValues(defaultValues, previousValues.state ?? {}, controlsByPath, previousValues.defaults);
-    keepLockedPairsEqual(controlsByPath, values);
+    const values = this.reconciledValues(defaultValues, previousValues.state ?? {}, controlsByPath, previousValues.defaults);
 
     const memoryBase = this.baseValues.get(id);
     const baseValues = this.reconcileValues(defaultValues, memoryBase ?? previousValues.state ?? {}, controlsByPath, memoryBase ? this.defaultValues.get(id) : previousValues.defaults);
@@ -1100,6 +1101,29 @@ class DialStoreClass {
     // Return the snapshot for useSyncExternalStore compatibility
     // Use stable EMPTY_VALUES to avoid infinite loop in React 19
     return this.snapshots.get(panelId) ?? EMPTY_VALUES;
+  }
+
+  /**
+   * A Subject's values before it registers: its snapshot once registered, else what registering would give it now
+   * (its file's values reconciled with the declaration), without registering. The first render, on the server
+   * included, then shows the current values instead of the defaults (Ticket #20). The same object until the
+   * declaration or the file changes, for `useSyncExternalStore`.
+   */
+  getInitialValues(id: string, config: DialConfig): Record<string, DialValue> {
+    const snapshot = this.snapshots.get(id);
+    if (snapshot) return snapshot;
+    const bridge = FILE_KEY.test(id) ? subjectFileBridge() : null;
+    let file: SubjectFile | null = null;
+    try {
+      file = parseSubjectFile(bridge?.read(id));
+    } catch {}
+    const key = configSignature('', config) + '\n' + (file ? JSON.stringify([file.values, file.defaults]) : '');
+    const cached = this.initialValues.get(id);
+    if (cached?.key === key) return cached.values;
+    const { defaultValues, controlsByPath } = this.parseConfig(config);
+    const values = this.reconciledValues(defaultValues, file?.values ?? {}, controlsByPath, file?.defaults);
+    this.initialValues.set(id, { key, values });
+    return values;
   }
 
   getPanels(kind?: 'panel' | 'timeline'): PanelConfig[] {
@@ -1434,6 +1458,13 @@ class DialStoreClass {
   /** `previousDefaults` are the defaults `previousValues` were reconciled against; without
    * them (a first registration, or data saved before they were stored) every value that
    * fits is kept. */
+  /** A Subject's values as it registers: what was kept, reconciled with its declaration, locked pairs equal. */
+  private reconciledValues(defaults: Record<string, DialValue>, kept: Record<string, DialValue>, controls: Map<string, ControlMeta>, keptDefaults?: Record<string, DialValue>): Record<string, DialValue> {
+    const values = this.reconcileValues(defaults, kept, controls, keptDefaults);
+    keepLockedPairsEqual(controls, values);
+    return values;
+  }
+
   private reconcileValues(
     defaultValues: Record<string, DialValue>,
     previousValues: Record<string, DialValue>,
@@ -1482,7 +1513,7 @@ class DialStoreClass {
   private readSubjectFile(id: string, name: string): SubjectFile | null {
     const bridge = this.subjectBridge(id);
     if (!bridge) {
-      if (!this.explicitIds.has(id) && subjectFileBridge()) {
+      if (isDevDefault && !this.explicitIds.has(id) && subjectFileBridge()) {
         warnOnce(`"${name}" has no id, which is its Subject key, so its values are not kept in dialstudio/. Give it an id.`);
       }
       return null;

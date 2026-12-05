@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { DialStore } from '../store/DialStore';
+import { isDevDefault } from '../env';
 import type { DialConfig, DialValue, ShortcutConfig } from '../store/DialStore';
 
 export interface UseDialStorePanelOptions {
@@ -73,10 +74,21 @@ export function useDialStorePanel(
     (callback: () => void) => DialStore.subscribe(panelId, callback),
     [panelId]
   );
-  const getSnapshot = useCallback(() => DialStore.getValues(panelId), [panelId]);
+  // A Subject shows its current values from the first render, before the effect above registers it (Ticket #20).
+  // On the server only in production, where the server and the browser have the same values (the build's); in
+  // development the server has no Subject files, so hydration starts from the defaults as the server rendered them.
+  const subject = hasStableId && options.kind !== 'timeline';
+  const getSnapshot = useCallback(
+    () => (subject ? DialStore.getInitialValues(panelId, configRef.current) : DialStore.getValues(panelId)),
+    [panelId, subject]
+  );
+  const getServerSnapshot = useCallback(
+    () => (subject && !isDevDefault ? DialStore.getInitialValues(panelId, configRef.current) : DialStore.getValues(panelId)),
+    [panelId, subject]
+  );
 
   // DialStore.getValues returns a stable empty object when panel is not registered.
-  const flatValues = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const flatValues = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   return { panelId, flatValues, serializedConfig };
 }
