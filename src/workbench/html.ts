@@ -24,7 +24,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
 .dialstudio-sidebar-body { display: flex; align-items: flex-start; gap: 6px; }
 .dialstudio-sidebar-panel { flex: 1 1 auto; min-width: 0; }
 .dialstudio-subjects { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
-.dialstudio-subject { min-width: 28px; height: 28px; padding: 0 4px; border: 1px solid var(--dial-border); border-radius: var(--dial-radius); background: var(--dial-surface); color: var(--dial-text-secondary); font: 12px/26px system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.dialstudio-subject { min-width: 28px; height: 28px; padding: 0 4px; border: 1px solid var(--dial-border); border-radius: var(--dial-radius); background: var(--dial-surface); color: var(--dial-text-secondary); font: var(--dial-font-size-small)/26px var(--dial-font-ui); white-space: nowrap; cursor: pointer; }
 .dialstudio-subject:hover { background: var(--dial-surface-hover); color: var(--dial-text-primary); }
 .dialstudio-subject[aria-pressed="true"] { background: var(--dial-surface-active); border-color: var(--dial-border-hover); color: var(--dial-text-focus); }
 .dialstudio-subject:focus-visible { outline: 1px solid var(--dial-focus-ring); outline-offset: 1px; }
