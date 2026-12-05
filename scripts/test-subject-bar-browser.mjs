@@ -1,0 +1,151 @@
+// Run after npm run build. The initials bar (Ticket #12): in the workbench, a column of buttons on the
+// sidebar's left, one per Subject, picks which Subject the sidebar shows. A Vite + React page
+// (scripts/fixtures/subject-bar) with three Subjects, two of whose labels share their first character,
+// opened at /__dialstudio and driven headlessly. Checks the initials and the conflict rule, the full
+// label on hover, switching, the choice kept across a reload, Subjects coming and going while the page
+// runs (with a fallback when the chosen one leaves), and no bar for a lone Subject.
+// DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createServer } from 'vite';
+
+const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
+const root = path.resolve(import.meta.dirname, '..');
+const { dialkit } = await import(path.join(root, 'dist/vite/index.js'));
+
+const scratch = path.join(root, '.test-projects');
+fs.mkdirSync(scratch, { recursive: true });
+const project = fs.mkdtempSync(path.join(scratch, 'subject-bar-'));
+fs.cpSync(path.join(root, 'scripts/fixtures/subject-bar'), project, { recursive: true });
+
+const dist = (entry) => path.join(root, 'dist', entry);
+const server = await createServer({
+  root: project,
+  configFile: false,
+  logLevel: 'warn',
+  clearScreen: false,
+  server: { host: '127.0.0.1', port: 0, strictPort: false },
+  plugins: [dialkit()],
+  resolve: {
+    alias: [
+      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^dialstudio$/, replacement: dist('index.js') },
+    ],
+  },
+});
+await server.listen();
+const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
+
+async function until(check, message, timeout = 5000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try {
+      if (await check()) return;
+    } catch {}
+    if (Date.now() > end) assert.fail(message);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+const STORAGE_KEY = 'dialstudio.workbench.subject';
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+
+  await page.goto(`${origin}/__dialstudio`);
+  const stage = page.frameLocator('iframe[data-dialstudio-stage]');
+  const frame = () => page.frames().find((f) => f !== page.mainFrame());
+  await stage.locator('#fontSize').waitFor();
+  const sidebar = page.locator('[data-dialstudio-sidebar]');
+  const bar = sidebar.locator('[data-dialstudio-subjects]');
+  const buttons = bar.getByRole('button');
+  const button = (key) => bar.locator(`[data-subject="${key}"]`);
+  const slider = (name) => sidebar.getByRole('slider', { name, exact: true });
+  // What the bar shows: each button's key, text, full label, and whether it is the one chosen.
+  const shown = () => buttons.evaluateAll((els) => els.map((el) => ({
+    key: el.dataset.subject,
+    text: el.textContent,
+    label: el.title,
+    pressed: el.getAttribute('aria-pressed'),
+  })));
+  // Which Subjects' controls the sidebar has.
+  const sliders = async () => (await sidebar.getByRole('slider').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).sort();
+
+  // 1. Three Subjects: a bar of three, in the page's order. "标题文字" and "标签" share 标, so both show two
+  // characters; "粒子" keeps one. Hovering shows the full label (the button's title). The first is chosen.
+  await until(async () => (await buttons.count()) === 3, 'the bar has a button per Subject');
+  assert.deepEqual(await shown(), [
+    { key: 'title', text: '标题', label: '标题文字', pressed: 'true' },
+    { key: 'tag', text: '标签', label: '标签', pressed: 'false' },
+    { key: 'particles', text: '粒', label: '粒子', pressed: 'false' },
+  ]);
+  for (const key of ['title', 'tag', 'particles']) {
+    assert.equal(await button(key).getAttribute('aria-label'), await button(key).getAttribute('title'), `${key}: the full label is its accessible name`);
+  }
+  assert.deepEqual(await sliders(), ['字号'], 'the sidebar shows only the chosen Subject');
+  const barBox = await bar.boundingBox();
+  const panelBox = await sidebar.locator('.dialkit-panel').boundingBox();
+  assert.ok(barBox.x + barBox.width <= panelBox.x + 0.5, 'the bar sits on the left of the Subject\'s controls');
+
+  // 2. Clicking a button switches the Subject; its controls drive the page as before.
+  await button('particles').click();
+  await until(async () => (await sliders()).join() === '数量', 'clicking 粒 shows the particles Subject');
+  assert.deepEqual((await shown()).map((b) => b.pressed), ['false', 'false', 'true']);
+  await slider('数量').focus();
+  await page.keyboard.press('ArrowRight');
+  await until(async () => (await stage.locator('#count').innerText()) === '51', 'the shown Subject\'s controls drive the page');
+  await button('tag').click();
+  await until(async () => (await sliders()).join() === '间距', 'clicking 标签 shows the tag Subject');
+  // A Subject collapsed earlier opens with the click that picks it.
+  await frame().evaluate(() => globalThis[Symbol.for('dialkit.v2.DialStore')].setPanelOpen('particles', false));
+  await button('particles').click();
+  await until(async () => (await sliders()).join() === '数量', 'and back to particles, open');
+
+  // 3. The choice is interface state, kept in the browser's storage, so a reload comes back to it.
+  assert.equal(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY), 'particles');
+  await page.reload();
+  await stage.locator('#count').waitFor();
+  await until(async () => (await buttons.count()) === 3, 'the bar is back after a reload');
+  assert.equal(await button('particles').getAttribute('aria-pressed'), 'true', 'the chosen Subject is kept across a reload');
+  assert.deepEqual(await sliders(), ['数量']);
+
+  // 4. Subjects come and go while the page runs. When the chosen one leaves, the sidebar falls back to the first;
+  // the choice is remembered, so it comes back when its Subject does.
+  await frame().evaluate(() => window.__show(['title', 'tag']));
+  await until(async () => (await buttons.count()) === 2, 'the bar follows a Subject leaving');
+  assert.deepEqual(await shown(), [
+    { key: 'title', text: '标题', label: '标题文字', pressed: 'true' },
+    { key: 'tag', text: '标签', label: '标签', pressed: 'false' },
+  ], 'the chosen Subject left: the first one is shown');
+  assert.deepEqual(await sliders(), ['字号']);
+  await frame().evaluate(() => window.__show(['title', 'tag', 'particles']));
+  await until(async () => (await buttons.count()) === 3, 'the bar follows a Subject arriving');
+  assert.equal(await button('particles').getAttribute('aria-pressed'), 'true', 'the chosen Subject is shown again when it returns');
+  assert.deepEqual(await sliders(), ['数量']);
+
+  // 5. Without a conflict every button has one character.
+  await frame().evaluate(() => window.__show(['title', 'particles']));
+  await until(async () => (await buttons.count()) === 2, 'two Subjects left');
+  assert.deepEqual((await shown()).map((b) => b.text), ['标', '粒'], 'no shared first character: one character each');
+
+  // 6. A lone Subject: no bar, and the sidebar shows that Subject.
+  await frame().evaluate(() => window.__show(['tag']));
+  await until(async () => (await bar.count()) === 0, 'no bar for a lone Subject');
+  await until(async () => (await sliders()).join() === '间距', 'the lone Subject\'s controls are shown');
+  // ...and the bar returns with a second one.
+  await frame().evaluate(() => window.__show(['tag', 'particles']));
+  await until(async () => (await buttons.count()) === 2, 'the bar returns with a second Subject');
+  assert.deepEqual(await sliders(), ['数量']);
+
+  assert.deepEqual(errors, [], 'no page errors');
+  console.log('Initials bar: initials and conflicts, full label on hover, switching, kept across reload, Subjects coming and going, hidden for one Subject passed');
+} finally {
+  await browser.close();
+  await server.close();
+  fs.rmSync(project, { recursive: true, force: true });
+}

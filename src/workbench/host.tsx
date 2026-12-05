@@ -5,11 +5,11 @@
 // First: the store forwarders must be in place before any store code in this bundle runs.
 import { bindStage } from './forward';
 import { createRoot, type Root } from 'react-dom/client';
-import { DialRoot } from '../components/DialRoot';
 import { listenForShortcuts } from '../shortcut-utils';
 import { SOURCE_WRITER_EVENT } from '../writer/protocol';
 import { createWorkbenchKeys, isToggleSidebar } from './keys';
 import { STAGE_ATTRIBUTE } from './protocol';
+import { WorkbenchSidebar } from './Sidebar';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const TOGGLE_KEYS = isMac ? '⌘\\' : 'Ctrl+\\';
@@ -125,7 +125,7 @@ export function mountWorkbench(container: HTMLElement): void {
       // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
       stopShortcuts = listenForShortcuts(win);
       root = createRoot(content);
-      root.render(<DialRoot mode="inline" theme="system" productionEnabled />);
+      root.render(<WorkbenchSidebar />);
     };
     relayWriter();
     bind();

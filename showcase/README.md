@@ -16,6 +16,9 @@ npm run showcase          # 在仓库根目录：先构建，再在 5180 端口�
 | Motion | 过渡编辑器：spring（时间与物理两种写法）和 easing |
 | Sections | 布局、阴影等控件；Section 是数据，写在 `dialstudio/works/default/sections.json` 的 `structure` 里（ADR 0003），代码里不能嵌套 |
 | Actions | 单个按钮，和连续的按钮（按钮组） |
+| Spacing | 两根滑杆；与 Sections 首字母相同，用来演示首字母栏的冲突规则（按钮显示 Se、Sp） |
+
+工作台侧栏左侧的首字母栏每个 Subject 一个按钮，点击切换侧栏显示的 Subject，悬停显示完整标签，选中的 Subject 刷新后保持（存在宿主页的 `localStorage`，键名 `dialstudio.workbench.subject`）。顶栏的"只有一个 Subject 的页面"打开 `lone.html`，那里只有一个 Subject，首字母栏不出现；从那里返回，首字母栏随页面切换回来。
 
 舞台底部是时间轴 dock（`Intro`）。舞台右侧用真实的 `ButtonGroup` 组件渲染一组按钮，因为侧栏只渲染配置里的控件。
 
