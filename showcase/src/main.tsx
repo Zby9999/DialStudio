@@ -56,8 +56,8 @@ const motionConfig = {
   fade: { type: 'easing', duration: 0.3, ease: [0.25, 0.1, 0.25, 1] },
 } satisfies SubjectConfig;
 
-// Subject 3: a lone button, then consecutive actions, which stack into a button group (put them in one Section
-// in showcase/dialstudio/works/default/actions.json to see the group under a title).
+// Subject 3: a lone button, then consecutive actions, which stack into a button group (the Section "按钮组" in
+// showcase/dialstudio/works/default/actions.json puts them under a title).
 const actions = {
   shuffle: { type: 'action', label: 'Shuffle' },
   replay: { type: 'action', label: 'Replay' },
@@ -65,9 +65,8 @@ const actions = {
   reset: { type: 'action', label: 'Reset values' },
 } satisfies SubjectConfig;
 
-// Subject 4: controls meant for Sections. Sections are data, not code (docs/adr/0003): they come from "structure"
-// in showcase/dialstudio/works/default/sections.json, e.g.
-// { "sections": [{ "label": "布局", "controls": ["gap", "columns"] }, { "label": "阴影", "controls": ["shadowBlur", "shadowSpread", "shadowTint"] }] }
+// Subject 4: controls in Sections. Sections, labels and hints are data, not code (docs/adr/0003): see "structure"
+// in showcase/dialstudio/works/default/*.json.
 const sections = {
   gap: [12, 0, 48, 1],
   columns: [3, 1, 6, 1],
@@ -108,10 +107,10 @@ function Showcase() {
   const [log, setLog] = useState('—');
   const inWorkbench = hostDocument() !== null;
 
-  const b = useDialKit('Basics', basics, { id: 'basics' });
-  const m = useDialKit('Motion', motionConfig, { id: 'motion' });
-  const s = useDialKit('Sections', sections, { id: 'sections' });
-  useDialKit('Actions', actions, { id: 'actions', onAction: (path) => setLog(path) });
+  const b = useDialKit('基础控件', basics, { id: 'basics' });
+  const m = useDialKit('过渡', motionConfig, { id: 'motion' });
+  const s = useDialKit('分组', sections, { id: 'sections' });
+  useDialKit('按钮', actions, { id: 'actions', onAction: (path) => setLog(path) });
   const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true });
 
   const card = t.card.current;

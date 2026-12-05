@@ -1,0 +1,68 @@
+{
+  "values": {
+    "shuffle": {
+      "type": "action",
+      "label": "Shuffle"
+    },
+    "replay": {
+      "type": "action",
+      "label": "Replay"
+    },
+    "randomize": {
+      "type": "action",
+      "label": "Randomize"
+    },
+    "reset": {
+      "type": "action",
+      "label": "Reset values"
+    }
+  },
+  "defaults": {
+    "shuffle": {
+      "type": "action",
+      "label": "Shuffle"
+    },
+    "replay": {
+      "type": "action",
+      "label": "Replay"
+    },
+    "randomize": {
+      "type": "action",
+      "label": "Randomize"
+    },
+    "reset": {
+      "type": "action",
+      "label": "Reset values"
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "按钮组",
+        "controls": [
+          "replay",
+          "randomize",
+          "reset"
+        ]
+      }
+    ],
+    "controls": {
+      "shuffle": {
+        "label": "打乱"
+      },
+      "replay": {
+        "label": "重播"
+      },
+      "randomize": {
+        "label": "随机"
+      },
+      "reset": {
+        "label": "恢复默认"
+      }
+    }
+  },
+  "declared": {
+    "label": "按钮",
+    "controls": {}
+  }
+}

@@ -12,13 +12,13 @@ npm run showcase          # 在仓库根目录：先构建，再在 5180 端口�
 
 | Subject | 内容 |
 | --- | --- |
-| Basics | 滑杆、checkbox、文本（含占位）、颜色（hex 与 oklch）、下拉、图片、二维拖拽 |
-| Motion | 过渡编辑器：spring（时间与物理两种写法）和 easing |
-| Sections | 布局、阴影等控件；Section 是数据，写在 `dialstudio/works/default/sections.json` 的 `structure` 里（ADR 0003），代码里不能嵌套 |
-| Actions | 单个按钮，和连续的按钮（按钮组） |
+| 基础控件（basics） | 滑杆、checkbox、文本（含占位）、颜色（hex 与 oklch）、下拉、图片、二维拖拽 |
+| 过渡（motion） | 过渡编辑器：spring（时间与物理两种写法）和 easing |
+| 分组（sections） | 布局、阴影、高级三个 Section。Section、标签和提示是数据，写在 `dialstudio/works/default/<键名>.json` 的 `structure` 里（ADR 0003），代码里不能嵌套 |
+| 按钮（actions） | 单个按钮，和 Section「按钮组」里连续的三个按钮 |
 
 舞台底部是时间轴 dock（`Intro`）。舞台右侧用真实的 `ButtonGroup` 组件渲染一组按钮，因为侧栏只渲染配置里的控件。
 
 顶栏可以切换浅色、深色和跟随系统。工作台的宿主页目前只跟随系统，所以展示页在舞台里时会直接改宿主页侧栏的 `data-theme` 和底色（同源，见 ADR 0004）。这只是展示页的做法，`src/` 不依赖它。
 
-控件的当前值写在 `showcase/dialstudio/`，不进 git。
+控件的当前值和结构（Section、标签、提示）写在 `showcase/dialstudio/works/default/*.json`，和产品里一样提交进 git（ADR 0002、0003）。
