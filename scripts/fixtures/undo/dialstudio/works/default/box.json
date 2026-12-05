@@ -1,0 +1,11 @@
+{
+  "values": { "padLeft": 16, "padRight": 16, "padding": true },
+  "defaults": { "padLeft": 16, "padRight": 16, "padding": true },
+  "structure": {
+    "controls": {
+      "padding": { "label": "内边距" },
+      "padLeft": { "label": "左" },
+      "padRight": { "label": "右" }
+    }
+  }
+}
