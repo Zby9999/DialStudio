@@ -5,7 +5,7 @@ import { createPanelSectionTransition, observePanelHeader } from '../panel-size'
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
 import { syncTruncatedTitle } from '../truncated-title';
-import { ICON_CLOSE, ICON_CHEVRON, ICON_PANEL } from '../icons';
+import { ICON_CHECK, ICON_CLOSE, ICON_CHEVRON, ICON_PANEL } from '../icons';
 import type { ShortcutConfig } from '../store/DialStore';
 import { element, icon, svg, type Mounted } from './dom';
 import { animateSpring } from './animation';
@@ -216,16 +216,24 @@ export interface ToggleProps {
 }
 export function mountToggle(host: HTMLElement, initial: ToggleProps): Mounted<ToggleProps> {
   let props = initial;
-  const row = element('div', 'dialkit-labeled-control');
+  // The whole row is the checkbox's label, so clicking anywhere on it toggles.
+  const row = element('label', 'dialkit-labeled-control dialkit-checkbox-row');
   const label = element('span', 'dialkit-labeled-control-label');
-  row.append(label);
+  const box = element('span', 'dialkit-checkbox');
+  const input = element('input', 'dialkit-checkbox-input');
+  input.type = 'checkbox';
+  input.addEventListener('change', () => props.onChange(input.checked));
+  const check = icon(ICON_CHECK, 'dialkit-checkbox-box');
+  check.setAttribute('stroke-width', '3');
+  box.append(input, check);
+  row.append(label, box);
   host.append(row);
-  const segmentProps = () => ({ options: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], value: props.checked ? 'on' : 'off', onChange: (value: string) => props.onChange(value === 'on') });
-  const segmented = mountSegmentedControl(row, segmentProps());
   function render() {
     label.textContent = props.label;
     appendShortcut(label, props.shortcut, props.shortcutActive, true);
-    segmented.update(segmentProps());
+    // The pill is a visual hint; keep it out of the checkbox's accessible name.
+    label.querySelector('.dialkit-shortcut-pill')?.setAttribute('aria-hidden', 'true');
+    input.checked = props.checked;
   }
   render();
   return {
@@ -233,7 +241,6 @@ export function mountToggle(host: HTMLElement, initial: ToggleProps): Mounted<To
       props = next;
       render();
     }, destroy() {
-      segmented.destroy();
       row.remove();
     }
   };

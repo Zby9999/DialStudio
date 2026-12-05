@@ -15,8 +15,9 @@ Thanks for contributing.
 | Script | Checks |
 | --- | --- |
 | `test-vanilla-browser.mjs` | Every control, shortcuts, the timeline dock, and cleanup in the plain HTML example |
-| `test-subject-files-browser.mjs` | Current values in `dialstudio/`: a Vite dev server with `dialstudio/vite` and the React fixture in `scripts/fixtures/subject-files`; a drag writes the Subject file, writes are coalesced with no hot update, reloads and restarts read it back, edits to it reach the open page, nothing goes to browser storage |
+| `test-subject-files-browser.mjs` | Current values in `dialstudio/`: a Vite dev server with `dialstudio/vite` and the React fixture in `scripts/fixtures/subject-files`; a drag writes the Subject file, writes are coalesced with no hot update, reloads and restarts read it back, two open pages follow each other, edits to it reach the open page, nothing goes to browser storage |
 | `test-toolbar-browser.mjs` | Version creation, deletion, and numbering in the timeline's Versions menu |
+| `test-checkbox-browser.mjs` | Boolean controls as checkboxes in the React and vanilla fixtures: click, label click, Tab focus, space bar, and the value reaching the store |
 | `test-timeline-zoom-browser.mjs` | Cmd/Ctrl-scroll zoom on the timeline dock: zooms around the pointer, blocks page scrolling, keeps Shift-scroll panning |
 
 To run one script by hand, build first, run `node scripts/build-toolbar-fixtures.mjs`, serve `.toolbar-fixtures` (for example `python3 -m http.server 3011 --directory .toolbar-fixtures`), and run the script. `DIALKIT_FIXTURE_URL` overrides the fixture URL, and `DIALKIT_PLAYWRIGHT` can point to another Playwright installation. Append `?theme=dark` to a fixture to inspect dark mode.
