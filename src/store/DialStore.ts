@@ -4,7 +4,7 @@ import { readColorTokens, tokenNames, watchColorTokens, type ColorToken } from '
 import { referencedToken } from '../color-reference';
 import { callListeners, errorOnce, pageSingleton, warnOnce } from './shared';
 import { labelErrors } from './label-check';
-import { arrange, isArchived, withArchived } from './structure';
+import { arrange, isArchived } from './structure';
 import { isDevDefault } from '../env';
 import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
 import { ValueHistory, type HistoryChange } from './history';
@@ -174,7 +174,7 @@ export type PanelConfig = {
   kind?: 'timeline';
   /** In development: each label of the Subject over its limit (Ticket #11), to show above its controls. */
   labelErrors?: string[];
-  /** Archived (Ticket #13, `structure.archived` in its file): its values apply, the workbench's sidebar leaves it out. */
+  /** Archived (Ticket #13, `structure.archived` in its file, set by `dialstudio archive`): its values apply, the workbench's sidebar leaves it out. The page never writes it (#77). */
   archived?: true;
 };
 
@@ -965,27 +965,6 @@ class DialStoreClass {
   subscribePanelOpen(listener: (panelId: string, open: boolean) => void): () => void {
     this.panelOpenListeners.add(listener);
     return () => { this.panelOpenListeners.delete(listener); };
-  }
-
-  /**
-   * Archive or restore a Subject from the sidebar (Ticket #13): `structure.archived` in its file, the one piece of
-   * structure the page writes itself (the command line has `dialstudio archive|restore`). Values, their history and
-   * the Subject's place in `getPanels` stay as they are, so a restored Subject comes back where it was.
-   */
-  setArchived(panelId: string, archived: boolean): void {
-    const panel = this.panels.get(panelId);
-    if (!panel || !!panel.archived === archived) return;
-    const current = this.structures.get(panelId);
-    this.structures.set(panelId, withArchived(isRecord(current) ? (cloneDialValue(current as DialValue) as Record<string, unknown>) : undefined, archived));
-    const { archived: _archived, ...rest } = panel;
-    const next: PanelConfig = archived ? { ...rest, archived: true } : rest;
-    this.panels.set(panelId, next);
-    const controlsByPath = this.controlsByPanel.get(panel);
-    if (controlsByPath) this.controlsByPanel.set(next, controlsByPath);
-    this.declaredBySubject.set(next, this.declaredBySubject.get(panel) ?? []);
-    this.notify(panelId);
-    this.notifyGlobal();
-    this.writeSubjectFile(panelId);
   }
 
   /** `{ archived: true }` when the Subject's structure marks it archived, else nothing. */
