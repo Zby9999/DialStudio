@@ -29,6 +29,11 @@ for (const name of ["react", "vanilla"]) {
         "createDialTimeline,createDialTimelineRoot}",
       );
   entries[name + "-timeline"] = source;
+  // Boolean controls next to a text control, so a test can Tab from one to the other.
+  entries[name + "-checkbox"] = entries[name].replaceAll(
+    config,
+    `{ title: 'Original', visible: true, muted: false }`,
+  );
 }
 for (const [name, entry] of Object.entries(entries)) {
   const contents = entry.replaceAll(

@@ -435,6 +435,7 @@ DialStore.getPanelOpen("card");
 | Numeric editor | Enter opens it from a slider; Enter commits, Escape cancels, Tab commits and advances |
 | XY pad | Arrows adjust axes; Shift + Arrow adjusts ten steps; Home resets; Escape cancels a drag |
 | Select or preset menu | Enter, Space, or Up/Down opens; arrows, Home/End, and typing navigate; Enter/Space selects; Escape closes |
+| Toggle (checkbox) | Space toggles the focused checkbox; a click anywhere on its row toggles too |
 | Segmented control | Arrows select a segment; Home/End selects the first/last |
 | Color picker | Tab moves between controls; arrows adjust the focused control; Escape closes |
 | Image picker | Arrows move through images; Enter/Space selects; Escape closes |
