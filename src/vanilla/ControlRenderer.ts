@@ -68,12 +68,14 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           wrapper.append(button);
         };
       };
-      function mount<P>(factory: (host: HTMLElement, props: P) => Mounted<P>, getProps: () => P) {
+      /** `follow`, when given, is a subscription that also updates the control (the page's color tokens). */
+      function mount<P>(factory: (host: HTMLElement, props: P) => Mounted<P>, getProps: () => P, follow?: (update: () => void) => () => void) {
         const wrapper = row();
         const instance = factory(wrapper, getProps());
         const syncReset = resetButton(wrapper);
         syncReset();
-        mounted.push({ update() { instance.update(getProps()); syncReset(); }, destroy() { instance.destroy(); wrapper.remove(); } });
+        const stop = follow?.(() => instance.update(getProps()));
+        mounted.push({ update() { instance.update(getProps()); syncReset(); }, destroy() { stop?.(); instance.destroy(); wrapper.remove(); } });
       }
       const defaultNumber = () => {
         const value = DialStore.getDefaults(props.panelId)?.[control.path];
@@ -102,7 +104,8 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           mount(mountSelectControl, () => ({ label: control.label, value: value() as string, options: control.options ?? [], onChange: change }));
           break;
         case 'color':
-          mount(mountColorControl, () => ({ label: control.label, value: value() as string, onChange: change }));
+          // The page's color tokens (Ticket #23), kept current as they change.
+          mount(mountColorControl, () => ({ label: control.label, value: value() as string, tokens: DialStore.getColorTokens(control.tokens), onChange: change }), (update) => DialStore.subscribeColorTokens(update));
           break;
         case 'image':
           mount(mountImageControl, () => ({ label: control.label, value: value() as string, options: control.options, onChange: change }));

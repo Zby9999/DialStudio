@@ -233,6 +233,11 @@ function declarationText(control: Control): string {
       const body = shared ? `${keys.join(', ')} ${ranges[0]}` : keys.map((key, i) => `${key} ${ranges[i] ?? ''}`.trim()).join(', ');
       return `pair ${body}${declared.lock ? ', lock' : ''}`;
     }
+    case 'color': {
+      // The page's color tokens it offers, as the page last listed them (Ticket #23).
+      const tokens = Array.isArray(declared.tokens) ? declared.tokens : [];
+      return tokens.length ? `color tokens ${tokens.join('|')}` : 'color';
+    }
     default:
       return declared.type;
   }

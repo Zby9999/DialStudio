@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useSyncExternalStore } from 'react';
 import { DialStore, ControlMeta, DialValue, TransitionConfig } from '../store/DialStore';
 import { ShortcutContext } from './ShortcutListener';
 import { Folder } from './Folder';
@@ -143,10 +143,11 @@ export function ControlRenderer({ panelId, controls, values, transitionDuration 
 
       case 'color':
         return (
-          <ColorControl
+          <PageColorControl
             key={control.path}
             label={control.label}
             value={value as string}
+            names={control.tokens}
             onChange={(v) => DialStore.updateValue(panelId, control.path, v)}
           />
         );
@@ -195,4 +196,13 @@ export function ControlRenderer({ panelId, controls, values, transitionDuration 
   };
 
   return <>{controls.map(renderControl)}</>;
+}
+
+const subscribeColorTokens = (listener: () => void) => DialStore.subscribeColorTokens(listener);
+
+/** A color control offering the page's color tokens, kept current as they change (Ticket #23). */
+function PageColorControl({ names, ...props }: { label: string; value: string; names?: string[]; onChange: (value: string) => void }) {
+  const read = () => DialStore.getColorTokens(names);
+  const tokens = useSyncExternalStore(subscribeColorTokens, read, read);
+  return <ColorControl {...props} tokens={tokens} />;
 }

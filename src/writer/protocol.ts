@@ -87,6 +87,11 @@ export type DeclaredControl = {
   keys?: [string, string];
   ranges?: [number, number, number][];
   lock?: 'locked' | 'unlocked';
+  /**
+   * color: the names of the page's color tokens it offers, as the page last had them (Ticket #23). What
+   * `dialstudio set` checks a token against when no browser is open.
+   */
+  tokens?: string[];
 };
 
 /** `declared` in a Subject file: the Subject's label (declared in code with its key) and its controls by key, in declaration order. */
