@@ -1,0 +1,39 @@
+{
+  "values": {},
+  "structure": {
+    "sections": [
+      {
+        "label": "布局",
+        "controls": [
+          "pagePadding",
+          "stackGap",
+          "titleInset"
+        ]
+      },
+      {
+        "label": "颜色",
+        "controls": [
+          "lightBackground",
+          "darkBackground"
+        ]
+      }
+    ],
+    "controls": {
+      "pagePadding": {
+        "label": "页边距"
+      },
+      "stackGap": {
+        "label": "间距"
+      },
+      "titleInset": {
+        "label": "标题缩进"
+      },
+      "lightBackground": {
+        "label": "浅色底"
+      },
+      "darkBackground": {
+        "label": "深色底"
+      }
+    }
+  }
+}

@@ -32,24 +32,19 @@ const features = [
 
 function ReleaseContent() {
   const values = useDialKit('Release', {
-    Typography: {
-      fontSize: [910, 200, 1000, 10],
-      fontWeight: [900, 100, 900, 100],
-    },
-    Displacement: {
-      scale: [7.2, 0, 12, 1],
-      baseFrequencyX: [0.250, 0.001, 0.250, 0.001],
-      baseFrequencyY: [0.250, 0.001, 0.250, 0.001],
-      numOctaves: [3, 1, 8, 1],
-      seed: [0, 0, 100, 1],
-    },
-    Noise: {
-      opacity: [1, 0, 1, 0.01],
-      frequency: [0.31, 0.01, 2, 0.01],
-    },
+    fontSize: [910, 200, 1000, 10],
+    fontWeight: [900, 100, 900, 100],
+    scale: [7.2, 0, 12, 1],
+    baseFrequencyX: [0.250, 0.001, 0.250, 0.001],
+    baseFrequencyY: [0.250, 0.001, 0.250, 0.001],
+    numOctaves: [3, 1, 8, 1],
+    seed: [0, 0, 100, 1],
+    noiseOpacity: [1, 0, 1, 0.01],
+    noiseFrequency: [0.31, 0.01, 2, 0.01],
   }, {
+    id: 'release',
     shortcuts: {
-      'Displacement.scale': { key: 's', mode: 'coarse' },
+      scale: { key: 's', mode: 'coarse' },
     },
   });
 
@@ -70,15 +65,15 @@ function ReleaseContent() {
             {/* Step 1: Displacement */}
             <feTurbulence
               type="fractalNoise"
-              baseFrequency={`${(values as any).Displacement.baseFrequencyX} ${(values as any).Displacement.baseFrequencyY}`}
-              numOctaves={(values as any).Displacement.numOctaves}
-              seed={(values as any).Displacement.seed}
+              baseFrequency={`${values.baseFrequencyX} ${values.baseFrequencyY}`}
+              numOctaves={values.numOctaves}
+              seed={values.seed}
               result="dispNoise"
             />
             <feDisplacementMap
               in="SourceGraphic"
               in2="dispNoise"
-              scale={(values as any).Displacement.scale}
+              scale={values.scale}
               xChannelSelector="R"
               yChannelSelector="G"
               result="displaced"
@@ -87,7 +82,7 @@ function ReleaseContent() {
             {/* Step 2: Generate grain noise */}
             <feTurbulence
               type="fractalNoise"
-              baseFrequency={(values as any).Noise.frequency}
+              baseFrequency={values.noiseFrequency}
               numOctaves={4}
               seed={0}
               result="grain"
@@ -96,9 +91,9 @@ function ReleaseContent() {
 
             {/* Step 3: Remap grain intensity — range [1-opacity, 1] so 0 opacity = no effect */}
             <feComponentTransfer in="bwGrain" result="subtleGrain">
-              <feFuncR type="linear" slope={-(values as any).Noise.opacity} intercept="1" />
-              <feFuncG type="linear" slope={-(values as any).Noise.opacity} intercept="1" />
-              <feFuncB type="linear" slope={-(values as any).Noise.opacity} intercept="1" />
+              <feFuncR type="linear" slope={-values.noiseOpacity} intercept="1" />
+              <feFuncG type="linear" slope={-values.noiseOpacity} intercept="1" />
+              <feFuncB type="linear" slope={-values.noiseOpacity} intercept="1" />
             </feComponentTransfer>
 
             {/* Step 4: Clip grain to displaced text shape, then multiply blend */}
@@ -124,8 +119,8 @@ function ReleaseContent() {
       <div
         style={{
           ...styles.versionNumber,
-          fontSize: (values as any).Typography.fontSize,
-          fontWeight: (values as any).Typography.fontWeight,
+          fontSize: values.fontSize,
+          fontWeight: values.fontWeight,
           filter: 'url(#version-fx)',
         }}
       >

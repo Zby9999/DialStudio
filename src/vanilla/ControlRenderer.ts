@@ -30,10 +30,11 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
       const change = (v: DialValue) => DialStore.updateValue(props.panelId, control.path, v);
       const shortcut = () => ({ shortcut: control.shortcut, shortcutActive: active?.panelId === props.panelId && active?.path === control.path });
       // Every control but a folder sits in a `display: contents` row carrying its panel and path, for the
-      // highlight and the hold in control-presence.ts.
+      // highlight and the hold in control-presence.ts, and its hint, which the browser shows on hover.
       const row = () => {
         const wrapper = element('div', 'dialkit-control');
         for (const [name, value] of Object.entries(controlAttributes(props.panelId, control.path))) wrapper.setAttribute(name, value);
+        if (control.hint) wrapper.title = control.hint;
         target.append(wrapper);
         return wrapper;
       };
