@@ -2,7 +2,7 @@
 // Subjects: hero (two sliders, a text field, a toggle) and box (a locked pair). Driven headlessly with a real pointer and
 // real keys. Checks: after a drag, Cmd+Z takes the value back to where it was before the drag in one press, and the
 // value is kept in the Subject file; Cmd+Shift+Z brings it back; a value an agent set with `dialstudio set` is undone
-// too; a drag on a locked pair, which moves both values, is one step; the reset button and a color token choice are one step each; the keys work with
+// too; a drag on a locked pair, which moves both values, is one step; the reset button and a color token choice are one step each, as is one `dialstudio set` however many Subjects it changes; the keys work with
 // focus in the sidebar and in the stage, and a text field keeps its own undo.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
@@ -203,8 +203,26 @@ try {
   await undo();
   await until(async () => (await values('hero')).tint === '#ff0000' && (await values('hero')).size === startSize, 'a third reaches the step before them');
 
+  // 10. One `dialstudio set` that changes two Subjects is one step: one Cmd+Z takes both back, one Cmd+Shift+Z redoes both.
+  // Two commands run apart are two steps.
+  await page.waitForTimeout(300);
+  const heroBefore = (await values('hero')).gap;
+  dialstudio('set', 'hero.gap', '12', 'box.padLeft', '30');
+  await until(async () => (await values('hero')).gap === 12 && (await values('box')).padLeft === 30, 'one command changes both Subjects');
+  await undo();
+  await until(async () => (await values('hero')).gap === heroBefore && (await values('box')).padLeft === 16, 'one Cmd+Z takes both Subjects back');
+  await until(() => fileValues('hero').gap === heroBefore && fileValues('box').padLeft === 16, 'both kept in their files');
+  await redo();
+  await until(async () => (await values('hero')).gap === 12 && (await values('box')).padLeft === 30, 'one Cmd+Shift+Z redoes both');
+  await page.waitForTimeout(1500);
+  dialstudio('set', 'hero.gap', '3');
+  await until(async () => (await values('hero')).gap === 3, 'a second command lands');
+  await undo();
+  await until(async () => (await values('hero')).gap === 12, 'Cmd+Z takes back only the later command');
+  assert.equal((await values('box')).padLeft, 30, 'the earlier command is a step of its own');
+
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored — passed');
+  console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');
 } finally {
   await browser.close();
   await server.close();
