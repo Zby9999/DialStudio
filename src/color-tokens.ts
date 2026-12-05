@@ -17,9 +17,9 @@ function isColor(value: string): boolean {
   return parseColor(value) !== null;
 }
 
-/** Whether a style rule's selector can match the root element on its own. */
+/** Whether a style rule's selector targets the root element itself (`:root`, `html`, `:root[data-theme="dark"]`). */
 function targetsRoot(selector: string): boolean {
-  return selector.split(',').some((part) => /^\s*(:root|html)\s*$/i.test(part));
+  return selector.split(',').some((part) => /^\s*(?::root|html)(?![\w-])[^\s>+~]*\s*$/i.test(part));
 }
 
 /** Custom property names declared for the root element, in the order the document declares them. */

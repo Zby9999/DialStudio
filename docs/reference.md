@@ -77,6 +77,22 @@ Hex, RGB, HSL, OKLCH, and Display P3 strings are detected automatically. Hex acc
 
 The picker offers Hex, OKLCH, and Display P3 output, with hue and opacity controls. Converting to a smaller gamut reduces chroma while preserving lightness and hue. RGB and HSL text is accepted as entered; subsequent picker edits use hex. Named colors, CSS variables, relative colors, and `calc()` expressions are not parsed.
 
+#### Color tokens
+
+A color control also offers the page's own colors: its **color tokens**, the CSS variables declared for the page's root element (`:root`, `html`, `:root[data-theme="dark"]` and the like, in any style sheet, including inside `@media`, `@supports` and `@layer`, or in the root's `style`) whose value there is a color. They are listed at the top of the picker, each a swatch and its name, in the order the page declares them. Variables whose value is not a color (`--space: 12px`) and Dialstudio's own (`--dial*`) are not offered. In the workbench they are read from the page in the stage, not from the workbench. A page without color variables gets the picker only, as before.
+
+```ts
+const config = {
+  tint: { type: "color", default: "#ff0000" },                  // offers every color token of the page
+  accent: { type: "color", default: "var(--brand)", tokens: ["--brand", "--ink"] }, // these only
+  muted: { type: "color", default: "#64748b", tokens: [] },     // none: the picker only
+} satisfies DialConfig;
+```
+
+Choosing a token keeps a **reference** to it, `var(--brand)`, not its color: that string is the value in the Subject file and the value the component gets, so it can be used as is in CSS (`style={{ background: v.tint }}`) and follows the token wherever the page changes it, a theme switch or a hot-updated style sheet included. Where a color has to be computed with (a canvas, a library that parses colors), read it from the page: `getComputedStyle(document.documentElement).getPropertyValue("--brand")`. The control shows the token's current color and names the reference; when the token's value changes on the page, the control follows. The color field still picks a new color, starting from the token's: it then holds a color of its own. The row's text field takes `var(--brand)` or `--brand` too. A default can be a reference (`default: "var(--brand)"`) in the explicit form only; a plain string `"var(--brand)"` is text.
+
+On every write, the page mirrors the tokens each color control offers into its Subject file (`declared.controls.<key>.tokens`, name → value as the page last had them), and rewrites it when they change. That is how the command line knows them without a browser (below).
+
 ### Images
 
 ```ts
@@ -274,7 +290,7 @@ card "卡片"
     radius "圆角" = 32 (default 24) slider 0..64 step 1 hint "卡片四角的半径"
 ```
 
-`--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Pads take `x,y` or JSON, transitions JSON; text and image controls take any string. A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
+`--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Pads take `x,y` or JSON, transitions JSON; text and image controls take any string. A color takes a color, or one of the page's color tokens by name, `dialstudio set card.tint --brand` (or `var(--brand)`), which is kept as the reference `var(--brand)`; `list` shows a color's tokens (`color tokens --brand|--ink`). The tokens are the ones the page last listed in the Subject file: a name it does not have is refused with the nearest name or the list, and so is a token for a file the page has not listed tokens in yet (open the page once). A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
 
 When the page is running with the Vite plugin or through the dev proxy (Next.js, a site without a bundler), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
 
