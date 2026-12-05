@@ -80,7 +80,7 @@ kit.subscribe(values => {
 
 `subscribe` runs immediately and on every change; `kit.values` reads a snapshot. Call `kit.destroy()` and `root.destroy()` on teardown.
 
-Without a bundler, load `dist/vanilla/browser.global.js`, which exposes a `DialKit` global, and `dist/vanilla/styles.css`. See the [plain HTML example](examples/vanilla).
+Without a bundler, load `dist/vanilla/browser.global.js`, which exposes a `DialKit` global, and `dist/vanilla/styles.css`. See the [plain HTML example](examples/vanilla). To keep values in files and use the workbench, serve the site with `npx dialstudio serve` from its folder instead of another static server (see [the workbench](#the-workbench)).
 
 ### Tune, save, remove
 
@@ -146,7 +146,7 @@ Read values with `dial.values`.
 
 ### Current values live in your project
 
-With the [Vite plugin](#save-changes) running, every change to a Subject is kept in a JSON file in your project, with nothing to save and nothing in browser storage. The values in your code are only defaults.
+With the [Vite plugin](#save-changes), `withDialKit` for Next.js, or `dialstudio serve` for a site without a bundler, every change to a Subject is kept in a JSON file in your project, with nothing to save and nothing in browser storage. The values in your code are only defaults.
 
 ```tsx
 useDialKit("卡片", { radius: [24, 0, 64] }, { id: "card" });
@@ -176,7 +176,15 @@ Controls in no Section come first, in the order the code declares them; then eac
 
 ### The workbench
 
-With the Vite plugin running, open `/__dialstudio` on your dev server (for example `http://localhost:5173/__dialstudio`; Vite prints the address as `Workbench`). Your page runs in the stage, an iframe that is its real viewport, and its controls sit in a sidebar beside it instead of floating over it, so viewport units, `position: fixed`, breakpoints and scrolling follow the stage. `Cmd+\` (`Ctrl+\`) or the arrow button collapses the sidebar and gives the stage the whole window. Control shortcuts work whether focus is in the stage or the sidebar. Opened directly, the page keeps its floating panel. Vite + React for now.
+Open the address the dev server prints as `Workbench`:
+
+| Setup | Workbench |
+| --- | --- |
+| Vite | `/__dialstudio` on the Vite dev server, for example `http://localhost:5173/__dialstudio` |
+| Next.js | `next dev` with `withDialKit` prints `[dialstudio] Workbench: http://localhost:<port>/__dialstudio`, a port of its own beside Next's. It passes everything else on to `next dev`, hot updates included; open pages through this port for their values to be kept |
+| No bundler | `npx dialstudio serve [<folder>]` serves the folder's files and prints `Page:` and `Workbench:` addresses; current values go in `<folder>/dialstudio/` |
+
+Your page runs in the stage, an iframe that is its real viewport, and its controls sit in a sidebar beside it instead of floating over it, so viewport units, `position: fixed`, breakpoints and scrolling follow the stage. `Cmd+\` (`Ctrl+\`) or the arrow button collapses the sidebar and gives the stage the whole window. Control shortcuts work whether focus is in the stage or the sidebar. Opened directly, the page keeps its floating panel. React and vanilla pages both work.
 
 ## Panel layout
 

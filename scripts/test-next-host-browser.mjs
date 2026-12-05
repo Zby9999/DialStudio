@@ -1,0 +1,118 @@
+// Run after npm run build. Next.js (Ticket #19): scripts/fixtures/next-host, a minimal App Router app whose
+// next.config wraps its config in withDialKit (dialstudio/next), run with `next dev` (Turbopack) and driven
+// headlessly. withDialKit starts the dev proxy beside `next dev`; through it the workbench works, a drag is
+// kept in dialstudio/, `dialstudio set` reaches the running page, and the Subject file is the same text as
+// on Vite and bundler-free sites (scripts/lib/host-checks.mjs). Next's hot updates pass through the proxy.
+//
+// The app's own dependencies (next, react, motion; pinned in its package-lock.json) are installed once into
+// .test-projects/next-host/node_modules, which needs the network the first time; the built package is
+// copied in beside them as node_modules/dialstudio on every run.
+// DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import path from 'node:path';
+import { checkHost, until } from './lib/host-checks.mjs';
+
+const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
+const root = path.resolve(import.meta.dirname, '..');
+const cli = path.join(root, 'dist/writer/cli.js');
+const fixture = path.join(root, 'scripts/fixtures/next-host');
+
+// One scratch copy, kept between runs for its node_modules; everything else in it is made afresh.
+const project = path.join(root, '.test-projects/next-host');
+fs.mkdirSync(project, { recursive: true });
+for (const name of fs.readdirSync(project)) {
+  if (name !== 'node_modules') fs.rmSync(path.join(project, name), { recursive: true, force: true });
+}
+fs.cpSync(fixture, project, { recursive: true });
+const modules = path.join(project, 'node_modules');
+// The lock file the installed modules came from: install again only when the fixture's changes.
+const stamp = path.join(modules, '.dialstudio-fixture-lock');
+const lock = fs.readFileSync(path.join(project, 'package-lock.json'), 'utf8');
+if (!fs.existsSync(stamp) || fs.readFileSync(stamp, 'utf8') !== lock) {
+  console.log('Installing the Next.js fixture\'s dependencies (once)…');
+  const install = spawnSync('npm', ['ci', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: project, stdio: 'inherit' });
+  assert.equal(install.status, 0, 'npm ci in the Next.js fixture (needs the network the first time)');
+  fs.writeFileSync(stamp, lock);
+}
+// The package as a project gets it from npm: package.json and dist/.
+const pkg = path.join(modules, 'dialstudio');
+fs.rmSync(pkg, { recursive: true, force: true });
+fs.mkdirSync(pkg, { recursive: true });
+fs.copyFileSync(path.join(root, 'package.json'), path.join(pkg, 'package.json'));
+fs.cpSync(path.join(root, 'dist'), path.join(pkg, 'dist'), { recursive: true });
+// A port of its own each run: no workbench port saved from an earlier one.
+fs.rmSync(path.join(modules, '.cache/dialstudio'), { recursive: true, force: true });
+
+const freePort = () => new Promise((resolve, reject) => {
+  const server = net.createServer();
+  server.once('error', reject);
+  server.listen(0, '127.0.0.1', () => {
+    const { port } = server.address();
+    server.close(() => resolve(port));
+  });
+});
+const nextPort = await freePort();
+const next = spawn(process.execPath, [path.join(modules, 'next/dist/bin/next'), 'dev', '--port', String(nextPort)], {
+  cwd: project,
+  env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', DIALKIT_SAVE: '1' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+  detached: true,
+});
+let output = '';
+next.stdout.on('data', (chunk) => { output += chunk; });
+next.stderr.on('data', (chunk) => { output += chunk; });
+const exited = new Promise((resolve) => next.on('exit', resolve));
+
+let browser;
+try {
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  await until(() => /Workbench: (\S+)/.test(output) || next.exitCode !== null, 'next dev printed the workbench address', 60_000).catch(() => {
+    assert.fail(`next dev did not start the workbench:\n${output}`);
+  });
+  if (next.exitCode !== null) assert.fail(`next dev exited:\n${output}`);
+  const workbench = /Workbench: (\S+)/.exec(output)[1];
+  const origin = new URL(workbench).origin;
+  assert.match(origin, /^http:\/\/localhost:\d+$/, 'the workbench is on localhost');
+  assert.notEqual(Number(new URL(origin).port), nextPort, 'the workbench has a port of its own beside next dev');
+
+  const { bench, latency } = await checkHost({ browser, origin, project, cli, host: 'Next.js' });
+
+  // A WebSocket through the proxy only from a page of the proxy's own origin: another site's is cut at once (the
+  // page's own reaches Next, as the hot update below shows).
+  const wsStatus = (origin) => new Promise((resolve) => {
+    const req = http.request(`${new URL(workbench).origin}/_next/webpack-hmr`, { headers: { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==', origin } });
+    req.on('upgrade', (res, socket) => { socket.destroy(); resolve(res.statusCode); });
+    req.on('response', (res) => { res.resume(); resolve(res.statusCode); });
+    req.on('error', () => resolve('refused'));
+    req.setTimeout(10_000, () => { req.destroy(); resolve('no answer'); });
+    req.end();
+  });
+  assert.equal(await wsStatus('https://evil.example'), 'refused', 'another site cannot open a socket through the proxy');
+
+  // A hot update through the proxy: edit the server component; the stage updates in place, no reload, values kept.
+  const stage = bench.frameLocator('iframe[data-dialstudio-stage]');
+  const frame = async () => (await bench.locator('iframe[data-dialstudio-stage]').elementHandle()).contentFrame();
+  await until(async () => (await stage.locator('#label').innerText()) === 'first', 'the page shows its label');
+  const load = await (await frame()).evaluate(() => window.__load);
+  const page = path.join(project, 'app/page.js');
+  fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace("const LABEL = 'first';", "const LABEL = 'second';"));
+  await until(async () => (await stage.locator('#label').innerText()) === 'second', 'Next\'s hot update reaches the page in the stage', 30_000);
+  assert.equal(await (await frame()).evaluate(() => window.__load), load, 'a hot update, not a reload');
+  assert.equal(await stage.locator('#size').innerText(), '70', 'the value is kept across the hot update');
+
+  console.log(`Next.js: withDialKit gives the workbench and Subject files beside next dev; a drag is kept, set reaches the page in ${latency} ms without a reload, values survive a reload, the file matches the other hosts, hot updates pass through`);
+} finally {
+  await browser?.close();
+  // next dev starts worker processes of its own: stop the whole group.
+  try {
+    process.kill(-next.pid, 'SIGTERM');
+  } catch {}
+  await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
+  try {
+    process.kill(-next.pid, 'SIGKILL');
+  } catch {}
+}

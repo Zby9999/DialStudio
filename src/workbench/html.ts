@@ -4,6 +4,12 @@ import { WORKBENCH_PATH } from './protocol';
 
 export const WORKBENCH_SCRIPT = 'browser.js';
 export const WORKBENCH_STYLES = 'styles.css';
+/** The host page's files under WORKBENCH_PATH: served name → [path in this package's dist/, content type]. */
+export const WORKBENCH_FILES: Readonly<Record<string, readonly [file: string, type: string]>> = {
+  [WORKBENCH_SCRIPT]: ['workbench/browser.js', 'text/javascript'],
+  [`${WORKBENCH_SCRIPT}.map`]: ['workbench/browser.js.map', 'application/json'],
+  [WORKBENCH_STYLES]: ['styles.css', 'text/css'],
+};
 
 const LAYOUT = `
 html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }

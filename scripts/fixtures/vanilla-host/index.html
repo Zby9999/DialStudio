@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Bundler-free fixture</title>
+  <link rel="stylesheet" href="vendor/dialstudio/styles.css">
+  <style>#box { height: 20px; background: #c33; }</style>
+</head>
+<body>
+  <output id="size"></output>
+  <output id="gap"></output>
+  <div id="box"></div>
+  <!-- The vanilla browser build, vendored as a site without a bundler has it (the test copies it in from dist/). -->
+  <script src="vendor/dialstudio/browser.global.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

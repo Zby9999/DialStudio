@@ -14,6 +14,8 @@ import { STAGE_ATTRIBUTE } from './protocol';
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const TOGGLE_KEYS = isMac ? '⌘\\' : 'Ctrl+\\';
 const NO_DIALSTUDIO = '舞台里的页面没有加载 Dialstudio。';
+/** How long a page may take after `load` to create its store before the sidebar says it has none. */
+const NOTE_AFTER_MS = 3000;
 
 /** A page path under the dev server's base; anything else falls back to the base. */
 function pagePath(requested: string | null, base: string): string {
@@ -85,28 +87,48 @@ export function mountWorkbench(container: HTMLElement): void {
   };
   const relayWriter = () => window.dispatchEvent(new Event(SOURCE_WRITER_EVENT));
 
+  // The page's store may not exist yet at `load`: Next.js, for one, loads its client chunks after it. Look again
+  // until it does, or until the page leaves; say the page has no Dialstudio only once it has had time to load one.
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  const stopWaiting = () => {
+    if (retry !== null) clearTimeout(retry);
+    retry = null;
+  };
   stage.addEventListener('load', () => {
+    stopWaiting();
     unbind();
     const win = stage.contentWindow;
     if (!win) return;
     keys.attach(win);
     // The page is leaving: drop what is bound to its store before it can reach the next document.
-    win.addEventListener('pagehide', unbind);
+    win.addEventListener('pagehide', () => {
+      stopWaiting();
+      unbind();
+    });
     win.addEventListener(SOURCE_WRITER_EVENT, relayWriter);
     keepStageInAddress(win, base);
-    const bound = bindStage(win);
+    const loadedAt = Date.now();
+    const bind = () => {
+      retry = null;
+      if (!bindStage(win)) {
+        if (Date.now() - loadedAt >= NOTE_AFTER_MS && !content.hasChildNodes()) {
+          const note = content.ownerDocument.createElement('p');
+          note.className = 'dialstudio-sidebar-note';
+          note.textContent = NO_DIALSTUDIO;
+          content.append(note);
+        }
+        retry = setTimeout(bind, Date.now() - loadedAt < NOTE_AFTER_MS ? 50 : 250);
+        return;
+      }
+      content.replaceChildren();
+      relayWriter();
+      // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
+      stopShortcuts = listenForShortcuts(win);
+      root = createRoot(content);
+      root.render(<DialRoot mode="inline" theme="system" productionEnabled />);
+    };
     relayWriter();
-    if (!bound) {
-      const note = content.ownerDocument.createElement('p');
-      note.className = 'dialstudio-sidebar-note';
-      note.textContent = NO_DIALSTUDIO;
-      content.append(note);
-      return;
-    }
-    // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
-    stopShortcuts = listenForShortcuts(win);
-    root = createRoot(content);
-    root.render(<DialRoot mode="inline" theme="system" productionEnabled />);
+    bind();
   });
 
   stage.src = pagePath(new URLSearchParams(window.location.search).get('page'), base);

@@ -1,0 +1,114 @@
+// What every host must do with the workbench and the Subject files (Ticket #19), checked the same way
+// for the Next.js and the bundler-free fixtures. Each fixture declares the same Subject:
+//   hero "Hero": size [40, 0, 100, 1], gap [8, 0, 32, 1]
+// with the page showing them in #size and #gap, and `window.__load` set once per full load.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/** The Subject file every host writes for `hero` (the Vite fixture of test-cli-browser.mjs checks the same text). */
+export function heroFileText(values) {
+  const file = {
+    values,
+    defaults: { size: 40, gap: 8 },
+    declared: {
+      label: 'Hero',
+      controls: {
+        size: { type: 'slider', min: 0, max: 100, step: 1 },
+        gap: { type: 'slider', min: 0, max: 32, step: 1 },
+      },
+    },
+  };
+  return JSON.stringify(file, null, 2) + '\n';
+}
+
+export async function until(check, message, timeout = 8000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try {
+      if (await check()) return;
+    } catch {}
+    if (Date.now() > end) assert.fail(message);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+/** Run `dialstudio <args>` in `cwd` with the built CLI; it must succeed. */
+export function dialstudio(cli, cwd, ...args) {
+  const result = spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
+  assert.equal(result.status, 0, `dialstudio ${args.join(' ')} succeeds (${result.stderr})`);
+  return result.stdout;
+}
+
+/**
+ * The page opened through the host's dev server (directly and in the workbench): the Subject file appears on load,
+ * the sidebar drives the page and keeps the value in the file, `dialstudio set` reaches the running page without a
+ * reload, the values come back after a reload, and the file's text is the same as on every other host.
+ */
+export async function checkHost({ browser, origin, project, cli, host }) {
+  const errors = [];
+  const file = path.join(project, 'dialstudio/works/default/hero.json');
+  const text = () => fs.readFileSync(file, 'utf8');
+  const values = () => JSON.parse(text()).values;
+
+  // The page alone: it draws its own panel and gives its Subject a file.
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.on('pageerror', (error) => errors.push(`page: ${error.message}`));
+  await page.goto(`${origin}/`);
+  await until(async () => (await page.locator('#size').innerText()) === '40', `${host}: the page shows the default`, 30_000);
+  await until(() => fs.existsSync(file) && JSON.parse(text()).declared, `${host}: the page wrote the Subject file on load`);
+  assert.equal(text(), heroFileText({ size: 40, gap: 8 }), `${host}: the Subject file on load`);
+  await page.getByRole('slider', { name: 'Size', exact: true }).waitFor();
+  await page.close();
+
+  // The workbench: the page in the stage, its controls in the sidebar, no floating panel in the stage.
+  const bench = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  bench.on('pageerror', (error) => errors.push(`workbench: ${error.message}`));
+  await bench.goto(`${origin}/__dialstudio`);
+  const stage = bench.frameLocator('iframe[data-dialstudio-stage]');
+  const sidebar = bench.locator('[data-dialstudio-sidebar]');
+  const shown = async (id) => Number(await stage.locator(`#${id}`).innerText());
+  await until(async () => (await shown('size')) === 40, `${host}: the page runs in the stage`, 30_000);
+  const slider = sidebar.getByRole('slider', { name: 'Size', exact: true });
+  await slider.waitFor({ timeout: 15_000 });
+  assert.equal(await stage.locator('.dialkit-root').count(), 0, `${host}: the page in the stage draws no panel of its own`);
+  const stageBox = await bench.locator('iframe[data-dialstudio-stage]').boundingBox();
+  const sideBox = await sidebar.boundingBox();
+  assert.ok(stageBox.x + stageBox.width <= sideBox.x + 1, `${host}: the sidebar is beside the stage, not over it`);
+  const stageFrame = async () => (await bench.locator('iframe[data-dialstudio-stage]').elementHandle()).contentFrame();
+  const load = await (await stageFrame()).evaluate(() => window.__load);
+
+  // Drag in the sidebar: the page follows, the file keeps the value.
+  const track = await slider.boundingBox();
+  const y = track.y + track.height / 2;
+  await bench.mouse.move(track.x + track.width * 0.4, y);
+  await bench.mouse.down();
+  await bench.mouse.move(track.x + track.width * 0.75, y, { steps: 12 });
+  await bench.mouse.up();
+  const dragged = Number(await slider.getAttribute('aria-valuenow'));
+  assert.ok(dragged > 60, `${host}: the drag moved Size (now ${dragged})`);
+  await until(async () => (await shown('size')) === dragged, `${host}: the page follows the sidebar`);
+  await until(() => values().size === dragged, `${host}: the drag is kept in the file`);
+
+  // `dialstudio set` reaches the running page: no reload, the sidebar follows, the file holds it.
+  const started = Date.now();
+  assert.equal(dialstudio(cli, project, 'set', 'hero.gap', '20'), 'hero.gap 8 → 20\n');
+  await until(async () => (await shown('gap')) === 20, `${host}: the page in the stage follows the command`);
+  const latency = Date.now() - started;
+  await until(async () => (await sidebar.getByRole('slider', { name: 'Gap', exact: true }).getAttribute('aria-valuenow')) === '20', `${host}: the sidebar follows the command`);
+  dialstudio(cli, project, 'set', 'hero.size', '70');
+  await until(async () => (await shown('size')) === 70, `${host}: the page follows the second command`);
+  assert.equal(await (await stageFrame()).evaluate(() => window.__load), load, `${host}: no reload of the page`);
+  // Give the page a moment: it must not write anything back over the command's values.
+  await bench.waitForTimeout(400);
+  assert.equal(text(), heroFileText({ size: 70, gap: 20 }), `${host}: the file's text, as on every host`);
+
+  // A reload of the workbench brings the kept values back.
+  await bench.reload();
+  await until(async () => (await shown('size')) === 70 && (await shown('gap')) === 20, `${host}: the values come back after a reload`, 30_000);
+  await until(async () => (await sidebar.getByRole('slider', { name: 'Size', exact: true }).getAttribute('aria-valuenow')) === '70', `${host}: the sidebar comes back with the kept value`, 15_000);
+
+  assert.deepEqual(errors, [], `${host}: no page errors`);
+  return { bench, latency, errors };
+}

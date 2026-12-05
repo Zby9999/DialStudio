@@ -187,7 +187,7 @@ Snapshots are plain objects. Read them again after updates or use a subscription
 
 Every Subject has a key, its `id`, which reconnects it across mounts. Several places that declare the same key with the same label and controls are one Subject rendered several times and share one set of values. A different declaration under a key already taken throws in development (a warning in production, where the most recent one is used). In a production build a missing `id` is not checked: that panel gets a generated one and starts fresh when it is mounted again.
 
-While the [Vite plugin](#save-changes) serves the page, each change to a Subject's values is kept in `dialstudio/works/default/<id>.json` at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, the Subject's structure, and its declaration as the page last saw it, which the command line checks values against:
+While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (Next.js with `withDialKit`, a site without a bundler with `dialstudio serve`; see [the workbench elsewhere](#the-workbench-with-nextjs-and-without-a-bundler)), each change to a Subject's values is kept in `dialstudio/works/default/<id>.json` at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, the Subject's structure, and its declaration as the page last saw it, which the command line checks values against:
 
 ```json
 {
@@ -204,7 +204,16 @@ While the [Vite plugin](#save-changes) serves the page, each change to a Subject
 }
 ```
 
-The page rewrites `declared` whenever the code changes, and writes `structure` back as it read it; edit `values` and `structure`. `default` is the project's one work. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. Without the plugin (a production build, a page no dev server serves), values live in memory for the page's lifetime. Open state is never written.
+The page rewrites `declared` whenever the code changes, and writes `structure` back as it read it; edit `values` and `structure`. `default` is the project's one work. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. The file is the same on every setup. Without the plugin or the proxy (a production build, a Next.js page opened on `next dev`'s own port, a page another server serves), values live in memory for the page's lifetime. Open state is never written.
+
+### The workbench with Next.js and without a bundler
+
+Vite serves the workbench itself. For Next.js and for sites without a bundler, Dialstudio runs a small dev proxy on this computer instead: it serves the workbench at `/__dialstudio`, keeps the Subject files, and puts a short script at the top of each HTML page it passes on, which connects the page to them. The page and the workbench come from one origin, which the workbench needs.
+
+- **Next.js**: `withDialKit` starts the proxy with `next dev` and prints `[dialstudio] Workbench: http://localhost:<port>/__dialstudio`. The proxy forwards every other request to `next dev`, WebSocket hot updates included. Values are kept for pages opened through the proxy's port, not on `next dev`'s own. The port is the one the project used last (kept in `node_modules/.cache/dialstudio/workbench.json`), or a free one; `withDialKit(nextConfig, { workbenchPort: 4000 })` fixes it.
+- **No bundler**: `npx dialstudio serve [<folder>] [--port <n>]` serves the folder (default: the current one) as a static site and prints `Page:` and `Workbench:` addresses. Values go in `<folder>/dialstudio/`. Files and folders whose names start with `.` are not served, and nothing outside the folder is, so a page that loads `../shared/x.js` needs the parent folder served. A plain site has no hot updates; reload the stage to see code changes.
+
+The proxy listens on `localhost` only and answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]`; it takes a Subject file only from a page of its own origin.
 
 ### Sections, labels and hints
 
@@ -239,7 +248,7 @@ card "卡片"
 
 `--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Pads take `x,y` or JSON, transitions JSON; text and image controls take any string. A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
 
-When the page is running with the Vite plugin (Next.js, webpack and plain sites follow in a later release), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
+When the page is running with the Vite plugin or through the dev proxy (Next.js, a site without a bundler), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
 
 For custom preset interfaces (the timeline's Versions menu uses these), use `DialStore.savePreset`, `loadPreset`, `deletePreset`, `renamePreset`, `getPresets`, `getActivePresetId`, and `clearActivePreset`. `renamePreset(id, null, name)` renames V1. `hasEdits(id)` says whether the visible values differ from what the selected version holds, and `keepEdits(id)` makes them part of it. Presets last for the page's lifetime.
 
@@ -318,7 +327,7 @@ export default {
 
 The helper starts when the compiler watches in development mode, and stops with it. `rspack dev` and `rspack serve` use development mode unless your config sets another. `webpack serve` uses production mode unless the config says otherwise, so set `mode: "development"` in your webpack config; without it the helper does not start, and the terminal says so. A production build, or a build that doesn't watch, gets nothing.
 
-`withDialKit(nextConfig, options)` and `dialkit(options)` from `dialstudio/webpack` also accept `root`, the folder the helper may write under (default: the folder `next dev` runs in, or the compiler's `context`), and `port`, a fixed port for the helper on `127.0.0.1` (default: the port the project used last, or a free one).
+`withDialKit` also starts the [workbench's dev proxy](#the-workbench-with-nextjs-and-without-a-bundler), whatever `save` says. `withDialKit(nextConfig, options)` and `dialkit(options)` from `dialstudio/webpack` also accept `root`, the folder the helper may write under (default: the folder `next dev` runs in, or the compiler's `context`), and `port`, a fixed port for the helper on `127.0.0.1` (default: the port the project used last, or a free one).
 
 **Anything else**: the `dialstudio` command is a fallback for setups without a plugin, and it works only in some of them. Put it in front of your dev command, in the `dev` script of `package.json`. If the script was `"dev": "my-dev-server --port 8080"`, it becomes:
 
@@ -412,7 +421,7 @@ These always go to Copy prompt instead:
 
 Saved values become the defaults in your code and are written into the selected version, so it shows no unsaved edits. Other versions keep their values: select one and save again to switch to it. `resetValues()` returns to what the file now says.
 
-React applies the edit as a hot update and keeps the panel's values. Plain JavaScript pages reload instead. The saved values come back from the source file; other panels' values come back from their Subject files when the Vite plugin serves the page, and are lost otherwise.
+React applies the edit as a hot update and keeps the panel's values. Plain JavaScript pages reload instead. The saved values come back from the source file; other panels' values come back from their Subject files when the Vite plugin or the dev proxy serves the page, and are lost otherwise.
 
 Known limits:
 

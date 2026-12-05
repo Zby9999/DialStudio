@@ -1,7 +1,10 @@
-// dialstudio/next: Save changes for Next.js. `export default withDialKit(nextConfig)` in
-// next.config starts DialKit's source writer with `next dev` and tells the browser
-// bundle how to reach it. Nothing happens for `next build`, `next start` or any other
-// command: the config passes through untouched.
+// dialstudio/next: Dialstudio for Next.js. `export default withDialKit(nextConfig)` in next.config,
+// with `next dev`, starts
+//   - the dev proxy (src/proxy, docs/adr/0004): the workbench at http://localhost:<port>/__dialstudio
+//     and the Subject files under `dialstudio/`; it forwards everything else to `next dev`, so open the
+//     page through it for current values to be kept;
+//   - DialKit's source writer for Save changes, and tells the browser bundle how to reach it.
+// Nothing happens for `next build`, `next start` or any other command: the config passes through untouched.
 //
 // How Next loads the config (checked in Next 15.5 and 16.5):
 //   - `next dev` 15: once in the CLI process, then in the forked server process
@@ -12,10 +15,11 @@
 // address is reused across restarts (see ../writer/state.ts). Next's own bundlers (Turbopack
 // and webpack) inline `env`, so no bundler plugin is needed.
 import path from 'node:path';
-import { WRITER_ENV, saveOffLine, saveOnLine, startSavedWriter, type Writer } from '../host';
+import { WRITER_ENV, saveOffLine, saveOnLine, startSavedDevProxy, startSavedWriter, type DevProxy, type Writer } from '../host';
 
 const PHASE_DEVELOPMENT_SERVER = 'phase-development-server';
 const SINGLETON = Symbol.for('dialkit.next.writer');
+const PROXY = Symbol.for('dialstudio.next.proxy');
 
 export interface WithDialKitOptions {
   /** Project root the writer may write under. Default: the directory `next dev` runs in. */
@@ -27,6 +31,8 @@ export interface WithDialKitOptions {
    * DIALKIT_SAVE=0|false|off in the environment wins over this option, so one developer can turn it off alone.
    */
   save?: boolean;
+  /** Fixed port for the workbench (the dev proxy). Default: the one this project used last, else a free one. */
+  workbenchPort?: number;
 }
 
 type AnyConfig = Record<string, unknown> & { env?: Record<string, string | undefined> };
@@ -53,6 +59,25 @@ function startOnce(options: WithDialKitOptions): Promise<Writer | null> {
   }));
 }
 
+/** The port `next dev` serves on: Next puts it in the server process's environment. */
+function nextPort(): number {
+  const port = Number(process.env.PORT);
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : 3000;
+}
+
+function startProxyOnce(options: WithDialKitOptions): Promise<DevProxy | null> {
+  const g = globalThis as Record<symbol, Promise<DevProxy | null> | undefined>;
+  return (g[PROXY] ??= (async () => {
+    const root = path.resolve(options.root ?? process.cwd());
+    const proxy = await startSavedDevProxy({ root, port: options.workbenchPort, target: { port: nextPort() } });
+    console.log(`[dialstudio] Workbench: ${proxy.workbench} (current values are kept in ${path.join(root, 'dialstudio')} for pages opened through ${proxy.origin})`);
+    return proxy;
+  })().catch((error) => {
+    console.warn(`[dialstudio] could not start the workbench: ${error instanceof Error ? error.message : error}`);
+    return null;
+  }));
+}
+
 /**
  * Wrap the exported Next config: `export default withDialKit(nextConfig)`. Accepts a config object, a promise of
  * one, or a config function (phase, context) => config, and returns a config function.
@@ -61,6 +86,8 @@ export function withDialKit<C extends object>(config: ConfigInput<C> = {} as C, 
   return async (phase: string, context: ConfigContext): Promise<C> => {
     const base = (typeof config === 'function' ? await (config as (phase: string, context: ConfigContext) => C | Promise<C>)(phase, context) : await config) as C & AnyConfig;
     if (phase !== PHASE_DEVELOPMENT_SERVER || !isDevServerProcess()) return base;
+    // Current values are kept whether or not Save changes is on (docs/adr/0002).
+    await startProxyOnce(options);
     const writer = await startOnce(options);
     if (!writer) return base;
     return { ...base, env: { ...base.env, [WRITER_ENV]: writer.config } };

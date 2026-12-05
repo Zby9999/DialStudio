@@ -1,6 +1,8 @@
 // `dialstudio`: the command line. Two jobs share it:
 //
 //   dialstudio list|get|set ...    Read and change current values in the project's Subject files (src/cli/commands.ts).
+//   dialstudio serve [<dir>]       Serve a site that has no bundler, with the workbench and its Subject files
+//                                 (the dev proxy, src/proxy), until Ctrl-C.
 //
 // and DialKit's source writer for any dev setup without a DialKit plugin (the generic fallback; Vite, Next.js,
 // webpack and Rspack have one-line plugins):
@@ -16,11 +18,13 @@
 // no writer at all; with a command, just run it. DIALKIT_SAVE=0|false|off in the environment does the same and wins.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { WRITER_ENV, saveOffLine, saveOnLine, startSavedWriter, type Writer } from '../host';
+import { WRITER_ENV, saveOffLine, saveOnLine, startSavedDevProxy, startSavedWriter, type Writer } from '../host';
 import { COMMANDS, COMMAND_USAGE, runCommand } from '../cli/commands';
 
+const SERVE_USAGE = `  dialstudio serve [<dir>] [--port <n>]             serve a site without a bundler, with the workbench`;
 const USAGE = `usage:
 ${COMMAND_USAGE}
+${SERVE_USAGE}
   dialstudio [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]
                                                     run the source writer, or a dev command with it`;
 
@@ -57,8 +61,43 @@ function fail(message: string): never {
   process.exit(2);
 }
 
+/** `dialstudio serve`: the folder's files, the workbench and the Subject files under `<dir>/dialstudio`, on one origin. */
+async function serve(argv: string[]) {
+  let dir: string | undefined;
+  let port: number | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--port') {
+      port = Number(argv[++i]);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) fail('--port must be a port number');
+    } else if (arg === '-h' || arg === '--help') {
+      console.log(`usage:\n${SERVE_USAGE}`);
+      process.exit(0);
+    } else if (!arg.startsWith('-') && dir === undefined) dir = arg;
+    else fail(`unknown argument ${arg}\nusage:\n${SERVE_USAGE}`);
+  }
+  const root = path.resolve(dir ?? process.cwd());
+  let proxy;
+  try {
+    proxy = await startSavedDevProxy({ root, port, serve: root });
+  } catch (error) {
+    fail(`could not serve ${root}: ${error instanceof Error ? error.message : error}`);
+  }
+  console.log(`[dialstudio] serving ${root}`);
+  console.log(`[dialstudio] Page:      ${proxy.origin}/`);
+  console.log(`[dialstudio] Workbench: ${proxy.workbench}`);
+  console.log(`[dialstudio] current values are kept in ${path.join(root, 'dialstudio')}. Ctrl-C to stop.`);
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => {
+    void proxy.close().then(() => process.exit(0));
+  });
+}
+
 async function main() {
   const [first, ...rest] = process.argv.slice(2);
+  if (first === 'serve') {
+    await serve(rest);
+    return;
+  }
   if ((COMMANDS as readonly string[]).includes(first)) {
     const result = runCommand(first as (typeof COMMANDS)[number], rest, process.cwd());
     process.stdout.write(result.out);
