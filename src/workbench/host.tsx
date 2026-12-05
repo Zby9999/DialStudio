@@ -1,0 +1,131 @@
+// The workbench's host page (docs/adr/0004): the stage, an iframe holding the page, and the sidebar
+// beside it, which pushes the stage aside instead of covering it. Bundled on its own with React
+// (dist/workbench/browser.js), so it needs nothing from the project's bundler; the dev server serves
+// it at /__dialstudio (src/vite/index.ts, src/workbench/html.ts).
+// First: the store forwarders must be in place before any store code in this bundle runs.
+import { bindStage } from './forward';
+import { createRoot, type Root } from 'react-dom/client';
+import { DialRoot } from '../components/DialRoot';
+import { listenForShortcuts } from '../shortcut-utils';
+import { SOURCE_WRITER_EVENT } from '../writer/protocol';
+import { createWorkbenchKeys, isToggleSidebar } from './keys';
+import { STAGE_ATTRIBUTE } from './protocol';
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+const TOGGLE_KEYS = isMac ? '⌘\\' : 'Ctrl+\\';
+const NO_DIALSTUDIO = '舞台里的页面没有加载 Dialstudio。';
+
+/** A page path under the dev server's base; anything else falls back to the base. */
+function pagePath(requested: string | null, base: string): string {
+  return requested && requested.startsWith('/') && !requested.startsWith('//') ? requested : base;
+}
+
+function button(doc: Document, className: string, label: string, glyph: string): HTMLButtonElement {
+  const el = doc.createElement('button');
+  el.type = 'button';
+  el.className = className;
+  el.setAttribute('aria-label', label);
+  el.title = `${label} (${TOGGLE_KEYS})`;
+  el.textContent = glyph;
+  return el;
+}
+
+/** The workbench's elements: the stage on the left, the sidebar on the right, and the button that brings a collapsed sidebar back. */
+function buildLayout(container: HTMLElement) {
+  const doc = container.ownerDocument;
+  const stage = doc.createElement('iframe');
+  stage.setAttribute(STAGE_ATTRIBUTE, '');
+  stage.className = 'dialstudio-stage';
+  stage.title = '舞台';
+  const stageArea = doc.createElement('main');
+  stageArea.className = 'dialstudio-stage-area';
+  stageArea.append(stage);
+
+  const sidebar = doc.createElement('aside');
+  sidebar.className = 'dialstudio-sidebar';
+  sidebar.setAttribute('data-dialstudio-sidebar', '');
+  sidebar.setAttribute('aria-label', '侧栏');
+  const header = doc.createElement('div');
+  header.className = 'dialstudio-sidebar-header';
+  const collapse = button(doc, 'dialstudio-sidebar-toggle', '收起侧栏', '⟩');
+  header.append(collapse);
+  const content = doc.createElement('div');
+  content.className = 'dialstudio-sidebar-content';
+  sidebar.append(header, content);
+
+  const expand = button(doc, 'dialstudio-sidebar-expand', '展开侧栏', '⟨');
+  container.classList.add('dialstudio-workbench');
+  container.append(stageArea, sidebar, expand);
+  return { stage, sidebar, content, collapse, expand };
+}
+
+export function mountWorkbench(container: HTMLElement): void {
+  const base = container.dataset.base || '/';
+  const { stage, sidebar, content, collapse, expand } = buildLayout(container);
+
+  const setOpen = (open: boolean) => {
+    container.dataset.sidebar = open ? 'open' : 'closed';
+    sidebar.hidden = !open;
+    expand.hidden = open;
+  };
+  setOpen(true);
+  collapse.addEventListener('click', () => setOpen(false));
+  expand.addEventListener('click', () => setOpen(true));
+  const keys = createWorkbenchKeys([{ match: isToggleSidebar, run: () => setOpen(container.dataset.sidebar !== 'open') }]);
+
+  // The sidebar's components and the controls' own shortcuts, bound to the document now in the stage.
+  let root: Root | null = null;
+  let stopShortcuts: (() => void) | null = null;
+  const unbind = () => {
+    stopShortcuts?.();
+    stopShortcuts = null;
+    root?.unmount();
+    root = null;
+    content.replaceChildren();
+  };
+  const relayWriter = () => window.dispatchEvent(new Event(SOURCE_WRITER_EVENT));
+
+  stage.addEventListener('load', () => {
+    unbind();
+    const win = stage.contentWindow;
+    if (!win) return;
+    keys.attach(win);
+    // The page is leaving: drop what is bound to its store before it can reach the next document.
+    win.addEventListener('pagehide', unbind);
+    win.addEventListener(SOURCE_WRITER_EVENT, relayWriter);
+    keepStageInAddress(win, base);
+    const bound = bindStage(win);
+    relayWriter();
+    if (!bound) {
+      const note = content.ownerDocument.createElement('p');
+      note.className = 'dialstudio-sidebar-note';
+      note.textContent = NO_DIALSTUDIO;
+      content.append(note);
+      return;
+    }
+    // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
+    stopShortcuts = listenForShortcuts(win);
+    root = createRoot(content);
+    root.render(<DialRoot mode="inline" theme="system" productionEnabled />);
+  });
+
+  stage.src = pagePath(new URLSearchParams(window.location.search).get('page'), base);
+}
+
+/** Put the stage's page in the address (`?page=`), so a reload of the workbench comes back to it. */
+function keepStageInAddress(win: Window, base: string): void {
+  let stagePath: string;
+  try {
+    stagePath = win.location.pathname + win.location.search + win.location.hash;
+  } catch {
+    // The stage navigated to another origin: nothing of it can be read, and the address keeps the last page.
+    return;
+  }
+  const url = new URL(window.location.href);
+  if (stagePath === base) url.searchParams.delete('page');
+  else url.searchParams.set('page', stagePath);
+  window.history.replaceState(window.history.state, '', url);
+}
+
+const container = typeof document !== 'undefined' ? document.getElementById('dialstudio-workbench') : null;
+if (container) mountWorkbench(container);

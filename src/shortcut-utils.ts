@@ -42,9 +42,17 @@ export function snapToDecile(rawValue: number, min: number, max: number): number
 
 // ── DOM helpers ──
 
+/** The focused element of `doc`: this document's, or another one's (the page in a workbench's stage). */
+function activeElementOf(doc: Document): Element | null {
+  if (doc === document) return getActiveElement();
+  let active = doc.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+
 /** Typing owns the keyboard and the pointer. */
-export function isInputFocused(): boolean {
-  const el = getActiveElement();
+export function isInputFocused(doc: Document = document): boolean {
+  const el = activeElementOf(doc);
   if (!el) return false;
   const tag = el.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (el as HTMLElement).isContentEditable === true;
@@ -54,8 +62,8 @@ const CONTROL_SELECTOR = 'button, [role="slider"], [role="radio"], [role="listbo
 const CONTROL_KEYS = new Set(['Enter', ' ', 'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
 
 /** A focused control keeps the keys it acts on; every other key is free for shortcuts. */
-function focusedControlUsesKey(key: string): boolean {
-  return CONTROL_KEYS.has(key) && getActiveElement()?.closest(CONTROL_SELECTOR) != null;
+function focusedControlUsesKey(key: string, doc: Document): boolean {
+  return CONTROL_KEYS.has(key) && activeElementOf(doc)?.closest(CONTROL_SELECTOR) != null;
 }
 
 /** Exactly one declared modifier, or a value no shortcut declares when Ctrl or a
@@ -177,7 +185,12 @@ function isShortcutKey(key: string): boolean {
     Object.values(panel.shortcuts).some((shortcut) => shortcut.key?.toLowerCase() === key));
 }
 
-function listenForShortcuts(): () => void {
+/**
+ * Shortcuts heard in `win`: this window, or the page's in a workbench's stage, where focus sits while
+ * the sidebar's store is the page's (src/workbench/host.tsx). Returns a function that stops listening.
+ */
+export function listenForShortcuts(win: Window = window): () => void {
+  const doc = win.document;
   // Physical key to the shortcut key it pressed: its keyup can report a different
   // `key` when a modifier changed in between.
   const held = new Map<string, string>();
@@ -214,7 +227,7 @@ function listenForShortcuts(): () => void {
   };
 
   const keydown = (event: KeyboardEvent) => {
-    if (isInputFocused() || focusedControlUsesKey(event.key)) return;
+    if (isInputFocused(doc) || focusedControlUsesKey(event.key, doc)) return;
     const modifier = getActiveModifier(event);
     if (event.key.startsWith('Arrow') && held.size) {
       const target = sliderTarget(modifier, 'scroll', 'drag', 'move');
@@ -251,7 +264,7 @@ function listenForShortcuts(): () => void {
     refreshActive(modifier);
   };
   const wheel = (event: WheelEvent) => {
-    if (isInputFocused()) return;
+    if (isInputFocused(doc)) return;
     const target = sliderTarget(getActiveModifier(event), 'scroll')
       ?? DialStore.resolveScrollOnlyTargets().find((candidate) => candidate.control.type === 'slider');
     if (!target) return;
@@ -259,7 +272,7 @@ function listenForShortcuts(): () => void {
     nudge(target, event.deltaY > 0 ? -1 : 1);
   };
   const mousedown = (event: MouseEvent) => {
-    if (event.button !== 0 || isInputFocused()) return;
+    if (event.button !== 0 || isInputFocused(doc)) return;
     if (sliderTarget(getActiveModifier(event), 'drag')) {
       dragging = true;
       lastX = event.clientX;
@@ -268,7 +281,7 @@ function listenForShortcuts(): () => void {
     }
   };
   const mousemove = (event: MouseEvent) => {
-    if (isInputFocused()) return;
+    if (isInputFocused(doc)) return;
     const target = sliderTarget(getActiveModifier(event), dragging ? 'drag' : 'move');
     if (!target) return;
     if (lastX === undefined) {
@@ -289,26 +302,26 @@ function listenForShortcuts(): () => void {
     setActiveShortcut(null);
   };
   const visibility = () => {
-    if (document.visibilityState === 'hidden') release();
+    if (doc.visibilityState === 'hidden') release();
   };
 
-  window.addEventListener('keydown', keydown);
-  window.addEventListener('keyup', keyup);
-  window.addEventListener('wheel', wheel, { passive: false });
-  window.addEventListener('mousedown', mousedown);
-  window.addEventListener('mousemove', mousemove);
-  window.addEventListener('mouseup', resetMouse);
-  window.addEventListener('blur', release);
-  document.addEventListener('visibilitychange', visibility);
+  win.addEventListener('keydown', keydown);
+  win.addEventListener('keyup', keyup);
+  win.addEventListener('wheel', wheel, { passive: false });
+  win.addEventListener('mousedown', mousedown);
+  win.addEventListener('mousemove', mousemove);
+  win.addEventListener('mouseup', resetMouse);
+  win.addEventListener('blur', release);
+  doc.addEventListener('visibilitychange', visibility);
   return () => {
-    window.removeEventListener('keydown', keydown);
-    window.removeEventListener('keyup', keyup);
-    window.removeEventListener('wheel', wheel);
-    window.removeEventListener('mousedown', mousedown);
-    window.removeEventListener('mousemove', mousemove);
-    window.removeEventListener('mouseup', resetMouse);
-    window.removeEventListener('blur', release);
-    document.removeEventListener('visibilitychange', visibility);
+    win.removeEventListener('keydown', keydown);
+    win.removeEventListener('keyup', keyup);
+    win.removeEventListener('wheel', wheel);
+    win.removeEventListener('mousedown', mousedown);
+    win.removeEventListener('mousemove', mousemove);
+    win.removeEventListener('mouseup', resetMouse);
+    win.removeEventListener('blur', release);
+    doc.removeEventListener('visibilitychange', visibility);
     release();
   };
 }

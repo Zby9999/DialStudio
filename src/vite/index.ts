@@ -13,13 +13,17 @@
 // standalone writer (src/host/shared.ts). Particular to Vite: candidates come from the
 // module graph, Vite's resolved output/cache/public dirs are excluded, and an import
 // through one of Vite's `resolve.alias` entries resolves with Vite's own resolver.
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import MagicString from 'magic-string';
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 import { createSourceHost, isLoopback, isObj, parseRequest, projectFiles, saveOffLine, saveOffReason, saveOnLine, saveRequest, type Logger, type Reply as SaveReply } from '../host';
 import { APPLY_EVENT, RESULT_EVENT, clientCode } from './client';
 import { createSubjectFiles, type SubjectFiles } from './subject-files';
 import { DEFAULT_WORK, SUBJECT_CHANGED_EVENT, SUBJECT_WRITE_EVENT } from '../writer/protocol';
+import { WORKBENCH_SCRIPT, WORKBENCH_STYLES, workbenchHtml } from '../workbench/html';
+import { WORKBENCH_PATH } from '../workbench/protocol';
 
 /** The client's module id. The plugin adds it by itself; importing it by hand is only needed when DialKit is loaded from outside the project (node_modules, a CDN). */
 export const SOURCE_WRITER_ID = 'virtual:dialkit/source-writer';
@@ -190,7 +194,9 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
         return enabled && files && !isServerSide(this, opts) ? clientCode({ save: saving, subjects: files.read() }) : 'export {};';
       },
       configureServer(server) {
+        // The workbench shares the plugin's rule: nothing is served on an unsafe Vite server.
         if (!enabled || !files) return;
+        serveWorkbench(server);
         const subjects = files;
         let queue = Promise.resolve();
         // A Subject file changed: the next page load must read it, and a page already open hears about changes it
@@ -289,6 +295,59 @@ function writeSubject(server: ViteDevServer, files: SubjectFiles, data: unknown,
   }, (error) => {
     logger.error(`[dialstudio] couldn't keep the values of "${subject}": ${error instanceof Error ? error.message : error}`, { timestamp: true });
   });
+}
+
+declare const __dirname: string | undefined;
+/** Where this file is in dist/, in either module format. */
+const distDir = () => path.resolve(typeof __dirname === 'string' ? __dirname : path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * The workbench (docs/adr/0004): its host page at <base>__dialstudio and the files it loads, from this package's
+ * dist/. Everything else, the page in the stage included, is the dev server's as before, so both are one origin.
+ */
+function serveWorkbench(server: ViteDevServer): void {
+  const base = server.config.base?.startsWith('/') ? server.config.base.replace(/\/?$/, '/') : '/';
+  const prefix = base + WORKBENCH_PATH;
+  const files: Record<string, [file: string, type: string]> = {
+    [WORKBENCH_SCRIPT]: ['workbench/browser.js', 'text/javascript'],
+    [`${WORKBENCH_SCRIPT}.map`]: ['workbench/browser.js.map', 'application/json'],
+    [WORKBENCH_STYLES]: ['styles.css', 'text/css'],
+  };
+  server.middlewares.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+    const send = (type: string, body: string | Buffer) => {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', `${type}; charset=utf-8`);
+      res.setHeader('Cache-Control', 'no-cache');
+      res.end(req.method === 'HEAD' ? undefined : body);
+    };
+    if (pathname === prefix || pathname === prefix + '/') {
+      send('text/html', workbenchHtml(base));
+      return;
+    }
+    if (!pathname.startsWith(prefix + '/')) return next();
+    const name = pathname.slice(prefix.length + 1);
+    const entry = Object.hasOwn(files, name) ? files[name] : undefined;
+    if (!entry) {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+    readFile(path.join(distDir(), entry[0])).then((body) => send(entry[1], body), (error) => {
+      server.config.logger.error(`[dialstudio] couldn't serve the workbench's ${entry[0]}: ${error instanceof Error ? error.message : error}`, { timestamp: true });
+      res.statusCode = 500;
+      res.end();
+    });
+  });
+  // Next to Vite's own Local/Network lines.
+  const printUrls = server.printUrls.bind(server);
+  server.printUrls = () => {
+    printUrls();
+    for (const url of server.resolvedUrls?.local ?? []) {
+      server.config.logger.info(`  ➜  Workbench: ${new URL(WORKBENCH_PATH, url).href}`);
+    }
+  };
 }
 
 /** Drop the served client module, so the next page load embeds the Subject files as they are now. */

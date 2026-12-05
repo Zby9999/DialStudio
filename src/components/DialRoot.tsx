@@ -4,6 +4,7 @@ import { DialStore, PanelConfig } from '../store/DialStore';
 import { TimelineStore } from '../store/TimelineStore';
 import { TimelineUiStore } from '../store/TimelineUiStore';
 import { isDevDefault } from '../env';
+import { isInStage } from '../workbench/stage';
 import { Folder } from './Folder';
 import { Panel } from './Panel';
 import { ShortcutListener } from './ShortcutListener';
@@ -27,9 +28,10 @@ interface DialRootProps {
 }
 
 // The production gate is a hook-free wrapper, so flipping the prop can never
-// change hook order in the component that actually uses hooks.
+// change hook order in the component that actually uses hooks. In a workbench's
+// stage the controls are in the sidebar, so the page draws no panel of its own.
 export function DialRoot({ productionEnabled = isDevDefault, ...props }: DialRootProps) {
-  if (!productionEnabled) return null;
+  if (!productionEnabled || isInStage()) return null;
   return <DialRootContent {...props} />;
 }
 

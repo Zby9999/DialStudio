@@ -16,6 +16,7 @@ Thanks for contributing.
 | --- | --- |
 | `test-vanilla-browser.mjs` | Every control, shortcuts, the timeline dock, and cleanup in the plain HTML example |
 | `test-subject-files-browser.mjs` | Current values in `dialstudio/`: a Vite dev server with `dialstudio/vite` and the React fixture in `scripts/fixtures/subject-files`; a drag writes the Subject file, writes are coalesced with no hot update, reloads and restarts read it back, two open pages follow each other, edits to it reach the open page, nothing goes to browser storage |
+| `test-workbench-browser.mjs` | The workbench at `/__dialstudio` on a Vite dev server with the React fixture in `scripts/fixtures/workbench`: the sidebar sits beside the stage, the stage is the page's viewport (viewport units, `position: fixed`, a width breakpoint) with the sidebar in and collapsed, a drag in the sidebar reaches the page by its next frame and is kept in `dialstudio/`, the workbench and control shortcuts work with focus in either document, unclaimed keys reach the page, and the sidebar follows a full reload of the stage |
 | `test-toolbar-browser.mjs` | Version creation, deletion, and numbering in the timeline's Versions menu |
 | `test-checkbox-browser.mjs` | Boolean controls as checkboxes in the React and vanilla fixtures: click, label click, Tab focus, space bar, and the value reaching the store |
 | `test-timeline-zoom-browser.mjs` | Cmd/Ctrl-scroll zoom on the timeline dock: zooms around the pointer, blocks page scrolling, keeps Shift-scroll panning |

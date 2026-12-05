@@ -1,0 +1,84 @@
+// Keyboard in the workbench (docs/adr/0004). Workbench shortcuts are heard in both documents, so
+// they work wherever focus is: the host page and, after each full load, the page in the stage. They
+// are taken before the page sees them, keyup included. A key pressed in the host page that nothing
+// there claims (no shortcut, no focused control) is passed on to the page, as an untrusted event
+// that triggers no browser default.
+
+export interface WorkbenchShortcut {
+  match(event: KeyboardEvent): boolean;
+  run(): void;
+}
+
+// Elements that use keys themselves: a key pressed on one belongs to it.
+const INTERACTIVE = 'input, textarea, select, button, a[href], [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="textbox"], [role="spinbutton"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="tab"]';
+
+export function createWorkbenchKeys(shortcuts: WorkbenchShortcut[]) {
+  // Physical keys whose keydown a shortcut took: their keyup is the workbench's too.
+  const claimed = new Set<string>();
+  const take = (event: KeyboardEvent) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  // Capture phase on `window`, the first listener any key event meets in its document.
+  const claim = (event: KeyboardEvent) => {
+    if (event.type === 'keyup') {
+      if (claimed.delete(event.code)) take(event);
+      return;
+    }
+    const shortcut = shortcuts.find((s) => s.match(event));
+    if (!shortcut) return;
+    take(event);
+    claimed.add(event.code);
+    if (!event.repeat) shortcut.run();
+  };
+
+  let stage: Window | null = null;
+  const forward = (event: KeyboardEvent) => {
+    if (!stage || event.defaultPrevented || !event.isTrusted) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest(INTERACTIVE)) return;
+    let doc: Document;
+    try {
+      doc = stage.document;
+    } catch {
+      return;
+    }
+    // The stage's own constructor: an event from the host's realm would be foreign to the page.
+    const StageKeyboardEvent = (stage as unknown as { KeyboardEvent: typeof KeyboardEvent }).KeyboardEvent;
+    const copy = new StageKeyboardEvent(event.type, {
+      key: event.key,
+      code: event.code,
+      location: event.location,
+      repeat: event.repeat,
+      ctrlKey: event.ctrlKey,
+      shiftKey: event.shiftKey,
+      altKey: event.altKey,
+      metaKey: event.metaKey,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    (doc.activeElement ?? doc.body ?? doc.documentElement).dispatchEvent(copy);
+  };
+
+  window.addEventListener('keydown', claim, true);
+  window.addEventListener('keyup', claim, true);
+  // Bubble phase: the sidebar's own handlers have had their turn.
+  window.addEventListener('keydown', forward);
+  window.addEventListener('keyup', forward);
+
+  return {
+    /** Listen in the document now in the stage. Call after each full load. */
+    attach(win: Window) {
+      stage = win;
+      claimed.clear();
+      win.addEventListener('keydown', claim, true);
+      win.addEventListener('keyup', claim, true);
+    },
+  };
+}
+
+/** Cmd+\ on macOS, Ctrl+\ elsewhere. */
+export function isToggleSidebar(event: KeyboardEvent): boolean {
+  return (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.code === 'Backslash';
+}
