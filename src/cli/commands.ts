@@ -8,12 +8,13 @@
 // simply there for the next page load.
 import { ADD_USAGE, COPY_USAGE, add, copy } from './add';
 import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
+import { DISCARD_USAGE, discard } from './discard';
 import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize, type OrganizeCommand } from './organize';
 import { SAVE_USAGE, notSavedError, save } from './save';
 import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT, capacity } from './rules';
 import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
 
-export const COMMANDS = ['list', 'get', 'set', 'add', ...ORGANIZE_COMMANDS, 'copy', ...ARCHIVE_COMMANDS, 'save'] as const;
+export const COMMANDS = ['list', 'get', 'set', 'add', ...ORGANIZE_COMMANDS, 'copy', ...ARCHIVE_COMMANDS, 'save', 'discard'] as const;
 
 export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]                 every Subject, Section and control: key "label" = value (default) type and range;
                                                     <text> keeps the ones whose label, key or Section contains it
@@ -24,6 +25,7 @@ ${ORGANIZE_USAGE}
 ${COPY_USAGE}
 ${ARCHIVE_USAGE}
 ${SAVE_USAGE}
+${DISCARD_USAGE}
   options: --root <project> (default: the nearest folder with dialstudio/works)`;
 
 export type CommandResult = { code: number; out: string; err: string };
@@ -44,6 +46,7 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
       : command === 'set' ? set(subjects, args, json)
       : command === 'add' ? await add(project, cwd, args, json, subjects)
       : command === 'copy' ? await copy(project, args, json, subjects)
+      : command === 'discard' ? discard(subjects, args, json, (control) => valueText(control, false))
       : (ARCHIVE_COMMANDS as readonly string[]).includes(command) ? archive(command as ArchiveCommand, subjects, args, json)
       : organize(command as OrganizeCommand, subjects, args, json);
     return { code: 0, out, err: '' };
@@ -74,17 +77,16 @@ function list(subjects: Subject[], args: string[], json: boolean): string {
   const filter = args[0]?.toLowerCase();
   const matches = (text: string | null) => !!text && text.toLowerCase().includes(filter!);
   const shown = subjects
-    .map((subject) => ({
-      subject,
-      controls: !filter || matches(subject.key) || matches(subject.label)
-        ? subject.controls
-        : subject.controls.filter((control) => matches(control.key) || matches(control.label) || matches(control.section)),
-    }))
-    .filter(({ controls }) => controls.length > 0 || !filter);
-  if (json) return JSON.stringify({ subjects: shown.map(({ subject, controls }) => subjectJson(subject, controls)) }) + '\n';
+    .map((subject) => {
+      const all = !filter || matches(subject.key) || matches(subject.label);
+      const match = (control: Control) => all || matches(control.key) || matches(control.label) || matches(control.section);
+      return { subject, controls: subject.controls.filter(match), retired: subject.retired.filter(match) };
+    })
+    .filter(({ controls, retired }) => controls.length > 0 || retired.length > 0 || !filter);
+  if (json) return JSON.stringify({ subjects: shown.map(({ subject, controls, retired }) => subjectJson(subject, controls, retired)) }) + '\n';
   if (!subjects.length) return 'no Subjects yet: open the page with the dev server once so they get files\n';
   if (!shown.length) return `no control matches ${JSON.stringify(args[0])}\n`;
-  return shown.map(({ subject, controls }) => subjectText(subject, controls)).join('');
+  return shown.map(({ subject, controls, retired }) => subjectText(subject, controls, retired)).join('');
 }
 
 function get(subjects: Subject[], args: string[], json: boolean): string {
@@ -94,8 +96,8 @@ function get(subjects: Subject[], args: string[], json: boolean): string {
   for (const name of args) {
     if (!name.includes('.')) {
       const subject = findSubject(subjects, name);
-      lines.push(subjectText(subject, subject.controls));
-      items.push(subjectJson(subject, subject.controls));
+      lines.push(subjectText(subject, subject.controls, subject.retired));
+      items.push(subjectJson(subject, subject.controls, subject.retired));
       continue;
     }
     const { control } = resolveControl(subjects, name);
@@ -168,8 +170,11 @@ function keepPairsLocked(subject: Subject, values: Record<string, Control['value
   return notes;
 }
 
-/** The Subject's line, then a line per control; controls in a Section come under a `section "<label>"` line. */
-function subjectText(subject: Subject, controls: Control[]): string {
+/**
+ * The Subject's line, then a line per control; controls in a Section come under a `section "<label>"` line. Retired
+ * values (issue #74) come last, each on a `retired` line with the declaration its control had.
+ */
+function subjectText(subject: Subject, controls: Control[], retired: Control[]): string {
   const name = subject.label === null
     ? `${subject.key} (no declaration yet: open the page once to record types and ranges)`
     : `${subject.key} ${JSON.stringify(subject.label)}`;
@@ -189,23 +194,28 @@ function subjectText(subject: Subject, controls: Control[]): string {
     if (control.type === 'pair' && !control.declared?.lock) return `${opens}${indent}${control.key}${label} ${declarationText(control)}${hint}\n`;
     const declaration = control.pair === null ? declarationText(control) : `value of ${control.pair}`;
     return `${opens}${indent}${control.key}${label} = ${valueText(control)} ${declaration}${hint}\n`;
+  }).join('') + retired.map((control) => {
+    const label = control.label === null ? '' : ` ${JSON.stringify(control.label)}`;
+    const pair = control.pair === null ? '' : `, value of ${control.pair}`;
+    return `  retired ${control.key}${label} = ${valueText(control)} ${declarationText(control)}${pair}\n`;
   }).join('');
 }
 
-function subjectJson(subject: Subject, controls: Control[]) {
+function subjectJson(subject: Subject, controls: Control[], retired: Control[]) {
+  const declaration = (control: Control) => {
+    const extra: Record<string, unknown> = {};
+    for (const field of ['min', 'max', 'step', 'options', 'keys', 'ranges', 'lock'] as const) if (control.declared?.[field] !== undefined) extra[field] = control.declared[field];
+    if (control.pair !== null) extra.pair = control.pair;
+    return extra;
+  };
   return {
     key: subject.key,
     label: subject.label,
     archived: subject.archived,
     capacity: capacity(subject.sections.length, MAX_SECTIONS_PER_SUBJECT),
     sections: subject.sections.map((section) => ({ ...section, capacity: capacity(section.controls.length, MAX_CONTROLS_PER_SECTION) })),
-    controls: controls.map((control) => {
-      const { declared } = control;
-      const extra: Record<string, unknown> = {};
-      for (const field of ['min', 'max', 'step', 'options', 'keys', 'ranges', 'lock'] as const) if (declared?.[field] !== undefined) extra[field] = declared[field];
-      if (control.pair !== null) extra.pair = control.pair;
-      return { key: control.key, path: control.path, label: control.label, hint: control.hint, section: control.section, type: control.type, value: control.value, default: control.default, ...extra };
-    }),
+    controls: controls.map((control) => ({ key: control.key, path: control.path, label: control.label, hint: control.hint, section: control.section, type: control.type, value: control.value, default: control.default, ...declaration(control) })),
+    ...(retired.length ? { retired: retired.map((control) => ({ key: control.key, path: control.path, label: control.label, value: control.value, default: control.default, type: control.type, ...declaration(control) })) } : {}),
   };
 }
 
@@ -215,9 +225,13 @@ function limitText(count: number, max: number, things: string): string {
   return state === null ? '' : ` (${count} ${things}: ${state === 'full' ? 'full' : `over the limit of ${max}`})`;
 }
 
-/** `60 (default 40)`, or `true (default)` when they are equal; a pair's lock reads `locked` or `unlocked`. */
-function valueText(control: Control): string {
+/**
+ * `60 (default 40)`, or `true (default)` when they are equal; a pair's lock reads `locked` or `unlocked`. Without
+ * `withDefault`, the value alone.
+ */
+function valueText(control: Control, withDefault = true): string {
   const text = (value: Control['value']) => (control.type === 'pair' ? (value === true ? 'locked' : 'unlocked') : show(value));
+  if (!withDefault) return text(control.value);
   return sameJson(control.value, control.default) ? `${text(control.value)} (default)` : `${text(control.value)} (default ${text(control.default)})`;
 }
 
