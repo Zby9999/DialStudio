@@ -13,7 +13,7 @@ import { createServer } from 'vite';
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
 const { dialkit } = await import(path.join(root, 'dist/vite/index.js'));
-const { estimateLabelWidth, LABEL_LIMITS, LABEL_FONTS, LABEL_FONT_SIZES } = await import(path.join(root, 'dist/store/index.js'));
+const { estimateLabelWidth, LABEL_LIMITS, LABEL_FONTS } = await import(path.join(root, 'dist/store/index.js'));
 
 const scratch = path.join(root, '.test-projects');
 fs.mkdirSync(scratch, { recursive: true });
@@ -67,14 +67,15 @@ async function until(check, message, timeout = 5000) {
   }
 }
 
-const RULE = '(a CJK character counts 1)';
+const RULE = '(a CJK character counts 1);';
+const hint = (where, label) => ` shorten it and put the explanation in the hint: dialstudio hint ${where} "${label}"`;
 const ERRORS = {
-  angle: `hero.angle: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 6 a control label may be ${RULE}`,
-  section: `hero section "标题文字的排版设置": the label "标题文字的排版设置" is 9 wide, over the 6 a Section label may be ${RULE}`,
-  replay: `hero.replay: the label "重新播放动画" is 6 wide, over the 4 a button label may be ${RULE}`,
-  option: `hero.shape option "b": the label "带圆角的长方形卡片" is 9 wide, over the 6 an option label may be ${RULE}`,
-  poster: `Subject "poster": the label "首页海报的大标题区域" is 10 wide, over the 6 a Subject label may be ${RULE}`,
-  card: `card.radius: the label "卡片四个角的圆角半径" is 10 wide, over the 6 a control label may be ${RULE}`,
+  angle: `hero.angle: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 6 a control label may be ${RULE}${hint('hero.angle', '静止时的上下角度（度，正数从上往下看）')}`,
+  section: `hero section "标题文字的排版设置": the label "标题文字的排版设置" is 9 wide, over the 6 a Section label may be ${RULE} shorten it`,
+  replay: `hero.replay: the label "重新播放动画" is 6 wide, over the 4 a button label may be ${RULE}${hint('hero.replay', '重新播放动画')}`,
+  option: `hero.shape option "b": the label "带圆角的长方形卡片" is 9 wide, over the 6 an option label may be ${RULE} shorten it`,
+  poster: `Subject "poster": the label "首页海报的大标题区域" is 10 wide, over the 6 a Subject label may be ${RULE} shorten it`,
+  card: `card.radius: the label "卡片四个角的圆角半径" is 10 wide, over the 6 a control label may be ${RULE}${hint('card.radius', '卡片四个角的圆角半径')}`,
 };
 /** The label errors a document shows, one per line, in order. */
 const shownErrors = (frame) => frame.evaluate(() => [...document.querySelectorAll('[data-dialstudio-label-errors] li')].map((item) => item.textContent));
@@ -104,10 +105,10 @@ try {
   await page.locator('[data-dialstudio-subjects] [data-subject="hero"]').click();
   await page.locator('[data-dialstudio-sidebar] [data-dial-panel="hero"]').first().waitFor();
 
-  // No label in the sidebar is cut off with an ellipsis: only values (a select's, a file name, a text, a preset's
-  // name) and the toolbar's own words (Save changes) may be.
+  // No label in the sidebar is cut off with an ellipsis: only values (a colour, a file name, a text, a preset's
+  // name; a select shows its option's label, which is not cut off either) and the toolbar's own words (Save changes) may be.
   const cut = await page.evaluate(() => {
-    const values = ['dialkit-select-value', 'dialkit-color-value', 'dialkit-image-value', 'dialkit-text-input', 'dialkit-preset-label', 'dialkit-preset-name', 'dialkit-action-label'];
+    const values = ['dialkit-color-value', 'dialkit-image-value', 'dialkit-text-input', 'dialkit-preset-label', 'dialkit-preset-name', 'dialkit-action-label'];
     return [...document.querySelectorAll('[data-dialstudio-sidebar] *')]
       .filter((node) => getComputedStyle(node).textOverflow === 'ellipsis' && !values.some((name) => node.classList.contains(name)))
       .map((node) => node.className);
@@ -141,13 +142,13 @@ try {
     ['button', '重播'], ['button', 'Replay'], ['button', 'Play all'], ['subject', '主视觉'], ['subject', 'Hero title'],
     ['section', '位置与大小'], ['section', 'Layout & size'], ['option', '圆形'], ['option', 'Rounded card'],
   ];
-  const measured = await page.evaluate(({ samples, fonts, sizes }) => {
+  const measured = await page.evaluate(({ samples, fonts }) => {
     const context = document.createElement('canvas').getContext('2d');
     return samples.map(([kind, label]) => {
-      context.font = fonts[kind];
-      return context.measureText(label).width / sizes[kind];
+      context.font = fonts[kind].font;
+      return context.measureText(label).width / fonts[kind].size;
     });
-  }, { samples, fonts: LABEL_FONTS, sizes: LABEL_FONT_SIZES });
+  }, { samples, fonts: LABEL_FONTS });
   let worst = 0;
   samples.forEach(([kind, label], i) => {
     const estimate = estimateLabelWidth(label);

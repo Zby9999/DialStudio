@@ -1185,8 +1185,7 @@
   font-weight: 500;
   color: var(--dial-text-label);
   transform: translateY(-0.5px);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* The chosen option's label: never cut off (Ticket #11). */
   white-space: nowrap;
 }
 

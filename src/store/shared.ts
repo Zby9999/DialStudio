@@ -9,22 +9,22 @@ export function pageSingleton<T>(name: string, create: () => T): T {
   return (registry[key] ??= create());
 }
 
-const warned = new Set<string>();
+const said = new Set<string>();
+
+function once(say: (text: string) => void, message: string): void {
+  if (said.has(message)) return;
+  said.add(message);
+  say(`[dialstudio] ${message}`);
+}
 
 /** Config mistakes surface once, however often the config is parsed. */
 export function warnOnce(message: string): void {
-  if (warned.has(message)) return;
-  warned.add(message);
-  console.warn(`[dialstudio] ${message}`);
+  once(console.warn, message);
 }
-
-const errored = new Set<string>();
 
 /** A development error that does not stop the page (a label over its limit) surfaces once. */
 export function errorOnce(message: string): void {
-  if (errored.has(message)) return;
-  errored.add(message);
-  console.error(`[dialstudio] ${message}`);
+  once(console.error, message);
 }
 
 /** A throwing subscriber must not stop other subscribers or the store's own work. */

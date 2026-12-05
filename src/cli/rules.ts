@@ -24,10 +24,7 @@ export function checkLabel(kind: LabelKind, label: string, where: string, hint?:
   if (!label.trim()) throw new CommandError(`${where}: ${NAMES[kind]} is empty`);
   if (/[\r\n]/.test(label)) throw new CommandError(`${where}: ${NAMES[kind]} is on more than one line`);
   const width = estimateLabelWidth(label);
-  if (isOverLimit(kind, width)) {
-    const advice = hint ? `shorten it and put the explanation in the hint: ${hint(label)}` : 'shorten it';
-    throw new CommandError(`${where}: ${overLimitMessage(kind, label, width)}; ${advice}`);
-  }
+  if (isOverLimit(kind, width)) throw new CommandError(`${where}: ${overLimitMessage(kind, label, width, hint?.(label))}`);
   return label;
 }
 

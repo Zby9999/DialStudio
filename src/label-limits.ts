@@ -25,17 +25,22 @@ export const LABEL_LIMITS: Readonly<Record<LabelKind, number>> = {
   option: 6,
 };
 
-/** The font each kind is drawn in, for measuring it in the page (theme.css). Widths are relative to the size. */
-export const LABEL_FONTS: Readonly<Record<LabelKind, string>> = {
-  subject: "600 15px system-ui, -apple-system, 'SF Pro Display', sans-serif",
-  section: "600 13px system-ui, -apple-system, 'SF Pro Display', sans-serif",
-  control: "500 13px system-ui, -apple-system, 'SF Pro Display', sans-serif",
-  button: "500 13px system-ui, -apple-system, 'SF Pro Display', sans-serif",
-  option: "500 13px system-ui, -apple-system, 'SF Pro Display', sans-serif",
+/** The font family labels are drawn in (theme.css, `.dialkit-root`). */
+const FAMILY = "system-ui, -apple-system, 'SF Pro Display', sans-serif";
+
+/** The font each kind is drawn in (theme.css) and its size in px, for measuring it in the page. */
+export const LABEL_FONTS: Readonly<Record<LabelKind, { font: string; size: number }>> = {
+  subject: { font: `600 15px ${FAMILY}`, size: 15 },
+  section: { font: `600 13px ${FAMILY}`, size: 13 },
+  control: { font: `500 13px ${FAMILY}`, size: 13 },
+  button: { font: `500 13px ${FAMILY}`, size: 13 },
+  option: { font: `500 13px ${FAMILY}`, size: 13 },
 };
 
-/** The size in px of each kind's font, to turn a measured width into CJK characters. */
-export const LABEL_FONT_SIZES: Readonly<Record<LabelKind, number>> = { subject: 15, section: 13, control: 13, button: 13, option: 13 };
+/** The kind of a control's own label: an action's is a button's. */
+export function labelKindOf(type: string): 'control' | 'button' {
+  return type === 'action' ? 'button' : 'control';
+}
 
 // Widths in em of system-ui (SF Pro Text, PingFang SC) at 13px, weight 500, measured with canvas in Chrome on macOS.
 // Below 20px SF Pro is drawn in its wider Text optical size, so these are not the Display widths. Weight 600 (Section
@@ -78,9 +83,13 @@ export function formatLabelWidth(width: number): string {
 
 const NAMES: Record<LabelKind, string> = { subject: 'a Subject label', section: 'a Section label', control: 'a control label', button: 'a button label', option: 'an option label' };
 
-/** The sentence both layers use for a label over its limit, after `<where>: `. */
-export function overLimitMessage(kind: LabelKind, label: string, width: number): string {
-  return `the label ${JSON.stringify(label)} is ${formatLabelWidth(width)} wide, over the ${LABEL_LIMITS[kind]} ${NAMES[kind]} may be (a CJK character counts 1)`;
+/**
+ * The sentence both layers use for a label over its limit, after `<where>: `. `hint` is how to put the explanation
+ * in the hint instead (a flag or a command), for things that have one.
+ */
+export function overLimitMessage(kind: LabelKind, label: string, width: number, hint?: string): string {
+  const advice = hint ? `shorten it and put the explanation in the hint: ${hint}` : 'shorten it';
+  return `the label ${JSON.stringify(label)} is ${formatLabelWidth(width)} wide, over the ${LABEL_LIMITS[kind]} ${NAMES[kind]} may be (a CJK character counts 1); ${advice}`;
 }
 
 /** Whether `width` is over the limit of `kind`; a hair of rounding does not count. */

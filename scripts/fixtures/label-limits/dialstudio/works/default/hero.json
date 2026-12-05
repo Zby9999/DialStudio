@@ -1,14 +1,14 @@
 {
   "values": {
     "angle": 10,
-    "shape": "a",
+    "shape": "b",
     "visible": true,
     "tint": "#ff0000",
     "title": "Hi"
   },
   "defaults": {
     "angle": 10,
-    "shape": "a",
+    "shape": "b",
     "visible": true,
     "tint": "#ff0000",
     "title": "Hi"

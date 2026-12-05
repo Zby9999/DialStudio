@@ -404,7 +404,7 @@ export function formatLabel(key: string): string {
 }
 
 export { inferStep };
-export { estimateLabelWidth, LABEL_LIMITS, LABEL_FONTS, LABEL_FONT_SIZES, type LabelKind } from '../label-limits';
+export { estimateLabelWidth, LABEL_LIMITS, LABEL_FONTS, type LabelKind } from '../label-limits';
 
 function isSliderTuple(value: unknown): value is [number, number, number, number?] {
   return Array.isArray(value) && value.length <= 4 && typeof value[0] === 'number';
@@ -1356,8 +1356,8 @@ class DialStoreClass {
   private withLabelErrors(panel: PanelConfig): PanelConfig {
     const { labelErrors: _previous, ...rest } = panel;
     if (!isDevDefault || panel.kind === 'timeline') return rest;
-    const errors = labelErrors(panel.id, panel.name, panel.controls, SECTION_PATH_PREFIX);
-    for (const error of errors) errorOnce(`${error}; shorten it, and put any explanation in the hint (dialstudio hint).`);
+    const errors = labelErrors(panel.id, panel.name, panel.controls);
+    for (const error of errors) errorOnce(error);
     return errors.length ? { ...rest, labelErrors: errors } : rest;
   }
 

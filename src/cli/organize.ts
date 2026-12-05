@@ -10,6 +10,7 @@
 // change is checked against the capacity limits (src/cli/rules.ts) on the Sections as the sidebar will show them.
 import { arrange, type SectionData } from '../store/structure';
 import { checkCapacity, checkLabel } from './rules';
+import { labelKindOf } from '../label-limits';
 import { CommandError, checkUnchanged, findSubject, isRecord, resolveControl, writeFiles, type Control, type Json, type Subject } from './subjects';
 
 export const ORGANIZE_COMMANDS = ['move', 'label', 'hint', 'section'] as const;
@@ -186,7 +187,7 @@ function label(subjects: Subject[], args: string[], json: boolean): string {
   }
   if (positional.length !== 2) throw new CommandError(`usage: ${usage}`, 2);
   const { subject, control } = resolveControl(subjects, positional[0]);
-  const text = checkLabel(control.type === 'action' ? 'button' : 'control', positional[1], control.path, (said) => `dialstudio hint ${control.path} ${JSON.stringify(said)}`);
+  const text = checkLabel(labelKindOf(control.type), positional[1], control.path, (said) => `dialstudio hint ${control.path} ${JSON.stringify(said)}`);
   setWords(subject, control, { label: text }, `relabelling ${control.path}`);
   if (json) return JSON.stringify({ path: control.path, label: text, from: control.label }) + '\n';
   return `${control.path} ${control.label === null ? '(no label)' : JSON.stringify(control.label)} → ${JSON.stringify(text)}\n`;
