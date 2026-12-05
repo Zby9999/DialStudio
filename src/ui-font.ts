@@ -1,8 +1,9 @@
 // The interface font, Chakra Petch (theme.css, `--dial-font-ui`), in the three weights the theme uses.
 //
 // For now it comes from Google Fonts at run time, as on the visual line: the workbench's host page has the link in
-// its HTML (src/workbench/html.ts), and a page's own panels add it to the page once, when a root mounts (DialRoot,
-// DialTimeline, the floating play bar; React and vanilla; src/load-ui-font.ts). Temporary: Chakra Petch is under the
+// its HTML (src/workbench/html.ts), and in a React page the first DialRoot or DialTimeline to mount adds it once
+// (src/load-ui-font.ts). Vanilla adds nothing: plain HTML must run offline (scripts/copy-styles.mjs drops remote
+// imports from its stylesheet too), so there labels fall back to system-ui. Temporary: Chakra Petch is under the
 // SIL Open Font License, so its woff2 files can later be bundled with the package and nothing fetched from a third
 // party. No DOM here: the dev server's side imports it too.
 

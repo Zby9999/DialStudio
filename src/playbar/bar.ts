@@ -2,7 +2,6 @@
 // same one. It shows a store's state and drives it; the store may live in another document (the stage's), so it
 // is reached only through its methods.
 import type { PlaybarState, PlaybarStoreType } from './store';
-import { loadUiFont } from '../load-ui-font';
 
 export type PlaybarView = {
   element: HTMLElement;
@@ -21,8 +20,6 @@ const PAUSE = '❚❚';
 const REPLAY = '↺';
 
 export function createPlaybarView(doc: Document): PlaybarView {
-  // On a page opened directly the bar may be its only root; the host page has the font in its HTML.
-  loadUiFont(doc);
   const element = doc.createElement('div');
   // `.dialkit-root` for the --dial-* variables; the bar follows the system theme like the sidebar.
   element.className = 'dialkit-root dialstudio-playbar';
