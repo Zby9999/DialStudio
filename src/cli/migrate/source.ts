@@ -108,7 +108,7 @@ function stringMentions(mod: Mod): Scan['mentions'] {
   const visit = (n: N) => {
     const value = n.type === 'StringLiteral' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : null;
     // A name or a key (no spaces) that says dialkit; prose that mentions it is not code that uses it.
-    if (typeof value === 'string' && /dialkit/i.test(value) && !/\s/.test(value) && !sources.has(n)) {
+    if (typeof value === 'string' && /dialkit/.test(value) && !/\s/.test(value) && !sources.has(n)) {
       const line = lineOf(mod.text, n.start);
       out.push({ file: mod.file, line, text: /^dialkit:/.test(value)
         ? `reads ${JSON.stringify(value)}, where DialKit kept values in the browser; Dialstudio keeps them in Subject files, so this finds nothing new`
