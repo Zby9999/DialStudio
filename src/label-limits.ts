@@ -1,9 +1,10 @@
-// How wide a label may be, and how wide one is (Ticket #11). One place, shared by the two layers:
+// How wide a label may be, and how wide one is (Ticket #11), and which characters it may use (Ticket #64). One place,
+// shared by the two layers:
 //
-//   - the command line refuses a label over its limit before writing it (src/cli/rules.ts, checkLabel), using
-//     estimateLabelWidth, since it has no browser;
-//   - the page, in development, measures every label it shows with the real font and reports the ones over their
-//     limit (src/store/label-check.ts).
+//   - the command line refuses a label over its limit or in characters its kind does not allow before writing it
+//     (src/cli/rules.ts, checkLabel), using estimateLabelWidth, since it has no browser;
+//   - the page, in development, checks every label it shows, measuring it with the real font, and reports the ones
+//     that break a rule (src/store/label-check.ts).
 //
 // Widths are in CJK characters: one CJK character (or full-width punctuation mark) is 1, whatever the font size,
 // because it is drawn 1em wide. The limits are to be calibrated against the sidebar as drawn (Issue #34).
@@ -106,4 +107,30 @@ export function overLimitMessage(kind: LabelKind, label: string, width: number, 
 /** Whether `width` is over the limit of `kind`; a hair of rounding does not count. */
 export function isOverLimit(kind: LabelKind, width: number): boolean {
   return width > LABEL_LIMITS[kind] + 0.01;
+}
+
+/** English, for a label: printable ASCII, from " " to "~" (letters, digits, spaces, "-", "_", "&" and the like). */
+const ENGLISH = /^[\x20-\x7e]*$/;
+
+/** The example given with a refused Subject label when its key gives none. */
+const FALLBACK_EXAMPLE = 'Hero title';
+
+/**
+ * An English label for the thing named `key`, to give as an example: the key in words (`heroHover` → "Hero hover"),
+ * or FALLBACK_EXAMPLE when that is not English or too wide for a Subject label.
+ */
+function englishExample(key: string): string {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ').trim().toLowerCase();
+  const example = words.charAt(0).toUpperCase() + words.slice(1);
+  return example && ENGLISH.test(example) && !isOverLimit('subject', estimateLabelWidth(example)) ? example : FALLBACK_EXAMPLE;
+}
+
+/**
+ * The sentence both layers use, after `<where>: `, for a Subject label that is not English (#64); null when it is, and
+ * for every other kind, whose labels default to Chinese and may use any character. Only a Subject's label is English:
+ * the initials bar shows its first letter. `key` is the Subject's key, for an English example to write instead.
+ */
+export function notEnglishMessage(kind: LabelKind, label: string, key: string): string | null {
+  if (kind !== 'subject' || ENGLISH.test(label)) return null;
+  return `the label ${JSON.stringify(label)} is not English, and ${NAMES[kind]} is English only (letters, digits, spaces and ASCII punctuation); write it in English, for example ${JSON.stringify(englishExample(key))}`;
 }

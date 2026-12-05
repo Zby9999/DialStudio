@@ -29,7 +29,7 @@ export interface DialKitController<T extends SubjectConfig> {
 }
 
 /**
- * Declare a Subject and read its values: `useDialKit('主视觉', { size: [40, 0, 100] }, { id: 'hero' }).size`.
+ * Declare a Subject and read its values: `useDialKit('Hero', { size: [40, 0, 100] }, { id: 'hero' }).size`.
  * `name` is the Subject's label, `id` its key; the controls are flat, and their Sections, labels and hints are
  * data in `dialstudio/works/default/<id>.json` (docs/adr/0003). In development a missing label or key, or a
  * nested group of controls, throws here.

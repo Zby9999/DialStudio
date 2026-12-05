@@ -7,7 +7,7 @@
 // together with the value, default and declaration the page would write, and prints the path to read it by. The
 // agent then only wires the value into its component.
 //
-//   dialstudio add footer --label 页脚 --beside hero      (or --file <file>)
+//   dialstudio add footer --label Footer --beside hero    (or --file <file>)
 //
 // adds a Subject: a new useDialKit / createDialKit call right after another Subject's (same component, same scope),
 // or after the imports of a vanilla module that imports dialstudio/vanilla. Anywhere else (a React file with no
@@ -42,8 +42,9 @@ export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...]
                                                         --names <名字>,<名字> [--lock | --locked]
                                                         (two values read by their own keys; --lock adds the lock button)
                                                     --no-code: only record it, for a config written by hand
-  dialstudio add <subject> --label <标签> (--beside <subject> | --file <file>)
-                                                    add a Subject next to another, or in a vanilla module`;
+  dialstudio add <subject> --label <English label> (--beside <subject> | --file <file>)
+                                                    add a Subject next to another, or in a vanilla module;
+                                                    a Subject's label is English`;
 
 const CONTROL_USAGE = 'dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>]';
 const TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pair', 'transition', 'action'] as const;
@@ -444,7 +445,7 @@ function valueNames(target: string, subjectKey: string, members: { key: string }
 async function addSubject(project: string, cwd: string, key: string, extra: string[], options: Options, json: boolean, subjects: Subject[]): Promise<string> {
   if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);
   if (extra.length) throw new CommandError(`a new Subject takes no type or value (${extra.join(' ')}); add its controls afterwards with: dialstudio add ${key}.<control> <type> ...`, 2);
-  if (options.label === undefined) throw new CommandError(`${key} needs --label <标签>: the name people see in the sidebar`, 2);
+  if (options.label === undefined) throw new CommandError(`${key} needs --label <English label>: the name people see in the sidebar`, 2);
   const label = checkLabel('subject', options.label, key);
   if ((options.file === undefined) === (options.beside === undefined)) throw new CommandError('say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
 
@@ -588,7 +589,7 @@ function noSubject(key: string, sites: Site[]): CommandError {
   const near = nearest(key, keys);
   if (near) return new CommandError(`no Subject "${key}" in the source; did you mean ${near}?`);
   const known = keys.length ? ` (Subjects: ${keys.join(', ')})` : '';
-  return new CommandError(`no Subject "${key}" in the source${known}; to make one: dialstudio add ${key} --label <标签> --file <file>`);
+  return new CommandError(`no Subject "${key}" in the source${known}; to make one: dialstudio add ${key} --label <English label> --file <file>`);
 }
 
 /** The quote a call's label is written with, for new strings beside it. */
@@ -603,24 +604,25 @@ function rel(project: string, file: string): string {
 
 // ---------- copy a Subject ----------
 
-export const COPY_USAGE = `  dialstudio copy <subject> <new key> --label <标签>  a new Subject beside it with the same controls, Sections and
+export const COPY_USAGE = `  dialstudio copy <subject> <new key> --label <English label>
+                                                    a new Subject beside it with the same controls, Sections and
                                                     labels and, from then on, values of its own`;
 
 /**
- * `dialstudio copy hero heroHover --label 主视觉悬停` (Ticket #10): declares heroHover right after hero's declaration,
+ * `dialstudio copy hero heroHover --label "Hero hover"` (Ticket #10): declares heroHover right after hero's declaration,
  * with the same config (the same text; a config kept in a constant is named, so both declare the same controls) and
  * hero's options with the new id, and gives it a Subject file that starts as a copy of hero's: values, defaults,
  * declaration and structure. From then on its values are its own.
  */
 export async function copy(project: string, args: string[], json: boolean, subjects: Subject[]): Promise<string> {
   const { positional, options } = parseAddOptions(args);
-  if (positional.length !== 2) throw new CommandError('usage: dialstudio copy <subject> <new key> --label <标签>', 2);
+  if (positional.length !== 2) throw new CommandError('usage: dialstudio copy <subject> <new key> --label <English label>', 2);
   const [from, key] = positional;
   if (options.file !== undefined || options.beside !== undefined || options.section !== undefined || options.hint !== undefined || options.default !== undefined || options.noCode) {
     throw new CommandError('copy takes only --label; the copy goes right after the Subject it copies', 2);
   }
   if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);
-  if (options.label === undefined) throw new CommandError(`${key} needs --label <标签>: the name people see in the sidebar`, 2);
+  if (options.label === undefined) throw new CommandError(`${key} needs --label <English label>: the name people see in the sidebar`, 2);
   const label = checkLabel('subject', options.label, key);
   const scan = await scanSource(project);
   if (!subjects.some((subject) => subject.key === from) && scan.sites.some((site) => site.key === from)) {

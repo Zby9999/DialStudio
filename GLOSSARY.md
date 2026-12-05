@@ -45,7 +45,7 @@ _Avoid_: 关掉、隐藏、删除
 _Avoid_: id、名字
 
 **标签 (Label)**:
-显示在界面上的名字，默认中文，有长度上限。
+The name shown in the interface, with a limit on how wide it is drawn. A Subject's label is English only (printable ASCII: letters, digits, spaces and keyboard punctuation), since the initials bar shows its first letter; every other label (a control's, a Section's, an option's, a value name) is Chinese by default.
 _Avoid_: 名字、标题
 
 **提示 (Hint)**:

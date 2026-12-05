@@ -5,11 +5,11 @@ import { createDialKit } from '../../../src/vanilla/index';
 
 // The XY pad was removed (#56); declaring one is a type error in React and in vanilla.
 // @ts-expect-error: no control has type 'pad'
-useDialKit('主视觉', { offset: { type: 'pad' } }, { id: 'hero' });
+useDialKit('Hero', { offset: { type: 'pad' } }, { id: 'hero' });
 // @ts-expect-error: no control has type 'pad'
-createDialKit('卡片', { anchor: { type: 'pad', x: [0, -1, 1] } }, { id: 'card' });
+createDialKit('Card', { anchor: { type: 'pad', x: [0, -1, 1] } }, { id: 'card' });
 
 // Its replacement, a pair of two values read by their own keys, compiles.
-const hero = useDialKit('主视觉', { offset: { type: 'pair', of: { offsetX: [0, -1, 1, 0.01], offsetY: [0, -1, 1, 0.01] } } }, { id: 'hero' });
+const hero = useDialKit('Hero', { offset: { type: 'pair', of: { offsetX: [0, -1, 1, 0.01], offsetY: [0, -1, 1, 0.01] } } }, { id: 'hero' });
 const x: number = hero.offsetX;
 void x;

@@ -1,0 +1,5 @@
+{
+  "values": { "columns": 3 },
+  "defaults": { "columns": 3 },
+  "structure": { "controls": { "columns": { "label": "列数" } } }
+}

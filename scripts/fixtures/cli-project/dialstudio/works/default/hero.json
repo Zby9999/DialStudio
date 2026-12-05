@@ -40,7 +40,7 @@
     }
   },
   "declared": {
-    "label": "主视觉",
+    "label": "Hero",
     "controls": {
       "size": { "type": "slider", "min": 0, "max": 100, "step": 0.5 },
       "visible": { "type": "toggle" },

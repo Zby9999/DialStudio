@@ -1,7 +1,7 @@
 import { createDialKit } from 'dialstudio/vanilla';
 
 // A Subject at both limits: Section "一" holds 12 controls, and it has 8 Sections.
-const full = createDialKit('满', {
+const full = createDialKit('Full', {
   c1: [0, 0, 1],
   c2: [0, 0, 1],
   c3: [0, 0, 1],

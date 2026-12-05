@@ -77,7 +77,7 @@
     }
   },
   "declared": {
-    "label": "过渡",
+    "label": "Motion",
     "controls": {
       "enter": {
         "type": "transition"

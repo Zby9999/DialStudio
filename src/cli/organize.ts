@@ -191,8 +191,10 @@ function label(subjects: Subject[], args: string[], json: boolean): string {
   const usage = 'dialstudio label <subject.control> <标签>';
   const { positional } = parseFlags(args, [], [], usage);
   if (positional.length === 2 && !positional[0].includes('.')) {
-    findSubject(subjects, positional[0]);
-    throw new CommandError("a Subject's label is declared in the source with its key (useDialKit('<标签>', …, { id })); change it there");
+    const subject = findSubject(subjects, positional[0]);
+    // Held to a Subject label's rules first, so the label to write in the source is one the page accepts.
+    const text = checkLabel('subject', positional[1], subject.key);
+    throw new CommandError(`a Subject's label is declared in the source with its key (useDialKit(${JSON.stringify(text)}, …, { id: ${JSON.stringify(subject.key)} })); change it there`);
   }
   if (positional.length !== 2) throw new CommandError(`usage: ${usage}`, 2);
   const { subject, control } = resolveControl(subjects, positional[0]);

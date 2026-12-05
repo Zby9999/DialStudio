@@ -17,7 +17,7 @@ export function PhotoStack() {
     setStep((s) => s + 1);
   };
 
-  const params = useDialKit('照片堆叠', {
+  const params = useDialKit('Photo stack', {
     title: 'Tokyo',
     subtitle: { type: 'text' as const, default: 'December 2025', placeholder: 'Enter subtitle...' },
     shadowTint: '#000000',
@@ -56,7 +56,7 @@ export function PhotoStack() {
     },
   });
 
-  const stage = useDialKit('页面', {
+  const stage = useDialKit('Page', {
     pagePadding: [40, 16, 96],
     stackGap: [24, 8, 72],
     titleInset: [8, 0, 48],

@@ -38,7 +38,7 @@ export default defineConfig({
 
 When you start the dev server, the terminal prints `[dialstudio] Save changes is on`. The helper runs only in development and adds nothing to production builds. You can skip this step: the panel then offers **Copy prompt** instead. See [setup](docs/reference.md#setup) for every framework.
 
-Declare each Subject (a thing on the page you tune) anywhere, and mount one root to display them all. A Subject has a label (the first argument, Chinese by default), a key (`id`, a stable English name unique in the project) and flat controls; development throws when one is missing or a control group is nested.
+Declare each Subject (a thing on the page you tune) anywhere, and mount one root to display them all. A Subject has a label (the first argument, in English: the initials bar shows its first letter; the labels of controls, Sections and options are Chinese by default), a key (`id`, a stable English name unique in the project) and flat controls; development throws when one is missing or a control group is nested.
 
 ### React
 
@@ -47,7 +47,7 @@ import { DialRoot, useDialKit } from "dialstudio";
 import "dialstudio/styles.css";
 
 export default function App() {
-  const values = useDialKit("卡片", {
+  const values = useDialKit("Card", {
     radius: [24, 0, 64],
     color: "#a78bfa",
   }, { id: "card" });
@@ -71,7 +71,7 @@ import "dialstudio/vanilla/styles.css";
 
 const card = document.querySelector("#card");
 const root = createDialRoot();
-const kit = createDialKit("卡片", { radius: [24, 0, 64] }, { id: "card" });
+const kit = createDialKit("Card", { radius: [24, 0, 64] }, { id: "card" });
 
 kit.subscribe(values => {
   card.style.borderRadius = `${values.radius}px`;
@@ -132,7 +132,7 @@ createDialKit(label, controls, options); // vanilla
 Use `useDialKitController` in React. Vanilla's `createDialKit` already returns a controller.
 
 ```tsx
-const dial = useDialKitController("卡片", {
+const dial = useDialKitController("Card", {
   radius: [24, 0, 64],
   shadowBlur: [12, 0, 40],
 }, { id: "card" });
@@ -150,15 +150,15 @@ Read values with `dial.values`.
 With the [Vite plugin](#save-changes), `withDialKit` for Next.js, or `dialstudio serve` for a site without a bundler, every change to a Subject is kept in a JSON file in your project, with nothing to save and nothing in browser storage. The values in your code are only defaults.
 
 ```tsx
-useDialKit("卡片", { radius: [24, 0, 64] }, { id: "card" });
+useDialKit("Card", { radius: [24, 0, 64] }, { id: "card" });
 // dragging the radius control writes dialstudio/works/default/card.json
 ```
 
 Reloads and dev server restarts read the file back, and an edit to the file (by you, an agent, or a checkout) shows up in the open page. Agents read and change values with `dialstudio list`, `dialstudio get card.radius` and `dialstudio set card.radius 40`, which checks the value, writes the file and makes the open page follow with a brief highlight on the control. Commit the `dialstudio/` folder to keep values with the code. See [current values](docs/reference.md#current-values).
 
-An agent adds a control with one command, `dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观`: the declaration goes into the source, the label and Section into the Subject's file, and it prints the path to read (`card.shadow`). `dialstudio add footer --label 页脚 --beside card` adds a Subject. See [adding controls](docs/reference.md#adding-controls-and-subjects).
+An agent adds a control with one command, `dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观`: the declaration goes into the source, the label and Section into the Subject's file, and it prints the path to read (`card.shadow`). `dialstudio add footer --label Footer --beside card` adds a Subject. See [adding controls](docs/reference.md#adding-controls-and-subjects).
 
-Organizing is data too: `dialstudio move`, `label`, `hint` and `section` move and order controls, relabel them, and rename, reorder or collapse Sections by changing only the Subject's file, and `dialstudio copy hero heroHover --label 主视觉悬停` makes a Subject with the same controls and its own values. A Section holds at most 12 controls and a Subject at most 8 Sections; `list` marks what is full. See [organizing](docs/reference.md#organizing). `dialstudio archive card` takes a Subject out of the sidebar while its values still apply, and `dialstudio restore card` puts it back where it was; the sidebar has the same as buttons. See [archiving](docs/reference.md#archiving). Labels are short: at most 6 CJK characters wide (a button's 4), with any explanation in the hint; commands refuse a longer one and the page reports one in development. See [label limits](docs/reference.md#label-limits).
+Organizing is data too: `dialstudio move`, `label`, `hint` and `section` move and order controls, relabel them, and rename, reorder or collapse Sections by changing only the Subject's file, and `dialstudio copy hero heroHover --label "Hero hover"` makes a Subject with the same controls and its own values. A Section holds at most 12 controls and a Subject at most 8 Sections; `list` marks what is full. See [organizing](docs/reference.md#organizing). `dialstudio archive card` takes a Subject out of the sidebar while its values still apply, and `dialstudio restore card` puts it back where it was; the sidebar has the same as buttons. See [archiving](docs/reference.md#archiving). Labels are short: at most 6 CJK characters wide (a button's 4), with any explanation in the hint, and a Subject's is in English; commands refuse a label that breaks either rule and the page reports one in development. See [label limits](docs/reference.md#label-limits).
 
 ### Sections, labels and hints
 
@@ -222,7 +222,7 @@ In vanilla, pass the container: `createDialRoot({ mode: "inline", target: aside 
 ## Shortcuts
 
 ```tsx
-useDialKit("卡片", { radius: [24, 0, 64], visible: true }, {
+useDialKit("Card", { radius: [24, 0, 64], visible: true }, {
   id: "card",
   shortcuts: {
     radius: { key: "r", mode: "fine" },

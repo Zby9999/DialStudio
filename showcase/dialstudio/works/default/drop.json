@@ -28,7 +28,7 @@
     }
   },
   "declared": {
-    "label": "落下",
+    "label": "Drop",
     "controls": {
       "size": {
         "type": "slider",

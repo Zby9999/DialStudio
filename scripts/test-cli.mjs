@@ -46,9 +46,9 @@ function test(name, body) {
 try {
   test('list: every Subject and control with key, label, Section, current value, default value and declaration', () => {
     assert.equal(ok(['list']), [
-      'backdrop "背景"',
+      'backdrop "Backdrop"',
       '  blur (no label) = 4 (default) slider 0..20 step 1',
-      'hero "主视觉"',
+      'hero "Hero"',
       '  size "大小" = 60 (default 40) slider 0..100 step 0.5 hint "主标题的字号"',
       '  mode "模式" = "b" (default "a") select a|b|c',
       '  title "标题" = "你好" (default "Hello") text',
@@ -69,11 +69,11 @@ try {
   });
 
   test('list <text>: filters by label, key or Section, case-insensitively; a Subject or Section match keeps all its controls', () => {
-    assert.equal(ok(['list', 'size']), 'hero "主视觉"\n  size "大小" = 60 (default 40) slider 0..100 step 0.5 hint "主标题的字号"\n');
-    assert.equal(ok(['list', '间距']), 'hero "主视觉"\n  section "布局"\n    gap "间距" = 8 (default) slider 0..32 step 1\n');
-    assert.equal(ok(['list', 'ORIGIN']), 'hero "主视觉"\n  section "布局"\n    origin "原点" pair originX, originY -1..1 step 0.1\n      originX "X" = 0 (default) value of origin\n      originY "Y" = 0 (default) value of origin\n');
-    assert.equal(ok(['list', '外观']), 'hero "主视觉"\n  section "外观"\n    tint "色调" = "#ff0000" (default) color\n    visible "显示" = true (default) toggle\n');
-    assert.equal(ok(['list', 'backdrop']), 'backdrop "背景"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
+    assert.equal(ok(['list', 'size']), 'hero "Hero"\n  size "大小" = 60 (default 40) slider 0..100 step 0.5 hint "主标题的字号"\n');
+    assert.equal(ok(['list', '间距']), 'hero "Hero"\n  section "布局"\n    gap "间距" = 8 (default) slider 0..32 step 1\n');
+    assert.equal(ok(['list', 'ORIGIN']), 'hero "Hero"\n  section "布局"\n    origin "原点" pair originX, originY -1..1 step 0.1\n      originX "X" = 0 (default) value of origin\n      originY "Y" = 0 (default) value of origin\n');
+    assert.equal(ok(['list', '外观']), 'hero "Hero"\n  section "外观"\n    tint "色调" = "#ff0000" (default) color\n    visible "显示" = true (default) toggle\n');
+    assert.equal(ok(['list', 'backdrop']), 'backdrop "Backdrop"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
     assert.equal(ok(['list', 'nothing-like-this']), 'no control matches "nothing-like-this"\n');
   });
 
@@ -81,7 +81,7 @@ try {
     const list = JSON.parse(ok(['list', '--json']));
     assert.deepEqual(list.subjects.map((subject) => subject.key), ['backdrop', 'hero', 'legacy']);
     const hero = list.subjects[1];
-    assert.equal(hero.label, '主视觉');
+    assert.equal(hero.label, 'Hero');
     assert.deepEqual(hero.sections, [{ label: '布局', controls: ['gap', 'origin'], capacity: null }, { label: '外观', controls: ['tint', 'visible'], capacity: null }]);
     assert.deepEqual(hero.controls.map((control) => control.key), ['size', 'mode', 'title', 'enter', 'gap', 'origin', 'originX', 'originY', 'tint', 'visible'], 'in the order the sidebar shows them');
     assert.deepEqual(hero.controls[0], { key: 'size', path: 'hero.size', label: '大小', hint: '主标题的字号', section: null, type: 'slider', value: 60, default: 40, min: 0, max: 100, step: 0.5 });
@@ -92,8 +92,8 @@ try {
   });
 
   test('list finds the project from a folder inside it, or from --root', () => {
-    assert.equal(ok(['list', 'blur'], path.join(project, 'src')), 'backdrop "背景"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
-    assert.equal(ok(['list', 'blur', '--root', project], scratch), 'backdrop "背景"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
+    assert.equal(ok(['list', 'blur'], path.join(project, 'src')), 'backdrop "Backdrop"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
+    assert.equal(ok(['list', 'blur', '--root', project], scratch), 'backdrop "Backdrop"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
     const result = run(['list'], scratch);
     assert.equal(result.code, 1);
     assert.equal(result.err, `error: no dialstudio/works folder in ${scratch} or above it; open the page with the dev server once, or pass --root <project>\n`);
@@ -102,7 +102,7 @@ try {
   test('get: one value per line, or a whole Subject', () => {
     assert.equal(ok(['get', 'hero.size']), 'hero.size = 60 (default 40)\n');
     assert.equal(ok(['get', 'hero.size', 'hero.mode', 'legacy.loop']), 'hero.size = 60 (default 40)\nhero.mode = "b" (default "a")\nlegacy.loop = false (default)\n');
-    assert.equal(ok(['get', 'backdrop']), 'backdrop "背景"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
+    assert.equal(ok(['get', 'backdrop']), 'backdrop "Backdrop"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
     assert.deepEqual(JSON.parse(ok(['get', 'hero.size', '--json'])), [{ path: 'hero.size', value: 60, default: 40 }]);
   });
 
@@ -111,7 +111,7 @@ try {
     const hero = file('hero');
     assert.equal(hero.values.size, 72);
     assert.equal(hero.defaults.size, 40, 'the default is untouched');
-    assert.equal(hero.declared.label, '主视觉', 'the rest of the file is kept');
+    assert.equal(hero.declared.label, 'Hero', 'the rest of the file is kept');
     assert.equal(hero.structure.controls.size.label, '大小', 'Sections, labels and hints are kept');
     assert.ok(fileText('hero').endsWith('}\n') && fileText('hero').includes('\n  "values": {'), 'pretty JSON with a trailing newline');
     assert.deepEqual(fs.readdirSync(works).sort(), ['backdrop.json', 'hero.json', 'legacy.json'], 'no temporary file is left');
