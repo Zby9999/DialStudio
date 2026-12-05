@@ -1,4 +1,7 @@
-# DialKit
+# DialStudio
+
+> DialStudio is Bingyi's personal studio project, built on top of [DialKit](https://github.com/joshpuckett/dialkit) by Josh Puckett (MIT License). The sections below are DialKit's original documentation; install commands and import paths still use the upstream `dialkit` package name for now.
+
 
 Live controls for tuning interfaces. Adjust values, compare versions, and edit animation timing in your running app.
 

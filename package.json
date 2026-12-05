@@ -1,5 +1,5 @@
 {
-  "name": "dialkit",
+  "name": "dialstudio",
   "version": "2.3.0",
   "description": "Live controls for tuning interfaces in React, Solid, Svelte, Vue, Lit, and plain JavaScript",
   "type": "module",
@@ -210,6 +210,6 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/joshpuckett/dialkit.git"
+    "url": "git+https://github.com/Zby9999/DialStudio.git"
   }
 }
