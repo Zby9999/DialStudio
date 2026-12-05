@@ -45,8 +45,11 @@ type Read = { path: string; node: N; via: N; alias?: Binding };
 export type Scan = {
   mods: Mod[];
   sites: Site[];
-  /** Files that mention dialkit, for the report: the command does not change what it does not understand. */
-  mentions: string[];
+  /**
+   * Code that names DialKit and that the command does not change, for the report: a string such as a localStorage
+   * key (`"dialkit:card"`) or a module path, or a vendored copy of DialKit. Comments do not count.
+   */
+  mentions: { file: string; line: number; text: string }[];
 };
 
 /** Every source file of the project (not node_modules, build output, dot-folders or symbolic links). */
@@ -74,26 +77,46 @@ function dialkitSource(source: unknown): string | null {
 export function scan(root: string): Scan {
   const mods: Mod[] = [];
   const sites: Site[] = [];
-  const mentions: string[] = [];
+  const mentions: Scan['mentions'] = [];
   for (const file of sourceFiles(root)) {
     const text = fs.readFileSync(file, 'utf8');
     if (!/dialkit/i.test(text)) continue;
+    if (/[\\/]dialkit[\\/]/i.test(path.relative(root, file))) {
+      mentions.push({ file, line: 0, text: 'is a copy of DialKit kept in the project: a page that loads it loads DialKit, not Dialstudio; load dialstudio/vanilla/browser.js in its place' });
+      continue;
+    }
     let mod: Mod;
     try {
       mod = parseModule(file, text);
     } catch {
-      mentions.push(file);
+      mentions.push({ file, line: 0, text: 'mentions dialkit and could not be read; check it by hand' });
       continue;
     }
+    mentions.push(...stringMentions(mod));
     const imports = dialkitImports(mod);
-    if (!imports.size && !hasDialkitSource(mod)) {
-      mentions.push(file);
-      continue;
-    }
+    if (!imports.size && !hasDialkitSource(mod)) continue;
     mods.push(mod);
     sites.push(...findSites(mod, imports));
   }
   return { mods, sites, mentions };
+}
+
+/** Strings in the code that name DialKit, other than the module names the command rewrites. */
+function stringMentions(mod: Mod): Scan['mentions'] {
+  const sources = new Set(sourceNodes(mod));
+  const out: Scan['mentions'] = [];
+  const visit = (n: N) => {
+    const value = n.type === 'StringLiteral' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : null;
+    if (typeof value === 'string' && /dialkit/i.test(value) && !sources.has(n)) {
+      const line = lineOf(mod.text, n.start);
+      out.push({ file: mod.file, line, text: /^dialkit:/.test(value)
+        ? `reads ${JSON.stringify(value)}, where DialKit kept values in the browser; Dialstudio keeps them in Subject files, so this finds nothing new`
+        : `mentions ${JSON.stringify(value)}; check it by hand` });
+    }
+    for (const c of children(n)) visit(c);
+  };
+  visit(mod.ast.program);
+  return out;
 }
 
 /** Local names of what the module imports from dialkit, to the imported name. */

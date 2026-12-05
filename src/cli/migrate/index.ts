@@ -128,7 +128,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
       }
       file.structure = { ...(sections.length ? { sections } : {}), controls: words } as Record<string, Json>;
       writes.push({ file: subjectFile(root, key), text: JSON.stringify(file, null, 2) + '\n' });
-      subjectsDone.push(`${key} "${label}": ${Object.keys(words).length} controls in ${sections.length} Sections`);
+      subjectsDone.push(`${key} "${label}": ${count(Object.keys(words).length, 'control')} in ${count(sections.length, 'Section')}`);
     }
   }
 
@@ -175,7 +175,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     const name = site.id ?? site.name ?? site.callee;
     manual.push(`${rel(site.mod.file)}:${site.line}: ${name} was not on the exported page, so it is not migrated: export from a page that shows it, and run again`);
   }
-  for (const file of found.mentions) manual.push(`${rel(file)} mentions dialkit but does not import it; check it by hand`);
+  for (const { file, line, text } of found.mentions) manual.push(`${rel(file)}${line ? `:${line}` : ''}: ${text}`);
   manual.push(...projectSteps(root));
 
   if (!write) {
@@ -192,6 +192,11 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     for (const line of manual) lines.push(`  ${line}`);
   }
   return { code: 0, out: lines.join('\n') + '\n', err: '' };
+}
+
+/** `1 control`, `5 controls`. */
+function count(n: number, thing: string): string {
+  return `${n} ${thing}${n === 1 ? '' : 's'}`;
 }
 
 function subjectFile(root: string, key: string): string {
