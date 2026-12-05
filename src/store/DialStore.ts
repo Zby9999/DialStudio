@@ -1,6 +1,7 @@
 import { inferStep, roundValue } from '../numeric';
 import { parseColor } from '../color';
 import { readColorTokens, tokenNames, watchColorTokens, type ColorToken } from '../color-tokens';
+import { referencedToken } from '../color-reference';
 import { callListeners, errorOnce, pageSingleton, warnOnce } from './shared';
 import { labelErrors } from './label-check';
 import { arrange } from './structure';
@@ -231,6 +232,9 @@ function subjectFileBridge(): SubjectFileBridge | null {
   const bridge = (globalThis as Record<symbol, unknown>)[Symbol.for(SUBJECT_FILES_KEY)];
   return bridge && typeof (bridge as SubjectFileBridge).read === 'function' ? bridge as SubjectFileBridge : null;
 }
+
+/** Values with the defaults they were reconciled against, so an untouched one can follow a new default. */
+type ValuesWithDefaults = { values: Record<string, DialValue>; defaults: Record<string, DialValue> };
 
 /** An unregistered panel's state, kept for the rest of the task in case it comes straight back. */
 type ReleasedPanel = {
@@ -528,7 +532,13 @@ function coerceControlValue(value: unknown, control: ControlMeta): DialValue | u
       const options = control.options ?? [];
       return options.some((option) => (typeof option === 'string' ? option : option.value) === value) ? value : undefined;
     }
-    case 'color':
+    case 'color': {
+      if (typeof value !== 'string') return undefined;
+      // A reference to a token the control no longer offers (its declared `tokens` dropped it) does not fit. Which
+      // tokens the page has is left out: they can load late or change with a media query, and the code decides.
+      const token = referencedToken(value);
+      return token && control.tokens && !control.tokens.includes(token) ? undefined : value;
+    }
     case 'image':
     case 'text':
       return typeof value === 'string' ? value : undefined;
@@ -681,6 +691,8 @@ class DialStoreClass {
   private colorTokens = new Map<string, ColorToken[]>();
   private tokenListeners = new Set<Listener>();
   private tokensWatched = false;
+  /** Per Subject, the values (and defaults) of controls a hot update removed, in case one comes back (restoreAndRememberRemoved). */
+  private removedValues = new Map<string, ValuesWithDefaults>();
   private mirroredTokenNames = '';
   private controlsByPanel = new WeakMap<PanelConfig, Map<string, ControlMeta>>();
   /** Each Subject's controls as the code declares them, flat and in order, before its structure arranges them. */
@@ -800,8 +812,10 @@ class DialStoreClass {
     const { controls, controlsByPath } = this.arrangeControls(id, parsed.controls, options.kind ?? existing.kind);
     this.configSignatures.set(id, configSignature(name, config));
     this.configurePanelRetention(id, options);
-    const previousDefaults = this.defaultValues.get(id);
-    const nextValues = this.reconcileValues(defaultValues, existing.values, controlsByPath, previousDefaults);
+    // Controls this update removes are remembered, and those it brings back take their values from there.
+    const { values: previousValues, defaults: previousDefaults } = this.restoreAndRememberRemoved(id, existing.values, this.defaultValues.get(id) ?? {}, defaultValues);
+    const nextValues = this.reconcileValues(defaultValues, previousValues, controlsByPath, previousDefaults);
+    keepLockedPairsEqual(controlsByPath, nextValues);
 
     const nextPanel = this.withLabelErrors({ id, name, controls, values: nextValues, shortcuts: shortcuts ?? existing.shortcuts, kind: options.kind ?? existing.kind });
     this.panels.set(id, nextPanel);
@@ -1361,6 +1375,32 @@ class DialStoreClass {
       this.explicitIds.delete(id);
       if (options.retainOnUnmount === false) this.retainedPanels.delete(id);
     }
+  }
+
+  /**
+   * A hot update's previous state with the values of controls removed earlier in this page's life added back, so
+   * a control removed and put back (an edit undone in the editor) gets its tuned value again; it is reconciled like
+   * any other, so a different type or a narrower range still applies. The values of controls `nextDefaults` no
+   * longer declares are remembered for that. The memory is the page's only: the Subject's file drops them at once
+   * (Ticket #6), so a reload, or another page, starts from the default.
+   */
+  private restoreAndRememberRemoved(
+    id: string,
+    values: Record<string, DialValue>,
+    defaults: Record<string, DialValue>,
+    nextDefaults: Record<string, DialValue>
+  ): ValuesWithDefaults {
+    const removed = this.removedValues.get(id) ?? { values: {}, defaults: {} };
+    const merged = { values: { ...removed.values, ...values }, defaults: { ...removed.defaults, ...defaults } };
+    const kept: ValuesWithDefaults = { values: {}, defaults: {} };
+    for (const [path, value] of Object.entries(merged.values)) {
+      if (path in nextDefaults) continue;
+      kept.values[path] = value;
+      if (path in merged.defaults) kept.defaults[path] = merged.defaults[path];
+    }
+    if (Object.keys(kept.values).length) this.removedValues.set(id, kept);
+    else this.removedValues.delete(id);
+    return merged;
   }
 
   /** `previousDefaults` are the defaults `previousValues` were reconciled against; without

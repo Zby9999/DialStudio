@@ -165,6 +165,20 @@ try {
   await open();
   assert.equal(await shown(), 12, 'a reload after the edit shows the edited value');
 
+  // The code changes (Ticket #6): the range narrows below the tuned value and a control is added, then removed.
+  // The page clamps the tuned value into the new range, and the file keeps nothing of the removed control.
+  const main = path.join(project, 'main.js');
+  const code = fs.readFileSync(main, 'utf8');
+  fs.writeFileSync(main, code.replace("{ size: [40, 0, 100, 1] }", "{ size: [5, 0, 10, 1], gap: [3, 0, 10, 1] }"));
+  await until(async () => (await shown()) === 10, 'a narrower range clamps the tuned value');
+  await until(() => JSON.stringify(readFile().values) === JSON.stringify({ size: 10, gap: 3 }), 'the file holds the clamped value and the new control');
+  assert.deepEqual(readFile().defaults, { size: 5, gap: 3 });
+  fs.writeFileSync(main, code.replace("{ size: [40, 0, 100, 1] }", "{ size: [5, 0, 10, 1] }"));
+  await until(() => JSON.stringify(readFile().values) === JSON.stringify({ size: 10 }), 'a removed control leaves the file');
+  assert.deepEqual(readFile().defaults, { size: 5 });
+  fs.writeFileSync(main, code);
+  await until(() => JSON.stringify(readFile().defaults) === JSON.stringify({ size: 40 }), 'the original code is back');
+
   // Nothing went to browser storage.
   assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0], 'no browser storage');
   assert.deepEqual(errors, [], 'no page errors');
