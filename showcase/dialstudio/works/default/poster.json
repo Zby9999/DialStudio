@@ -1,0 +1,83 @@
+{
+  "values": {
+    "background": "#f2542d",
+    "ink": "#1b1b1b",
+    "titleSize": 18,
+    "margin": 7
+  },
+  "defaults": {
+    "background": "#f2542d",
+    "ink": "#1b1b1b",
+    "titleSize": 18,
+    "margin": 7
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "颜色",
+        "controls": [
+          "background",
+          "ink"
+        ]
+      },
+      {
+        "label": "排版",
+        "controls": [
+          "titleSize",
+          "margin"
+        ]
+      }
+    ],
+    "controls": {
+      "background": {
+        "label": "底色"
+      },
+      "ink": {
+        "label": "文字色"
+      },
+      "titleSize": {
+        "label": "标题字号",
+        "hint": "标题的字号，单位是舞台宽度的百分之一（vw）"
+      },
+      "margin": {
+        "label": "留白",
+        "hint": "海报四边的留白，单位是舞台宽度的百分之一（vw）"
+      }
+    }
+  },
+  "declared": {
+    "label": "Poster",
+    "controls": {
+      "background": {
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
+      },
+      "ink": {
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
+      },
+      "titleSize": {
+        "type": "slider",
+        "min": 8,
+        "max": 30,
+        "step": 0.5
+      },
+      "margin": {
+        "type": "slider",
+        "min": 2,
+        "max": 16,
+        "step": 0.5
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { DialStore, PanelConfig } from '../store/DialStore';
 import { TimelineStore } from '../store/TimelineStore';
@@ -14,8 +14,7 @@ import { blockPanelDragClick, clampPanelOffset, getPanelCorner, getPanelDragHand
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
 import { watchControlPresence } from '../control-presence';
 import { loadUiFont } from '../load-ui-font';
-
-const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+import { useIsomorphicLayoutEffect } from '../hooks/useIsomorphicLayoutEffect';
 
 export type DialPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
 export type DialMode = 'popover' | 'inline';

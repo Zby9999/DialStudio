@@ -203,6 +203,7 @@ function Showcase() {
         <a className="showcase-link" href="/playbar.html">播放条：可拖动</a>
         <a className="showcase-link" href="/replay.html">播放条：只有重播</a>
         <a className="showcase-link" href="/tokens.html">颜色 token</a>
+        <a className="showcase-link" href="/poster.html">海报（3:4）</a>
         {!inWorkbench && (
           <a className="showcase-link" href="/__dialstudio">在工作台中打开</a>
         )}
