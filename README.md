@@ -102,15 +102,16 @@ Define controls with a flat object: one key per control. A value's path is the S
 | Inferred slider | `scale: 1.2` | `number` |
 | Toggle | `visible: true` | `boolean` |
 | Text | `title: "Hello"` | `string` |
-| Color | `accent: "#a78bfa"` | CSS color string |
+| Color | `accent: "#a78bfa"`, or `{ type: "color", default: "#a78bfa", tokens: ["--brand"] }` | CSS color string, or a token reference such as `var(--brand)` |
 | Select | `layout: { type: "select", options: ["stack", "grid"] }` | Selected string |
 | Image | `cover: { type: "image", options: ["/cover.jpg"] }` | URL or data URL |
-| XY pad | `position: { type: "pad" }` | `{ x, y }` |
+| Pair | `padding: { type: "pair", of: { padLeft: 16, padRight: 16 }, range: [0, 64], lock: "unlocked" }` | `padLeft`, `padRight` (numbers, each under its own key); `padding` is `true` while locked |
+| XY pad (to be removed, #56: use a pair) | `position: { type: "pad" }` | `{ x, y }` |
 | Spring | `motion: { type: "spring", visualDuration: 0.3, bounce: 0.2 }` | `TransitionConfig` |
 | Easing | `motion: { type: "easing", duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }` | `TransitionConfig` |
 | Action | `shuffle: { type: "action" }` | Calls `onAction(path)` |
 
-A nested group (`shadow: { blur: [12, 0, 40] }`) or a key with a `.` throws in development: put the controls side by side (`shadowBlur`) and group them in a Section. Colors accept hex, RGB, HSL, OKLCH, and Display P3. Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
+A nested group (`shadow: { blur: [12, 0, 40] }`) or a key with a `.` throws in development: put the controls side by side (`shadowBlur`) and group them in a Section. Colors accept hex, RGB, HSL, OKLCH, and Display P3, and offer the page's color tokens (the color CSS variables on its root); a chosen token is kept as `var(--name)`. Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
 
 ## Panel API
 

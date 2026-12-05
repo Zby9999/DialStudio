@@ -89,7 +89,13 @@
         "type": "text"
       },
       "tint": {
-        "type": "color"
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
       },
       "mode": {
         "type": "select",

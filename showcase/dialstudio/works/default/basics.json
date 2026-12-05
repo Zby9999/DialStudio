@@ -161,10 +161,22 @@
         "type": "text"
       },
       "accent": {
-        "type": "color"
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
       },
       "surface": {
-        "type": "color"
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
       },
       "shape": {
         "type": "select",

@@ -75,7 +75,23 @@ const config = {
 
 Hex, RGB, HSL, OKLCH, and Display P3 strings are detected automatically. Hex accepts 3, 4, 6, or 8 digits. Use an explicit color config for `transparent`.
 
-The picker offers Hex, OKLCH, and Display P3 output, with hue and opacity controls. Converting to a smaller gamut reduces chroma while preserving lightness and hue. RGB and HSL text is accepted as entered; subsequent picker edits use hex. Named colors, CSS variables, relative colors, and `calc()` expressions are not parsed.
+The picker offers Hex, OKLCH, and Display P3 output, with hue and opacity controls. Converting to a smaller gamut reduces chroma while preserving lightness and hue. RGB and HSL text is accepted as entered; subsequent picker edits use hex. Named colors, relative colors, and `calc()` expressions are not parsed; a CSS variable is taken only as a reference to one of the page's color tokens (below).
+
+#### Color tokens
+
+A color control also offers the page's own colors: its **color tokens**, the CSS variables declared for the page's root element (`:root`, `html`, `:root[data-theme="dark"]` and the like, in any style sheet, including inside `@media`, `@supports` and `@layer`, or in the root's `style`) whose value there is a color. They are listed at the top of the picker, each a swatch and its name, in the order the page declares them. Variables whose value is not a color (`--space: 12px`) and Dialstudio's own (`--dial-*`) are not offered. In the workbench they are read from the page in the stage, not from the workbench. A page without color variables gets the picker only, as before.
+
+```ts
+const config = {
+  tint: { type: "color", default: "#ff0000" },                  // offers every color token of the page
+  accent: { type: "color", default: "var(--brand)", tokens: ["--brand", "--ink"] }, // these only
+  muted: { type: "color", default: "#64748b", tokens: [] },     // none: the picker only
+} satisfies DialConfig;
+```
+
+Choosing a token keeps a **reference** to it, `var(--brand)`, not its color: that string is the value in the Subject file and the value the component gets, so it can be used as is in CSS (`style={{ background: v.tint }}`) and follows the token wherever the page changes it, a theme switch or a hot-updated style sheet included. Where a color has to be computed with (a canvas, a library that parses colors), read it from the page: `getComputedStyle(document.documentElement).getPropertyValue("--brand")`. The control shows the token's current color and names the reference; when the token's value changes on the page, the control follows. The color field still picks a new color, starting from the token's: it then holds a color of its own. The row's text field takes `var(--brand)` or `--brand` too. A default can be a reference (`default: "var(--brand)"`) in the explicit form only; a plain string `"var(--brand)"` is text.
+
+On every write, the page mirrors the names of the tokens each color control offers into its Subject file (`declared.controls.<key>.tokens`), and rewrites it when the names change; a token's value changing (a theme switch) does not touch the file. That is how the command line knows them without a browser (below). The control follows a token whose value changes through the page's style sheets (added, removed, hot-updated), the root's attributes (`style`, `class`, `data-theme`…) or the system's light or dark mode; a rule changed with `insertRule` is seen at the next of those. A color given in a form the picker cannot read (`rebeccapurple`, `color-mix(…)`) is offered as the browser computes it.
 
 ### Images
 
@@ -97,6 +113,20 @@ const config = {
 Options accept URLs or `{ value, label }` objects. `default` selects the initial URL; otherwise the first option is selected. An image control without options starts empty. Removing an image returns `""`.
 
 Upload or drop an image up to 10 MB. Dialstudio reads it locally as a data URL and sends nothing to a server. Uploaded choices last for the control's lifetime. The selected value is kept in the Subject's file like any other value, so a large upload makes a large file.
+
+### Pairs
+
+A pair adjusts two side-by-side numbers in one row: a left and a right spacing, or a position's X and Y. Each value has a key of its own, so the component reads it directly, and a name of its own in the sidebar (at most two CJK characters wide, in `structure.controls` under the value's key).
+
+```ts
+const config = {
+  padding: { type: "pair", of: { padLeft: 16, padRight: 16 }, range: [0, 64, 1], lock: "unlocked" },
+  position: { type: "pair", of: { x: [0, -100, 100], y: [0, -50, 50] } },
+} satisfies SubjectConfig;
+// values.padLeft, values.padRight, values.padding (true while locked), values.x, values.y
+```
+
+`of` names the two values in the order they are drawn: a default, using the pair's `range` (`[min, max, step?]`), or `[default, min, max, step?]` with a range of its own. Each value is a short slider with the default dot and the detent. `lock` adds a lock button; its value is the starting state. While locked the two values are equal: dragging either moves both, and turning the lock on gives the second value the first one's. The lock's state is a value under the pair's own key, kept in the Subject file like any other. A pair with a lock has one range for both; one that starts locked has equal defaults. In a Section a pair takes one place. It replaces the XY pad below, which goes in #56.
 
 ### XY pads
 
@@ -260,7 +290,7 @@ card "卡片"
     radius "圆角" = 32 (default 24) slider 0..64 step 1 hint "卡片四角的半径"
 ```
 
-`--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Pads take `x,y` or JSON, transitions JSON; text and image controls take any string. A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
+`--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Pads take `x,y` or JSON, transitions JSON; text and image controls take any string. A color takes a color, or one of the page's color tokens by name, `dialstudio set card.tint --brand` (or `var(--brand)`), which is kept as the reference `var(--brand)`; `list` shows a color's tokens (`color tokens --brand|--ink`). The tokens are the names the page last listed in the Subject file: a name it does not have is refused with the nearest name or the list, and so is a token for a file the page has not listed tokens in yet (open the page once). A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
 
 When the page is running with the Vite plugin or through the dev proxy (Next.js, a site without a bundler), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
 
@@ -285,6 +315,7 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 | `select` | `<option>...`, each `value` or `value=标签`; `--default <value>` (the first) | `{ type: 'select', options: [...] }` |
 | `image` | `[<url>...]`; `--default <url>` | `{ type: 'image', options: [...] }` |
 | `pad` | `[<x>] [<y>]`, each `<default>,<min>,<max>[,<step>]` (0,-1,1) | `{ type: 'pad', x: [0, -1, 1] }` |
+| `pair` | `<key>=<default> <key>=<default> <min> <max> [<step>]`, or `<key>=<default>,<min>,<max>[,<step>]` twice; `--names <名字>,<名字>` (required); `--lock` or `--locked` | `{ type: 'pair', of: { padLeft: 16, padRight: 16 }, range: [0, 64], lock: 'unlocked' }` |
 | `transition` | `[<json>]` (a spring, 0.3 s, bounce 0.2) | `{ type: 'spring', visualDuration: 0.3, bounce: 0.2 }` |
 | `action` | none | `{ type: 'action' }` |
 

@@ -2,8 +2,28 @@ import { clamp, colorFormat, colorToRgb, fitGamut, formatColor, maxChroma, parse
 import { getDialKitPortalRoot, getDropdownPosition, observeDropdownPosition } from './dropdown-position';
 import { handleSegmentKey } from './control-keyboard';
 import { eventWithin, getActiveElement, onFocusOutside } from './dom-root';
+import type { ColorToken } from './color-tokens';
+import { referencedToken, tokenNameOf, tokenReference } from './color-reference';
 
-export type ColorControlProps = { label: string; value: string; onChange: (value: string) => void };
+export type ColorControlProps = {
+  label: string;
+  /** A color, or a reference to one of `tokens` (`var(--brand)`). */
+  value: string;
+  onChange: (value: string) => void;
+  /** The page's color tokens to offer beside the picker (Ticket #23). None: the picker only. */
+  tokens?: readonly ColorToken[];
+};
+
+function findToken(tokens: readonly ColorToken[] | undefined, name: string): ColorToken | undefined {
+  return tokens?.find((token) => token.name === name);
+}
+
+/** The color a value shows: its own, or for a reference the token's; '' for a reference to no token. */
+function shownColor(value: string, tokens: readonly ColorToken[] | undefined): string {
+  const name = referencedToken(value);
+  if (!name) return value;
+  return findToken(tokens, name)?.value ?? '';
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -17,8 +37,9 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
 export function mountColorControl(host: HTMLElement, initial: ColorControlProps, presentation: 'popover' | 'inline' = 'popover') {
   const inline = presentation === 'inline';
   let props = initial;
-  let color: Color = parseColor(props.value) ?? { l: 0, c: 0, h: 0, a: 1 };
-  let format = colorFormat(props.value);
+  let shown = shownColor(props.value, props.tokens);
+  let color: Color = parseColor(shown) ?? { l: 0, c: 0, h: 0, a: 1 };
+  let format = colorFormat(shown);
   let popup: HTMLDivElement | undefined;
   let stopPosition: (() => void) | undefined;
   let paintFrame = 0;
@@ -43,7 +64,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     valueInput.setAttribute('aria-label', `${props.label} color value`);
     if (getActiveElement(valueInput) !== valueInput) valueInput.value = props.value;
     valueInput.title = props.value;
-    swatch.style.setProperty('--dial-color', props.value);
+    swatch.style.setProperty('--dial-color', shownColor(props.value, props.tokens));
     swatch.setAttribute('aria-label', `Pick ${props.label.toLowerCase()} color`);
     updatePicker();
   };
@@ -52,11 +73,34 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     // Hex and P3 are bounded output spaces. Keep the handle on the emitted color.
     color = format === 'oklch' ? next : fitGamut(next, format === 'p3' ? 'p3' : 'srgb');
     const value = formatColor(color, format);
+    shown = value;
+    props = { ...props, value };
+    render();
+    props.onChange(value);
+  };
+  /** Choose a token: the value becomes its reference; the picker starts from its color. */
+  const choose = (token: ColorToken) => {
+    shown = token.value;
+    color = parseColor(token.value) ?? color;
+    format = colorFormat(token.value);
+    const value = tokenReference(token.name);
     props = { ...props, value };
     render();
     props.onChange(value);
   };
   const acceptText = (input: HTMLInputElement) => {
+    const name = tokenNameOf(input.value);
+    if (name) {
+      const token = findToken(props.tokens, name);
+      if (!token) {
+        input.setAttribute('aria-invalid', 'true');
+        input.title = props.tokens?.length ? `No color token ${name} (tokens: ${props.tokens.map((t) => t.name).join(', ')})` : 'This page has no color tokens';
+        return false;
+      }
+      input.removeAttribute('aria-invalid');
+      choose(token);
+      return true;
+    }
     const parsed = parseColor(input.value);
     if (!parsed) {
       input.setAttribute('aria-invalid', 'true');
@@ -67,6 +111,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     color = parsed;
     format = colorFormat(input.value);
     const value = input.value.trim();
+    shown = value;
     props = { ...props, value };
     render();
     props.onChange(value);
@@ -142,6 +187,38 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     });
     opacity.addEventListener('input', () => commit({ ...color, a: Number(opacity.value) / 100 }));
 
+    // The page's tokens, each a swatch and its name; the chosen one is pressed. Rebuilt when the names change.
+    const tokenList = element('div', 'dialkit-color-tokens');
+    tokenList.setAttribute('role', 'group');
+    let tokenButtons: HTMLButtonElement[] = [];
+    let tokenNames = '';
+    const renderTokens = () => {
+      const tokens = props.tokens ?? [];
+      tokenList.setAttribute('aria-label', `${props.label} color tokens`);
+      tokenList.hidden = tokens.length === 0;
+      const names = tokens.map((token) => token.name).join('\n');
+      if (names !== tokenNames) {
+        tokenNames = names;
+        tokenButtons = tokens.map((token) => {
+          const button = element('button', 'dialkit-color-token');
+          button.setAttribute('aria-label', token.name);
+          button.title = token.name;
+          button.append(element('span', 'dialkit-color-token-swatch'), element('span', 'dialkit-color-token-name', token.name));
+          button.addEventListener('click', () => {
+            const current = findToken(props.tokens, token.name);
+            if (current) choose(current);
+          });
+          return button;
+        });
+        tokenList.replaceChildren(...tokenButtons);
+      }
+      const chosen = referencedToken(props.value);
+      tokens.forEach((token, i) => {
+        const button = tokenButtons[i];
+        (button.firstChild as HTMLElement).style.setProperty('--dial-color', token.value);
+        button.setAttribute('aria-pressed', String(token.name === chosen));
+      });
+    };
     const formatRow = element('div', 'dialkit-labeled-control dialkit-color-format-row');
     const formats = element('div', 'dialkit-segmented dialkit-color-formats');
     formatRow.append(formats);
@@ -194,6 +271,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     };
     updatePicker = () => {
       popup?.setAttribute('aria-label', `${props.label} color picker`);
+      renderTokens();
       const max = maxChroma(color.l, color.h, planeSpace());
       // Keep the horizontal position at white and black, where chroma is zero.
       if (max > 0) saturation = clamp(color.c / max);
@@ -256,7 +334,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       if (inline) return;
       if (e.key === 'Escape') { e.preventDefault(); close(true); }
       if (e.key === 'Tab') {
-        const first = formatButtons.find(button => button.tabIndex === 0);
+        const first = tokenButtons[0] ?? formatButtons.find(button => button.tabIndex === 0);
         const active = getActiveElement(output);
         if ((e.shiftKey && active === first) || (!e.shiftKey && active === output)) {
           swatch.focus({ preventScroll: true });
@@ -265,7 +343,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       }
       e.stopPropagation();
     });
-    popup.append(formatRow, plane, tracks, output);
+    popup.append(tokenList, formatRow, plane, tracks, output);
     root.append(popup);
     const updatePosition = () => {
       if (!popup) return;
@@ -287,11 +365,14 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
   if (inline) open();
   return {
     update(next: ColorControlProps) {
-      const parsed = parseColor(next.value);
-      if (parsed && next.value !== props.value) {
+      // A new value, or a new color behind the same reference (the token changed on the page), moves the picker.
+      const nextShown = shownColor(next.value, next.tokens);
+      const parsed = parseColor(nextShown);
+      if (parsed && (next.value !== props.value || nextShown !== shown)) {
         color = { ...parsed, h: parsed.c < 1e-7 ? color.h : parsed.h };
-        format = colorFormat(next.value);
+        format = colorFormat(nextShown);
       }
+      shown = nextShown;
       props = next;
       render();
     },

@@ -101,7 +101,13 @@
         "step": 1
       },
       "shadowTint": {
-        "type": "color"
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
       },
       "jitter": {
         "type": "slider",

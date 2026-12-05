@@ -1,0 +1,151 @@
+{
+  "values": {
+    "l": 12,
+    "r": 12,
+    "inner": false,
+    "t": 8,
+    "b": 8,
+    "outer": true,
+    "x": 4,
+    "y": 16,
+    "h": 0,
+    "v": 0
+  },
+  "defaults": {
+    "l": 12,
+    "r": 12,
+    "inner": false,
+    "t": 8,
+    "b": 8,
+    "outer": true,
+    "x": 4,
+    "y": 16,
+    "h": 0,
+    "v": 0
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "inner": {
+        "label": "内边距"
+      },
+      "outer": {
+        "label": "外边距"
+      },
+      "gaps": {
+        "label": "间隔"
+      },
+      "spot": {
+        "label": "位置",
+        "hint": "两个值各有范围，可为负"
+      },
+      "l": {
+        "label": "左"
+      },
+      "r": {
+        "label": "右"
+      },
+      "t": {
+        "label": "上"
+      },
+      "b": {
+        "label": "下"
+      },
+      "x": {
+        "label": "列距"
+      },
+      "y": {
+        "label": "行距"
+      },
+      "h": {
+        "label": "水平"
+      },
+      "v": {
+        "label": "垂直"
+      }
+    }
+  },
+  "declared": {
+    "label": "成对",
+    "controls": {
+      "inner": {
+        "type": "pair",
+        "keys": [
+          "l",
+          "r"
+        ],
+        "ranges": [
+          [
+            0,
+            48,
+            1
+          ],
+          [
+            0,
+            48,
+            1
+          ]
+        ],
+        "lock": "unlocked"
+      },
+      "outer": {
+        "type": "pair",
+        "keys": [
+          "t",
+          "b"
+        ],
+        "ranges": [
+          [
+            0,
+            48,
+            1
+          ],
+          [
+            0,
+            48,
+            1
+          ]
+        ],
+        "lock": "locked"
+      },
+      "gaps": {
+        "type": "pair",
+        "keys": [
+          "x",
+          "y"
+        ],
+        "ranges": [
+          [
+            0,
+            32,
+            1
+          ],
+          [
+            0,
+            32,
+            1
+          ]
+        ]
+      },
+      "spot": {
+        "type": "pair",
+        "keys": [
+          "h",
+          "v"
+        ],
+        "ranges": [
+          [
+            -60,
+            60,
+            1
+          ],
+          [
+            -30,
+            30,
+            1
+          ]
+        ]
+      }
+    }
+  }
+}
