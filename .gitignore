@@ -45,3 +45,6 @@ example/src/vite-env.d.ts
 
 # Generated adapter browser fixtures
 .toolbar-fixtures/
+
+# Local copies of real projects for spikes (never commit)
+.fixtures-local/
