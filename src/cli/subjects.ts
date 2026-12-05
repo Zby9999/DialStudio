@@ -7,7 +7,7 @@ import path from 'node:path';
 import { parseColor } from '../color';
 import { tokenNameOf, tokenReference } from '../color-reference';
 import { roundValue } from '../numeric';
-import { arrange, sectionByKey, type SectionData } from '../store/structure';
+import { arrange, isArchived, sectionByKey, type SectionData } from '../store/structure';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -41,6 +41,8 @@ export type Subject = {
   /** Control keys in the order the code declares them (or the file lists values, with no declaration yet). */
   keys: string[];
   sections: SectionData[];
+  /** Archived (Ticket #13): its values apply, the sidebar leaves it out. */
+  archived: boolean;
   /** The file as read, so a write keeps every field it does not change. */
   file: Record<string, Json> & { values: Record<string, Json> };
   filePath: string;
@@ -135,7 +137,7 @@ function toSubject(key: string, file: Subject['file'], filePath: string): Subjec
       return toControl(member, { type: 'slider', min, max, step }, section, control);
     })];
   });
-  return { key, label: declared?.label ?? null, controls, keys, sections: arrangement.sections, file, filePath };
+  return { key, label: declared?.label ?? null, controls, keys, sections: arrangement.sections, archived: isArchived(file.structure), file, filePath };
 }
 
 /** The value keys of a declared pair; none for anything else. */

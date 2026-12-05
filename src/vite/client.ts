@@ -80,8 +80,8 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
   };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // Theirs, with this page's own changes not yet on disk laid over it, control by control. The page owns only
-  // values, defaults and declared; everything else (the structure: Sections, labels, hints) is theirs, since the
-  // page only writes back what it read.
+  // values, defaults and declared, and the archived mark when it changed it; everything else in the structure
+  // (Sections, labels, hints) is theirs, since the page only writes back what it read.
   const merge = (subject, theirs) => {
     const mineText = texts.get(subject);
     if (mineText === undefined || mineText === disk.get(subject)) return theirs;
@@ -98,6 +98,14 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
     }
     const owned = {};
     for (const key of ['defaults', 'declared']) if (key in mine) owned[key] = mine[key];
+    // The one piece of structure the page writes (Ticket #13): archived or restored in the sidebar, not yet on disk.
+    const archived = (file) => file?.structure?.archived === true;
+    if (archived(mine) !== archived(base) && archived(mine) !== archived(theirs)) {
+      const structure = { ...(theirs.structure ?? {}) };
+      if (archived(mine)) structure.archived = true;
+      else delete structure.archived;
+      owned.structure = structure;
+    }
     return { ...theirs, ...owned, values };
   };
   const bridge = {
