@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { DialStore } from '../store/DialStore';
-import type { DialConfig, DialKitPersistOptions, DialValue, ShortcutConfig } from '../store/DialStore';
+import type { DialConfig, DialValue, ShortcutConfig } from '../store/DialStore';
 
 export interface UseDialStorePanelOptions {
   id?: string;
   defaultCollapsed?: boolean;
-  persist?: DialKitPersistOptions;
   shortcuts?: Record<string, ShortcutConfig>;
   kind?: 'timeline';
 }
@@ -35,8 +34,6 @@ export function useDialStorePanel(
   const hasStableId = options.id !== undefined;
   // Not derived from the name: renaming a panel must not discard its tuned values.
   const panelId = options.id ?? `dialkit-${instanceId}`;
-  // 2.1's generated id, so data it saved for a panel without an id still loads.
-  const legacyId = `${name}-${instanceId}`;
 
   const configRef = useRef(config);
   configRef.current = config;
@@ -45,14 +42,11 @@ export function useDialStorePanel(
 
   const serializedConfig = useSerialized(config);
   const serializedShortcuts = useSerialized(options.shortcuts);
-  const serializedPersist = useSerialized(options.persist);
 
   // Register on mount
   useEffect(() => {
     DialStore.registerPanel(panelId, name, configRef.current, optionsRef.current.shortcuts, {
       retainOnUnmount: hasStableId,
-      legacyId,
-      persist: optionsRef.current.persist,
       defaultCollapsed: optionsRef.current.defaultCollapsed,
       kind: optionsRef.current.kind,
     });
@@ -69,13 +63,11 @@ export function useDialStorePanel(
     }
     DialStore.updatePanel(panelId, name, configRef.current, optionsRef.current.shortcuts, {
       retainOnUnmount: hasStableId,
-      legacyId,
-      persist: optionsRef.current.persist,
       defaultCollapsed: optionsRef.current.defaultCollapsed,
       kind: optionsRef.current.kind,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasStableId, panelId, name, serializedConfig, serializedShortcuts, serializedPersist]);
+  }, [hasStableId, panelId, name, serializedConfig, serializedShortcuts]);
 
   const subscribe = useCallback(
     (callback: () => void) => DialStore.subscribe(panelId, callback),

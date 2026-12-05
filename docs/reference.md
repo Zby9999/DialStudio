@@ -90,7 +90,7 @@ const config = {
 
 Options accept URLs or `{ value, label }` objects. `default` selects the initial URL; otherwise the first option is selected. An image control without options starts empty. Removing an image returns `""`.
 
-Upload or drop an image up to 10 MB. Dialstudio reads it locally as a data URL and sends nothing to a server. Uploaded choices last for the control's lifetime. The selected value can be saved in a preset or persisted, subject to browser storage limits.
+Upload or drop an image up to 10 MB. Dialstudio reads it locally as a data URL and sends nothing to a server. Uploaded choices last for the control's lifetime. The selected value is kept in the Subject's file like any other value, so a large upload makes a large file.
 
 ### XY pads
 
@@ -170,7 +170,7 @@ Use `useDialKitController` in React and `createDialKitController` in vanilla. Va
 | `setOpen(open)` | Open or close this panel; opening also reveals its containing root |
 | `getOpen()` | Read open state; `undefined` means the root default has not been initialized |
 
-Programmatic edits update the active preset, or the base values when V1 is selected. Values follow the same rules as the controls: sliders clamp to their range and snap to their step, and a value of the wrong type is ignored with a console warning. Configs are plain data, and a change is detected when a new config object serializes differently, so pass a new object rather than mutating one in place. When a default changes, values still at the old default take the new one and tuned values are kept; this applies to hot updates, `updateConfig`, and persisted values loaded after a reload, though data saved before DialKit 2.3 keeps every value. Saved versions follow the same rule, so a version whose value equals the old default takes the new one. `setValues` does not trigger actions. Update an XY pad as a pair: `setValue("position", { x: 0.5, y: -0.25 })`.
+Programmatic edits update the active preset, or the base values when V1 is selected. Values follow the same rules as the controls: sliders clamp to their range and snap to their step, and a value of the wrong type is ignored with a console warning. Configs are plain data, and a change is detected when a new config object serializes differently, so pass a new object rather than mutating one in place. When a default changes, values still at the old default take the new one and tuned values are kept; this applies to hot updates, `updateConfig`, and values read from a Subject file. Saved versions follow the same rule, so a version whose value equals the old default takes the new one. `setValues` does not trigger actions. Update an XY pad as a pair: `setValue("position", { x: 0.5, y: -0.25 })`.
 
 ### Vanilla lifecycle
 
@@ -185,34 +185,22 @@ Vanilla controllers additionally expose:
 
 Snapshots are plain objects. Read them again after updates or use a subscription. Destroying a root removes the UI; destroy its controllers separately to release their registrations.
 
-## Persistence
+## Current values
 
-Pass a stable `id` to reconnect to a panel across mounts. Without one, a panel keeps its values, versions, and thumbnails across a hot update of its file in React, but starts fresh when it is unmounted and mounted again, including when another panel of the same name takes its place. Multiple registrations with the same ID share values. Keep their configs consistent; the most recent one is used, and a difference logs a warning.
+Pass a stable `id` to reconnect to a panel across mounts. Without one, a panel keeps its values across a hot update of its file in React, but starts fresh when it is unmounted and mounted again, including when another panel of the same name takes its place. Multiple registrations with the same ID share values. Keep their configs consistent; the most recent one is used, and a difference logs a warning.
 
-`persist: true` saves values, presets, and the active preset to `localStorage` under `dialkit:${id}`. Without an `id` it saves under `dialkit:${name}` and warns, because generated IDs change with your component tree. Data that DialKit 2.1 saved for a panel without an `id` moves to the new key the first time the panel loads. Saves from another tab appear live. Use the object form to customize storage:
+The `id` is also the panel's Subject key. While the [Vite plugin](#save-changes) serves the page, each change to the panel's values is kept in `dialstudio/works/default/<id>.json` at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values and the defaults they were reconciled against:
 
-```tsx
-const values = useDialKit("Card", { radius: [24, 0, 64] }, {
-  id: "card",
-  persist: {
-    key: "my-app:card",
-    storage: "sessionStorage",
-    presets: false,
-  },
-});
+```json
+{
+  "values": { "radius": 32 },
+  "defaults": { "radius": 24 }
+}
 ```
 
-`storage` defaults to `"localStorage"`; `presets` defaults to `true`. With `presets: false`, only values are persisted. Open state is retained in memory for stable IDs but is never written to storage.
+`default` is the project's one work. A file appears with the panel's first change; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. Without the plugin (a production build, a page no dev server serves), values live in memory for the page's lifetime. Open state is never written.
 
-**New version** saves and selects a new version. Edits made since selecting the current version go with the new one, and the current version keeps what it had; if you switch away instead, it keeps the edits. Selecting **V1** restores the editable base values. Hover a thumbnail to delete it; deleting the selected version returns to V1. Version names are unique, so a name already in use gets a number added. [Save changes](#save-changes) writes the selected version's values into your code, and **Copy prompt** places them on the clipboard with a configuration-update instruction. The root's `versions` option, including `versions="menu"`, is deprecated and ignored: panels always show the version gallery.
-
-For custom preset interfaces, use `DialStore.savePreset`, `loadPreset`, `deletePreset`, `renamePreset`, `getPresets`, `getActivePresetId`, and `clearActivePreset`. `renamePreset(id, null, name)` renames V1. `hasEdits(id)` says whether the visible values differ from what the selected version holds, and `keepEdits(id)` makes them part of it.
-
-### Version thumbnails
-
-Panels show versions as captured thumbnails with a **New version** button and a toggle for the all-versions grid. With `persist`, thumbnails are stored under `${key}:thumbnails` in the same storage; otherwise they last for the session. Elements with `data-dialkit-ignore` are left out of captures. Reduced motion skips the capture flight and the grid zoom.
-
-To place the gallery yourself, render `VersionGallery` with a `panelId`, or `mountVersionGallery(host, { panelId })` in vanilla.
+For custom preset interfaces (the timeline's Versions menu uses these), use `DialStore.savePreset`, `loadPreset`, `deletePreset`, `renamePreset`, `getPresets`, `getActivePresetId`, and `clearActivePreset`. `renamePreset(id, null, name)` renames V1. `hasEdits(id)` says whether the visible values differ from what the selected version holds, and `keepEdits(id)` makes them part of it. Presets last for the page's lifetime.
 
 ## Save changes
 
@@ -383,7 +371,7 @@ These always go to Copy prompt instead:
 
 Saved values become the defaults in your code and are written into the selected version, so it shows no unsaved edits. Other versions keep their values: select one and save again to switch to it. `resetValues()` returns to what the file now says.
 
-React applies the edit as a hot update and keeps the panel's values and versions, thumbnails included. Plain JavaScript pages reload instead. The saved values come back from the file, but unsaved edits in other panels on the page are lost unless those panels use `persist`.
+React applies the edit as a hot update and keeps the panel's values. Plain JavaScript pages reload instead. The saved values come back from the source file; other panels' values come back from their Subject files when the Vite plugin serves the page, and are lost otherwise.
 
 Known limits:
 

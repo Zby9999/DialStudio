@@ -1,6 +1,6 @@
 # Dialstudio
 
-A workbench for tuning design parameters beside the page. Adjust values, compare versions, and edit animation timing in your running app.
+A workbench for tuning design parameters beside the page. Adjust values, keep them in your project's files, and edit animation timing in your running app.
 
 Dialstudio is a personal hard fork of [DialKit](https://github.com/joshpuckett/dialkit) 2.3.0 by Josh Puckett (MIT). It keeps only the React and plain JavaScript adapters; see [`docs/adr/`](docs/adr/) for why, and [`GLOSSARY.md`](GLOSSARY.md) for the vocabulary. The JavaScript API still uses DialKit's names (`useDialKit`, `DialRoot`, the `DialKit` global); only the package and the command are called `dialstudio`.
 
@@ -122,8 +122,7 @@ createDialKit(name, config, options); // vanilla
 
 | Option | Purpose |
 | --- | --- |
-| `id` | Stable panel ID; mounts that share it share values |
-| `persist` | Save values and versions to browser storage; defaults to `false` |
+| `id` | Stable panel ID, which is also the Subject key its values file is named by; mounts that share it share values |
 | `defaultCollapsed` | Start this panel closed, overriding the root's `defaultOpen` |
 | `onAction` | Receive the path of a clicked action, such as `"shuffle"` |
 | `shortcuts` | Assign keyboard shortcuts by control path |
@@ -146,17 +145,16 @@ dial.setOpen(false);
 
 Read values with `dial.values`.
 
-### Versions and persistence
+### Current values live in your project
 
-**New version** captures a thumbnail of your page and starts a new version that holds your latest edits. **V1** holds the base values. Click a thumbnail to switch, double-click its name to rename it, or open the grid to compare every version. [Save changes](#save-changes) writes the selected version's values into your code, and **Copy prompt** puts them on the clipboard with an instruction for applying them. Captures happen in the browser and never leave it.
-
-In React, values, versions, and thumbnails survive a hot update of the panel's file; when you change a default there, values you haven't tuned take the new one. Values survive unmounts when the panel has a stable `id`. Add `persist: true` to keep values, versions, and thumbnails across reloads as well:
+With the [Vite plugin](#save-changes) running, every change to a panel with an `id` is kept in a JSON file in your project, with nothing to save and nothing in browser storage. The values in your code are only defaults.
 
 ```tsx
-useDialKit("Card", { radius: [24, 0, 64] }, { id: "card", persist: true });
+useDialKit("Card", { radius: [24, 0, 64] }, { id: "card" });
+// dragging Radius writes dialstudio/works/default/card.json
 ```
 
-This example saves to `localStorage` under `dialkit:card`. See [persistence](docs/reference.md#persistence) for custom keys, session storage, and values-only saves.
+Reloads and dev server restarts read the file back, and an edit to the file (by you, an agent, or a checkout) shows up in the open page. Commit the `dialstudio/` folder to keep values with the code. See [current values](docs/reference.md#current-values).
 
 ## Panel layout
 
@@ -233,7 +231,7 @@ export default function App() {
 | React | `useDialTimeline` | `timeline.enter.current` | `<DialTimeline />` |
 | Vanilla | `createDialTimeline` | `timeline.values.enter.current` | `createDialTimelineRoot()` |
 
-Timelines support sequences, per-property tracks, groups, loops, versions, and persistence, and expose `play()`, `pause()`, `replay()`, and `seek(seconds)`. Mount one dock for all of them. It works without `DialRoot` and has the same production defaults.
+Timelines support sequences, per-property tracks, groups, loops, and versions, keep their values like panels, and expose `play()`, `pause()`, `replay()`, and `seek(seconds)`. Mount one dock for all of them. It works without `DialRoot` and has the same production defaults.
 
 The dock has an icon button for **Copy prompt** and, with the helper, one for **Save changes**. Save writes the tuned timings and values into the timeline's config. Before removing Dialstudio, replace the `current` bindings with your production animation; the Copy prompt includes a handoff note for that. Hiding the dock leaves the timeline running. The [timeline guide](docs/timeline.md) covers timing, interpolation, loops, and the dock.
 
@@ -253,7 +251,7 @@ Save changes writes the selected version's values into the file that declares th
 
 Values Save can't write are copied as a prompt for exactly those values, and the Copy icon shows a check. If the browser blocks that copy, the Copy icon is highlighted for up to ten seconds and one click copies it.
 
-Saving is on by default. To turn it off for everyone, pass `save: false`, as in `dialkit({ save: false })`. To turn it off just for yourself, set `DIALKIT_SAVE=0` when you start the dev server. Either way the panel offers Copy prompt only. See [Save changes](docs/reference.md#save-changes) for what it writes, what it leaves to Copy prompt, and troubleshooting.
+Saving is on by default. To turn it off for everyone, pass `save: false`, as in `dialkit({ save: false })`. To turn it off just for yourself, set `DIALKIT_SAVE=0` when you start the dev server. Either way the panel offers Copy prompt only; with Vite, current values are still kept in `dialstudio/`. See [Save changes](docs/reference.md#save-changes) for what it writes, what it leaves to Copy prompt, and troubleshooting.
 
 ## TypeScript and custom layouts
 

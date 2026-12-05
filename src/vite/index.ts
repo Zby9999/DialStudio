@@ -1,5 +1,6 @@
-// dialstudio/vite: the Vite dev server half of Save changes. It writes values tuned in the
-// panel into the file that declares it. Dev only: nothing in `vite build` output.
+// dialstudio/vite: the Vite dev server half of DialKit. It keeps every Subject's current values
+// in its file under `dialstudio/` (subject-files.ts), and, for Save changes, writes values tuned
+// in the panel into the file that declares them. Dev only: nothing in `vite build` output.
 //
 // How the browser half reaches the page: a dev-only transform adds one import of
 // the client to each project module (client environment only) that imports DialKit,
@@ -17,6 +18,8 @@ import MagicString from 'magic-string';
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 import { createSourceHost, isLoopback, isObj, parseRequest, projectFiles, saveOffLine, saveOffReason, saveOnLine, saveRequest, type Logger, type Reply as SaveReply } from '../host';
 import { APPLY_EVENT, RESULT_EVENT, clientCode } from './client';
+import { createSubjectFiles, type SubjectFiles } from './subject-files';
+import { DEFAULT_WORK, SUBJECT_CHANGED_EVENT, SUBJECT_WRITE_EVENT } from '../writer/protocol';
 
 /** The client's module id. The plugin adds it by itself; importing it by hand is only needed when DialKit is loaded from outside the project (node_modules, a CDN). */
 export const SOURCE_WRITER_ID = 'virtual:dialkit/source-writer';
@@ -25,15 +28,15 @@ const LOGGED = Symbol.for('dialkit.vite.logged');
 
 export interface DialkitPluginOptions {
   /**
-   * Save tuned values to source. On by default. `false` turns the feature off: no socket handler, no client in the
-   * page (DialKit shows Copy prompt only), no module transform. The `DIALKIT_SAVE` environment variable wins over
-   * this: `0`, `false` or `off` turns it off for one developer without touching shared config.
+   * Save tuned values to source. On by default. `false` turns that feature off (DialKit shows Copy prompt only);
+   * current values are still kept in `dialstudio/`. The `DIALKIT_SAVE` environment variable wins over this: `0`,
+   * `false` or `off` turns it off for one developer without touching shared config.
    */
   save?: boolean;
   /**
-   * Accept save requests from other machines. Off by default: with `vite --host`, anything on the network can
-   * reach the dev server's socket, and a client that sends no Origin header needs no token. Turn this on only on
-   * a network you trust.
+   * Accept writes (current values and Save changes) from other machines. Off by default: with `vite --host`,
+   * anything on the network can reach the dev server's socket, and a client that sends no Origin header needs no
+   * token. Turn this on only on a network you trust.
    */
   allowRemote?: boolean;
 }
@@ -97,6 +100,10 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
   // Decided once the Vite version is known: no client and no handler on an unsafe server. One plugin instance can
   // serve more than one Vite server (Nuxt, Vitest), so everything else is read from the server or environment at hand.
   let enabled = false;
+  // Save changes, on top of `enabled`.
+  let saving = false;
+  // The default work's Subject files, under the root of the server last configured.
+  let files: SubjectFiles | null = null;
   // HTML pages a server transformed: a classic inline <script> is in no module graph.
   const pages = new Set<string>();
   const cacheDirs = new Set<string>();
@@ -152,11 +159,6 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
             logged.add(line);
           };
           const off = saveOffReason(options.save, 'dialkit({ save: false })');
-          if (off) {
-            // Off means nothing runs: `enabled` stays false, so no client, no transform and no handler.
-            log('info', saveOffLine(off));
-            return;
-          }
           if (resolved.cacheDir) cacheDirs.add(path.resolve(resolved.root, resolved.cacheDir));
           // The running server's version: `this.meta.viteVersion` (Vite 7+), else the `vite` package this plugin
           // resolves. The token itself is checked on the resolved config too, since a linked or nested install can
@@ -172,7 +174,9 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
             log('warn', saveOffLine('legacy.skipWebSocketTokenCheck is set, so any website you visit could connect to the dev server\'s HMR socket'));
           } else {
             enabled = true;
-            log('info', saveOnLine(`the Vite dev server saves tuned values into source files under ${resolved.root}`));
+            saving = !off;
+            files = createSubjectFiles(resolved.root);
+            log('info', off ? saveOffLine(off) : saveOnLine(`the Vite dev server saves tuned values into source files under ${resolved.root}`));
           }
         },
       },
@@ -181,12 +185,24 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
       },
       load(id, opts) {
         if (id !== RESOLVED_ID) return null;
-        // Never runs on the server: an explicit import from shared code builds to nothing there.
-        return enabled && !isServerSide(this, opts) ? clientCode : 'export {};';
+        // Never runs on the server: an explicit import from shared code builds to nothing there. Read fresh each
+        // time the module is loaded; a change to a Subject file invalidates it (see configureServer).
+        return enabled && files && !isServerSide(this, opts) ? clientCode({ save: saving, subjects: files.read() }) : 'export {};';
       },
       configureServer(server) {
-        if (!enabled) return;
+        if (!enabled || !files) return;
+        const subjects = files;
         let queue = Promise.resolve();
+        // A Subject file changed: the next page load must read it, and a page already open hears about changes it
+        // did not make. Vite sees these files too but does nothing with them: they are in no module graph.
+        const onFile = (file: string) => {
+          if (path.dirname(path.resolve(file)) !== subjects.dir) return;
+          invalidateClient(server);
+          const change = subjects.changed(file);
+          if (change) server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: { work: DEFAULT_WORK, ...change } });
+        };
+        server.watcher.add(subjects.dir);
+        for (const event of ['add', 'change', 'unlink'] as const) server.watcher.on(event, onFile);
         // The raw socket, not `server.ws.on(APPLY_EVENT)`: from Vite 6 on, custom-event listeners get a client
         // wrapper without the socket, and the peer address is what decides whether a request is local.
         const ws = server.ws as unknown as { on(event: 'connection', listener: (socket: RawSocket, request: RawRequest) => void): void };
@@ -199,7 +215,12 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
             } catch {
               return;
             }
-            if (!isObj(message) || message.type !== 'custom' || message.event !== APPLY_EVENT) return;
+            if (!isObj(message) || message.type !== 'custom') return;
+            if (message.event === SUBJECT_WRITE_EVENT) {
+              writeSubject(server, subjects, message.data, address, options);
+              return;
+            }
+            if (message.event !== APPLY_EVENT || !saving) return;
             const reply = (payload: Reply) => {
               if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'custom', event: RESULT_EVENT, data: payload }));
             };
@@ -250,6 +271,28 @@ async function handleSave(server: ViteDevServer, data: unknown, reply: (payload:
   };
   // The reply leaves in the same tick as the last write, before the watcher sees the change.
   reply({ id, ...(await saveRequest(request, createViteHost(server, config, pages, await workspaceRootOf(config.root)), logger)) });
+}
+
+/** Keep a Subject's file the page sent. Only from this computer, like Save changes. */
+function writeSubject(server: ViteDevServer, files: SubjectFiles, data: unknown, address: string | undefined, options: DialkitPluginOptions): void {
+  const logger = server.config.logger;
+  if (!options.allowRemote && !isLoopback(address)) {
+    logger.warn(`[dialstudio] refused to write a Subject file for ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
+    return;
+  }
+  if (!isObj(data) || data.work !== DEFAULT_WORK || typeof data.subject !== 'string' || typeof data.text !== 'string') return;
+  const subject = data.subject;
+  files.write(subject, data.text).catch((error) => {
+    logger.error(`[dialstudio] couldn't keep the values of "${subject}": ${error instanceof Error ? error.message : error}`, { timestamp: true });
+  });
+}
+
+/** Drop the served client module, so the next page load embeds the Subject files as they are now. */
+function invalidateClient(server: ViteDevServer): void {
+  for (const graph of moduleGraphs(server) as unknown as { getModuleById?(id: string): unknown; invalidateModule?(mod: unknown): void }[]) {
+    const mod = graph.getModuleById?.(RESOLVED_ID);
+    if (mod) graph.invalidateModule?.(mod);
+  }
 }
 
 async function workspaceRootOf(root: string): Promise<string | null> {

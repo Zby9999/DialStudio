@@ -44,12 +44,12 @@
       position: { type: 'pad', x: [0, -1, 1, .01], y: [0, -1, 1, .01] },
       motion: { _collapsed: true, spring: { type: 'spring', visualDuration: .3, bounce: .2 }, transition: { type: 'easing', duration: .5, ease: [.25, -.6, .6, 1.6] } },
       actions: { _collapsed: true, center: { type: 'action' }, reset: { type: 'action' } }
-    }, { id: 'vanilla-card', persist: true, shortcuts: { radius: { key: 'r' }, visible: { key: 'v' } }, onAction(action) {
+    }, { id: 'vanilla-card', shortcuts: { radius: { key: 'r' }, visible: { key: 'v' } }, onAction(action) {
       document.getElementById('action').textContent = action;
       if (action === 'actions.center') kit.setValue('position', { x: 0, y: 0 });
       if (action === 'actions.reset') kit.resetValues();
     } });
-    const root = createDialRoot({ theme: params.get('theme') || 'dark', position: params.get('position') || 'top-right', mode: params.has('inline') ? 'inline' : 'popover', versions: params.get('versions') || undefined, target: params.has('inline') ? document.querySelector('main') : undefined });
+    const root = createDialRoot({ theme: params.get('theme') || 'dark', position: params.get('position') || 'top-right', mode: params.has('inline') ? 'inline' : 'popover', target: params.has('inline') ? document.querySelector('main') : undefined });
     const timeline = createDialTimeline('Card movement', {
       duration: 4,
       card: { move: { at: .5, duration: 2, from: { x: -80 }, to: { x: 80 }, transition: { type: 'easing', duration: 2, ease: [.25, .1, .25, 1] } },

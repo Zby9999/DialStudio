@@ -1,0 +1,111 @@
+// The disk half of keeping current values (docs/adr/0002): each Subject of a work has one JSON file,
+// `dialstudio/works/<work>/<subject>.json` at the project root, meant to be committed. The page sends a
+// Subject's whole file whenever its values change (coalesced in the page); this module writes it, and
+// reports files changed by anyone else (an agent, a person, a git checkout) so the page can follow them.
+//
+// No file here is in the module graph, so writing one never triggers a hot update.
+import fs from 'node:fs';
+import path from 'node:path';
+import { DEFAULT_WORK, FILE_KEY, MAX_SUBJECT_FILE, STUDIO_DIR } from '../writer/protocol';
+
+export type SubjectTexts = Record<string, string>;
+
+export interface SubjectFiles {
+  /** `dialstudio/works/<work>`. */
+  readonly dir: string;
+  /** Every Subject file of the work as compact JSON text, keyed by Subject. Unreadable files are left out. */
+  read(): SubjectTexts;
+  /** Keep a Subject's file. Resolves once it is on disk; skips a write that changes nothing. */
+  write(subject: string, text: string): Promise<void>;
+  /**
+   * A file event under `dir`. Returns the Subject and its compact text (null when deleted) when the change did not
+   * come from `write`, so the page should hear about it; null otherwise.
+   */
+  changed(file: string): { subject: string; text: string | null } | null;
+}
+
+/** Compact JSON of a Subject file's contents, or null when they are not one. */
+export function compactSubjectText(text: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!isRecord(parsed) || !isRecord(parsed.values)) return null;
+    return JSON.stringify(parsed);
+  } catch {
+    return null;
+  }
+}
+
+export function createSubjectFiles(root: string, work = DEFAULT_WORK): SubjectFiles {
+  const dir = path.join(root, STUDIO_DIR, 'works', work);
+  // Compact text of each file as this process last wrote or read it, to tell its own writes from others'.
+  const known = new Map<string, string | null>();
+  let queue = Promise.resolve();
+
+  const fileOf = (subject: string) => path.join(dir, `${subject}.json`);
+  const readCompact = (file: string): string | null => {
+    try {
+      return compactSubjectText(fs.readFileSync(file, 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    dir,
+    read() {
+      const texts: SubjectTexts = {};
+      let names: string[] = [];
+      try {
+        names = fs.readdirSync(dir);
+      } catch {
+        return texts;
+      }
+      for (const name of names.sort()) {
+        const subject = name.endsWith('.json') ? name.slice(0, -5) : '';
+        if (!FILE_KEY.test(subject)) continue;
+        const text = readCompact(path.join(dir, name));
+        known.set(subject, text);
+        if (text !== null) texts[subject] = text;
+      }
+      return texts;
+    },
+    write(subject, text) {
+      if (!FILE_KEY.test(subject)) return Promise.reject(new Error(`"${subject}" can't name a Subject file`));
+      if (text.length > MAX_SUBJECT_FILE) return Promise.reject(new Error(`the file for "${subject}" would be over ${MAX_SUBJECT_FILE} bytes`));
+      const compact = compactSubjectText(text);
+      if (compact === null) return Promise.reject(new Error(`the file for "${subject}" is not a Subject file`));
+      // One write at a time, in the order sent, so the last values sent are the ones on disk.
+      const run = queue.then(async () => {
+        const file = fileOf(subject);
+        if (readCompact(file) === compact) {
+          known.set(subject, compact);
+          return;
+        }
+        known.set(subject, compact);
+        await fs.promises.mkdir(dir, { recursive: true });
+        // Pretty, with a trailing newline, for readable diffs; written whole and renamed into place, so a reader
+        // (the watcher, git, an agent) never sees half a file.
+        const temp = `${file}.${process.pid}.tmp`;
+        await fs.promises.writeFile(temp, JSON.stringify(JSON.parse(compact), null, 2) + '\n');
+        await fs.promises.rename(temp, file);
+      });
+      queue = run.catch(() => {});
+      return run;
+    },
+    changed(file) {
+      if (path.dirname(path.resolve(file)) !== dir || !file.endsWith('.json')) return null;
+      const subject = path.basename(file, '.json');
+      if (!FILE_KEY.test(subject)) return null;
+      const text = readCompact(file);
+      // A file that is there but not a Subject file is likely half-saved by an editor: wait for the next save.
+      if (text === null && fs.existsSync(file)) return null;
+      if (known.has(subject) && known.get(subject) === text) return null;
+      known.set(subject, text);
+      return { subject, text };
+    },
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

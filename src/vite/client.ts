@@ -1,29 +1,99 @@
-import { SOURCE_WRITER_EVENT, SOURCE_WRITER_KEY } from '../writer/protocol';
+import {
+  DEFAULT_WORK,
+  SOURCE_WRITER_EVENT,
+  SOURCE_WRITER_KEY,
+  SUBJECT_CHANGED_EVENT,
+  SUBJECT_FILES_KEY,
+  SUBJECT_WRITE_EVENT,
+} from '../writer/protocol';
 
 export const APPLY_EVENT = 'dialkit:apply';
 export const RESULT_EVENT = 'dialkit:apply-result';
 const TIMEOUT_MS = 20_000;
+/** At most one write per Subject in this window while values keep changing (a drag); the last values always go. */
+export const WRITE_INTERVAL_MS = 200;
 
 /**
- * The browser half of the writer. It talks over Vite's own HMR socket and
- * imports nothing: DialKit finds it through the global and the event, whichever
- * of the two loads first. What the socket guarantees is limited: from Vite
- * 5.4.12 / 6.0.9 a browser connection must carry the page's token (so other
- * websites cannot connect), but a client that sends no Origin header (any
- * program on the network, with `vite --host`) needs none. The plugin refuses
- * older Vite versions and, by default, any request whose peer is not this machine.
+ * The browser half of the dev server. It talks over Vite's own HMR socket and
+ * imports nothing: DialKit finds it through globals, whichever loads first. What
+ * the socket guarantees is limited: from Vite 5.4.12 / 6.0.9 a browser connection
+ * must carry the page's token (so other websites cannot connect), but a client
+ * that sends no Origin header (any program on the network, with `vite --host`)
+ * needs none. The plugin refuses older Vite versions and, by default, any request
+ * whose peer is not this machine.
+ *
+ * Two parts:
+ * - The Subject file bridge (always): the work's Subject files as they were on disk
+ *   when this module was served, written into the module so they are there before any
+ *   panel registers; writes coalesced per Subject; changes on disk pushed back.
+ * - The source writer for Save changes (unless `save` is off).
  */
-export const clientCode = `const KEY = Symbol.for(${JSON.stringify(SOURCE_WRITER_KEY)});
-const announce = () => window.dispatchEvent(new Event(${JSON.stringify(SOURCE_WRITER_EVENT)}));
-const hot = import.meta.hot;
+export function clientCode({ save, subjects }: { save: boolean; subjects: Record<string, string> }): string {
+  return `const hot = import.meta.hot;
 if (hot && typeof window !== 'undefined') {
+${filesCode(subjects)}
+${save ? writerCode : ''}
+}
+`;
+}
+
+function filesCode(subjects: Record<string, string>): string {
+  return `  const FILES = Symbol.for(${JSON.stringify(SUBJECT_FILES_KEY)});
+  // Compact JSON of each Subject file: what the page last read, wrote or was told is on disk.
+  const texts = new Map(Object.entries(${JSON.stringify(subjects)}));
   const pending = new Map();
+  const listeners = new Set();
+  let timer = null;
+  const flush = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    for (const [subject, text] of pending) hot.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, subject, text });
+    pending.clear();
+  };
+  const bridge = {
+    read(subject) {
+      const text = texts.get(subject);
+      return text === undefined ? null : JSON.parse(text);
+    },
+    write(subject, file) {
+      const text = JSON.stringify(file);
+      if (texts.get(subject) === text) return;
+      texts.set(subject, text);
+      pending.set(subject, text);
+      if (timer === null) timer = setTimeout(flush, ${WRITE_INTERVAL_MS});
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  hot.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
+    if (!change || change.work !== ${JSON.stringify(DEFAULT_WORK)} || typeof change.subject !== 'string') return;
+    const text = typeof change.text === 'string' ? change.text : null;
+    // A write of this page's still on its way wins over an older file.
+    if (pending.has(change.subject) || (texts.get(change.subject) ?? null) === text) return;
+    if (text === null) texts.delete(change.subject);
+    else texts.set(change.subject, text);
+    const file = text === null ? null : JSON.parse(text);
+    for (const listener of [...listeners]) {
+      try { listener(change.subject, file); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
+    }
+  });
+  // Leaving the page sends what is still waiting.
+  window.addEventListener('pagehide', flush);
+  globalThis[FILES] ??= bridge;
+`;
+}
+
+const writerCode = `  const KEY = Symbol.for(${JSON.stringify(SOURCE_WRITER_KEY)});
+  const announce = () => window.dispatchEvent(new Event(${JSON.stringify(SOURCE_WRITER_EVENT)}));
+  const waiting = new Map();
   let seq = 0;
   const prefix = Math.random().toString(36).slice(2, 8);
   const settle = (id, fn, value) => {
-    const entry = pending.get(id);
+    const entry = waiting.get(id);
     if (!entry) return;
-    pending.delete(id);
+    waiting.delete(id);
     clearTimeout(entry.timer);
     entry[fn](value);
   };
@@ -32,7 +102,7 @@ if (hot && typeof window !== 'undefined') {
       return new Promise((resolve, reject) => {
         const id = prefix + '-' + ++seq;
         const timer = setTimeout(() => settle(id, 'reject', new Error('the dev server did not answer')), ${TIMEOUT_MS});
-        pending.set(id, { resolve, reject, timer });
+        waiting.set(id, { resolve, reject, timer });
         hot.send(${JSON.stringify(APPLY_EVENT)}, { id, request });
       });
     },
@@ -48,12 +118,11 @@ if (hot && typeof window !== 'undefined') {
     announce();
   };
   hot.on('vite:ws:disconnect', () => {
-    for (const id of [...pending.keys()]) settle(id, 'reject', new Error('the dev server disconnected'));
+    for (const id of [...waiting.keys()]) settle(id, 'reject', new Error('the dev server disconnected'));
     if (globalThis[KEY] !== writer) return;
     delete globalThis[KEY];
     announce();
   });
   hot.on('vite:ws:connect', connect);
   connect();
-}
 `;

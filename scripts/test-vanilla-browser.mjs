@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-// Tall enough that the popover panel, version gallery included, clears the timeline dock.
+// Tall enough that the popover panel clears the timeline dock.
 const page = await browser.newPage({ viewport: { width: 1280, height: 1400 } });
 const errors = [];
 const remoteRequests = [];
@@ -61,8 +61,6 @@ try {
   assert.equal(await page.getByRole('status', { name: 'Last action' }).textContent(), 'actions.center');
   assert.deepEqual((await values()).position, { x: 0, y: 0 });
   await page.evaluate(() => window.demo.timeline.pause());
-  // Switching versions is covered by test-versions-browser.mjs (the versions menu this
-  // block used was removed in 2.3.0).
   await page.evaluate(() => window.demo.kit.setValue('radius', 50));
   await page.getByRole('button', { name: 'Close panel', exact: true }).click();
   assert.equal(await page.locator('.dialkit-panel-inner').getAttribute('data-collapsed'), 'true');
@@ -134,9 +132,11 @@ try {
   assert.equal(await page.locator('.dialkit-timeline').isVisible(), false);
   await page.getByRole('button', { name: 'Toggle timeline', exact: true }).click();
   assert.equal(await page.locator('.dialkit-timeline').isVisible(), true);
-  // Persistence and fresh mount use the same public value shape.
+  // Nothing is kept in browser storage: a file:// page has no dev server to keep values in
+  // dialstudio/ (docs/adr/0002), so a reload starts from the defaults.
   await page.reload(); await page.waitForFunction(() => window.demo);
-  assert.equal((await values()).radius, 52);
+  assert.equal((await values()).radius, 24);
+  assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
   await page.screenshot({ path: '/tmp/dialkit-vanilla.png' });
   await page.evaluate(() => { Object.values(window.demo).forEach(value => value.destroy()); });
   assert.equal(await page.locator('.dialkit-root').count(), 0);
@@ -155,5 +155,5 @@ try {
   await page.evaluate(() => Object.values(window.demo).forEach(value => value.destroy()));
   assert.deepEqual(errors, []);
   assert.deepEqual(remoteRequests, []);
-  console.log('Vanilla browser integration passed (controls, shortcuts, timeline, persistence, cleanup).');
+  console.log('Vanilla browser integration passed (controls, shortcuts, timeline, cleanup).');
 } finally { await browser.close(); }

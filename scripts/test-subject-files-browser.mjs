@@ -1,0 +1,150 @@
+// Run after npm run build. Current values live in the project's dialstudio/ folder (docs/adr/0002):
+// a Vite + React page (scripts/fixtures/subject-files) on a real dev server with dialstudio/vite,
+// driven headlessly. Dragging a slider writes the Subject's JSON file, writes are coalesced and
+// never cause a hot update, a reload or a dev server restart reads the file back, an edit to the
+// file shows up in the open page, and nothing goes to browser storage.
+// DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createServer } from 'vite';
+
+const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
+const root = path.resolve(import.meta.dirname, '..');
+const { dialkit } = await import(path.join(root, 'dist/vite/index.js'));
+
+// A scratch copy of the fixture inside the repo, so react and vite resolve from its node_modules.
+const scratch = path.join(root, '.test-projects');
+fs.mkdirSync(scratch, { recursive: true });
+const project = fs.mkdtempSync(path.join(scratch, 'subject-files-'));
+fs.cpSync(path.join(root, 'scripts/fixtures/subject-files'), project, { recursive: true });
+const file = path.join(project, 'dialstudio/works/default/hero.json');
+
+const dist = (entry) => path.join(root, 'dist', entry);
+async function startServer() {
+  const server = await createServer({
+    root: project,
+    configFile: false,
+    logLevel: 'warn',
+    clearScreen: false,
+    server: { host: '127.0.0.1', port: 0, strictPort: false },
+    plugins: [dialkit()],
+    resolve: {
+      alias: [
+        { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
+        { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
+        { find: /^dialstudio$/, replacement: dist('index.js') },
+      ],
+    },
+  });
+  await server.listen();
+  return server;
+}
+
+const readFile = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+async function until(check, message, timeout = 5000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try {
+      if (await check()) return;
+    } catch {}
+    if (Date.now() > end) assert.fail(message);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+let server = await startServer();
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const open = async () => {
+    await page.goto(server.resolvedUrls.local[0]);
+    await page.locator('#size').waitFor();
+  };
+  const shown = () => page.locator('#size').innerText().then(Number);
+  const slider = page.getByRole('slider', { name: 'Size', exact: true });
+
+  await open();
+  assert.equal(await shown(), 40, 'the default before anything is tuned');
+  assert.equal(fs.existsSync(file), false, 'no file until a value changes');
+
+  // A drag: about half a second of pointer moves, as a hand makes them.
+  const load = await page.evaluate(() => window.__load);
+  await page.evaluate(() => {
+    window.__longTasks = [];
+    new PerformanceObserver((list) => window.__longTasks.push(...list.getEntries().map((entry) => entry.duration))).observe({ type: 'longtask' });
+  });
+  const writes = [];
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const watcher = fs.watch(path.dirname(file), (_event, name) => { if (name === 'hero.json') writes.push(Date.now()); });
+  const box = await slider.boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.4, y);
+  await page.mouse.down();
+  const dragStart = Date.now();
+  const moves = 30;
+  for (let i = 1; i <= moves; i++) {
+    await page.mouse.move(box.x + box.width * (0.4 + (0.35 * i) / moves), y);
+    await page.waitForTimeout(16);
+  }
+  await page.mouse.up();
+  const dragTime = Date.now() - dragStart;
+  const dragged = await shown();
+  assert.ok(dragged > 60, `the drag moved the value (now ${dragged})`);
+  await until(() => readFile().values.size === dragged, `the file holds the dragged value ${dragged}`);
+  await page.waitForTimeout(500);
+  watcher.close();
+  // At most one write per 200 ms while values keep changing, plus the last; a write is a rename, one or two events.
+  const allowed = 2 * (Math.ceil(dragTime / 200) + 2);
+  assert.ok(writes.length >= 1 && writes.length <= allowed, `${moves} moves in ${dragTime} ms were coalesced (saw ${writes.length} file events, allowed ${allowed})`);
+  const longTasks = await page.evaluate(() => window.__longTasks);
+  assert.ok(longTasks.every((duration) => duration < 100), `no long task while dragging (${longTasks.map(Math.round).join(', ')} ms)`);
+  assert.deepEqual(await page.evaluate(() => [window.__load, window.__hmr]), [load, []], 'writing the file caused no hot update or reload');
+
+  // What is on disk: the work and Subject layers, plain JSON that diffs well in git.
+  const text = fs.readFileSync(file, 'utf8');
+  assert.ok(text.endsWith('}\n') && text.includes('\n  "values": {'), 'pretty JSON with a trailing newline');
+  assert.deepEqual(readFile(), { values: { size: dragged }, defaults: { size: 40 } });
+  assert.deepEqual(fs.readdirSync(path.join(project, 'dialstudio')), ['works']);
+  assert.deepEqual(fs.readdirSync(path.join(project, 'dialstudio/works')), ['default']);
+  assert.deepEqual(fs.readdirSync(path.join(project, 'dialstudio/works/default')), ['hero.json']);
+
+  // Keyboard changes take the same path.
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await shown(), dragged + 1);
+  await until(() => readFile().values.size === dragged + 1, 'the file follows a keyboard change');
+
+  // A reload reads the file.
+  await open();
+  assert.equal(await shown(), dragged + 1, 'after a reload the page shows the file value');
+
+  // So does a dev server restart.
+  await server.close();
+  server = await startServer();
+  await open();
+  assert.equal(await shown(), dragged + 1, 'after a restart the page shows the file value');
+
+  // An edit to the file shows up in the open page, without a reload.
+  const before = await page.evaluate(() => window.__load);
+  fs.writeFileSync(file, JSON.stringify({ values: { size: 12 }, defaults: { size: 40 } }, null, 2) + '\n');
+  await until(async () => (await shown()) === 12, 'the open page follows an edit to the file');
+  assert.deepEqual(await page.evaluate(() => [window.__load, window.__hmr]), [before, []], 'the edit caused no hot update or reload');
+  // The page took the edit as it is and did not write it back.
+  await page.waitForTimeout(400);
+  assert.deepEqual(readFile(), { values: { size: 12 }, defaults: { size: 40 } });
+  // And a reload after the edit reads the edited file.
+  await open();
+  assert.equal(await shown(), 12, 'a reload after the edit shows the edited value');
+
+  // Nothing went to browser storage.
+  assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0], 'no browser storage');
+  assert.deepEqual(errors, [], 'no page errors');
+  console.log('Subject files: drag, coalesced writes, reload, restart, external edit and no browser storage passed');
+} finally {
+  await browser.close();
+  await server.close();
+  fs.rmSync(project, { recursive: true, force: true });
+}
