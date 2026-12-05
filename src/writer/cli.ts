@@ -1,6 +1,7 @@
 // `dialstudio`: the command line. Two jobs share it:
 //
-//   dialstudio list|get|set|add ... Read and change current values, and add controls and Subjects (src/cli/commands.ts).
+//   dialstudio list|get|set|add ... Read and change current values, and add controls and Subjects (src/cli/commands.ts);
+//   dialstudio save ...           make current values the code's defaults (src/cli/save.ts).
 //   dialstudio serve [<dir>]       Serve a site that has no bundler, with the workbench and its Subject files
 //                                 (the dev proxy, src/proxy), until Ctrl-C.
 //
