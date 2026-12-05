@@ -1,8 +1,8 @@
-# DialKit reference
+# Reference
 
-[Quick start](https://github.com/joshpuckett/dialkit#quick-start) · [Timeline guide](https://github.com/joshpuckett/dialkit/blob/main/docs/timeline.md)
+[Quick start](../README.md#quick-start) · [Timeline guide](timeline.md)
 
-Import APIs and types from the entry for your adapter: `dialkit`, `dialkit/solid`, `dialkit/svelte`, `dialkit/vue`, `dialkit/lit`, or `dialkit/vanilla`.
+Import APIs and types from the entry for your adapter: `dialstudio` (React) or `dialstudio/vanilla`.
 
 ## Controls
 
@@ -11,7 +11,7 @@ A `DialConfig` maps keys to control definitions. Keys become labels, with camelC
 ### Sliders
 
 ```ts
-import type { DialConfig } from "dialkit";
+import type { DialConfig } from "dialstudio";
 
 const config = {
   radius: [24, 0, 64],       // [default, min, max]
@@ -35,7 +35,7 @@ Click or drag to adjust a slider. Focus it and press Enter to type a value, or h
 ### Text and selects
 
 ```ts
-import type { DialConfig } from "dialkit";
+import type { DialConfig } from "dialstudio";
 
 const config = {
   title: "Hello",
@@ -58,7 +58,7 @@ Select options accept strings or `{ value, label }` objects. The default is the 
 ### Colors
 
 ```ts
-import type { DialConfig } from "dialkit";
+import type { DialConfig } from "dialstudio";
 
 const config = {
   accent: "#a78bfa",
@@ -74,7 +74,7 @@ The picker offers Hex, OKLCH, and Display P3 output, with hue and opacity contro
 ### Images
 
 ```ts
-import type { DialConfig } from "dialkit";
+import type { DialConfig } from "dialstudio";
 
 const config = {
   cover: {
@@ -95,7 +95,7 @@ Upload or drop an image up to 10 MB. DialKit reads it locally as a data URL and 
 ### XY pads
 
 ```ts
-import type { DialConfig } from "dialkit";
+import type { DialConfig } from "dialstudio";
 
 const config = {
   position: { type: "pad" },
@@ -115,7 +115,7 @@ X increases to the right; Y increases upward. Clicks near grid intersections sna
 ### Transitions
 
 ```ts
-import type { DialConfig } from "dialkit";
+import type { DialConfig } from "dialstudio";
 
 const config = {
   spring: { type: "spring", visualDuration: 0.3, bounce: 0.2 },
@@ -138,7 +138,7 @@ Switching modes restores the previous edits for that mode while the editor remai
 
 ```tsx
 const values = useDialKit("Card", {
-  replay: { type: "action", label: "Replay animation" },
+  shuffle: { type: "action", label: "Shuffle layout" },
   shadow: {
     _collapsed: true,
     blur: [12, 0, 40],
@@ -146,7 +146,7 @@ const values = useDialKit("Card", {
   },
 }, {
   onAction(path) {
-    if (path === "replay") replayAnimation();
+    if (path === "shuffle") shuffleLayout();
     if (path === "shadow.reset") resetShadow();
   },
 });
@@ -158,11 +158,11 @@ Folders can nest. `_collapsed: true` starts a folder closed; it is UI metadata a
 
 ## Controllers
 
-Use `useDialKitController` in React and Vue, `createDialKitController` in Solid, Svelte, and vanilla, or `new DialKitController(host, ...)` in Lit. Vanilla's `createDialKit` is an alias for its controller factory.
+Use `useDialKitController` in React and `createDialKitController` in vanilla. Vanilla's `createDialKit` is an alias for its controller factory.
 
 | Member | Behavior |
 | --- | --- |
-| `values` | Resolved values: object in React/Svelte, accessor in Solid, computed ref in Vue, snapshot getter in Lit and vanilla |
+| `values` | Resolved values: object in React, snapshot getter in vanilla |
 | `getValues()` | Read the latest resolved snapshot |
 | `setValue(path, value)` | Update one control using a dot path |
 | `setValues(values)` | Apply a nested partial object in one update |
@@ -185,11 +185,9 @@ Vanilla controllers additionally expose:
 
 Snapshots are plain objects. Read them again after updates or use a subscription. Destroying a root removes the UI; destroy its controllers separately to release their registrations.
 
-Lit controllers also expose `id` and `updateConfig(config, options?)`. They register when the host connects, unregister when it disconnects, and request a host update on every change, so they need no `subscribe` or `destroy`.
-
 ## Persistence
 
-Pass a stable `id` to reconnect to a panel across mounts. Without one, a panel keeps its values, versions, and thumbnails across a hot update of its file in React, Solid, Svelte, and Vue, but starts fresh when it is unmounted and mounted again, including when another panel of the same name takes its place. Solid, Svelte, and Vue give the updated component a new instance, so there the state carries over to the like-named panel that mounts in its place when the edit kept at least one of its controls and changed no control's type; adding or removing controls is fine. Multiple registrations with the same ID share values. Keep their configs consistent; the most recent one is used, and a difference logs a warning.
+Pass a stable `id` to reconnect to a panel across mounts. Without one, a panel keeps its values, versions, and thumbnails across a hot update of its file in React, but starts fresh when it is unmounted and mounted again, including when another panel of the same name takes its place. Multiple registrations with the same ID share values. Keep their configs consistent; the most recent one is used, and a difference logs a warning.
 
 `persist: true` saves values, presets, and the active preset to `localStorage` under `dialkit:${id}`. Without an `id` it saves under `dialkit:${name}` and warns, because generated IDs change with your component tree. Data that DialKit 2.1 saved for a panel without an `id` moves to the new key the first time the panel loads. Saves from another tab appear live. Use the object form to customize storage:
 
@@ -214,7 +212,7 @@ For custom preset interfaces, use `DialStore.savePreset`, `loadPreset`, `deleteP
 
 Panels show versions as captured thumbnails with a **New version** button and a toggle for the all-versions grid. With `persist`, thumbnails are stored under `${key}:thumbnails` in the same storage; otherwise they last for the session. Elements with `data-dialkit-ignore` are left out of captures. Reduced motion skips the capture flight and the grid zoom.
 
-To place the gallery yourself, render `VersionGallery` with a `panelId`, or `mountVersionGallery(host, { panelId })` in vanilla and Lit.
+To place the gallery yourself, render `VersionGallery` with a `panelId`, or `mountVersionGallery(host, { panelId })` in vanilla.
 
 ## Save changes
 
@@ -226,12 +224,12 @@ Saving is on by default. Without the helper, or with saving turned off, the pane
 
 Add the line for your setup, then restart the dev server.
 
-**Vite**, and frameworks that use Vite through `vite.config`: SvelteKit, TanStack Start, SolidStart, and React Router.
+**Vite**, and frameworks that use Vite through `vite.config`: TanStack Start and React Router.
 
 ```ts
 // vite.config.ts
 import { defineConfig } from "vite";
-import { dialkit } from "dialkit/vite";
+import { dialkit } from "dialstudio/vite";
 
 export default defineConfig({
   plugins: [dialkit()],
@@ -244,7 +242,7 @@ Keep your framework's own plugins in the list; `dialkit()` can go anywhere in it
 
 ```ts
 // nuxt.config.ts
-import { dialkit } from "dialkit/vite";
+import { dialkit } from "dialstudio/vite";
 
 export default defineNuxtConfig({
   vite: { plugins: [dialkit()] },
@@ -254,7 +252,7 @@ export default defineNuxtConfig({
 ```js
 // astro.config.mjs
 import { defineConfig } from "astro/config";
-import { dialkit } from "dialkit/vite";
+import { dialkit } from "dialstudio/vite";
 
 export default defineConfig({
   vite: { plugins: [dialkit()] },
@@ -266,7 +264,7 @@ export default defineConfig({
 ```ts
 // next.config.ts
 import type { NextConfig } from "next";
-import { withDialKit } from "dialkit/next";
+import { withDialKit } from "dialstudio/next";
 
 const nextConfig: NextConfig = {
   // your config
@@ -275,13 +273,13 @@ const nextConfig: NextConfig = {
 export default withDialKit(nextConfig);
 ```
 
-In a CommonJS `next.config.js`, use `const { withDialKit } = require("dialkit/next")` and `module.exports = withDialKit(nextConfig)`. `withDialKit` also accepts a config function. The helper starts only with `next dev`; `next build` and `next start` get your config unchanged.
+In a CommonJS `next.config.js`, use `const { withDialKit } = require("dialstudio/next")` and `module.exports = withDialKit(nextConfig)`. `withDialKit` also accepts a config function. The helper starts only with `next dev`; `next build` and `next start` get your config unchanged.
 
 **webpack** 5 and **Rspack**:
 
 ```js
 // webpack.config.js or rspack.config.js
-import { dialkit } from "dialkit/webpack";
+import { dialkit } from "dialstudio/webpack";
 
 export default {
   // ...
@@ -291,9 +289,9 @@ export default {
 
 The helper starts when the compiler watches in development mode, and stops with it. `rspack dev` and `rspack serve` use development mode unless your config sets another. `webpack serve` uses production mode unless the config says otherwise, so set `mode: "development"` in your webpack config; without it the helper does not start, and the terminal says so. A production build, or a build that doesn't watch, gets nothing.
 
-`withDialKit(nextConfig, options)` and `dialkit(options)` from `dialkit/webpack` also accept `root`, the folder the helper may write under (default: the folder `next dev` runs in, or the compiler's `context`), and `port`, a fixed port for the helper on `127.0.0.1` (default: the port the project used last, or a free one).
+`withDialKit(nextConfig, options)` and `dialkit(options)` from `dialstudio/webpack` also accept `root`, the folder the helper may write under (default: the folder `next dev` runs in, or the compiler's `context`), and `port`, a fixed port for the helper on `127.0.0.1` (default: the port the project used last, or a free one).
 
-**Anything else**: the `dialkit` command is a fallback for setups without a plugin, and it works only in some of them. Put it in front of your dev command, in the `dev` script of `package.json`. If the script was `"dev": "my-dev-server --port 8080"`, it becomes:
+**Anything else**: the `dialstudio` command is a fallback for setups without a plugin, and it works only in some of them. Put it in front of your dev command, in the `dev` script of `package.json`. If the script was `"dev": "my-dev-server --port 8080"`, it becomes:
 
 ```json
 "dev": "dialkit -- my-dev-server --port 8080"
@@ -305,10 +303,10 @@ The helper starts first, runs your command, and stops when it exits. It hands th
 
 Start the dev server. The terminal prints one line from DialKit:
 
-- `[dialkit] Save changes is on: …` followed by where it saves. The panel shows **Save changes**.
-- `[dialkit] Save changes is off (<why>); the panel offers Copy prompt only.` The reason names what turned it off: the option as your setup spells it, such as `dialkit({ save: false })` or `--no-save`; `DIALKIT_SAVE=0`; with Vite, a version that is too old or `legacy.skipWebSocketTokenCheck`; with webpack or Rspack, `the compiler's mode is not "development"`; or `could not start the source writer` followed by the error.
+- `[dialstudio] Save changes is on: …` followed by where it saves. The panel shows **Save changes**.
+- `[dialstudio] Save changes is off (<why>); the panel offers Copy prompt only.` The reason names what turned it off: the option as your setup spells it, such as `dialkit({ save: false })` or `--no-save`; `DIALKIT_SAVE=0`; with Vite, a version that is too old or `legacy.skipWebSocketTokenCheck`; with webpack or Rspack, `the compiler's mode is not "development"`; or `could not start the source writer` followed by the error.
 
-No line at all means the helper line is not in the config that is running. After each save the terminal prints `[dialkit] saved 2 values to src/App.tsx`, followed by anything it skipped and why.
+No line at all means the helper line is not in the config that is running. After each save the terminal prints `[dialstudio] saved 2 values to src/App.tsx`, followed by anything it skipped and why.
 
 ### Turn it off
 
@@ -319,7 +317,7 @@ Pass `save: false` to turn saving off for everyone who uses the project:
 | Vite, Nuxt, Astro | `dialkit({ save: false })` |
 | Next.js | `withDialKit(nextConfig, { save: false })` |
 | webpack, Rspack | `dialkit({ save: false })` |
-| `dialkit` command | `dialkit --no-save -- <dev command>` |
+| `dialstudio` command | `dialkit --no-save -- <dev command>` |
 
 To turn it off only for yourself, without changing shared config, set `DIALKIT_SAVE` to `0`, `false`, or `off` when you start the dev server, for example `DIALKIT_SAVE=0 npm run dev`. The variable wins over the option. Off means no helper runs at all, and the panel shows Copy prompt only.
 
@@ -385,12 +383,10 @@ These always go to Copy prompt instead:
 
 Saved values become the defaults in your code and are written into the selected version, so it shows no unsaved edits. Other versions keep their values: select one and save again to switch to it. `resetValues()` returns to what the file now says.
 
-React, Solid, Svelte, and Vue apply the edit as a hot update and keep the panel's values and versions, thumbnails included. Lit and plain JavaScript pages reload instead. The saved values come back from the file, but unsaved edits in other panels on the page are lost unless those panels use `persist`.
+React applies the edit as a hot update and keeps the panel's values and versions, thumbnails included. Plain JavaScript pages reload instead. The saved values come back from the file, but unsaved edits in other panels on the page are lost unless those panels use `persist`.
 
 Known limits:
 
-- In Nuxt, a panel declared in the root `app.vue` loses its values on the hot update. Declare it in a component.
-- In SolidStart, render DialKit on the client only.
 
 ### Security
 
@@ -404,12 +400,12 @@ Known limits:
 
 No **Save changes** button, only Copy prompt:
 
-- **The helper line is missing.** Check the terminal when the dev server starts. No `[dialkit]` line means the config that is running doesn't include it, or the dev server wasn't restarted after you added it.
+- **The helper line is missing.** Check the terminal when the dev server starts. No `[dialstudio]` line means the config that is running doesn't include it, or the dev server wasn't restarted after you added it.
 - **Saving is turned off.** The terminal says `Save changes is off` and why. Look for `save: false` in the config, `--no-save` in the dev script, or `DIALKIT_SAVE` in your environment.
 - **Vite is too old.** The terminal prints a warning with the version it needs. Update Vite.
-- **The page isn't on localhost.** With Next.js, webpack, Rspack, or the `dialkit` command, Save appears only on pages opened at `localhost`, `127.0.0.1`, or `[::1]`, not at a network address. With Vite, a page opened from another device shows Save, but saving is refused unless you set `allowRemote`.
+- **The page isn't on localhost.** With Next.js, webpack, Rspack, or the `dialstudio` command, Save appears only on pages opened at `localhost`, `127.0.0.1`, or `[::1]`, not at a network address. With Vite, a page opened from another device shows Save, but saving is refused unless you set `allowRemote`.
 - **webpack or Rspack isn't in development mode.** The helper starts only for a watching compiler in development mode; otherwise the terminal says `Save changes is off (the compiler's mode is not "development")`. `webpack serve` needs `mode: "development"` in the config.
-- **The `dialkit` command can't reach the page.** Your bundler doesn't pass `process.env.DIALKIT_WRITER` to browser code. Use the plugin for your setup if there is one.
+- **The `dialstudio` command can't reach the page.** Your bundler doesn't pass `process.env.DIALKIT_WRITER` to browser code. Use the plugin for your setup if there is one.
 - **DialKit is loaded from outside your project with Vite**, such as from a CDN or only from another package. Import the helper's client yourself in a client entry: `import "virtual:dialkit/source-writer";`. It builds to an empty module in production.
 
 Save is there but reads **Couldn't save** or **Saved 3 of 4**: hover it, or check the terminal, for the reason. The usual ones are a file type Save can't write, two panels with the same name (add an `id`), or a file edited since the page loaded it (reload and save again).
@@ -421,27 +417,14 @@ Save is there but reads **Couldn't save** or **Saved 3 of 4**: hover it, or chec
 For code that only has a panel ID:
 
 ```ts
-import { DialStore } from "dialkit";
+import { DialStore } from "dialstudio";
 
 DialStore.setPanelOpen("card", true);
 DialStore.togglePanelOpen("card");
 DialStore.getPanelOpen("card");
 ```
 
-`Folder` also accepts controlled `open` and `onOpenChange` (`@open-change` in Vue), or an initial `defaultOpen`. Inline roots fill their container, ignore `position`, and disable collapse-to-icon interaction.
-
-## Lit elements
-
-Importing `dialkit/lit` defines `<dialkit-root>` and `<dialkit-timeline>`. Call `defineDialKitElements(registry)` to register them in a scoped registry as well.
-
-| Element | Attributes | Event |
-| --- | --- | --- |
-| `<dialkit-root>` | `position`, `mode`, `theme`, `default-open`, `production-enabled`; `versions` is deprecated and ignored | `dialkit-open-change` with `detail.open` |
-| `<dialkit-timeline>` | `theme`, `visible`, `default-visible`, `default-open`, `production-enabled` | `dialkit-visibility-change` with `detail.visible` |
-
-Boolean attributes are true when present, except for the value `"false"`. Events bubble and cross shadow boundaries. A `theme` change applies in place; other changes remount the element's UI. `<dialkit-timeline>` also has `setVisible(visible)`.
-
-The elements add the theme to the document, and an inline `<dialkit-root>` inside a shadow root adds it to that root too. For custom layouts in your own shadow root, add `dialKitStyles` to `static styles`. Under a nonce-based CSP, set `window.litNonce` as you would for Lit.
+`Folder` also accepts controlled `open` and `onOpenChange`, or an initial `defaultOpen`. Inline roots fill their container, ignore `position`, and disable collapse-to-icon interaction.
 
 ## Keyboard
 
@@ -489,11 +472,11 @@ For sliders, hold the key and scroll, drag horizontally, or move the pointer acc
 
 Adapters export individual controls, including `Slider`, `Toggle`, `TextControl`, `SelectControl`, `ColorControl`, `ImageControl`, `DialPad`, `TransitionControl`, `Folder`, and `ButtonGroup`. `ControlRenderer` renders a control metadata tree. Keep custom controls inside an element with `class="dialkit-root"` and set `data-theme` to `"system"`, `"light"`, or `"dark"`.
 
-In vanilla and Lit, each control takes a host element and props:
+In vanilla, each control takes a host element and props:
 
 ```js
-import { mountSlider } from "dialkit/vanilla";
-import "dialkit/vanilla/styles.css";
+import { mountSlider } from "dialstudio/vanilla";
+import "dialstudio/vanilla/styles.css";
 
 const host = document.querySelector(".dialkit-root");
 const props = { label: "Radius", value: 24, min: 0, max: 64, step: 1, onChange };
@@ -509,14 +492,12 @@ function onChange(value) {
 
 The matching component name (`Slider` here) aliases the mount function in vanilla. For global assigned shortcuts in a custom vanilla layout without a root, mount `mountShortcutListener()` and destroy it with the layout.
 
-Vue also exports `vDialKit` for mounting a root with a directive, such as `<aside v-dial-kit="'inline'" />`.
-
 ## Types
 
 Types are exported from the same entry as the adapter. TypeScript infers values from inline configs; use `satisfies` to preserve types for a separate config:
 
 ```ts
-import type { DialConfig, ResolvedValues } from "dialkit";
+import type { DialConfig, ResolvedValues } from "dialstudio";
 
 const config = {
   radius: [24, 0, 64],

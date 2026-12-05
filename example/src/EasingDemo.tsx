@@ -1,8 +1,8 @@
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { motion } from 'motion/react';
-import { DialRoot, useDialKitController } from 'dialkit';
-import 'dialkit/styles.css';
+import { DialRoot, useDialKitController } from 'dialstudio';
+import 'dialstudio/styles.css';
 import './dialpad.css';
 
 function Demo() {

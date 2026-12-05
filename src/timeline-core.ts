@@ -1,6 +1,6 @@
 // Framework-agnostic timeline logic: config parsing, value interpolation,
-// and per-frame clip-state derivation. The React hook (and future Solid/
-// Svelte/Vue adapters) stay thin wrappers over this module.
+// and per-frame clip-state derivation. The React hook and the vanilla
+// adapter stay thin wrappers over this module.
 //
 // The computation is split in two so the 60Hz clock stays cheap:
 //   computeStaticClips  — everything derivable from stored values alone
@@ -399,7 +399,7 @@ function collectClipEntries(config: TimelineConfig): ClipParseEntry[] {
   for (const [key, value] of Object.entries(config)) {
     if (key === 'duration') continue;
     if (RESERVED_KEYS.has(key)) {
-      console.warn(`[dialkit] Timeline key "${key}" collides with a reserved key and was skipped.`);
+      console.warn(`[dialstudio] Timeline key "${key}" collides with a reserved key and was skipped.`);
       continue;
     }
     if (isClipConfig(value)) {
@@ -410,13 +410,13 @@ function collectClipEntries(config: TimelineConfig): ClipParseEntry[] {
           entries.push({ path: `${key}.${childKey}`, childKey, group: key, clip: childClip });
         } else {
           console.warn(
-            `[dialkit] Timeline clip "${key}.${childKey}" is missing a numeric "at" and was skipped.`
+            `[dialstudio] Timeline clip "${key}.${childKey}" is missing a numeric "at" and was skipped.`
           );
         }
       }
     } else {
       console.warn(
-        `[dialkit] Timeline entry "${key}" is neither a clip (needs a numeric "at") nor a group of clips and was skipped.`
+        `[dialstudio] Timeline entry "${key}" is neither a clip (needs a numeric "at") nor a group of clips and was skipped.`
       );
     }
   }
@@ -479,11 +479,11 @@ export function parseTimelineConfig(config: TimelineConfig): ParsedTimeline {
     };
     if (raw.props && (raw.steps?.length || raw.from || raw.to)) {
       console.warn(
-        `[dialkit] Timeline clip "${path}": "props" is mutually exclusive with from/to/steps — using "props".`
+        `[dialstudio] Timeline clip "${path}": "props" is mutually exclusive with from/to/steps — using "props".`
       );
     } else if (raw.steps?.length && raw.to) {
       console.warn(
-        `[dialkit] Timeline clip "${path}": "to" is ignored when "steps" is present — each leg's "to" defines its targets.`
+        `[dialstudio] Timeline clip "${path}": "to" is ignored when "steps" is present — each leg's "to" defines its targets.`
       );
     }
 
@@ -518,7 +518,7 @@ export function parseTimelineConfig(config: TimelineConfig): ParsedTimeline {
       tracks = [];
       for (const [prop, track] of Object.entries(clip.props)) {
         if (TRACK_RESERVED.has(prop) || /^step\d+$/.test(prop)) {
-          console.warn(`[dialkit] Timeline property "${prop}" collides with a clip field and was skipped.`);
+          console.warn(`[dialstudio] Timeline property "${prop}" collides with a clip field and was skipped.`);
           continue;
         }
         const trackDuration = defaultTrackDuration(track, defaultCurve);
@@ -534,7 +534,7 @@ export function parseTimelineConfig(config: TimelineConfig): ParsedTimeline {
         const fromValue = track.from ?? (hasTrackSteps ? undefined : track.to);
         if (hasTrackSteps && fromValue === undefined) {
           console.warn(
-            `[dialkit] Timeline clip "${path}": track "${prop}" has steps but no "from" — declare its starting value.`
+            `[dialstudio] Timeline clip "${path}": track "${prop}" has steps but no "from" — declare its starting value.`
           );
         }
         if (fromValue !== undefined) {
@@ -598,7 +598,7 @@ export function parseTimelineConfig(config: TimelineConfig): ParsedTimeline {
           for (const prop of Object.keys(stepTo)) {
             if (!running || !(prop in running)) {
               console.warn(
-                `[dialkit] Timeline clip "${path}": property "${prop}" first animates in step ${stepIndex + 1} with no starting value — declare it in "from".`
+                `[dialstudio] Timeline clip "${path}": property "${prop}" first animates in step ${stepIndex + 1} with no starting value — declare it in "from".`
               );
             }
           }

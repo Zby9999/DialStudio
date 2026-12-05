@@ -1,6 +1,6 @@
 // The standalone writer's source host: the project's files on disk, never paths from the page.
 // The rules for which files may be read or written, and the save itself, are the shared ones
-// (src/host/shared.ts, also behind dialkit/vite). What is particular to this host:
+// (src/host/shared.ts, also behind dialstudio/vite). What is particular to this host:
 //   - candidates come from a capped directory walk under root (no module graph here);
 //   - a relative import resolves Node/TypeScript style, and a non-relative one through the
 //     project's tsconfig.json / jsconfig.json `paths` and `baseUrl` (`@/components/x`, the

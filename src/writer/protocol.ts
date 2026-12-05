@@ -9,7 +9,7 @@ export const SOURCE_WRITER_EVENT = 'dialkit:source-writer';
 /**
  * The one value a page needs to reach the standalone writer: `"<port>:<token>"`, or `"<port>"` for a writer that
  * runs without a token (bare CLI, pinned to one origin). Bundlers inline it as `process.env.DIALKIT_WRITER`:
- * withDialKit() sets it through Next's `env`, the webpack plugin defines it, `dialkit -- <dev command>` puts it in
+ * withDialKit() sets it through Next's `env`, the webpack plugin defines it, `dialstudio -- <dev command>` puts it in
  * the command's environment (for a bundler that inlines it).
  */
 export const WRITER_ENV = 'DIALKIT_WRITER';

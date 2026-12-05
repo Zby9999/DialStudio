@@ -1,6 +1,6 @@
-// dialkit/webpack: Save changes for webpack and Rspack in one line.
+// dialstudio/webpack: Save changes for webpack and Rspack in one line.
 //
-//   import { dialkit } from 'dialkit/webpack';
+//   import { dialkit } from 'dialstudio/webpack';
 //   export default { plugins: [dialkit()] };
 //
 // When the compiler watches in development (webpack serve, rspack serve/dev, --watch), it
@@ -86,7 +86,7 @@ export function dialkit(options: DialkitWebpackOptions = {}) {
         }
         const Define = compiler.webpack?.DefinePlugin;
         if (!Define) {
-          console.warn(saveOffLine('this compiler has no DefinePlugin; dialkit/webpack needs webpack 5 or Rspack'));
+          console.warn(saveOffLine('this compiler has no DefinePlugin; dialstudio/webpack needs webpack 5 or Rspack'));
           return;
         }
         root = path.resolve(options.root ?? compiler.options.context ?? process.cwd());

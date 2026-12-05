@@ -46,7 +46,7 @@ function view(page) {
 }
 
 try {
-  for (const framework of ["react", "solid", "vue", "svelte", "vanilla"]) {
+  for (const framework of ["react", "vanilla"]) {
     const page = await browser.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));

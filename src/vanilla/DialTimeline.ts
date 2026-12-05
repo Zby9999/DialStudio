@@ -221,7 +221,7 @@ function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTim
   const presetProps = () => ({ panelId: meta.id, presets: DialStore.getPresets(meta.id), activePresetId: DialStore.getActivePresetId(meta.id) });
   const presets = mountPresetManager(actions, presetProps());
   let destroyed = false;
-  // Save changes (while dialkit/vite is connected) and Copy prompt.
+  // Save changes (while dialstudio/vite is connected) and Copy prompt.
   const sourceActionsHost = element('span', 'dialkit-actions-host');
   actions.append(sourceActionsHost);
   const sourceActions = mountSourceActions(sourceActionsHost, { panelId: meta.id, hookName: 'createDialTimeline', normalizeCopy: values => normalizeTimelineValuesForCopy(values, meta.clips), layout: 'dock' });

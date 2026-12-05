@@ -1,8 +1,6 @@
-// Browser fixtures exercise the published framework entries, including Svelte's packaged imports.
+// Browser fixtures exercise the published React and vanilla entries.
 import { build } from 'esbuild';
-import { solidPlugin } from 'esbuild-plugin-solid';
-import { compile, compileModule } from 'svelte/compiler';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 const out = resolve('example/public/control-fixtures');
 await mkdir(out, { recursive: true });
@@ -11,7 +9,7 @@ const baseConfig = JSON.stringify({ transition: { type: 'easing', duration: 0.5,
 const scrollConfig = `Object.fromEntries(Array.from({length:32},(_,i)=>['Test slider '+(i+1),[50,0,100]]))`;
 const config = `({...${baseConfig}, ...(new URLSearchParams(location.search).has('scroll') ? ${scrollConfig} : {})})`;
 const sources = {
-  vanilla: `import {createDialKit,createDialRoot,mountShortcutsMenu} from 'dialkit/vanilla';
+  vanilla: `import {createDialKit,createDialRoot,mountShortcutsMenu} from 'dialstudio/vanilla';
     const kit=createDialKit('Vanilla',${config},{id:'fixture',defaultCollapsed:true,onAction:action=>{document.querySelector('[data-action]').textContent=action},shortcuts:{radius:{key:'r'}}});
     const app=document.getElementById('app');
     for(const [label,action] of [['Open panel',()=>kit.setOpen(true)],['Close panel',()=>kit.setOpen(false)],['Reset values',()=>kit.resetValues()]]){const button=document.createElement('button');button.textContent=label;button.onclick=action;app.append(button);}
@@ -20,28 +18,16 @@ const sources = {
     kit.subscribe(values=>{output.textContent=JSON.stringify(values);img.src=values.cover;});
     const help=document.createElement('div');help.className='dialkit-root';app.append(help);mountShortcutsMenu(help,{panelId:'fixture'});
     createDialRoot({target:app,theme:'dark',position:new URLSearchParams(location.search).get('position')||'bottom-right',mode:new URLSearchParams(location.search).has('inline')?'inline':'popover'});`,
-  react: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DialRoot, ShortcutsMenu, useDialKitController} from 'dialkit';
+  react: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DialRoot, ShortcutsMenu, useDialKitController} from 'dialstudio';
     function App(){const kit=useDialKitController('React',${config},{id:'fixture',defaultCollapsed:true,onAction:action=>{document.querySelector('[data-action]').textContent=action},shortcuts:{radius:{key:'r'}}});return <><button onClick={()=>kit.setOpen(true)}>Open panel</button><button onClick={()=>kit.setOpen(false)}>Close panel</button><button onClick={()=>kit.resetValues()}>Reset values</button><output aria-label="Values">{JSON.stringify(kit.values)}</output><img alt="Selected cover" src={kit.values.cover} width="180"/><div className="dialkit-root"><ShortcutsMenu panelId="fixture"/></div><DialRoot position={new URLSearchParams(location.search).get("position") || "bottom-right"} mode={new URLSearchParams(location.search).has('inline') ? 'inline' : 'popover'} productionEnabled theme="dark"/></>};createRoot(document.getElementById('app')).render(<App/>);`,
-  solid: `import {render} from 'solid-js/web'; import {DialRoot,ShortcutsMenu,createDialKitController} from 'dialkit/solid';
-    function App(){const kit=createDialKitController('Solid',${config},{id:'fixture',defaultCollapsed:true,onAction:action=>{document.querySelector('[data-action]').textContent=action},shortcuts:{radius:{key:'r'}}});return <><button onClick={()=>kit.setOpen(true)}>Open panel</button><button onClick={()=>kit.setOpen(false)}>Close panel</button><button onClick={()=>kit.resetValues()}>Reset values</button><output aria-label="Values">{JSON.stringify(kit.values())}</output><img alt="Selected cover" src={kit.values().cover} width="180"/><div class="dialkit-root"><ShortcutsMenu panelId="fixture"/></div><DialRoot position={new URLSearchParams(location.search).get("position") || "bottom-right"} mode={new URLSearchParams(location.search).has('inline') ? 'inline' : 'popover'} productionEnabled theme="dark"/></>};render(()=> <App/>,document.getElementById('app'));`,
-  vue: `import {createApp,h} from 'vue'; import {DialRoot,ShortcutsMenu,useDialKitController} from 'dialkit/vue';
-    createApp({setup(){const kit=useDialKitController('Vue',${config},{id:'fixture',defaultCollapsed:true,onAction:action=>{document.querySelector('[data-action]').textContent=action},shortcuts:{radius:{key:'r'}}});return ()=>[h('button',{onClick:()=>kit.setOpen(true)},'Open panel'),h('button',{onClick:()=>kit.setOpen(false)},'Close panel'),h('button',{onClick:()=>kit.resetValues()},'Reset values'),h('output',{'aria-label':'Values'},JSON.stringify(kit.values.value)),h('img',{alt:'Selected cover',src:kit.values.value.cover,width:180}),h('div',{class:'dialkit-root'},[h(ShortcutsMenu,{panelId:'fixture'})]),h(DialRoot,{productionEnabled:true,theme:'dark',position:new URLSearchParams(location.search).get('position')||'bottom-right',mode:new URLSearchParams(location.search).has('inline')?'inline':'popover'})]}}).mount('#app');`,
-  svelte: `<script>import {DialRoot,ShortcutsMenu,createDialKitController} from 'dialkit/svelte'; const kit=createDialKitController('Svelte',${config},{id:'fixture',defaultCollapsed:true,onAction:action=>{document.querySelector('[data-action]').textContent=action},shortcuts:{radius:{key:'r'}}});</script><button onclick={()=>kit.setOpen(true)}>Open panel</button><button onclick={()=>kit.setOpen(false)}>Close panel</button><button onclick={()=>kit.resetValues()}>Reset values</button><output aria-label="Values">{JSON.stringify(kit.values)}</output><img alt="Selected cover" src={kit.values.cover} width="180"/><div class="dialkit-root"><ShortcutsMenu panelId="fixture"/></div><DialRoot position={new URLSearchParams(location.search).get("position") || "bottom-right"} mode={new URLSearchParams(location.search).has('inline') ? 'inline' : 'popover'} productionEnabled theme="dark"/>`,
 };
 for (const [framework, original] of Object.entries(sources)) {
-  const entryName = framework === 'react' ? 'dialkit' : `dialkit/${framework}`;
+  const entryName = framework === 'react' ? 'dialstudio' : `dialstudio/${framework}`;
   const extra = `import {DialStore} from '${entryName}'; if(new URLSearchParams(location.search).has('multiple')) DialStore.registerPanel('second','Second panel',{speed:1,...(new URLSearchParams(location.search).has('scroll') ? ${scrollConfig} : {})});`;
-  const source = framework === 'svelte' ? original.replace('<script>', '<script>' + extra) : extra + original;
-  const entry = resolve(out, `${framework}.${framework === 'svelte' ? 'svelte' : 'tsx'}`);
+  const source = extra + original;
+  const entry = resolve(out, `${framework}.tsx`);
   await writeFile(entry, source);
-  let contents = source;
-  if (framework === 'svelte') contents = `import {mount} from 'svelte';import App from './svelte.svelte';mount(App,{target:document.getElementById('app')});`;
-  const main = framework === 'svelte' ? resolve(out, 'svelte-main.ts') : entry;
-  if (framework === 'svelte') await writeFile(main, contents);
-  await build({ entryPoints: [main], bundle: true, format: 'esm', outfile: resolve(out, `${framework}.js`), conditions: ['browser'], alias: { react: resolve('node_modules/react'), 'react-dom': resolve('node_modules/react-dom') }, define: { 'process.env.NODE_ENV': '"development"' }, plugins: [
-    ...(framework === 'solid' ? [solidPlugin()] : []),
-    { name: 'svelte-fixture', setup(b) { b.onLoad({ filter: /\.svelte\.js$/ }, async args => ({ contents: compileModule(await readFile(args.path, 'utf8'), { filename: args.path, generate: 'client' }).js.code, loader: 'js' })); b.onLoad({ filter: /\.svelte$/ }, async args => ({ contents: compile(await readFile(args.path, 'utf8'), { filename: args.path, generate: 'client' }).js.code, loader: 'js' })); } },
-  ] });
-  await writeFile(resolve(out, `${framework}.html`), `<!doctype html><html><head><meta charset="utf-8"><title>${framework} controls</title><link rel="stylesheet" href="/node_modules/dialkit/dist/styles.css"><style>*{box-sizing:border-box}body{margin:24px;background:#171717;color:#ddd;font:13px system-ui}#app>button{margin-right:8px}output{display:block;margin:16px 0;max-width:550px;overflow-wrap:anywhere}</style></head><body><output aria-label="Last action" data-action>None</output><div id="app"></div><script type="module" src="./${framework}.js"></script></body></html>`);
+  await build({ entryPoints: [entry], bundle: true, format: 'esm', outfile: resolve(out, `${framework}.js`), conditions: ['browser'], alias: { react: resolve('node_modules/react'), 'react-dom': resolve('node_modules/react-dom') }, define: { 'process.env.NODE_ENV': '"development"' } });
+  await writeFile(resolve(out, `${framework}.html`), `<!doctype html><html><head><meta charset="utf-8"><title>${framework} controls</title><link rel="stylesheet" href="/node_modules/dialstudio/dist/styles.css"><style>*{box-sizing:border-box}body{margin:24px;background:#171717;color:#ddd;font:13px system-ui}#app>button{margin-right:8px}output{display:block;margin:16px 0;max-width:550px;overflow-wrap:anywhere}</style></head><body><output aria-label="Last action" data-action>None</output><div id="app"></div><script type="module" src="./${framework}.js"></script></body></html>`);
 }
-console.log('Framework fixtures: /control-fixtures/{react,solid,vue,svelte,vanilla}.html');
+console.log('Framework fixtures: /control-fixtures/{react,vanilla}.html');

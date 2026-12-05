@@ -188,7 +188,7 @@ export function mountSourceActions(host: HTMLElement, initial: SourceActionsProp
     if (status.textContent !== view.announcement) status.textContent = view.announcement;
   };
 
-  // Save shows while a source writer (the dialkit/vite plugin) is connected; Copy is
+  // Save shows while a source writer (the dialstudio/vite plugin) is connected; Copy is
   // primary when alone and quiet beside Save.
   const syncWriter = () => {
     if (destroyed) return;

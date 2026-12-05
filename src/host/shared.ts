@@ -1,5 +1,5 @@
 // The one source host behind Save changes, shared by every way of running it: the Vite plugin
-// (dialkit/vite) and the standalone writer (dialkit/next, dialkit/webpack, the `dialkit` CLI).
+// (dialstudio/vite) and the standalone writer (dialstudio/next, dialstudio/webpack, the `dialstudio` CLI).
 // What differs stays with each: where candidate files come from (Vite's module graph, or a
 // capped directory walk) and how a non-relative import resolves (Vite's resolver for its
 // aliases, or tsconfig/jsconfig paths). Everything else is here, once:
@@ -50,8 +50,8 @@ export function saveOffReason(option: boolean | undefined, optionName: string, e
   if (env !== undefined && /^(?:0|false|off)$/i.test(env.trim())) return `${SAVE_ENV}=${env.trim()}`;
   return option === false ? optionName : null;
 }
-export const saveOnLine = (detail: string) => `[dialkit] Save changes is on: ${detail}`;
-export const saveOffLine = (why: string) => `[dialkit] Save changes is off (${why}); the panel offers Copy prompt only.`;
+export const saveOnLine = (detail: string) => `[dialstudio] Save changes is on: ${detail}`;
+export const saveOffLine = (why: string) => `[dialstudio] Save changes is off (${why}); the panel offers Copy prompt only.`;
 
 // ---------- which files ----------
 
@@ -195,7 +195,7 @@ export function createSourceHost(files: ProjectFiles, source: HostSource): Writi
         if (SOURCE_FILE.test(file) || !UNSUPPORTED_SOURCE.test(file) || !files.isProjectFile(file, true)) continue;
         try {
           const text = fs.readFileSync(file, 'utf8');
-          if (/['"]dialkit(?:\/[^'"]*)?['"]/.test(text) && [`'${name}'`, `"${name}"`, `\`${name}\``].some((quoted) => text.includes(quoted))) found.add(file);
+          if (/['"]dialstudio(?:\/[^'"]*)?['"]/.test(text) && [`'${name}'`, `"${name}"`, `\`${name}\``].some((quoted) => text.includes(quoted))) found.add(file);
         } catch {
           // unreadable: nothing to say about it
         }
@@ -218,7 +218,7 @@ export async function saveRequest(request: ApplyRequest, host: WritingHost, logg
     result = await applyToSource(request, host);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    logger.error(`[dialkit] Save changes failed for "${request.name}": ${message}`);
+    logger.error(`[dialstudio] Save changes failed for "${request.name}": ${message}`);
     return { error: message };
   }
 
@@ -257,7 +257,7 @@ export async function saveRequest(request: ApplyRequest, host: WritingHost, logg
     return relativeEntry({ path: entry.path, status: 'skipped', reason }, host.files);
   });
   const site = result.site && { file: relative(host.files, result.site.file), line: result.site.line };
-  logger.info(`[dialkit] ${describe(results, site?.file)}`);
+  logger.info(`[dialstudio] ${describe(results, site?.file)}`);
   return { results, site };
 }
 

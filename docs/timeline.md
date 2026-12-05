@@ -1,21 +1,17 @@
-# DialKit Timeline
+# Timeline
 
 Define an animation in code, then tune its values, timing, and curves in the dock. Bind each clip's `current` values while editing so the UI follows the playhead during playback and scrubbing.
 
-See the [quick start](https://github.com/joshpuckett/dialkit#timeline) for a complete React example. Every adapter uses the same config and timing model.
+See the [quick start](../README.md#timeline) for a complete React example. Every adapter uses the same config and timing model.
 
 ## Setup
 
 | Adapter | Function | Read values | Dock |
 | --- | --- | --- | --- |
 | React | `useDialTimeline` | `timeline.card.current` | `<DialTimeline />` |
-| Solid | `createDialTimeline` | `timeline().card.current` | `<DialTimeline />` |
-| Svelte | `createDialTimeline` | `timeline.card.current` | `<DialTimeline />` |
-| Vue | `useDialTimeline` | `timeline.value.card.current` in script | `<DialTimeline />` |
-| Lit | `new DialTimelineController(this, name, config)` | `timeline.values.card.current` | `<dialkit-timeline>` |
 | Vanilla | `createDialTimeline` | `timeline.values.card.current` | `createDialTimelineRoot()` |
 
-Import from your adapter's entry. Mount one dock to display all registered timelines. Import `dialkit/styles.css`, or `dialkit/vanilla/styles.css` for vanilla. Svelte's `DialRoot` injects styles; import the stylesheet yourself when using the Svelte dock without it. Lit's elements inject their own.
+Import from your adapter's entry. Mount one dock to display all registered timelines. Import `dialstudio/styles.css`, or `dialstudio/vanilla/styles.css` for vanilla.
 
 ```ts
 useDialTimeline(name, config, options);
@@ -28,7 +24,7 @@ useDialTimeline(name, config, options);
 | `autoplay` | Play on mount | `true` |
 | `loop` | Wrap to 0 with `true`, or to a time with `{ from: seconds }` | `false` |
 
-The returned values include `time`, `playing`, `duration`, and the methods `play()`, `pause()`, `replay()`, and `seek(seconds)`. `replay()` starts from 0. In vanilla and Lit, these methods also live on the controller. In vanilla, use `subscribe(callback)` for frame updates and `destroy()` for cleanup; Lit controllers re-render the host each frame and clean up when it disconnects.
+The returned values include `time`, `playing`, `duration`, and the methods `play()`, `pause()`, `replay()`, and `seek(seconds)`. `replay()` starts from 0. In vanilla, these methods also live on the controller; use `subscribe(callback)` for frame updates and `destroy()` for cleanup.
 
 The names `time`, `playing`, `duration`, `play`, `pause`, `replay`, and `seek` are reserved at the top level.
 
@@ -42,7 +38,7 @@ Every clip requires `at`, its start time in seconds. Choose one shape:
 - Only `at` and optional `duration` for a timing marker with no animated values.
 
 ```ts
-import type { TimelineConfig } from "dialkit";
+import type { TimelineConfig } from "dialstudio";
 
 const config = {
   card: {
@@ -85,7 +81,7 @@ When `duration` is omitted, DialKit uses the transition's duration or spring set
 Each step becomes a segment in the clip's row. Its `to` values animate from the previous state; unspecified properties hold their previous values.
 
 ```ts
-import type { TimelineConfig } from "dialkit";
+import type { TimelineConfig } from "dialstudio";
 
 const config = {
   path: {
@@ -108,7 +104,7 @@ Declare every animated property in `from`. Each step can supply its own transiti
 Use `props` when properties need different durations, curves, or delays:
 
 ```ts
-import type { TimelineConfig } from "dialkit";
+import type { TimelineConfig } from "dialstudio";
 
 const config = {
   float: {
@@ -144,7 +140,7 @@ Click the composite bar to expand the property rows. Drag a property's bar to ed
 Nest clips one level to group them into a collapsible layer. The returned values follow the same nesting:
 
 ```ts
-import type { TimelineConfig } from "dialkit";
+import type { TimelineConfig } from "dialstudio";
 
 const config = {
   circle: {
@@ -183,11 +179,11 @@ The dock sits at the bottom of the viewport and works independently of the param
 | `theme` | `"system"` | `"system"`, `"light"`, or `"dark"` |
 | `defaultVisible` | `true` | Initial dock visibility |
 | `visible` | Uncontrolled | Set visibility from the host app |
-| `onVisibilityChange` | — | Receive visibility changes; `@visibility-change` in Vue, `dialkit-visibility-change` in Lit |
+| `onVisibilityChange` | — | Receive visibility changes |
 | `defaultOpen` | `true` | Start timeline sections expanded |
 | `productionEnabled` | Development only; always enabled in vanilla | Render the editor |
 
-The toolbar includes play/pause, replay, the version menu, collapse, and icon buttons for **Copy prompt** and, when the [save helper](https://github.com/joshpuckett/dialkit/blob/main/docs/reference.md#save-changes) is running, **Save changes**. When `DialRoot` is also mounted, its timeline button shows or hides the dock. Visibility does not affect playback. In vanilla, use `dock.setVisible(boolean)` or controlled `dock.update({ visible, onVisibilityChange })`; in Lit, call `setVisible()` on `<dialkit-timeline>` or bind `visible`. Lit takes these options as kebab-case attributes.
+The toolbar includes play/pause, replay, the version menu, collapse, and icon buttons for **Copy prompt** and, when the [save helper](reference.md#save-changes) is running, **Save changes**. When `DialRoot` is also mounted, its timeline button shows or hides the dock. Visibility does not affect playback. In vanilla, use `dock.setVisible(boolean)` or controlled `dock.update({ visible, onVisibilityChange })`.
 
 | Gesture | Effect |
 | --- | --- |
@@ -204,16 +200,16 @@ The toolbar includes play/pause, replay, the version menu, collapse, and icon bu
 
 ## Apply the result
 
-With the [save helper](https://github.com/joshpuckett/dialkit/blob/main/docs/reference.md#save-changes) running, the dock's **Save changes** icon writes your edits into the timeline's config: start times, durations, delays, transitions, and `from`/`to` values, including a transition for a step that inherited one. It saves the selected version and changes only the values that differ from your code.
+With the [save helper](reference.md#save-changes) running, the dock's **Save changes** icon writes your edits into the timeline's config: start times, durations, delays, transitions, and `from`/`to` values, including a transition for a step that inherited one. It saves the selected version and changes only the values that differ from your code.
 
 The bar owns the length of a clip, step, or track. Save writes it to that segment's `duration` key when there is one, and keeps an easing's own `duration` equal to it when the two matched. Without a `duration` key, it goes into the transition's `duration` (easing) or `visualDuration` (time spring) when the transition has one, and is added as `duration` otherwise.
 
 Under a physics spring the length follows from the spring, so Save writes the spring. A duration you set while the physics spring is selected is written to `duration`, added if missing, and becomes the length if you switch to a time spring or easing. Switching from a physics spring to an easing writes the easing with the segment's `duration`, or with the length the bar showed when there is no `duration`.
 
-Values Save can't write are copied as a prompt for exactly those values, and the Copy icon shows a check. If the browser blocks that copy, the Copy icon is highlighted for up to ten seconds and one click copies it. The [reference](https://github.com/joshpuckett/dialkit/blob/main/docs/reference.md#what-is-written) lists what Save writes and what it leaves to Copy prompt.
+Values Save can't write are copied as a prompt for exactly those values, and the Copy icon shows a check. If the browser blocks that copy, the Copy icon is highlighted for up to ten seconds and one click copies it. The [reference](reference.md#what-is-written) lists what Save writes and what it leaves to Copy prompt.
 
 **Copy prompt** works with or without the helper. It exports an instruction containing the tuned timings, transitions, and values. It preserves the `current` bindings while the animation is being edited and includes a production handoff comment.
 
 Before removing DialKit, replace those sampled bindings with your production animation code. Hiding or removing the dock alone leaves the timeline running. DialKit samples springs and Bézier curves for scrubbing; its spring preview is not guaranteed to match every frame of another animation runtime.
 
-`formatClock(seconds, tenths?)` is available from `dialkit`, `dialkit/lit`, `dialkit/vanilla`, and `dialkit/timeline` for custom clock displays.
+`formatClock(seconds, tenths?)` is available from `dialstudio`, `dialstudio/vanilla`, and `dialstudio/timeline` for custom clock displays.

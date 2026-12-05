@@ -1,4 +1,4 @@
-// Starts the writer on the address this project used last time (node_modules/.cache/dialkit/writer.json), so a
+// Starts the writer on the address this project used last time (node_modules/.cache/dialstudio/writer.json), so a
 // restarted dev server comes back on the same port and token: bundles stay valid (no new define, no cache
 // invalidation) and an open page keeps working. Shared by withDialKit() and the CLI.
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ interface Saved { port: number; token: string }
 
 function stateFile(root: string): string | null {
   const modules = path.join(root, 'node_modules');
-  return fs.existsSync(modules) ? path.join(modules, '.cache', 'dialkit', 'writer.json') : null;
+  return fs.existsSync(modules) ? path.join(modules, '.cache', 'dialstudio', 'writer.json') : null;
 }
 
 function readSaved(file: string | null): Saved | null {

@@ -9,7 +9,7 @@ export interface EasingVisualizationProps {
 
 let nextId = 0;
 
-/** One interaction and fitting implementation for React, Solid, Vue, and Svelte. */
+/** One interaction and fitting implementation for React and vanilla. */
 export function mountEasingVisualization(host: HTMLElement, initial: EasingVisualizationProps) {
   let props = initial;
   let value = normalizeEase(props.easing.ease);

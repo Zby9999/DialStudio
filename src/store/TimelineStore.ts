@@ -103,7 +103,7 @@ class TimelineStoreClass {
     const existing = this.timelines.get(meta.id);
     if (existing && existing.name !== meta.name) {
       console.warn(
-        `[dialkit] Timeline id "${meta.id}" is already registered by "${existing.name}"; ` +
+        `[dialstudio] Timeline id "${meta.id}" is already registered by "${existing.name}"; ` +
         `"${meta.name}" will share and overwrite that transport.`
       );
     }

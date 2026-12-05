@@ -26,7 +26,7 @@ export interface DialRootOptions {
   onOpenChange?: (open: boolean) => void;
 }
 /**
- * The panel toolbar's Save changes (while dialkit/vite is connected) and Copy prompt.
+ * The panel toolbar's Save changes (while dialstudio/vite is connected) and Copy prompt.
  * `versions` is ignored: panels always show the version gallery.
  */
 export function mountPanelToolbar(host: HTMLElement, id: string, hookName = 'createDialKit', versions?: DialVersions) {
