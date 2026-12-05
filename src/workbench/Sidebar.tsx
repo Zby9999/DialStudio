@@ -113,7 +113,9 @@ export function WorkbenchSidebar({ playbar }: { playbar: PlaybarSource }) {
               aria-expanded={showArchived}
               onClick={() => setArchivedOpen(!showArchived)}
             >
-              <ArchiveIcon />
+              {/* A glyph, not an SVG: a stroked path in this column made the host page's pixels differ from load to
+                  load (scripts/test-appearance-browser.mjs compares screenshots exactly). */}
+              ⋯
             </button>
           )}
           {showArchived && archived.map((subject) => (
