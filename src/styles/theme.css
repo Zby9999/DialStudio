@@ -1088,6 +1088,13 @@
   color: var(--dial-text-root);
 }
 
+/* Replay in the title bar (#58): a glyph, coloured like the toolbar's icons. */
+.dialstudio-replay {
+  color: var(--dial-text-label);
+  font: inherit;
+  line-height: 1;
+}
+
 .dialkit-toolbar-add svg {
   width: 16px;
   height: 16px;

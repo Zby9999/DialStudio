@@ -2,6 +2,8 @@
 // chosen Subject's Sections beside it (Ticket #12). A lone Subject gets no bar.
 import { useState, useSyncExternalStore } from 'react';
 import { DialRoot } from '../components/DialRoot';
+import { PlaybarSourceContext } from '../components/ReplayButton';
+import type { PlaybarSource } from '../playbar/replay';
 import { DialStore, type PanelConfig } from '../store/DialStore';
 import { keepChosenSubject, readChosenSubject, shownSubject, subjectInitials, type SidebarSubject } from './subjects';
 
@@ -23,7 +25,8 @@ function storage(): Storage | undefined {
   }
 }
 
-export function WorkbenchSidebar() {
+/** `playbar`: the stage's play bar store, for the title bar's replay button (#58). */
+export function WorkbenchSidebar({ playbar }: { playbar: PlaybarSource }) {
   const panels = useSyncExternalStore(subscribe, getPanels, getPanels);
   // The person's last choice, kept even while its Subject is off the page, so it comes back with it.
   const [chosen, setChosen] = useState(() => readChosenSubject(storage()));
@@ -59,7 +62,9 @@ export function WorkbenchSidebar() {
         </nav>
       )}
       <div className="dialstudio-sidebar-panel">
-        <DialRoot mode="inline" theme={THEME} productionEnabled subject={shown} />
+        <PlaybarSourceContext.Provider value={playbar}>
+          <DialRoot mode="inline" theme={THEME} productionEnabled subject={shown} />
+        </PlaybarSourceContext.Provider>
       </div>
     </div>
   );

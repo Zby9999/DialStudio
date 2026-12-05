@@ -7,6 +7,10 @@ import { arrange } from './structure';
 import { isDevDefault } from '../env';
 import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
 import { ValueHistory, type HistoryChange } from './history';
+import { PlaybarStore } from '../playbar/store';
+
+/** How long unheld Transition changes must pause before the page replays (#58): longer than a key's repeat interval. */
+const TRANSITION_SETTLE_MS = 150;
 import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 export type { SubjectStructure, SectionData, ControlWords } from './structure';
 import { REMOVED_PAD_AXIS, enforcePairLocks, isPairConfigValue, pairKeys, type LockedPair, type PairConfig, type PairMeta } from '../pair';
@@ -716,6 +720,10 @@ class DialStoreClass {
   private heldControls = new Map<string, number>();
   private externalChangeListeners = new Set<(panelId: string, paths: string[]) => void>();
   private history = new ValueHistory(sameDialValue);
+  /** A Transition value changed while a control was held: replay when the hold ends (#58). */
+  private transitionWhileHeld = false;
+  /** A replay waiting for unheld Transition changes to stop coming (key repeat). */
+  private transitionReplay: ReturnType<typeof setTimeout> | null = null;
 
   registerPanel(id: string, name: string, config: DialConfig, shortcuts?: Record<string, ShortcutConfig>, options: DialStorePanelOptions = {}): void {
     const signature = configSignature(name, config);
@@ -991,6 +999,25 @@ class DialStoreClass {
     const typing = touched.size === 1 && controls?.get(only)?.type === 'text' ? `${panelId}\0${only}` : undefined;
     this.history.record(changesBetween(panelId, before, panel.values), { from: 'page', typing });
     this.commit(panelId);
+    if ([...touched].some((path) => controls?.get(path)?.type === 'transition')) this.transitionSettled();
+  }
+
+  /**
+   * A Transition value changed on this page (#58): a page with replay only replays once to show it, when the change
+   * is done. While a control is in hand (a drag) that waits for the release, so a drag replays once, not per move.
+   */
+  private transitionSettled(): void {
+    if (this.heldControls.size > 0) {
+      this.transitionWhileHeld = true;
+      return;
+    }
+    // Not held: a menu choice, an entered curve, or keys on a slider. Keys held down repeat, so wait until the
+    // changes stop coming before replaying, else every repeat would start the animation over.
+    if (this.transitionReplay !== null) clearTimeout(this.transitionReplay);
+    this.transitionReplay = setTimeout(() => {
+      this.transitionReplay = null;
+      PlaybarStore.replayAfterTransition();
+    }, TRANSITION_SETTLE_MS);
   }
 
   resetValues(panelId: string): void {
@@ -1604,7 +1631,13 @@ class DialStoreClass {
       const left = (this.heldControls.get(key) ?? 1) - 1;
       if (left > 0) this.heldControls.set(key, left);
       else this.heldControls.delete(key);
-      if (this.heldControls.size === 0) this.history.release();
+      if (this.heldControls.size === 0) {
+        this.history.release();
+        if (this.transitionWhileHeld) {
+          this.transitionWhileHeld = false;
+          PlaybarStore.replayAfterTransition();
+        }
+      }
     };
   }
 
@@ -1635,12 +1668,14 @@ class DialStoreClass {
 
   private applyHistory(values: { panelId: string; path: string; value: DialValue }[]): boolean {
     const touched = new Set<string>();
+    let transition = false;
     for (const { panelId, path, value } of values) {
       const panel = this.panels.get(panelId);
       // A Subject no longer on the page, or a control no longer declared: nothing to put back there.
       if (!panel || !Object.prototype.hasOwnProperty.call(panel.values, path)) continue;
       panel.values[path] = cloneDialValue(value);
       touched.add(panelId);
+      if (this.controlsByPanel.get(panel)?.get(path)?.type === 'transition') transition = true;
     }
     for (const panelId of touched) {
       // A pair locked by something the history did not see (a lock newly declared in code) stays equal.
@@ -1648,6 +1683,8 @@ class DialStoreClass {
       if (controls) keepLockedPairsEqual(controls, this.panels.get(panelId)!.values);
       this.commit(panelId);
     }
+    // Undo and redo of a Transition change replay too (#58): taking a change back is a change to see.
+    if (transition) PlaybarStore.replayAfterTransition();
     return touched.size > 0;
   }
 

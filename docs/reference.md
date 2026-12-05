@@ -163,7 +163,9 @@ All three definitions open the same transition editor:
 | Time | `visualDuration` and `bounce` |
 | Physics | `stiffness`, `damping`, and `mass` |
 
-Switching modes restores the previous edits for that mode while the editor remains mounted. The returned type is `TransitionConfig`, a union of `SpringConfig` and `EasingConfig`, because users can switch between them.
+Switching modes restores the previous edits for that mode while the editor remains mounted.
+
+On a page with replay only (`usePlaybarReplay` / `createPlaybarReplay`, see [Play bar](../README.md#play-bar)), a change in a transition editor replays the page once when it is done: when a drag lets go, when the mode switches, when an easing curve is entered. Nothing replays while dragging. Undo and redo that put a transition value back replay too. A change from the Subject's file (`dialstudio set`) does not. A page with a clock, or without replay, never replays by itself. The returned type is `TransitionConfig`, a union of `SpringConfig` and `EasingConfig`, because users can switch between them.
 
 ### Actions
 
@@ -472,7 +474,7 @@ When you remove Dialstudio, remove the helper too: delete `dialkit()` or `withDi
 
 ### Toolbar
 
-With the helper, the panel toolbar shows a wide **Save changes** button and an icon-only **Copy prompt** button. The timeline dock keeps its version menu and shows both as icons. Without the helper, the panel shows a single **Copy prompt** button.
+With the helper, the panel toolbar shows a wide **Save changes** button and an icon-only **Copy prompt** button. On a page with replay only, the title bar also has a **↺ 重播** button, in the workbench's sidebar and in the floating panel alike; it calls the page's replay callback, whichever Subject is shown. The timeline dock keeps its version menu and shows both as icons. Without the helper, the panel shows a single **Copy prompt** button.
 
 | Save reads | Meaning |
 | --- | --- |

@@ -7,7 +7,8 @@
 // - a clock: a duration. The page renders at the time the bar gives it; the bar plays, pauses, scrubs and
 //   steps frames. An optional replay callback runs when the bar starts over.
 // - replay only: a replay callback and no duration. The page can't render at a given time, only start its
-//   animation over; the bar shows a replay button and no progress, since none would be true.
+//   animation over. No bar is shown (no progress would be true): replay is a button in the title bar (replay.ts),
+//   and a finished change in a Transition control replays once (#58).
 import { callListeners, pageSingleton, warnOnce } from '../store/shared';
 
 export type PlaybarEntry =
@@ -124,6 +125,11 @@ class PlaybarStoreClass {
       this.startFrames();
     }
     entry.onReplay?.();
+  }
+
+  /** A change in a Transition control has settled (#58): a page with replay only starts over once, to show it. A clock is left alone. */
+  replayAfterTransition(): void {
+    if (this.state.mode === 'replay') this.replay();
   }
 
   private show(entry: PlaybarEntry, fresh: boolean): void {

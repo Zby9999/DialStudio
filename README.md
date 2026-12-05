@@ -235,7 +235,7 @@ Hold **R** and scroll to adjust the radius, or press **V** to toggle visibility.
 
 ## Play bar
 
-Play, pause and replay go in the play bar at the bottom of the workbench's stage, never in a sidebar button: in development, a button whose key or label is play, pause, replay, 播放, 暂停, 继续 or 重播 (any case, spaces ignored, also run together like `PlayPause`) throws, and `dialstudio add` refuses it. Give the bar a duration, and render at the time it gives you:
+Play, pause and replay go in the play bar at the bottom of the workbench's stage (or, for a page with replay only, the title bar's replay button), never in a sidebar button of your own: in development, a button whose key or label is play, pause, replay, 播放, 暂停, 继续 or 重播 (any case, spaces ignored, also run together like `PlayPause`) throws, and `dialstudio add` refuses it. Give the bar a duration, and render at the time it gives you:
 
 ```tsx
 import { usePlaybar } from "dialstudio";
@@ -254,14 +254,14 @@ const bar = createPlaybar({ duration: 2, onTime: (time) => draw(time) });
 
 The bar is the clock: it plays from 0 on its own, and the page draws whatever time it is given, so dragging or clicking the track scrubs the page with it, frame by frame. Space plays and pauses, ← and → step one frame (1/60 s), with focus in the stage or the sidebar. While a page has a play bar these keys are the bar's, except on a control (a field, a button, a slider), where they stay the control's. An optional `onReplay` runs when the bar starts over.
 
-A page that can't render at a given time (a CSS animation, a spring library) can only start over. Give it a replay callback and no duration; the bar then shows a replay button and no progress:
+A page that can't render at a given time (a CSS animation, a spring library) can only start over. Give it a replay callback and no duration. There is then no bar: the title bar (the row with the Subject's title and the toolbar, in the sidebar or the floating panel) has a ↺ replay button, and a change in a transition control replays once when it is done (a drag let go, a mode switched, a curve entered), never mid-drag:
 
 ```tsx
 usePlaybarReplay(() => setRun((n) => n + 1)); // React
 createPlaybarReplay(() => restart());        // vanilla
 ```
 
-In the workbench the bar sits below the stage, beside the sidebar, so the page's viewport is shortened by it and nothing is covered. Opened directly, the page draws the bar itself, floating at the bottom of the window, in development only; in production there is no bar and the clock simply plays once.
+In the workbench the bar (a clock's) sits below the stage, beside the sidebar, so the page's viewport is shortened by it and nothing is covered. Opened directly, the page draws the bar itself, floating at the bottom of the window, in development only; in production there is no bar and the clock simply plays once.
 
 ## Timeline
 

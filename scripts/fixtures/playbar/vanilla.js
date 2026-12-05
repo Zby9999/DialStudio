@@ -4,7 +4,8 @@ import 'dialstudio/styles.css';
 
 const app = document.getElementById('app');
 app.innerHTML = '<output id="time"></output><output id="runs">0</output><div id="ball"></div>';
-createDialKit('Hero', { size: [40, 0, 100, 1] }, { id: 'hero' });
+createDialKit('Hero', { size: [40, 0, 100, 1], motion: { type: 'spring', visualDuration: 0.3, bounce: 0.2 } }, { id: 'hero' });
+createDialKit('Card', { gap: [8, 0, 40, 1] }, { id: 'card' });
 window.__replays = 0;
 window.__drawn = [];
 if (new URLSearchParams(location.search).has('replay')) {

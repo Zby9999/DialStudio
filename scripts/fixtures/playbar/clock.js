@@ -8,7 +8,7 @@ import 'dialstudio/styles.css';
 window.__replays = 0;
 window.__drawn = [];
 function App() {
-  const hero = useDialKit('Hero', { size: [40, 0, 100, 1] }, { id: 'hero' });
+  const hero = useDialKit('Hero', { size: [40, 0, 100, 1], motion: { type: 'spring', visualDuration: 0.3, bounce: 0.2 } }, { id: 'hero' });
   const [duration, setDuration] = React.useState(2);
   window.__setDuration = setDuration;
   const time = usePlaybar({ duration, onReplay: () => { window.__replays++; } });

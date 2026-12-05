@@ -13,6 +13,7 @@ import { PLAYBAR_STORE_KEY, STAGE_ATTRIBUTE } from './protocol';
 import { createPlaybarView } from '../playbar/bar';
 import { playbarShortcuts } from '../playbar/keys';
 import { PLAYBAR_READY_EVENT, type PlaybarStoreType } from '../playbar/store';
+import type { PlaybarSource } from '../playbar/replay';
 import { WorkbenchSidebar } from './Sidebar';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -81,6 +82,20 @@ export function mountWorkbench(container: HTMLElement): void {
   expand.addEventListener('click', () => setOpen(true));
   // The play bar's keys, while the page in the stage has a clock (src/playbar/keys.ts).
   let playbarStore: PlaybarStoreType | null = null;
+  // The same store for the sidebar's title bar (replay only, #58), told when the stage brings another.
+  const playbarListeners = new Set<() => void>();
+  const stagePlaybar: PlaybarSource = {
+    get: () => playbarStore,
+    subscribe(listener) {
+      playbarListeners.add(listener);
+      return () => playbarListeners.delete(listener);
+    },
+  };
+  const setPlaybarStore = (store: PlaybarStoreType | null) => {
+    playbarStore = store;
+    playbar.bind(store);
+    for (const listener of [...playbarListeners]) listener();
+  };
   const keys = createWorkbenchKeys([
     { match: isToggleSidebar, run: () => setOpen(container.dataset.sidebar !== 'open') },
     ...playbarShortcuts(() => playbarStore),
@@ -119,8 +134,7 @@ export function mountWorkbench(container: HTMLElement): void {
     win.addEventListener('pagehide', () => {
       stopWaiting();
       unbind();
-      playbarStore = null;
-      playbar.bind(null);
+      setPlaybarStore(null);
     });
     bindPlaybar(win);
     win.addEventListener(SOURCE_WRITER_EVENT, relayWriter);
@@ -143,7 +157,7 @@ export function mountWorkbench(container: HTMLElement): void {
       // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
       stopShortcuts = listenForShortcuts(win);
       root = createRoot(content);
-      root.render(<WorkbenchSidebar />);
+      root.render(<WorkbenchSidebar playbar={stagePlaybar} />);
     };
     relayWriter();
     bind();
@@ -152,10 +166,7 @@ export function mountWorkbench(container: HTMLElement): void {
   /** The page's play bar store, now or when the page makes it (a page may load its code after `load`). */
   const bindPlaybar = (win: Window) => {
     const find = () => (win as unknown as Record<symbol, PlaybarStoreType | undefined>)[Symbol.for(PLAYBAR_STORE_KEY)] ?? null;
-    const take = () => {
-      playbarStore = find();
-      playbar.bind(playbarStore);
-    };
+    const take = () => setPlaybarStore(find());
     take();
     if (playbarStore) return;
     win.addEventListener(PLAYBAR_READY_EVENT, take, { once: true });

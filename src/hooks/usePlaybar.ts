@@ -1,7 +1,7 @@
 // The play bar from React (Ticket #24). Two hooks, one per way of taking part:
 //
 //   const time = usePlaybar({ duration: 2 });   // render at `time` (seconds): the bar plays, scrubs, steps frames
-//   usePlaybarReplay(() => restart());          // can only start over: the bar shows replay and no progress
+//   usePlaybarReplay(() => restart());          // can only start over: replay in the title bar, no bar
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { attachPlaybar } from '../playbar/page';
 import { PlaybarStore, type PlaybarEntry } from '../playbar/store';
@@ -42,7 +42,7 @@ export function usePlaybar(options: UsePlaybarOptions): number {
   return useSyncExternalStore(PlaybarStore.subscribe, getTime, getTime);
 }
 
-/** Replay only: the play bar shows a replay button, which calls `onReplay`. For a page that can't render at a given time. */
+/** Replay only: no play bar; the title bar's replay button calls `onReplay`, as does a finished change in a Transition control (#58). For a page that can't render at a given time. */
 export function usePlaybarReplay(onReplay: () => void): void {
   const callback = useRef(onReplay);
   callback.current = onReplay;
