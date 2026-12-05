@@ -586,12 +586,8 @@
 }
 
 .dialkit-slider-label-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Never cut off: a label over its limit is a development error (Ticket #11), shown whole and reported. */
   white-space: nowrap;
-  /* Hoverable for the full-label tooltip; presses still bubble to the track. */
-  pointer-events: auto;
 }
 
 .dialkit-slider-label .dialkit-shortcut-pill {
@@ -1189,8 +1185,7 @@
   font-weight: 500;
   color: var(--dial-text-label);
   transform: translateY(-0.5px);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* The chosen option's label: never cut off (Ticket #11). */
   white-space: nowrap;
 }
 
@@ -1315,10 +1310,13 @@
 .dialkit-image-popover [hidden], .dialkit-image-frame [hidden], .dialkit-image-file { display: none; }
 @media (prefers-reduced-motion: reduce) { .dialkit-image-popover { animation: none; } }
 
+/* Labels over their limits, in development (Ticket #11): one line each, above the Subject's controls. */
+.dialkit-label-errors { display: grid; gap: 4px; margin: 0 0 var(--dial-row-gap); padding: 8px 12px; list-style: none; border-radius: var(--dial-radius); background: var(--dial-surface-active); box-shadow: inset 0 0 0 1px var(--dial-border-hover); color: var(--dial-text-primary); font-size: 12px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+
 /* DialPad: a continuous two-axis field, shared across frameworks. */
 .dialkit-pad { display: grid; gap: var(--dial-row-gap); min-width: 0; }
 .dialkit-pad-caption { display: flex; align-items: center; min-width: 0; height: var(--dial-row-height); padding: 0 12px; border-radius: var(--dial-radius); background: var(--dial-surface); }
-.dialkit-pad-label { flex: 1; min-width: 0; color: var(--dial-text-label); font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dialkit-pad-label { flex: 1; min-width: 0; color: var(--dial-text-label); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .dialkit-pad-surface { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: var(--dial-radius); background: var(--dial-surface); cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
 .dialkit-pad-plane { position: absolute; inset: 12px; pointer-events: none; }
 .dialkit-pad-grid { position: absolute; inset: 0; pointer-events: none; }
@@ -1331,7 +1329,7 @@
 .dialkit-pad-surface[data-dragging="true"] .dialkit-pad-point { box-shadow: 0 0 0 6px var(--dial-border-hover), 0 2px 6px #0003; }
 .dialkit-pad-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dial-row-gap); }
 .dialkit-pad-field { display: flex; align-items: center; gap: 4px; min-width: 0; height: var(--dial-row-height); padding: 0 12px 0 10px; border-radius: var(--dial-radius); background: var(--dial-surface); }
-.dialkit-pad-axis { min-width: 0; max-width: 35%; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; color: var(--dial-text-label); }
+.dialkit-pad-axis { flex-shrink: 0; white-space: nowrap; font-size: 13px; font-weight: 500; color: var(--dial-text-label); }
 .dialkit-pad-value { min-width: 0; width: 100%; border: 0; padding: 0 0 1px; background: transparent; color: var(--dial-text-label); text-align: right; font: 500 13px 'Geist Mono', monospace; }
 .dialkit-pad-field:focus-within { background: var(--dial-surface-hover); }
 .dialkit-pad-value:focus-visible { box-shadow: inset 0 -1px var(--dial-focus-ring); }

@@ -1,0 +1,16 @@
+{
+  "values": {
+    "size": 40
+  },
+  "defaults": {
+    "size": 40
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "size": {
+        "label": "大小"
+      }
+    }
+  }
+}

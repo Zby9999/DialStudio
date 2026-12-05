@@ -46,7 +46,14 @@ export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange,
   }, [onOpenChange, panel.id]);
 
   const renderControls = () => (
-    <ControlRenderer panelId={panel.id} controls={panel.controls} values={values} />
+    <>
+      {panel.labelErrors?.length ? (
+        <ul className="dialkit-label-errors" role="alert" data-dialstudio-label-errors="">
+          {panel.labelErrors.map((error) => <li key={error}>{error}</li>)}
+        </ul>
+      ) : null}
+      <ControlRenderer panelId={panel.id} controls={panel.controls} values={values} />
+    </>
   );
 
   // Save changes (while dialstudio/vite is connected) and Copy prompt.

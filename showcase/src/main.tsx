@@ -63,18 +63,18 @@ const motionConfig = {
 const actions = {
   shuffle: { type: 'action', label: 'Shuffle' },
   replay: { type: 'action', label: 'Replay' },
-  randomize: { type: 'action', label: 'Randomize' },
-  reset: { type: 'action', label: 'Reset values' },
+  randomize: { type: 'action', label: 'Random' },
+  reset: { type: 'action', label: 'Reset' },
 } satisfies SubjectConfig;
 
 // Subject 4: controls meant for Sections. Sections are data, not code (docs/adr/0003): they come from "structure"
 // in showcase/dialstudio/works/default/sections.json, e.g.
-// { "sections": [{ "label": "布局", "controls": ["gap", "columns"] }, { "label": "阴影", "controls": ["shadowBlur", "shadowSpread", "shadowTint"] }] }
+// { "sections": [{ "label": "布局", "controls": ["gap", "columns"] }, { "label": "阴影", "controls": ["shadowBlur", "spread", "shadowTint"] }] }
 const sections = {
   gap: [12, 0, 48, 1],
   columns: [3, 1, 6, 1],
   shadowBlur: [16, 0, 64],
-  shadowSpread: [0, -16, 16, 1],
+  spread: [0, -16, 16, 1],
   shadowTint: '#000000',
   jitter: [0.2, 0, 1],
   depth: [2, 0, 8, 1],
@@ -188,7 +188,7 @@ function Showcase() {
             borderRadius: radius,
             outline: b.outline ? `2px solid ${b.accent}` : 'none',
             background: b.surface,
-            boxShadow: `0 ${s.shadowBlur / 3}px ${s.shadowBlur}px ${s.shadowSpread}px ${s.shadowTint}55`,
+            boxShadow: `0 ${s.shadowBlur / 3}px ${s.shadowBlur}px ${s.spread}px ${s.shadowTint}55`,
             width: b.size * 3,
             transition: `transform ${'visualDuration' in m.enter ? m.enter.visualDuration ?? 0.3 : 0.3}s`,
           }}

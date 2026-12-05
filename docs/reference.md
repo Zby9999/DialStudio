@@ -230,6 +230,14 @@ The proxy listens on `localhost` only and answers only requests addressed to `lo
 
 Controls in no Section come first, in the order the code declares them, then each Section. A key the code does not declare is ignored; a key listed in two Sections stays in the first, and a Section without a label is skipped, each with a warning. Empty Sections are not shown. A control with no label shows its key and, in development with the plugin running, warns once.
 
+#### Label limits
+
+A label is kept short and natural: an explanation goes in the hint, not the label. Each kind has a limit on how wide it is drawn, counted in CJK characters (one CJK character or full-width punctuation mark is 1; a Latin letter is about 0.6, a space about 0.3; the second of two full-width punctuation marks in a row is 0.5): a control, a Section, a Subject and a select option 6, an action's button 4. The limits are `LABEL_LIMITS` in `src/label-limits.ts`, exported from `dialstudio/store` with `estimateLabelWidth`.
+
+- Every command that writes a label (`add`, `label`, `move --section`, `section --rename`, `copy`, a new Subject, a select's option labels) refuses one over its limit with the limit, the label's width and, for a control or button, the `--hint` (or `dialstudio hint`) to put the explanation in. The command line estimates the width from the characters, since it has no browser.
+- In development, the page measures every label it shows in the font it is drawn in and lists the ones over their limit above the Subject's controls and in the console, naming the Subject and the control: a label written into the file by hand, a Subject label or an option label in the code. Production builds check nothing.
+- Labels are never cut off with an ellipsis; one over its limit is drawn whole.
+
 Edits to `structure` reach the open page like edits to values, at once and without a reload or a hot update, and change neither values nor code: the path of a value is the Subject key and the control key, whichever Section the control is in, and renaming a label keeps its value. The page never changes `structure` itself; when it writes the file it keeps what is on disk.
 
 ### From the command line
