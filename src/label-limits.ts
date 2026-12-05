@@ -24,8 +24,11 @@ export const LABEL_LIMITS: Readonly<Record<LabelKind, number>> = {
   button: 4,
   option: 6,
   // The name of one value of a paired control (#22), drawn inside its own short track beside the other's, with the
-  // value after it: about 70px for both at the sidebar's width, so two CJK characters.
-  valueName: 2,
+  // value after it, and no label for the pair beside it (#63), so it says on its own what it is ("上边距", not "上").
+  // Measured in the showcase workbench (Compact (Slate), 13px): a value's track is 89.5px in a row with a lock (24px
+  // button) and 104.5px without; less 8px padding each side and the 4px gap, the narrower leaves 69.5px, and a
+  // four-character value such as "-100" (26.6px in Chakra Petch) leaves 42.9px, 3.3 CJK characters. So three.
+  valueName: 3,
 };
 
 /**
