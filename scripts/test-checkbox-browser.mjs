@@ -51,7 +51,8 @@ async function checkboxes(page, label) {
     const store = globalThis[Symbol.for("dialkit.v2.DialStore")];
     store.updateValue(store.getPanels("panel")[0].id, "visible", true);
   });
-  await page.waitForFunction(() => document.querySelector('input[type="checkbox"]')?.checked === true);
+  for (let i = 0; i < 20 && !(await visible.isChecked()); i++) await page.waitForTimeout(50);
+  assert.equal(await visible.isChecked(), true, `${label}: a store write shows in the checkbox`);
 }
 
 try {

@@ -17,6 +17,7 @@ Thanks for contributing.
 | `test-vanilla-browser.mjs` | Every control, shortcuts, the timeline dock, persistence, and cleanup in the plain HTML example |
 | `test-versions-browser.mjs` | The version gallery: capture flash, thumbnails, rename, and the all-versions grid, in the plain-HTML bundle and the React and vanilla fixtures |
 | `test-toolbar-browser.mjs` | Version creation, switching, deletion, and numbering in the panel gallery and the timeline's Versions menu |
+| `test-checkbox-browser.mjs` | Boolean controls as checkboxes in the React and vanilla fixtures: click, label click, Tab focus, space bar, and the value reaching the store |
 | `test-timeline-zoom-browser.mjs` | Cmd/Ctrl-scroll zoom on the timeline dock: zooms around the pointer, blocks page scrolling, keeps Shift-scroll panning |
 
 To run one script by hand, build first, run `node scripts/build-toolbar-fixtures.mjs`, serve `.toolbar-fixtures` (for example `python3 -m http.server 3011 --directory .toolbar-fixtures`), and run the script. `DIALKIT_FIXTURE_URL` overrides the fixture URL, and `DIALKIT_PLAYWRIGHT` can point to another Playwright installation. Append `?theme=dark` to a fixture to inspect dark mode.

@@ -17,7 +17,7 @@ export function Toggle({ label, checked, onChange, shortcut, shortcutActive }: T
       <span className="dialkit-labeled-control-label">
         {label}
         {shortcut && (
-          <span className={`dialkit-shortcut-pill${shortcutActive ? ' dialkit-shortcut-pill-active' : ''}`}>
+          <span className={`dialkit-shortcut-pill${shortcutActive ? ' dialkit-shortcut-pill-active' : ''}`} aria-hidden="true">
             {formatToggleShortcut(shortcut)}
           </span>
         )}

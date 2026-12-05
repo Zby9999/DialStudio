@@ -231,6 +231,8 @@ export function mountToggle(host: HTMLElement, initial: ToggleProps): Mounted<To
   function render() {
     label.textContent = props.label;
     appendShortcut(label, props.shortcut, props.shortcutActive, true);
+    // The pill is a visual hint; keep it out of the checkbox's accessible name.
+    label.querySelector('.dialkit-shortcut-pill')?.setAttribute('aria-hidden', 'true');
     input.checked = props.checked;
   }
   render();

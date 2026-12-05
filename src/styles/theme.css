@@ -2695,6 +2695,9 @@
 .dialkit-shortcuts-dropdown { margin: 0; inset: auto; overflow-y: auto; }
 @media (forced-colors: active) {
   .dialkit-root { --dial-focus-ring: Highlight; }
+  /* Shadows are dropped here: give the box a real edge and keep the check mark only when checked. */
+  .dialkit-checkbox-box { border: 1px solid CanvasText; color: Canvas; }
+  .dialkit-checkbox-input:checked + .dialkit-checkbox-box { background: Highlight; color: HighlightText; }
 }
 
 /* Read by screen readers only: Save changes and Copy prompt announce their results here. */
