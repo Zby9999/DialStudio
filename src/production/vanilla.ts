@@ -1,6 +1,7 @@
 // `dialstudio/vanilla` in a production build (Ticket #20): the package's `production` export condition. The
 // Subjects, play bar and timeline values work as in development and read the current values the build put in
 // (./values.ts); everything that draws the workbench mounts nothing.
+import type { setStageAspect as devSetStageAspect } from '../vanilla/setStageAspect';
 import { installBuiltValues } from './values';
 
 installBuiltValues();
@@ -18,6 +19,9 @@ function inert(..._args: unknown[]) {
   const element = typeof document === 'undefined' ? (null as unknown as HTMLElement) : document.createElement('div');
   return { element, update() {}, setVisible() {}, destroy() {} };
 }
+
+/** No stage in production: the page fills its window whatever aspect it declares. */
+export const setStageAspect: typeof devSetStageAspect = () => ({ destroy() {} });
 
 export const createDialRoot = inert;
 export const DialRoot = inert;

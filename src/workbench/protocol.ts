@@ -6,9 +6,13 @@
 //   `stage.contentWindow[Symbol.for(STORE_KEYS.DialStore)]`, likewise the timeline stores. Each full
 //   load of the stage brings new store objects; a hot update keeps them.
 // - A page that finds itself in the stage draws no floating panel: its controls are in the sidebar.
+// - A page with a fixed aspect says so with STAGE_ASPECT_ATTRIBUTE on its root element (src/workbench/aspect.ts);
+//   the host page reads it at each load of the stage and follows changes to it.
 
 export const WORKBENCH_PATH = '__dialstudio';
 export const STAGE_ATTRIBUTE = 'data-dialstudio-stage';
+/** On the page's `<html>`: the stage's aspect, width:height (`3:4`), Ticket #18. */
+export const STAGE_ASPECT_ATTRIBUTE = 'data-dialstudio-aspect';
 
 /** The `Symbol.for` keys of the page singletons (src/store/shared.ts). Changing one breaks the host page. */
 export const STORE_KEYS = {

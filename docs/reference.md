@@ -224,6 +224,35 @@ Vanilla controllers additionally expose:
 
 Snapshots are plain objects. Read them again after updates or use a subscription. Destroying a root removes the UI; destroy its controllers separately to release their registrations.
 
+## Stage aspect
+
+A page made for a fixed aspect, such as a 3:4 poster, declares it, and the workbench sizes the stage to it: the stage is the largest box of that aspect that fits the stage area (above the play bar, if the page has one), centred, with the 四周底色 (`--dialstudio-surround` in theme.css) around it. The stage is the page's viewport, so the page sees a 3:4 window, and `vw`, `vh`, `position: fixed` and media queries follow it. The aspect holds as the window, the sidebar (collapsed, expanded, a new width) or the play bar change the room. It is the page's, not a Subject's value: it is not in any Subject file and the command line does not see it.
+
+```tsx
+import { useStageAspect } from "dialstudio";
+
+function Poster() {
+  useStageAspect("3:4"); // while mounted; null declares none
+  return <main style={{ height: "100vh" }}>…</main>;
+}
+```
+
+```js
+import { setStageAspect } from "dialstudio/vanilla";
+
+const aspect = setStageAspect("3:4");
+aspect.destroy(); // take it back
+```
+
+Both write the declaration on the page's root element, which a page can also do in its HTML, with no script: `<html data-dialstudio-aspect="3:4">`. The workbench reads it each time the stage loads a page and follows changes to it while the page runs.
+
+- **Form**: width and height, `"3:4"` or `"3/4"` (decimals allowed, `"1.91:1"`), or width / height as a number (`0.75`). Anything else warns once in development and leaves the stage as it is.
+- **Several**: the latest declaration wins; taking it back restores the one before, and the last one taken back restores what the HTML said.
+- **No declaration**: the stage fills the stage area, as without this feature.
+- **Opened directly**: the page fills its window as any page does; the declaration does nothing outside the workbench.
+- **Production**: there is no stage, so a declaration has no effect; the `production` entries' `useStageAspect` and `setStageAspect` do nothing at all.
+- **Another page in the stage**: the stage keeps its aspect while the next page loads, then takes the new page's declaration when it has loaded; a page without one gets the whole stage area back. A page whose code runs only after it has loaded (Next.js in development) gets the whole stage area until its declaration arrives; put the attribute in its HTML (`<html data-dialstudio-aspect="3:4">` in the root layout) to have the aspect as soon as it has loaded.
+
 ## Current values
 
 Every Subject has a key, its `id`, which reconnects it across mounts. Several places that declare the same key with the same label and controls are one Subject rendered several times and share one set of values. A different declaration under a key already taken throws in development (a warning in production, where the most recent one is used). In a production build a missing `id` is not checked: that panel gets a generated one and starts fresh when it is mounted again.

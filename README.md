@@ -4,7 +4,7 @@ A workbench for tuning design parameters beside the page. Adjust values, keep th
 
 Dialstudio is a personal hard fork of [DialKit](https://github.com/joshpuckett/dialkit) 2.3.0 by Josh Puckett (MIT). It keeps only the React and plain JavaScript adapters; see [`docs/adr/`](docs/adr/) for why, and [`GLOSSARY.md`](GLOSSARY.md) for the vocabulary. The JavaScript API still uses DialKit's names (`useDialKit`, `DialRoot`, the `DialKit` global); only the package and the command are called `dialstudio`.
 
-[Quick start](#quick-start) · [Controls](#controls) · [Panel API](#panel-api) · [Play bar](#play-bar) · [Timeline](#timeline) · [Save changes](#save-changes) · [Reference](docs/reference.md)
+[Quick start](#quick-start) · [Controls](#controls) · [Panel API](#panel-api) · [Play bar](#play-bar) · [Stage aspect](#stage-aspect) · [Timeline](#timeline) · [Save changes](#save-changes) · [Reference](docs/reference.md)
 
 ## Quick start
 
@@ -262,6 +262,17 @@ createPlaybarReplay(() => restart());        // vanilla
 ```
 
 In the workbench the bar (a clock's) sits below the stage, beside the sidebar, so the page's viewport is shortened by it and nothing is covered. Opened directly, the page draws the bar itself, floating at the bottom of the window, in development only; in production there is no bar and the clock simply plays once.
+
+## Stage aspect
+
+A page made for a fixed aspect, such as a 3:4 poster, declares it, and the workbench's stage keeps that aspect, centred, with the surround colour around it, however the window, the sidebar or the play bar change:
+
+```tsx
+useStageAspect("3:4");     // React, from "dialstudio"
+setStageAspect("3:4");     // vanilla, from "dialstudio/vanilla"
+```
+
+Or in the HTML: `<html data-dialstudio-aspect="3:4">`. A page opened directly fills its window as before. See [Stage aspect](docs/reference.md#stage-aspect).
 
 ## Timeline
 

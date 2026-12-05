@@ -93,7 +93,7 @@ The row at the top of the sidebar (or of the floating panel when the page is ope
 _Avoid_: header, 顶栏, 工具栏 (the toolbar is only the buttons in it)
 
 **舞台 (Stage)**:
-展示被调节内容的区域，与侧栏相对。固定比例的内容在其中居中，四周是深灰底。
+The area that shows the content being tuned, opposite the sidebar; it is the page's viewport. A page made for a fixed aspect (a 3:4 poster) declares it, and the stage keeps that aspect, centred, with the 四周底色 around it (#18). The aspect is the page's, not a Subject's value.
 _Avoid_: 画布、预览区、主界面
 
 **Multiview**:
