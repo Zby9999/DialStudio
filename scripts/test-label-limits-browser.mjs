@@ -72,7 +72,7 @@ const hint = (where, label) => ` shorten it and put the explanation in the hint:
 const ERRORS = {
   angle: `hero.angle: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 6 a control label may be ${RULE}${hint('hero.angle', '静止时的上下角度（度，正数从上往下看）')}`,
   section: `hero section "标题文字的排版设置": the label "标题文字的排版设置" is 9 wide, over the 6 a Section label may be ${RULE} shorten it`,
-  replay: `hero.replay: the label "重新播放动画" is 6 wide, over the 4 a button label may be ${RULE}${hint('hero.replay', '重新播放动画')}`,
+  shuffle: `hero.shuffle: the label "重新打乱颜色" is 6 wide, over the 4 a button label may be ${RULE}${hint('hero.shuffle', '重新打乱颜色')}`,
   option: `hero.shape option "b": the label "带圆角的长方形卡片" is 9 wide, over the 6 an option label may be ${RULE} shorten it`,
   poster: `Subject "poster": the label "首页海报的大标题区域" is 10 wide, over the 6 a Subject label may be ${RULE} shorten it`,
   card: `card.radius: the label "卡片四个角的圆角半径" is 10 wide, over the 6 a control label may be ${RULE}${hint('card.radius', '卡片四个角的圆角半径')}`,
@@ -94,9 +94,9 @@ try {
   await page.goto(new URL('__dialstudio', base).href);
   await page.locator('[data-dialstudio-sidebar] [data-dial-panel="hero"]').first().waitFor();
 
-  await until(() => showsErrors(page, [ERRORS.replay, ERRORS.section, ERRORS.angle, ERRORS.option]),
+  await until(() => showsErrors(page, [ERRORS.shuffle, ERRORS.section, ERRORS.angle, ERRORS.option]),
     'the sidebar shows, in hero, each of its labels over the limit in the order it draws them: which control, the width and the limit');
-  for (const error of [ERRORS.angle, ERRORS.section, ERRORS.replay, ERRORS.option, ERRORS.poster]) {
+  for (const error of [ERRORS.angle, ERRORS.section, ERRORS.shuffle, ERRORS.option, ERRORS.poster]) {
     assert.ok(consoleErrors.some((text) => text.includes(error)), `the console has it too: ${error} (console: ${JSON.stringify(consoleErrors)})`);
   }
   // poster's own label, from the code, is shown with poster.
@@ -124,11 +124,11 @@ try {
 
   // Fixing a label in the file takes its error away at once; breaking one brings it.
   editFile('hero', (file) => { file.structure.controls.angle.label = '角度'; });
-  await until(() => showsErrors(page, [ERRORS.replay, ERRORS.section, ERRORS.option]), 'a fixed label is no longer reported');
+  await until(() => showsErrors(page, [ERRORS.shuffle, ERRORS.section, ERRORS.option]), 'a fixed label is no longer reported');
   editFile('hero', (file) => { file.structure.controls.visible.label = 'Show the hero title'; });
   await until(async () => (await shownErrors(page)).some((text) => text.startsWith('hero.visible: the label "Show the hero title" is ')), 'a label made too long by hand is reported');
   editFile('hero', (file) => {
-    Object.assign(file.structure.controls, { visible: { label: '显示' }, replay: { label: '重播' } });
+    Object.assign(file.structure.controls, { visible: { label: '显示' }, shuffle: { label: '打乱' } });
     file.structure.sections[0].label = '位置';
   });
   await until(() => showsErrors(page, [ERRORS.option]), 'only the option in the code is left');

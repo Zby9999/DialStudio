@@ -52,3 +52,8 @@ Next.js 一列的按 ref 点击超时，在 #19 里查清了：与 Next.js 无�
 - **只给本机。** 代理只监听回环地址（127.0.0.1 和同端口的 ::1，避免 `localhost` 解析到占着同端口的别的服务），拒绝 Host 不是回环名的请求（DNS 重绑定），写入只接受同源页面发来的 JSON。
 - **宿主页等 store 出现。** Next.js 开发模式在舞台 `load` 之后才加载客户端代码块，那时 store 还不存在。宿主页因此在 `load` 后继续查找 store，找到再挂侧栏；3 秒后仍没有才显示"没有加载 Dialstudio"，并继续等，直到页面离开。
 - **vanilla 页面在舞台里也不画浮动面板**，与 React 的 `DialRoot` 相同。
+
+## 实现说明（Ticket #24）
+
+- **播放条在宿主页里，时钟在页面里。** 页面的播放条 store 是页面单例（`Symbol.for('dialkit.v2.PlaybarStore')`，`src/playbar/store.ts`），由页面的 `requestAnimationFrame` 推进时间。宿主页不经转发对象，直接从舞台取它（页面可能只有播放条、没有 Subject），每次整页加载后重新取；页面在 `load` 之后才建 store 时，store 建成时在页面的 `window` 上派发 `dialstudio:playbar`。播放条是舞台区域里、iframe 下方的一行，舞台相应变矮，页面视口随之变化。
+- **播放条的按键是工作台快捷键。** 页面有可拖动的播放条时，空格、←、→ 和 `Cmd/Ctrl+\` 一样在两边的捕获阶段截下，页面收不到；按在控件上的除外（输入框、按钮、滑杆等，含侧栏和页面里的），那时按键仍归控件。只有重播的播放条不占按键。

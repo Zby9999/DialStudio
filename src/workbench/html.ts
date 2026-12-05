@@ -14,8 +14,9 @@ export const WORKBENCH_FILES: Readonly<Record<string, readonly [file: string, ty
 const LAYOUT = `
 html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
 .dialstudio-workbench { position: fixed; inset: 0; display: flex; }
-.dialstudio-stage-area { flex: 1 1 auto; min-width: 0; height: 100%; position: relative; background: #fff; }
-.dialstudio-stage { display: block; width: 100%; height: 100%; border: 0; }
+.dialstudio-stage-area { flex: 1 1 auto; min-width: 0; height: 100%; position: relative; display: flex; flex-direction: column; background: #fff; }
+.dialstudio-stage { display: block; flex: 1 1 auto; min-height: 0; width: 100%; border: 0; }
+.dialstudio-stage-area > .dialstudio-playbar { flex: 0 0 auto; }
 .dialstudio-sidebar { flex: 0 0 296px; width: 296px; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: #161616; border-left: 1px solid rgba(255,255,255,0.08); color: rgba(255,255,255,0.85); font: 12px/1.4 system-ui, sans-serif; }
 .dialstudio-sidebar[hidden] { display: none; }
 .dialstudio-sidebar-header { display: flex; justify-content: flex-start; padding: 6px 8px 0; }

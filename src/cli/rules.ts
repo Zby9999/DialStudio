@@ -4,10 +4,12 @@
 //   - label width as rendered (Ticket #11): checkLabel, with the limits in src/label-limits.ts
 //   - Section and Subject capacity, MAX_CONTROLS_PER_SECTION and MAX_SECTIONS_PER_SUBJECT (Ticket #10): checkPlacement,
 //     checkCapacity
+//   - no playback button: play, pause and replay belong in the play bar (Ticket #24): checkButton
 //
 // Each check throws a CommandError with one actionable sentence; nothing is written when one fails.
 import { CommandError } from './subjects';
 import type { SectionData } from '../store/structure';
+import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
 import { estimateLabelWidth, isOverLimit, overLimitMessage, type LabelKind } from '../label-limits';
 
 export type { LabelKind } from '../label-limits';
@@ -69,4 +71,9 @@ export function checkCapacity(subject: string, before: SectionData[], after: Sec
 /** `full` when at a limit, `over` when past it (a hand-edited file), else null: for `list`. */
 export function capacity(count: number, max: number): 'full' | 'over' | null {
   return count > max ? 'over' : count === max ? 'full' : null;
+}
+
+/** A button (an `action` control) about to be added, by its key and label. Playback is the play bar's. */
+export function checkButton(key: string, label: string, where: string): void {
+  if (isPlaybackName(key) || isPlaybackName(label)) throw new CommandError(`${where}: ${PLAYBACK_BUTTON_REFUSAL}`);
 }

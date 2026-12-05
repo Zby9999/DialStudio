@@ -22,7 +22,7 @@ export function warnOnce(message: string): void {
   once(console.warn, message);
 }
 
-/** A development error that does not stop the page (a label over its limit) surfaces once. */
+/** A development error that does not stop the page (a label over its limit, a playback button labelled in a file) surfaces once. */
 export function errorOnce(message: string): void {
   once(console.error, message);
 }

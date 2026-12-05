@@ -2,6 +2,8 @@ export { createDialKit, createDialKitController } from './createDialKit';
 export type { CreateDialOptions, DialKitController, DialKitUpdateOptions } from './createDialKit';
 export { createDialRoot, DialRoot } from './DialRoot';
 export type { DialRootOptions, DialPosition, DialMode, DialTheme } from './DialRoot';
+export { createPlaybar, createPlaybarReplay } from './createPlaybar';
+export type { CreatePlaybarOptions, PlaybarController } from './createPlaybar';
 export { createDialTimeline } from './createDialTimeline';
 export type { CreateDialTimelineOptions, DialTimelineController, DialTimelineUpdateOptions } from './createDialTimeline';
 export { mountControlRenderer, mountControlRenderer as ControlRenderer } from './ControlRenderer';

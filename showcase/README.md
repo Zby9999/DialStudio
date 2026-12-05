@@ -15,13 +15,15 @@ npm run showcase          # 在仓库根目录：先构建，再在 5180 端口�
 | Basics | 滑杆、checkbox、文本（含占位）、颜色（hex 与 oklch）、下拉、图片、二维拖拽 |
 | Motion | 过渡编辑器：spring（时间与物理两种写法）和 easing |
 | Sections | 布局、阴影等控件；Section 是数据，写在 `dialstudio/works/default/sections.json` 的 `structure` 里（ADR 0003），代码里不能嵌套 |
-| Actions | 单个按钮，和连续的按钮（按钮组） |
+| Actions | 单个按钮，和连续的按钮（按钮组）。播放类按钮不能放进侧栏（会报错），所以这里没有 Replay |
 | Spacing | 两根滑杆；与 Sections 首字母相同，用来演示首字母栏的冲突规则（按钮显示 Se、Sp） |
 | Defaults | 默认值（#14）：滑杆轨道上的点和拖过默认值时的停顿；颜色、下拉、checkbox、文本、图片、二维拖拽、过渡编辑器偏离默认值时出现 reset 按钮。舞台右侧的"偏离默认"和"回到默认"把整个 Subject 切到两种状态 |
 
 工作台侧栏左侧的首字母栏每个 Subject 一个按钮，点击切换侧栏显示的 Subject，悬停显示完整标签，选中的 Subject 刷新后保持（存在宿主页的 `localStorage`，键名 `dialstudio.workbench.subject`）。顶栏的"只有一个 Subject 的页面"打开 `lone.html`，那里只有一个 Subject，首字母栏不出现；从那里返回，首字母栏随页面切换回来。
 
-舞台底部是时间轴 dock（`Intro`）。舞台右侧用真实的 `ButtonGroup` 组件渲染一组按钮，因为侧栏只渲染配置里的控件。
+顶栏的"播放条：可拖动"打开 `playbar.html`：页面按播放条给的时间渲染（`usePlaybar`），舞台底部的播放条可以播放、暂停、重播、拖动和点击跳转，空格和左右方向键也能用。"播放条：只有重播"打开 `replay.html`：页面是 CSS 动画，只给重播回调（`usePlaybarReplay`），播放条只有重播按钮，没有进度。
+
+主页舞台底部是时间轴 dock（`Intro`）。舞台右侧用真实的 `ButtonGroup` 组件渲染一组按钮，因为侧栏只渲染配置里的控件。
 
 顶栏可以切换浅色、深色和跟随系统。工作台的宿主页目前只跟随系统，所以展示页在舞台里时会直接改宿主页侧栏的 `data-theme` 和底色（同源，见 ADR 0004）。这只是展示页的做法，`src/` 不依赖它。
 

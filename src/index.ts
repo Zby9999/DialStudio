@@ -6,6 +6,10 @@ export type { DialKitController, UseDialOptions } from './hooks/useDialKit';
 export { DialRoot } from './components/DialRoot';
 export type { DialPosition, DialMode, DialTheme } from './components/DialRoot';
 
+// Play bar (Ticket #24): the page renders at its time, or only replays
+export { usePlaybar, usePlaybarReplay } from './hooks/usePlaybar';
+export type { UsePlaybarOptions } from './hooks/usePlaybar';
+
 // Timeline (prototype)
 export { useDialTimeline } from './hooks/useDialTimeline';
 export type {

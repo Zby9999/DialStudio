@@ -26,7 +26,7 @@ import { DECLARING, Loader, derefNode, findCallSites, findKey, lineOf, unwrap, t
 import { Plan, Session, Skip, fmtKey, fmtLiteral, fmtNumber, fmtString, objectQuote, ownLineIndent, quoteOf, usesAsConst } from '../source/emit';
 import { createFsHost } from '../writer/host';
 import { FILE_KEY, type DeclaredControl } from '../writer/protocol';
-import { checkLabel, checkPlacement } from './rules';
+import { checkButton, checkLabel, checkPlacement } from './rules';
 import { labelKindOf } from '../label-limits';
 import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
 
@@ -104,6 +104,8 @@ async function addControl(project: string, target: string, type: string | undefi
   if (!(TYPES as readonly string[]).includes(type)) throw new CommandError(`unknown control type ${JSON.stringify(type)}; use ${TYPES.slice(0, -1).join(', ')} or ${TYPES[TYPES.length - 1]}`, 2);
   if (options.label === undefined) throw new CommandError(`${target} needs --label <标签>: the name people see in the sidebar`, 2);
   const spec = parseSpec(target, type as ControlType, values, options);
+  // A playback button is refused before its label is measured: shortening the label would not make it belong.
+  if (type === 'action') checkButton(key, options.label, target);
   const label = checkLabel(labelKindOf(type), options.label, target, (said) => `--label <短标签> --hint ${JSON.stringify(said)}`);
   const section = options.section === undefined ? null : checkLabel('section', options.section, target);
   const hint = options.hint?.trim() ? options.hint : null;
