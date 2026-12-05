@@ -1,2 +1,8 @@
-# Current values the showcase's controls keep while it runs
-dialstudio/
+# Current values the showcase's controls keep while it runs, except the 工作台外观 Subject's: those are the
+# workbench's own look, committed with its Sections and labels (#50).
+dialstudio/*
+!dialstudio/works/
+dialstudio/works/*
+!dialstudio/works/default/
+dialstudio/works/default/*
+!dialstudio/works/default/appearance.json

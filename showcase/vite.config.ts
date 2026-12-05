@@ -13,14 +13,14 @@ export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },
   resolve: {
     alias: [
+      // The text of the theme, for the 工作台外观 Subject's defaults (src/appearance.ts).
+      { find: /^dialstudio\/styles\.css\?raw$/, replacement: dist + 'styles.css?raw' },
       { find: /^dialstudio\/styles\.css$/, replacement: dist + 'styles.css' },
       { find: /^dialstudio$/, replacement: dist + 'index.js' },
     ],
     dedupe: ['react', 'react-dom', 'motion'],
   },
   server: {
-    // Values the showcase writes stay out of git (see showcase/.gitignore); a rebuilt dist/ is picked up on reload.
-    watch: { ignored: ['**/dialstudio/works/**'] },
     fs: { allow: ['..'] },
   },
   plugins: [dialkit()],

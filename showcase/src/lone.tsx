@@ -6,8 +6,10 @@ import { createRoot } from 'react-dom/client';
 import { DialRoot, useDialKit } from 'dialstudio';
 import 'dialstudio/styles.css';
 import './showcase.css';
+import { useKeptAppearance } from './use-appearance';
 
 function Lone() {
+  useKeptAppearance();
   const v = useDialKit('Lone', { size: [96, 24, 240, 1], radius: [12, 0, 48, 1] }, { id: 'lone' });
   return (
     <div className="showcase">

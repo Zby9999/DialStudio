@@ -19,6 +19,7 @@ import {
 import 'dialstudio/styles.css';
 import './showcase.css';
 import { hostDocument, useShowcaseTheme } from './theme';
+import { useAppearanceSubject } from './use-appearance';
 
 const IMAGES = [
   { value: '/images/dunes.svg', label: 'Dunes' },
@@ -151,6 +152,8 @@ function Showcase() {
   const sp = useDialKit('Spacing', spacing, { id: 'spacing' });
   useDialKit('Defaults', defaultsConfig, { id: 'defaults' });
   const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true });
+  // Last, so its initials button is last: the workbench's own look (#50).
+  useAppearanceSubject();
 
   const card = t.card.current;
   const radius = b.shape === 'circle' ? '50%' : b.shape === 'pill' ? '999px' : `${b.radius}px`;
