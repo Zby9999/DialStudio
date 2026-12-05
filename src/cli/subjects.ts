@@ -36,6 +36,8 @@ export type Subject = {
   label: string | null;
   /** In the order the sidebar shows them: those in no Section first, then each Section's. */
   controls: Control[];
+  /** Control keys in the order the code declares them (or the file lists values, with no declaration yet). */
+  keys: string[];
   sections: SectionData[];
   /** The file as read, so a write keeps every field it does not change. */
   file: Record<string, Json> & { values: Record<string, Json> };
@@ -119,7 +121,7 @@ function toSubject(key: string, file: Subject['file'], filePath: string): Subjec
       declared: meta,
     };
   });
-  return { key, label: declared?.label ?? null, controls, sections: arrangement.sections, file, filePath };
+  return { key, label: declared?.label ?? null, controls, keys, sections: arrangement.sections, file, filePath };
 }
 
 function readDeclared(value: unknown): DeclaredSubject | null {

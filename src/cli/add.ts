@@ -27,7 +27,7 @@ import { Plan, Session, Skip, fmtKey, fmtLiteral, fmtNumber, fmtString, objectQu
 import { createFsHost } from '../writer/host';
 import { FILE_KEY, type DeclaredControl } from '../writer/protocol';
 import { checkLabel, checkPlacement } from './rules';
-import { CommandError, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
+import { CommandError, findSubject, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
 
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>] [--json]
                                                     add a control: declared in the source, labelled and placed in the
@@ -430,10 +430,7 @@ async function addSubject(project: string, cwd: string, key: string, extra: stri
     const quote = stringQuote(site.nameNode);
     const callee = unwrap(site.node.callee)!;
     statement = `const ${name} = ${mod.text.slice(callee.start, callee.end)}(${fmtString(label, quote)}, {}, { id: ${fmtString(key, quote)} });`;
-    const host = site.node.type === 'CallExpression' && site.nameNode === site.node.arguments[0] ? statementOf(mod, site.node) : null;
-    if (!host) throw new CommandError(`${beside.key} is not declared in a statement of its own (${beside.rel}:${beside.line}), so there is no safe place beside it; add this line by hand: ${statement}`);
-    at = lineEndAfter(mod.text, host.end);
-    ms.appendLeft(at, `${mod.eol}${ownLineIndent(mod.text, host.start) ?? ''}${statement}`);
+    at = insertBeside(ms, beside, statement);
   } else {
     const vanilla = (mod.ast.program.body as N[]).find((node) => node.type === 'ImportDeclaration' && node.source.value === 'dialstudio/vanilla' && node.importKind !== 'type');
     const react = /\.[jt]sx$/i.test(mod.file) || [...mod.dialkitImports.values()].some((entry) => entry.source === 'dialstudio');
@@ -471,6 +468,17 @@ async function addSubject(project: string, cwd: string, key: string, extra: stri
 
   if (json) return JSON.stringify({ subject: key, label, code: name, file: where, line }) + '\n';
   return `added Subject ${key} ${JSON.stringify(label)} (${where}:${line})\nadd controls: dialstudio add ${key}.<control> <type> ... --label <标签>\n`;
+}
+
+/** Put `statement` on its own line after the statement declaring `beside`, indented like it; where it went. */
+function insertBeside(ms: MagicString, beside: Site, statement: string): number {
+  const { site } = beside;
+  const mod = site.mod;
+  const host = site.node.type === 'CallExpression' && site.nameNode === site.node.arguments[0] ? statementOf(mod, site.node) : null;
+  if (!host) throw new CommandError(`${beside.key} is not declared in a statement of its own (${beside.rel}:${beside.line}), so there is no safe place beside it; add this line by hand: ${statement}`);
+  const at = lineEndAfter(mod.text, host.end);
+  ms.appendLeft(at, `${mod.eol}${ownLineIndent(mod.text, host.start) ?? ''}${statement}`);
+  return at;
 }
 
 /** The statement a declaring call is part of, when that statement sits directly in a block or the module. */
@@ -548,4 +556,69 @@ function readJson(file: string): Json {
 
 function rel(project: string, file: string): string {
   return path.relative(project, file).split(path.sep).join('/');
+}
+
+// ---------- copy a Subject ----------
+
+export const COPY_USAGE = `  dialstudio copy <subject> <new key> --label <标签>  a new Subject beside it with the same controls, Sections and
+                                                    labels and, from then on, values of its own`;
+
+/**
+ * `dialstudio copy hero heroHover --label 主视觉悬停` (Ticket #10): declares heroHover right after hero's declaration,
+ * with the same config (the same text; a config kept in a constant is named, so both declare the same controls) and
+ * hero's options with the new id, and gives it a Subject file that starts as a copy of hero's: values, defaults,
+ * declaration and structure. From then on its values are its own.
+ */
+export async function copy(project: string, args: string[], json: boolean, subjects: Subject[]): Promise<string> {
+  const { positional, options } = parseAddOptions(args);
+  if (positional.length !== 2) throw new CommandError('usage: dialstudio copy <subject> <new key> --label <标签>', 2);
+  const [from, key] = positional;
+  if (options.file !== undefined || options.beside !== undefined || options.section !== undefined || options.hint !== undefined || options.default !== undefined || options.noCode) {
+    throw new CommandError('copy takes only --label; the copy goes right after the Subject it copies', 2);
+  }
+  if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);
+  if (options.label === undefined) throw new CommandError(`${key} needs --label <标签>: the name people see in the sidebar`, 2);
+  const label = checkLabel('subject', options.label, key);
+  const original = findSubject(subjects, from);
+
+  const scan = await scanSource(project);
+  const existing = scan.sites.find((site) => site.key === key);
+  if (existing) throw new CommandError(`Subject "${key}" already exists (${existing.rel}:${existing.line})`);
+  const filePath = subjectFilePath(project, key);
+  if (subjects.some((subject) => subject.key === key) || fs.existsSync(filePath)) throw new CommandError(`Subject "${key}" already has a file (${rel(project, filePath)})`);
+  const beside = scan.sites.find((site) => site.key === from);
+  if (!beside) throw noSubject(from, scan.sites);
+
+  const { site } = beside;
+  const mod = site.mod;
+  const quote = stringQuote(site.nameNode);
+  const callee = unwrap(site.node.callee)!;
+  const config = site.configNode ? mod.text.slice(site.configNode.start, site.configNode.end) : '{}';
+  const statement = `const ${variableName(key, mod.text)} = ${mod.text.slice(callee.start, callee.end)}(${fmtString(label, quote)}, ${config}, ${optionsWithId(mod, site.node.arguments?.[2], key, quote)});`;
+  const ms = new MagicString(mod.text);
+  const at = insertBeside(ms, beside, statement);
+  const text = ms.toString();
+  const line = lineOf(text, text.indexOf(statement, at));
+  const where = rel(project, mod.file);
+  const why = scan.host.writable(mod.file);
+  if (why) throw new CommandError(`${where} can't be written: ${why}`);
+
+  const file = structuredClone(original.file) as Record<string, Json>;
+  if (isRecord(file.declared)) file.declared.label = label;
+  else file.declared = { label, controls: {} };
+  if (!sameJson(readJson(original.filePath), original.file)) throw new CommandError(`${rel(project, original.filePath)} changed while copying ${from}; nothing was written, run the command again`);
+  writeFiles([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }]);
+
+  const name = statement.slice(6, statement.indexOf(' = '));
+  if (json) return JSON.stringify({ subject: key, from, label, code: name, file: where, line }) + '\n';
+  return `copied ${from} to ${key} ${JSON.stringify(label)} (${where}:${line})\nin code: ${name}\n`;
+}
+
+/** The options argument of a declaration, as text, with its `id` set to `key`; `{ id: key }` when it is not a literal. */
+function optionsWithId(mod: Mod, node: N | undefined, key: string, quote: string): string {
+  const id = fmtString(key, quote);
+  if (!node || node.type !== 'ObjectExpression') return `{ id: ${id} }`;
+  const prop = (node.properties as N[]).find((candidate) => candidate.type === 'ObjectProperty' && !candidate.computed && (candidate.key.name ?? candidate.key.value) === 'id');
+  if (!prop || prop.shorthand) return `{ id: ${id} }`;
+  return mod.text.slice(node.start, prop.value.start) + id + mod.text.slice(prop.value.end, node.end);
 }

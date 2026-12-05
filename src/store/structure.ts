@@ -2,7 +2,7 @@
 // labels and hints people see. It sits in the Subject's file next to the current values, under `structure`:
 //
 //   "structure": {
-//     "sections": [{ "label": "布局", "controls": ["gap", "origin"] }],
+//     "sections": [{ "label": "布局", "controls": ["gap", "origin"] }, { "label": "动效", "controls": ["enter"], "collapsed": true }],
 //     "controls": { "size": { "label": "大小", "hint": "主标题的字号" }, "gap": { "label": "间距" } }
 //   }
 //
@@ -17,8 +17,8 @@
 /** One control's label and hint, by control key. */
 export type ControlWords = { label?: string; hint?: string };
 
-/** A Section: a label and the keys of its controls, in order. */
-export type SectionData = { label: string; controls: string[] };
+/** A Section: a label and the keys of its controls, in order; `collapsed` when the sidebar starts with it closed. */
+export type SectionData = { label: string; controls: string[]; collapsed?: true };
 
 /** `structure` in a Subject file, as written by people and commands. */
 export type SubjectStructure = {
@@ -97,7 +97,7 @@ export function arrange(declared: readonly string[], structure: unknown): Arrang
         keys.push(item);
       }
       if (entry.controls !== undefined && !Array.isArray(entry.controls)) problems.push(`Section "${label}" has no list of controls`);
-      if (keys.length) sections.push({ label, controls: keys });
+      if (keys.length) sections.push(entry.collapsed === true ? { label, controls: keys, collapsed: true } : { label, controls: keys });
     });
   } else if (data.sections !== undefined) {
     problems.push('"structure.sections" is not a list, so every control is shown without a Section');

@@ -6,16 +6,20 @@
 // (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
 // simply there for the next page load.
 import { resolvePadAxis } from '../dial-pad';
-import { ADD_USAGE, add } from './add';
+import { ADD_USAGE, COPY_USAGE, add, copy } from './add';
+import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize, type OrganizeCommand } from './organize';
+import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT, capacity } from './rules';
 import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
 
-export const COMMANDS = ['list', 'get', 'set', 'add'] as const;
+export const COMMANDS = ['list', 'get', 'set', 'add', ...ORGANIZE_COMMANDS, 'copy'] as const;
 
 export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]                 every Subject, Section and control: key "label" = value (default) type and range;
                                                     <text> keeps the ones whose label, key or Section contains it
   dialstudio get <subject[.control]>... [--json]    current and default values
   dialstudio set <subject.control> <value>...       change values (all or none); a running page follows at once
 ${ADD_USAGE}
+${ORGANIZE_USAGE}
+${COPY_USAGE}
   options: --root <project> (default: the nearest folder with dialstudio/works)`;
 
 export type CommandResult = { code: number; out: string; err: string };
@@ -29,7 +33,9 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
     const out = command === 'list' ? list(subjects, args, json)
       : command === 'get' ? get(subjects, args, json)
       : command === 'set' ? set(subjects, args, json)
-      : await add(project, cwd, args, json, subjects);
+      : command === 'add' ? await add(project, cwd, args, json, subjects)
+      : command === 'copy' ? await copy(project, args, json, subjects)
+      : organize(command as OrganizeCommand, subjects, args, json);
     return { code: 0, out, err: '' };
   } catch (error) {
     if (error instanceof CommandError) return { code: error.code, out: '', err: `error: ${error.message}\n` };
@@ -119,12 +125,15 @@ function set(subjects: Subject[], args: string[], json: boolean): string {
 function subjectText(subject: Subject, controls: Control[]): string {
   const head = subject.label === null
     ? `${subject.key} (no declaration yet: open the page once to record types and ranges)\n`
-    : `${subject.key} ${JSON.stringify(subject.label)}\n`;
+    : `${subject.key} ${JSON.stringify(subject.label)}${limitText(subject.sections.length, MAX_SECTIONS_PER_SUBJECT, 'Sections')}\n`;
+  const byLabel = new Map(subject.sections.map((entry) => [entry.label, entry]));
   let section: string | null = null;
   return head + controls.map((control) => {
     const label = control.label === null ? ' (no label)' : ` ${JSON.stringify(control.label)}`;
     const hint = control.hint === null ? '' : ` hint ${JSON.stringify(control.hint)}`;
-    const opens = control.section !== null && control.section !== section ? `  section ${JSON.stringify(control.section)}\n` : '';
+    const opens = control.section !== null && control.section !== section
+      ? `  section ${JSON.stringify(control.section)}${limitText(byLabel.get(control.section)?.controls.length ?? 0, MAX_CONTROLS_PER_SECTION, 'controls')}${byLabel.get(control.section)?.collapsed ? ' collapsed' : ''}\n`
+      : '';
     section = control.section;
     const indent = section === null ? '  ' : '    ';
     return `${opens}${indent}${control.key}${label} = ${valueText(control)} ${declarationText(control)}${hint}\n`;
@@ -135,7 +144,8 @@ function subjectJson(subject: Subject, controls: Control[]) {
   return {
     key: subject.key,
     label: subject.label,
-    sections: subject.sections,
+    capacity: capacity(subject.sections.length, MAX_SECTIONS_PER_SUBJECT),
+    sections: subject.sections.map((section) => ({ ...section, capacity: capacity(section.controls.length, MAX_CONTROLS_PER_SECTION) })),
     controls: controls.map((control) => {
       const { declared } = control;
       const extra: Record<string, unknown> = {};
@@ -143,6 +153,12 @@ function subjectJson(subject: Subject, controls: Control[]) {
       return { key: control.key, path: control.path, label: control.label, hint: control.hint, section: control.section, type: control.type, value: control.value, default: control.default, ...extra };
     }),
   };
+}
+
+/** ` (8 Sections: full)` at a limit, ` (9 Sections: over the limit of 8)` past it, else nothing. */
+function limitText(count: number, max: number, things: string): string {
+  const state = capacity(count, max);
+  return state === null ? '' : ` (${count} ${things}: ${state === 'full' ? 'full' : `over the limit of ${max}`})`;
 }
 
 /** `60 (default 40)`, or `true (default)` when they are equal. */

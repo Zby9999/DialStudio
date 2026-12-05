@@ -546,7 +546,7 @@ export function checkSubjectDeclaration(call: string, label: unknown, config: Di
       throw new SubjectDeclarationError(`${key}.${control}: a control key can't contain "." or start with "${SECTION_PATH_PREFIX}". A value's path is the Subject key and the control key, nothing more.`);
     }
     if (control === '_collapsed' || (isRecord(value) && !isLeafConfigValue(value))) {
-      throw new SubjectDeclarationError(`${key}.${control} is a group of controls in code. Sections are data, not code (docs/adr/0003): declare its controls directly in ${call}, then put them in a Section under "structure" in dialstudio/works/default/${key}.json (by hand until dialstudio has a command for it).`);
+      throw new SubjectDeclarationError(`${key}.${control} is a group of controls in code. Sections are data, not code (docs/adr/0003): declare its controls directly in ${call}, then put them in a Section with dialstudio move ${key}.<control> --section <Section> (it writes "structure" in dialstudio/works/default/${key}.json).`);
     }
   }
 }
@@ -1375,14 +1375,14 @@ class DialStoreClass {
         type: 'folder',
         path: `${SECTION_PATH_PREFIX}${section.label}`,
         label: section.label,
-        defaultOpen: true,
+        defaultOpen: !section.collapsed,
         children: section.controls.map(withWords),
       })),
     ];
     if (isDevDefault && subjectFileBridge() && FILE_KEY.test(id)) {
       const unlabeled = declared.filter((control) => control.type !== 'folder' && !arrangement.words.get(control.path)?.label).map((control) => control.path);
       if (unlabeled.length) {
-        warnOnce(`Subject "${id}": ${unlabeled.join(', ')} ${unlabeled.length === 1 ? 'has' : 'have'} no label, so the key is shown. Labels are data (docs/adr/0003): add them under "structure.controls" in ${where} (by hand until dialstudio has a command for it).`);
+        warnOnce(`Subject "${id}": ${unlabeled.join(', ')} ${unlabeled.length === 1 ? 'has' : 'have'} no label, so the key is shown. Labels are data (docs/adr/0003): add them with dialstudio label ${id}.<control> <标签> ("structure.controls" in ${where}).`);
       }
     }
     return { controls, controlsByPath: index(controls) };

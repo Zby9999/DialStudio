@@ -219,7 +219,7 @@ The proxy listens on `localhost` only and answers only requests addressed to `lo
 
 `structure` says how the sidebar shows the Subject (docs/adr/0003):
 
-- `sections`: a list of `{ "label", "controls" }`, in the order shown; `controls` lists control keys in their order. Sections are one level: a Section lists control keys, never another Section.
+- `sections`: a list of `{ "label", "controls" }`, in the order shown; `controls` lists control keys in their order. Sections are one level: a Section lists control keys, never another Section. `"collapsed": true` makes the sidebar start with that Section closed (all start open otherwise); it is only the initial state, and people can still open and close it.
 - `controls`: by control key, its `label` (shown in the sidebar, Chinese by default) and `hint` (shown when the pointer rests on the control).
 
 Controls in no Section come first, in the order the code declares them, then each Section. A key the code does not declare is ignored; a key listed in two Sections stays in the first, and a Section without a label is skipped, each with a warning. Empty Sections are not shown. A control with no label shows its key and, in development with the plugin running, warns once.
@@ -278,6 +278,8 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 
 A config the command cannot change, such as one built by a function call, is refused with the line to write into it by hand; then `--no-code` records the label, Section and value without touching the source. A config held in a constant, also an imported one, is changed where the constant is defined.
 
+A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTROLS_PER_SECTION` and `MAX_SECTIONS_PER_SUBJECT` in `src/cli/rules.ts`); `add` refuses a control that would go past either.
+
 A new Subject goes beside an existing one, in the same component or scope, or after the imports of a vanilla module that imports `dialstudio/vanilla`:
 
 ```sh
@@ -288,6 +290,35 @@ dialstudio add panel --label 面板 --file src/scene.js # in a file with one Sub
 A React file with no Subject yet is refused with the line to put in the component, since a hook must go inside one. The variable is the key, or the key with `Params` after it when the file already uses that name.
 
 The running page follows: the Subject file reaches it as with `set`, and the source change as a hot update (React Fast Refresh, Next.js) or a reload (a module that accepts no hot update). `dialstudio serve` reloads its pages when any of the site's files changes (not `dialstudio/`, dot-files or `node_modules`), since a site without a bundler has no hot update; where the system cannot watch a folder tree it says so once and pages must be reloaded by hand.
+
+### Organizing
+
+Moving, ordering, relabelling and Sections are data (docs/adr/0003): these commands change only `structure` in the Subject's file, never the source, so a running page's sidebar follows at once with no reload or hot update, and no value changes.
+
+```sh
+dialstudio move card.shadow card.tint --section 外观      # moved card.shadow, card.tint into section "外观"
+dialstudio move card.shadow --section 外观 --before card.tint   # or --after; a new label makes the Section
+dialstudio move card.tint --after shadow                   # without --section: within the Section of shadow
+dialstudio move card.visible --no-section                  # back among the controls in no Section
+dialstudio label card.radius 圆角                           # card.radius "半径" → "圆角"
+dialstudio hint card.radius 卡片四角的半径                   # no text removes the hint
+dialstudio section card 外观 --rename 样式                   # card section "外观" → "样式"
+dialstudio section card 外观 --before 形状 --collapsed       # reorder; start collapsed (--expanded: start open)
+```
+
+Controls in no Section keep the order the code declares them in, so only controls in a Section can be ordered. A Section is made by putting a control in it and goes away with its last control. A Subject's own label is declared in the source with its key, so `label` takes controls only. `--json` gives each result as an object.
+
+Every change is checked against the limits: one that would leave a Section with more than 12 controls or a Subject with more than 8 Sections is refused with one line saying why, and nothing is written. A file already past a limit by hand can still be emptied out. `list` marks what is at a limit or past it, on the Subject line (`(8 Sections: full)`, `(9 Sections: over the limit of 8)`) and the Section line (`(12 controls: full)`), and shows `collapsed` after a Section that starts collapsed; `--json` has `capacity` (`"full"`, `"over"` or null) on each Subject and Section.
+
+`dialstudio copy` makes a Subject with the same controls:
+
+```sh
+dialstudio copy hero heroHover --label 主视觉悬停
+# copied hero to heroHover "主视觉悬停" (src/App.tsx:14)
+# in code: heroHover
+```
+
+It declares the new key right after the original's declaration, in the same component or scope, with the same config (the same text: a config kept in a constant is named, so both declare the same controls) and options with the new `id`. Its Subject file starts as a copy of the original's, values, defaults, declaration, Sections, labels and hints; from then on its values are its own.
 
 ## Save changes
 
