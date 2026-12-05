@@ -105,7 +105,8 @@ Define controls with a flat object: one key per control. A value's path is the S
 | Color | `accent: "#a78bfa"` | CSS color string |
 | Select | `layout: { type: "select", options: ["stack", "grid"] }` | Selected string |
 | Image | `cover: { type: "image", options: ["/cover.jpg"] }` | URL or data URL |
-| XY pad | `position: { type: "pad" }` | `{ x, y }` |
+| Pair | `padding: { type: "pair", of: { padLeft: 16, padRight: 16 }, range: [0, 64], lock: "unlocked" }` | `padLeft`, `padRight` (numbers, each under its own key); `padding` is `true` while locked |
+| XY pad (to be removed, #56: use a pair) | `position: { type: "pad" }` | `{ x, y }` |
 | Spring | `motion: { type: "spring", visualDuration: 0.3, bounce: 0.2 }` | `TransitionConfig` |
 | Easing | `motion: { type: "easing", duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }` | `TransitionConfig` |
 | Action | `shuffle: { type: "action" }` | Calls `onAction(path)` |

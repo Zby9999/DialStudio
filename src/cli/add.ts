@@ -38,17 +38,21 @@ export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...]
                                                       select <option>... [--default <option>]  (option: value or value=标签)
                                                       image [<url>...] [--default <url>]
                                                       pad [<x default,min,max[,step]>] [<y ...>]
+                                                      pair <key>=<default> <key>=<default> <min> <max> [<step>]
+                                                        or pair <key>=<default>,<min>,<max>[,<step>] (twice: a range each)
+                                                        --names <名字>,<名字> [--lock | --locked]
+                                                        (two values read by their own keys; --lock adds the lock button)
                                                     --no-code: only record it, for a config written by hand
   dialstudio add <subject> --label <标签> (--beside <subject> | --file <file>)
                                                     add a Subject next to another, or in a vanilla module`;
 
 const CONTROL_USAGE = 'dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>]';
-const TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pad', 'transition', 'action'] as const;
+const TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pad', 'pair', 'transition', 'action'] as const;
 type ControlType = (typeof TYPES)[number];
 const CONTROL_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
 const DEFAULT_TRANSITION = { type: 'spring', visualDuration: 0.3, bounce: 0.2 };
 
-type Options = { label?: string; section?: string; hint?: string; default?: string; file?: string; beside?: string; noCode: boolean };
+type Options = { label?: string; section?: string; hint?: string; default?: string; file?: string; beside?: string; names?: string; lock?: 'locked' | 'unlocked'; noCode: boolean };
 
 /** A control as the command will declare it. `code` writes it in the source, given the quote and `as const` style there. */
 type Spec = {
@@ -60,6 +64,8 @@ type Spec = {
   value: Json | undefined;
   /** For the output: `slider 8 (0..32 step 1)`. */
   summary: string;
+  /** A pair's two values (src/pair.ts): each a value of the Subject under its own key, with its default. */
+  members?: { key: string; value: number }[];
 };
 
 /** A Subject declaration in the source. */
@@ -77,7 +83,7 @@ export async function add(project: string, cwd: string, args: string[], json: bo
 function parseAddOptions(args: string[]): { positional: string[]; options: Options } {
   const options: Options = { noCode: false };
   const positional: string[] = [];
-  const valued = { '--label': 'label', '--section': 'section', '--hint': 'hint', '--default': 'default', '--file': 'file', '--beside': 'beside' } as const;
+  const valued = { '--label': 'label', '--section': 'section', '--hint': 'hint', '--default': 'default', '--file': 'file', '--beside': 'beside', '--names': 'names' } as const;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     const eq = arg.indexOf('=');
@@ -87,6 +93,8 @@ function parseAddOptions(args: string[]): { positional: string[]; options: Optio
       if (value === undefined) throw new CommandError(`${name} needs a value`, 2);
       options[valued[name]] = value;
     } else if (arg === '--no-code') options.noCode = true;
+    else if (arg === '--lock') options.lock = options.lock ?? 'unlocked';
+    else if (arg === '--locked') options.lock = 'locked';
     else if (/^--[a-z]/.test(arg)) throw new CommandError(`unknown option ${arg}; usage:\n${ADD_USAGE}`, 2);
     else positional.push(arg);
   }
@@ -106,7 +114,11 @@ async function addControl(project: string, target: string, type: string | undefi
   const spec = parseSpec(target, type as ControlType, values, options);
   // A playback button is refused before its label is measured: shortening the label would not make it belong.
   if (type === 'action') checkButton(key, options.label, target);
+  if (type === 'pair' && options.names === undefined) throw new CommandError(`${target} needs --names <名字>,<名字>: the name shown on each of its two values`, 2);
+  if (type !== 'pair' && (options.names !== undefined || options.lock !== undefined)) throw new CommandError(`--names, --lock and --locked are for a pair`, 2);
   const label = checkLabel(labelKindOf(type), options.label, target, (said) => `--label <短标签> --hint ${JSON.stringify(said)}`);
+  // Each value of a pair shows a name of its own, in its short track.
+  const names = spec.members ? valueNames(target, subjectKey, spec.members, options.names!) : [];
   const section = options.section === undefined ? null : checkLabel('section', options.section, target);
   const hint = options.hint?.trim() ? options.hint : null;
 
@@ -126,16 +138,22 @@ async function addControl(project: string, target: string, type: string | undefi
       throw new CommandError(`${subjectKey}'s config is not an object literal the command can change (${site.rel}:${site.line}); write ${fmtKey(key, quote)}: ${spec.code(quote, false)} into it by hand, then run the same command with --no-code to record the rest`);
     }
     if (configs.some((config) => config.mod.file === found.mod.file && config.obj.start === found.node.start)) continue;
-    const hit = findKey(scan.loader, found.mod, found.node, key);
-    if (hit.where !== 'none') {
+    for (const name of [key, ...(spec.members ?? []).map((member) => member.key)]) {
+      const hit = findKey(scan.loader, found.mod, found.node, name);
+      if (hit.where === 'none') continue;
       const at = hit.where === 'prop' ? { mod: found.mod, node: hit.prop } : hit.ref;
-      throw new CommandError(`${subjectKey} already has a control "${key}" (${rel(project, at.mod.file)}:${lineOf(at.mod.text, at.node.start)})`);
+      throw new CommandError(`${subjectKey} already has a control "${name}" (${rel(project, at.mod.file)}:${lineOf(at.mod.text, at.node.start)})`);
     }
     configs.push({ mod: found.mod, obj: found.node, site });
   }
   const declaredControls = isRecord(subject?.file.declared) && isRecord(subject!.file.declared.controls) ? subject!.file.declared.controls : null;
-  if (declaredControls ? key in declaredControls : subject && key in subject.file.values) {
-    throw new CommandError(`${subjectKey} already has a control "${key}" (${rel(project, subject!.filePath)})`);
+  for (const name of [key, ...(spec.members ?? []).map((member) => member.key)]) {
+    if (declaredControls ? name in declaredControls : subject && name in subject.file.values) {
+      throw new CommandError(`${subjectKey} already has a control "${name}" (${rel(project, subject!.filePath)})`);
+    }
+    // A pair's values are keys of the Subject too.
+    const owner = subject?.controls.find((control) => control.key === name && control.pair !== null);
+    if (owner) throw new CommandError(`${subjectKey} already has a value "${name}" (in the pair ${subjectKey}.${owner.pair})`);
   }
   checkPlacement({ key: subjectKey, sections: subject?.sections ?? [] }, section, key);
 
@@ -171,12 +189,14 @@ async function addControl(project: string, target: string, type: string | undefi
 
   // Subject file: value, default, declaration, label, hint, Section.
   const subjectLabel = sites.map((site) => site.site.name).find((name): name is string => typeof name === 'string') ?? subject?.label ?? subjectKey;
-  writes.unshift(subjectFileWithControl(project, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section));
+  writes.unshift(subjectFileWithControl(project, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section, names));
   // A running page may have written the Subject file (a drag) since it was read: then start over rather than lose that.
   if (subject) checkUnchanged(subject, `adding ${subjectKey}.${key}`);
   writeFiles(writes);
 
-  const code = codePath(sites[0], key) ?? `${subjectKey}.${key}`;
+  const code = spec.members
+    ? spec.members.map((member) => codePath(sites[0], member.key) ?? `${subjectKey}.${member.key}`).join(', ') + (options.lock ? `; ${codePath(sites[0], key) ?? `${subjectKey}.${key}`} is true while locked` : '')
+    : codePath(sites[0], key) ?? `${subjectKey}.${key}`;
   const path_ = `${subjectKey}.${key}`;
   if (json) return JSON.stringify({ path: path_, code, type: spec.type, default: spec.value ?? null, label, hint, section, file: where?.file ?? null, line: where?.line ?? null }) + '\n';
   const placed = `${spec.summary} ${JSON.stringify(label)}${section === null ? '' : ` in section ${JSON.stringify(section)}`}`;
@@ -189,7 +209,7 @@ async function addControl(project: string, target: string, type: string | undefi
 /** The Subject file with the new control: created when the Subject has none yet; every other field kept. */
 function subjectFileWithControl(
   project: string, subjectKey: string, subject: Subject | undefined, subjectLabel: string,
-  key: string, spec: Spec, words: { label: string; hint: string | null }, section: string | null,
+  key: string, spec: Spec, words: { label: string; hint: string | null }, section: string | null, names: string[] = [],
 ): { file: string; text: string } {
   if (!FILE_KEY.test(subjectKey)) throw new CommandError(`Subject key ${JSON.stringify(subjectKey)} can't name a file; fix its { id } in the source first`);
   const filePath = subjectFilePath(project, subjectKey);
@@ -198,10 +218,11 @@ function subjectFileWithControl(
     ? structuredClone(subject.file)
     : { values: {}, defaults: {}, declared: { label: subjectLabel, controls: {} } };
   const where = rel(project, filePath);
-  if (spec.value !== undefined) {
-    (file.values as Record<string, Json>)[key] = spec.value;
+  const values: [string, Json][] = [...(spec.members ?? []).map((member): [string, Json] => [member.key, member.value]), ...(spec.value === undefined ? [] : [[key, spec.value] as [string, Json]])];
+  for (const [name, value] of values) {
+    (file.values as Record<string, Json>)[name] = value;
     if (file.defaults === undefined) file.defaults = {};
-    if (isRecord(file.defaults)) file.defaults[key] = spec.value;
+    if (isRecord(file.defaults)) file.defaults[name] = value;
   }
   if (spec.declared && isRecord(file.declared) && isRecord(file.declared.controls)) file.declared.controls[key] = spec.declared as unknown as Json;
 
@@ -225,6 +246,7 @@ function subjectFileWithControl(
   const controls = structure.controls ?? {};
   if (!isRecord(controls)) throw new CommandError(`"structure.controls" in ${where} is not an object; fix it first`);
   controls[key] = words.hint === null ? { label: words.label } : { label: words.label, hint: words.hint };
+  (spec.members ?? []).forEach((member, i) => { controls[member.key] = { label: names[i] }; });
   delete structure.controls;
   structure.controls = controls; // after "sections"
   file.structure = structure;
@@ -349,6 +371,47 @@ function parseSpec(name: string, type: ControlType, values: string[], options: O
         summary: `pad ${JSON.stringify(value)}`,
       };
     }
+    case 'pair': {
+      // Two forms: `a=16 b=16 <min> <max> [<step>]` (one range for both), or `x=0,-100,100[,step] y=0,-50,50[,step]`
+      // (each its own, like a slider's), for a position.
+      const usage = `a pair takes <key>=<default> <key>=<default> <min> <max> [<step>], or <key>=<default>,<min>,<max>[,<step>] twice, with two different keys; got ${values.join(' ') || 'nothing'}`;
+      const named = values.slice(0, 2).map((text) => /^([A-Za-z][A-Za-z0-9_]*)=(.+)$/.exec(text));
+      if (named.length !== 2 || named.some((match) => !match) || named[0]![1] === named[1]![1]) fail(usage);
+      const own = named.every((match) => match![2].includes(','));
+      const shared = own ? null : values.slice(2);
+      if (shared ? shared.length < 2 || shared.length > 3 || named.some((match) => match![2].includes(',')) : values.length !== 2) fail(usage);
+      const numbers = (parts: string[]) => {
+        const parsed = parts.map(Number);
+        if (parts.some((part, i) => part.trim() === '' || !Number.isFinite(parsed[i]))) fail(usage);
+        return parsed;
+      };
+      const members = named.map((match) => {
+        const key = match![1];
+        const [initial, min, max, step] = own ? numbers(match![2].split(',')) : [...numbers([match![2]]), ...numbers(shared!)];
+        if (own && (match![2].split(',').length < 3 || match![2].split(',').length > 4)) fail(usage);
+        if (min >= max) fail(`${key} min ${min} is not below max ${max}`);
+        if (step !== undefined && !(step > 0)) fail(`${key} step ${step} must be a number above 0`);
+        if (initial < min || initial > max) fail(`${key} default ${initial} is outside ${min}..${max}`);
+        return { key, value: initial, min, max, step, resolved: step ?? inferStep(min, max) };
+      });
+      const [a, b] = members;
+      const sameRange = a.min === b.min && a.max === b.max && a.resolved === b.resolved;
+      const lock = options.lock;
+      if (lock && !sameRange) fail(`a pair with a lock keeps its two values equal while locked, so they need one range; give both the same range`);
+      if (lock === 'locked' && a.value !== b.value) fail(`it starts locked, so its two defaults must be equal (${a.key} ${a.value}, ${b.key} ${b.value})`);
+      const of = Object.fromEntries(members.map((member) => [member.key, own ? (member.step === undefined ? [member.value, member.min, member.max] : [member.value, member.min, member.max, member.step]) : member.value]));
+      const range = (member: typeof a) => `${member.min}..${member.max} step ${member.resolved}`;
+      return {
+        type,
+        code: (quote, asConst) => typed(quote, asConst, 'pair', { of, range: own ? undefined : a.step === undefined ? [a.min, a.max] : [a.min, a.max, a.step], lock }),
+        declared: { type, keys: [a.key, b.key], ranges: members.map((member): [number, number, number] => [member.min, member.max, member.resolved]), ...(lock ? { lock } : {}) },
+        value: lock ? lock === 'locked' : undefined,
+        summary: sameRange
+          ? `pair ${members.map((member) => `${member.key} ${member.value}`).join(', ')} (${range(a)}${lock ? `, lock ${lock}` : ''})`
+          : `pair ${members.map((member) => `${member.key} ${member.value} (${range(member)})`).join(', ')}`,
+        members: members.map(({ key, value }) => ({ key, value })),
+      };
+    }
     case 'transition': {
       atMostOne();
       let transition: Record<string, unknown> = DEFAULT_TRANSITION;
@@ -375,6 +438,13 @@ function parseSpec(name: string, type: ControlType, values: string[], options: O
       if (values.length) fail(`action takes no value, got ${values.join(' ')}`);
       return { type, code: (quote, asConst) => typed(quote, asConst, 'action', {}), declared: null, value: undefined, summary: 'action' };
   }
+}
+
+/** A pair's `--names 左,右`: one name per value, each held to the limit of a value's name. */
+function valueNames(target: string, subjectKey: string, members: { key: string }[], text: string): string[] {
+  const names = text.split(',');
+  if (names.length !== members.length) throw new CommandError(`${target}: --names takes ${members.length} names separated by ",", one per value; got ${JSON.stringify(text)}`, 2);
+  return names.map((name, i) => checkLabel('valueName', name, `${subjectKey}.${members[i].key}`));
 }
 
 /** `0,-1,1` or `0.5,0,1,0.1`, checked the way the pad itself checks its axes. */

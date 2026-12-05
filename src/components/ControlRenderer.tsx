@@ -10,6 +10,7 @@ import { SelectControl } from './SelectControl';
 import { ColorControl } from './ColorControl';
 import { ImageControl } from './ImageControl';
 import { DialPad } from './DialPad';
+import { PairControl } from './PairControl';
 import type { DialPadValue } from '../dial-pad';
 import { controlAttributes } from '../control-presence';
 import { RESETTABLE_ROW_CLASS, RESET_BUTTON_CLASS, resetButtonLabel, resetTarget } from '../default-marker';
@@ -173,6 +174,9 @@ export function ControlRenderer({ panelId, controls, values, transitionDuration 
             onChange={(v) => DialStore.updateValue(panelId, control.path, v)}
           />
         );
+
+      case 'pair':
+        return <PairControl key={control.path} panelId={panelId} control={control} values={values} defaults={defaults} />;
 
       case 'action':
         return (

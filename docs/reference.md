@@ -98,6 +98,20 @@ Options accept URLs or `{ value, label }` objects. `default` selects the initial
 
 Upload or drop an image up to 10 MB. Dialstudio reads it locally as a data URL and sends nothing to a server. Uploaded choices last for the control's lifetime. The selected value is kept in the Subject's file like any other value, so a large upload makes a large file.
 
+### Pairs
+
+A pair adjusts two side-by-side numbers in one row: a left and a right spacing, or a position's X and Y. Each value has a key of its own, so the component reads it directly, and a name of its own in the sidebar (at most two CJK characters wide, in `structure.controls` under the value's key).
+
+```ts
+const config = {
+  padding: { type: "pair", of: { padLeft: 16, padRight: 16 }, range: [0, 64, 1], lock: "unlocked" },
+  position: { type: "pair", of: { x: [0, -100, 100], y: [0, -50, 50] } },
+} satisfies SubjectConfig;
+// values.padLeft, values.padRight, values.padding (true while locked), values.x, values.y
+```
+
+`of` names the two values in the order they are drawn: a default, using the pair's `range` (`[min, max, step?]`), or `[default, min, max, step?]` with a range of its own. Each value is a short slider with the default dot and the detent. `lock` adds a lock button; its value is the starting state. While locked the two values are equal: dragging either moves both, and turning the lock on gives the second value the first one's. The lock's state is a value under the pair's own key, kept in the Subject file like any other. A pair with a lock has one range for both; one that starts locked has equal defaults. In a Section a pair takes one place. It replaces the XY pad below, which goes in #56.
+
 ### XY pads
 
 ```ts
@@ -285,6 +299,7 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 | `select` | `<option>...`, each `value` or `value=标签`; `--default <value>` (the first) | `{ type: 'select', options: [...] }` |
 | `image` | `[<url>...]`; `--default <url>` | `{ type: 'image', options: [...] }` |
 | `pad` | `[<x>] [<y>]`, each `<default>,<min>,<max>[,<step>]` (0,-1,1) | `{ type: 'pad', x: [0, -1, 1] }` |
+| `pair` | `<key>=<default> <key>=<default> <min> <max> [<step>]`, or `<key>=<default>,<min>,<max>[,<step>]` twice; `--names <名字>,<名字>` (required); `--lock` or `--locked` | `{ type: 'pair', of: { padLeft: 16, padRight: 16 }, range: [0, 64], lock: 'unlocked' }` |
 | `transition` | `[<json>]` (a spring, 0.3 s, bounce 0.2) | `{ type: 'spring', visualDuration: 0.3, bounce: 0.2 }` |
 | `action` | none | `{ type: 'action' }` |
 
