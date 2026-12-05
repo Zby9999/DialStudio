@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { defineConfig } from 'tsup';
 
 const externalPackageStorePlugin = {
@@ -19,6 +20,33 @@ const nodeHostExternal = {
     build.onResolve({ filter: /^\.\.\/host$/ }, () => ({ path: `../host/index.${ext}`, external: true }));
   },
 };
+
+/** Swap modules for stand-ins, by path from the repository root without extension (`src/env`). */
+function standIns(name: string, map: Record<string, string>) {
+  return {
+    name,
+    setup(build: { onResolve: (options: { filter: RegExp }, callback: (args: { path: string; resolveDir: string }) => { path: string } | undefined) => void }) {
+      build.onResolve({ filter: /^\.\.?\// }, (args) => {
+        const module = path.relative(process.cwd(), path.resolve(args.resolveDir, args.path)).split(path.sep).join('/');
+        return Object.hasOwn(map, module) ? { path: path.resolve(map[module]) } : undefined;
+      });
+    },
+  };
+}
+
+// Production entries (src/production): development-only modules are swapped for their production stand-ins, so
+// the code that draws the workbench or checks labels is not in the files at all.
+const productionStandIns = standIns('production-stand-ins', {
+  'src/env': 'src/production/env.ts',
+  'src/store/label-check': 'src/production/label-check.ts',
+  'src/playbar/page': 'src/production/playbar-page.ts',
+});
+
+// The vanilla browser build has no build mode to read: it is in development when a dev server serves the page.
+const browserEnv = standIns('browser-env', {
+  'src/env': 'src/vanilla/browser-env.ts',
+  'src/vanilla/draws-by-default': 'src/vanilla/browser-draws-by-default.ts',
+});
 
 export default defineConfig([
   // Store build. Framework entries bundle their own copy of the store code, and
@@ -51,11 +79,12 @@ export default defineConfig([
     sourcemap: true,
   },
   {
-    entry: { browser: 'src/vanilla/index.ts' },
+    entry: { browser: 'src/vanilla/browser.ts' },
     outDir: 'dist/vanilla',
     format: ['iife'],
     globalName: 'DialKit',
     define: { 'import.meta': '{}' },
+    esbuildPlugins: [browserEnv],
     splitting: false,
     sourcemap: true,
   },
@@ -73,6 +102,20 @@ export default defineConfig([
       };
     },
     onSuccess: 'node scripts/copy-styles.mjs',
+  },
+  // Production entries (Ticket #20): the `production` export condition of `dialstudio` and `dialstudio/vanilla`.
+  {
+    entry: { index: 'src/production/index.ts', vanilla: 'src/production/vanilla.ts' },
+    outDir: 'dist/production',
+    format: ['esm', 'cjs'],
+    dts: false,
+    splitting: false,
+    sourcemap: true,
+    external: ['react', 'react-dom', 'motion'],
+    esbuildPlugins: [productionStandIns],
+    esbuildOptions(options) {
+      options.banner = { js: '"use client";' };
+    },
   },
   // The workbench's host page script: self-contained, React included, so the dev server can serve it
   // whatever the project's bundler (src/workbench/host.tsx). Dev only; loaded by /__dialstudio.

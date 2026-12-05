@@ -6,8 +6,10 @@
 // When the compiler watches in development (webpack serve, rspack serve/dev, --watch), it
 // starts DialKit's standalone source writer and defines process.env.DIALKIT_WRITER so the
 // browser client finds it; the writer stops with the compiler. A production build, or any
-// build that does not watch, gets nothing: no writer, no port, nothing defined.
+// build that does not watch, gets no writer and no port, only the current values in dialstudio/ (src/production).
 import path from 'node:path';
+import { PRODUCTION_VALUES_ENV, productionPayload } from '../production/payload';
+import { createSubjectFiles } from '../vite/subject-files';
 import { WRITER_ENV, saveOffLine, saveOffReason, saveOnLine, startSavedWriter, type Writer } from '../host';
 
 export interface DialkitWebpackOptions {
@@ -70,6 +72,13 @@ export function dialkit(options: DialkitWebpackOptions = {}) {
   return {
     name: NAME,
     apply(compiler: CompilerLike) {
+      // Every build carries the current values of the Subject files for the production entry (Ticket #20,
+      // src/production); a development build never reads them.
+      const Values = compiler.webpack?.DefinePlugin;
+      if (Values) {
+        const root = path.resolve(options.root ?? compiler.options.context ?? process.cwd());
+        new Values({ [`process.env.${PRODUCTION_VALUES_ENV}`]: JSON.stringify(productionPayload(createSubjectFiles(root).read())) }).apply(compiler);
+      }
       let started = false;
       let root: string | null = null;
       // watchRun runs before every compilation in watch mode, and only then; by now the mode default is applied.

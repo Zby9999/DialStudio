@@ -9,43 +9,18 @@
 // copied in beside them as node_modules/dialstudio on every run.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { checkHost, until } from './lib/host-checks.mjs';
+import { prepareNextFixture } from './lib/next-fixture.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
 const cli = path.join(root, 'dist/writer/cli.js');
-const fixture = path.join(root, 'scripts/fixtures/next-host');
-
-// One scratch copy, kept between runs for its node_modules; everything else in it is made afresh.
-const project = path.join(root, '.test-projects/next-host');
-fs.mkdirSync(project, { recursive: true });
-for (const name of fs.readdirSync(project)) {
-  if (name !== 'node_modules') fs.rmSync(path.join(project, name), { recursive: true, force: true });
-}
-fs.cpSync(fixture, project, { recursive: true });
-const modules = path.join(project, 'node_modules');
-// The lock file the installed modules came from: install again only when the fixture's changes.
-const stamp = path.join(modules, '.dialstudio-fixture-lock');
-const lock = fs.readFileSync(path.join(project, 'package-lock.json'), 'utf8');
-if (!fs.existsSync(stamp) || fs.readFileSync(stamp, 'utf8') !== lock) {
-  console.log('Installing the Next.js fixture\'s dependencies (once)…');
-  const install = spawnSync('npm', ['ci', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: project, stdio: 'inherit' });
-  assert.equal(install.status, 0, 'npm ci in the Next.js fixture (needs the network the first time)');
-  fs.writeFileSync(stamp, lock);
-}
-// The package as a project gets it from npm: package.json and dist/.
-const pkg = path.join(modules, 'dialstudio');
-fs.rmSync(pkg, { recursive: true, force: true });
-fs.mkdirSync(pkg, { recursive: true });
-fs.copyFileSync(path.join(root, 'package.json'), path.join(pkg, 'package.json'));
-fs.cpSync(path.join(root, 'dist'), path.join(pkg, 'dist'), { recursive: true });
-// A port of its own each run: no workbench port saved from an earlier one.
-fs.rmSync(path.join(modules, '.cache/dialstudio'), { recursive: true, force: true });
+const { project, modules } = prepareNextFixture(root);
 
 const freePort = () => new Promise((resolve, reject) => {
   const server = net.createServer();

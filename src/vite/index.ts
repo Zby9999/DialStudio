@@ -1,6 +1,6 @@
 // dialstudio/vite: the Vite dev server half of DialKit. It keeps every Subject's current values
 // in its file under `dialstudio/` (subject-files.ts), and, for Save changes, writes values tuned
-// in the panel into the file that declares them. Dev only: nothing in `vite build` output.
+// in the panel into the file that declares them. `vite build` gets only the current values (src/production).
 //
 // How the browser half reaches the page: a dev-only transform adds one import of
 // the client to each project module (client environment only) that imports DialKit,
@@ -23,6 +23,7 @@ import { APPLY_EVENT, RESULT_EVENT, clientCode } from './client';
 import { createSubjectFiles, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from './subject-files';
 import { DEFAULT_WORK, SUBJECT_CHANGED_EVENT, SUBJECT_WRITE_EVENT } from '../writer/protocol';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
+import { PRODUCTION_VALUES_ENV, productionPayload } from '../production/payload';
 import { WORKBENCH_PATH } from '../workbench/protocol';
 
 /** The client's module id. The plugin adds it by itself; importing it by hand is only needed when DialKit is loaded from outside the project (node_modules, a CDN). */
@@ -239,10 +240,16 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
     },
     client,
     html,
-    // An explicit import of the client id builds to an empty module.
+    // An explicit import of the client id builds to an empty module. A build carries the current values of the
+    // Subject files, and nothing else of them, for the production entries to read (Ticket #20, src/production).
     {
       name: 'dialkit:source-writer-build',
       apply: 'build',
+      config(config) {
+        const root = path.resolve(config.root ?? process.cwd());
+        const payload = productionPayload(createSubjectFiles(root).read());
+        return { define: { [`process.env.${PRODUCTION_VALUES_ENV}`]: JSON.stringify(payload) } };
+      },
       resolveId(id) {
         return id === SOURCE_WRITER_ID ? RESOLVED_ID : null;
       },
