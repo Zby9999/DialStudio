@@ -13,9 +13,10 @@ interface PairControlProps {
 }
 
 /**
- * A paired control (src/pair.ts): its label, then its two values as short sliders side by side, each with its own
- * name, the slider's default dot and detent. Between them the lock button, when a lock is declared. Each value sits
- * in an element carrying its own path, so holding it and the flash when an agent sets it are per value.
+ * A paired control (src/pair.ts): its two values as short sliders side by side, each with its own name, the slider's
+ * default dot and detent, and after them, in a place of its own, the lock button when a lock is declared (#63). The
+ * pair's label is not drawn; it stays in the values' and the lock's accessible names. Each value sits in an element
+ * carrying its own path, so holding it and the flash when an agent sets it are per value.
  */
 export function PairControl({ panelId, control, values, defaults }: PairControlProps) {
   const [first, second] = control.children ?? [];
@@ -36,10 +37,8 @@ export function PairControl({ panelId, control, values, defaults }: PairControlP
   );
   return (
     <div className="dialkit-pair">
-      <span className="dialkit-labeled-control-label dialkit-pair-label">{control.label}</span>
       {part(first)}
-      {/* Without a lock its place stays empty, so the values line up with those of a pair that has one. */}
-      {!control.pair?.lock && <span className="dialkit-pair-lock-space" aria-hidden="true" />}
+      {part(second)}
       {control.pair?.lock && (
         <button
           type="button"
@@ -54,7 +53,6 @@ export function PairControl({ panelId, control, values, defaults }: PairControlP
           </svg>
         </button>
       )}
-      {part(second)}
     </div>
   );
 }

@@ -116,7 +116,7 @@ Upload or drop an image up to 10 MB. Dialstudio reads it locally as a data URL a
 
 ### Pairs
 
-A pair adjusts two side-by-side numbers in one row: a left and a right spacing, or a position's X and Y. Each value has a key of its own, so the component reads it directly, and a name of its own in the sidebar (at most two CJK characters wide, in `structure.controls` under the value's key).
+A pair adjusts two side-by-side numbers in one row: a left and a right spacing, or a position's X and Y. Each value has a key of its own, so the component reads it directly, and a name of its own in the sidebar (at most three CJK characters wide, in `structure.controls` under the value's key). The row shows only the two values and, when declared, the lock button at its right end; the pair's own label is not drawn, so each name should say on its own what it is ("上边距", not "上"). The pair's label still appears in `dialstudio list` and in the values' and the lock's accessible names.
 
 ```ts
 const config = {

@@ -15,8 +15,6 @@ export interface PairControlProps {
 export function mountPairControl(host: HTMLElement, initial: PairControlProps): Mounted<PairControlProps> {
   let props = initial;
   const row = element('div', 'dialkit-pair');
-  const label = element('span', 'dialkit-labeled-control-label dialkit-pair-label');
-  row.append(label);
   const defaultOf = (path: string) => {
     const value = DialStore.getDefaults(props.panelId)?.[path];
     return typeof value === 'number' ? value : undefined;
@@ -45,14 +43,12 @@ export function mountPairControl(host: HTMLElement, initial: PairControlProps): 
     lock.type = 'button';
     lock.addEventListener('click', () => DialStore.updateValue(props.panelId, props.control.path, props.values[props.control.path] !== true));
   }
-  if (valueSliders[0]) row.append(valueSliders[0].wrapper);
-  // Without a lock its place stays empty, so the values line up with those of a pair that has one.
-  row.append(lock ?? element('span', 'dialkit-pair-lock-space'));
-  if (valueSliders[1]) row.append(valueSliders[1].wrapper);
+  // The two values, then the lock in a place of its own (#63); the pair's label is only in the accessible names.
+  for (const slider of valueSliders) row.append(slider.wrapper);
+  if (lock) row.append(lock);
   host.append(row);
 
   function render() {
-    label.textContent = props.control.label;
     if (lock) {
       const locked = props.values[props.control.path] === true;
       lock.setAttribute('aria-label', lockButtonLabel(props.control.label));

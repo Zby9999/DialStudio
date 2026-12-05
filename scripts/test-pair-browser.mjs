@@ -73,23 +73,37 @@ async function drag(page, slider, from, to, each = async () => {}) {
 async function check({ name, page, panel, out, store, subject, reload }) {
   const values = () => store((id) => globalThis[Symbol.for('dialkit.v2.DialStore')].getValues(id), subject);
   const row = (key) => panel().locator(`.dialkit-control[data-dial-path="${key}"]`);
-  const left = () => panel().getByRole('slider', { name: '内边距 左', exact: true });
-  const right = () => panel().getByRole('slider', { name: '内边距 右', exact: true });
+  const left = () => panel().getByRole('slider', { name: '内边距 左边距', exact: true });
+  const right = () => panel().getByRole('slider', { name: '内边距 右边距', exact: true });
   const lock = () => panel().getByRole('button', { name: 'Lock 内边距', exact: true });
   await left().waitFor();
 
-  // 1. One row: the pair's label and its two values side by side, each with its own name; the component reads each by its own key.
-  await row('padding').getByText('内边距', { exact: true }).waitFor();
+  // 1. One row: the two values side by side, each with its own name, and no label for the pair (#63); the pair's
+  // label stays in the values' and the lock's accessible names. The component reads each value by its own key.
   const [a, b] = [await left().boundingBox(), await right().boundingBox()];
   assert.ok(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)) < 2, `${name}: both values sit in one row`);
   assert.ok(a.x + a.width <= b.x, `${name}: left before right`);
-  assert.ok(await left().getByText('左', { exact: true }).isVisible(), `${name}: the first value shows its own name`);
-  assert.ok(await right().getByText('右', { exact: true }).isVisible(), `${name}: the second value shows its own name`);
+  assert.ok(await left().getByText('左边距', { exact: true }).isVisible(), `${name}: the first value shows its own name`);
+  assert.ok(await right().getByText('右边距', { exact: true }).isVisible(), `${name}: the second value shows its own name`);
+  for (const [key, label] of [['padding', '内边距'], ['margin', '外边距'], ['position', '位置']]) {
+    assert.equal(await row(key).getByText(label).count(), 0, `${name}: the row of ${key} does not show the pair's label`);
+  }
+  // Only the two values and, where declared, the lock: the first value starts the row, nothing stands before it.
+  const rowBox = await row('padding').locator('.dialkit-pair').boundingBox();
+  assert.ok(Math.abs(a.x - rowBox.x) < 2, `${name}: the first value starts the row (${a.x} vs ${rowBox.x})`);
+  // The lock is last, in a place of its own right of the second value, ending the row.
+  const lockBox = await lock().boundingBox();
+  assert.ok(lockBox.x >= b.x + b.width, `${name}: the lock is right of the second value`);
+  assert.ok(Math.abs(lockBox.x + lockBox.width - (rowBox.x + rowBox.width)) < 2, `${name}: the lock ends the row`);
+  // A pair without a lock leaves no room for one: its two values fill the row.
+  const marginRow = await row('margin').locator('.dialkit-pair').boundingBox();
+  const marginEnd = await panel().getByRole('slider', { name: '外边距 下边距', exact: true }).boundingBox();
+  assert.ok(Math.abs(marginEnd.x + marginEnd.width - (marginRow.x + marginRow.width)) < 2, `${name}: without a lock the second value ends the row`);
   assert.deepEqual(JSON.parse(await out()), { padLeft: 30, padRight: 16, marginTop: 8, marginBottom: 24, padding: false, x: 0, y: 0 }, `${name}: the component reads each value by its own key`);
 
   // A position: each value has its own range, both reach their negative ends; no lock.
-  const x = panel().getByRole('slider', { name: '位置 X', exact: true });
-  const y = panel().getByRole('slider', { name: '位置 Y', exact: true });
+  const x = panel().getByRole('slider', { name: '位置 水平', exact: true });
+  const y = panel().getByRole('slider', { name: '位置 垂直', exact: true });
   await drag(page, x, 0.5, -0.1);
   await drag(page, y, 0.5, 1.1);
   assert.deepEqual([(await values()).x, (await values()).y], [-100, 50], `${name}: X and Y each follow their own range`);
@@ -191,9 +205,9 @@ try {
   // hand, is listed above the controls in development and reported once on the console.
   const file = path.join(project, 'dialstudio/works/default/vbox.json');
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  data.structure.controls.marginBottom = { label: '下边距' };
+  data.structure.controls.marginBottom = { label: '下方外边距的距离' };
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
-  await until(async () => (await page.locator('[data-dialstudio-label-errors] li').allTextContents()).some((text) => text.startsWith('vbox.marginBottom: the label "下边距"')),
+  await until(async () => (await page.locator('[data-dialstudio-label-errors] li').allTextContents()).some((text) => text.startsWith('vbox.marginBottom: the label "下方外边距的距离"')),
     'vanilla: a value name over its limit is listed above the controls');
   const reported = errors.filter((text) => text.includes('vbox.marginBottom'));
   assert.equal(reported.length, 1, 'and reported once on the console');

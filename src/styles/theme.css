@@ -3164,17 +3164,13 @@
 }
 
 /* A value that came from elsewhere (an agent's `dialstudio set`): a short ring on the control. */
-/* The paired control (Ticket #22): its label, then its two values as short sliders, the lock between them when
-   declared. Plain, from the design variables; its look belongs to the visual line. */
+/* The paired control (Ticket #22, laid out in #63): its two values as short sliders, each with its own name, then
+   the lock in a place of its own when declared; no label for the pair. Plain, from the design variables; its look
+   belongs to the visual line. */
 .dialkit-pair {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.dialkit-pair-label {
-  flex-shrink: 0;
-  white-space: nowrap;
 }
 
 .dialkit-pair-value {
@@ -3185,11 +3181,6 @@
 .dialkit-pair-value .dialkit-slider {
   padding: 0 8px;
   gap: 4px;
-}
-
-.dialkit-pair-lock-space {
-  flex-shrink: 0;
-  width: 24px;
 }
 
 .dialkit-pair-lock {
