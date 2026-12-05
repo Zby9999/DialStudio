@@ -7,23 +7,6 @@
     "dot": 1,
     "spacing": 20
   },
-  "declared": {
-    "label": "Backdrop",
-    "controls": {
-      "dot": {
-        "type": "slider",
-        "min": 0,
-        "max": 4,
-        "step": 0.5
-      },
-      "spacing": {
-        "type": "slider",
-        "min": 8,
-        "max": 48,
-        "step": 1
-      }
-    }
-  },
   "structure": {
     "sections": [
       {
@@ -44,5 +27,22 @@
       }
     },
     "archived": true
+  },
+  "declared": {
+    "label": "Backdrop",
+    "controls": {
+      "dot": {
+        "type": "slider",
+        "min": 0,
+        "max": 4,
+        "step": 0.5
+      },
+      "spacing": {
+        "type": "slider",
+        "min": 8,
+        "max": 48,
+        "step": 1
+      }
+    }
   }
 }

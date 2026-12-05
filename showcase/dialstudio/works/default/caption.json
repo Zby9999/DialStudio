@@ -15,6 +15,47 @@
     "weight": "600",
     "upper": false
   },
+  "structure": {
+    "sections": [
+      {
+        "label": "文字",
+        "controls": [
+          "title",
+          "note"
+        ]
+      },
+      {
+        "label": "字体",
+        "controls": [
+          "color",
+          "fontSize",
+          "weight",
+          "upper"
+        ]
+      }
+    ],
+    "controls": {
+      "title": {
+        "label": "标题"
+      },
+      "note": {
+        "label": "备注",
+        "hint": "空着时不显示"
+      },
+      "color": {
+        "label": "颜色"
+      },
+      "fontSize": {
+        "label": "字号"
+      },
+      "weight": {
+        "label": "字重"
+      },
+      "upper": {
+        "label": "大写"
+      }
+    }
+  },
   "declared": {
     "label": "Caption",
     "controls": {
@@ -62,47 +103,6 @@
       },
       "upper": {
         "type": "toggle"
-      }
-    }
-  },
-  "structure": {
-    "sections": [
-      {
-        "label": "文字",
-        "controls": [
-          "title",
-          "note"
-        ]
-      },
-      {
-        "label": "字体",
-        "controls": [
-          "color",
-          "fontSize",
-          "weight",
-          "upper"
-        ]
-      }
-    ],
-    "controls": {
-      "title": {
-        "label": "标题"
-      },
-      "note": {
-        "label": "备注",
-        "hint": "空着时不显示"
-      },
-      "color": {
-        "label": "颜色"
-      },
-      "fontSize": {
-        "label": "字号"
-      },
-      "weight": {
-        "label": "字重"
-      },
-      "upper": {
-        "label": "大写"
       }
     }
   }

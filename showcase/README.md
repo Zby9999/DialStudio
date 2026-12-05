@@ -14,8 +14,8 @@ The showcase is also the example agents and people learn grouping from, so it fo
 
 | Subject (key) | The thing | Sections |
 | --- | --- | --- |
-| Card (`card`) | The figure in the middle of the stage | 尺寸 (size, radius, shape, rotation), 位置 (a position pair), 外观 (a lone button that flips the card, opacity, visibility, outline, outline colour, surface, cover), 阴影 (starts collapsed), 动效 (how it moves, resizes and fades) |
-| Caption (`caption`) | The text under the card's cover | 文字 (title, note), 字体 (colour, size, weight, uppercase) |
+| Card (`card`) | The figure in the middle of the stage | 尺寸形状 (size, radius, shape), 摆放 (a position pair, rotation), 外观 (a lone button that flips the card, opacity, visibility, outline, outline colour, surface, cover), 阴影 (starts collapsed), 动效 (how it moves, resizes and fades) |
+| Caption (`caption`) | The text under the card | 文字 (title, note), 字体 (colour, size, weight, uppercase) |
 | Grid (`grid`) | The tiles under the card | 布局 (columns, rows, tile size, column and row gap), 内边距 (left and right, top and bottom), 方块 (colour, radius, how much the tiles' opacity steps), 按钮组 (shuffle, invert, random, restore) |
 | Backdrop (`backdrop`) | The dot pattern behind the stage | 网点 (dot size, spacing). Archived |
 | Appearance (`appearance`) | The workbench itself (#50) | Eight Sections of `theme.css` design variables; see below |
@@ -26,17 +26,17 @@ The timeline dock at the bottom of the stage (`Intro`) animates the card and the
 
 | Feature | Subject / Section |
 | --- | --- |
-| Slider (with its default dot and the hold at the default, #14) | Card / 尺寸 (大小, 圆角, 旋转), Caption / 字体 (字号), Grid / 布局, Backdrop / 网点 |
+| Slider (with its default dot and the hold at the default, #14) | Card / 尺寸形状 (大小, 圆角), Card / 摆放 (旋转), Card / 外观 (不透明度), Caption / 字体 (字号), Grid / 布局, Grid / 方块 (圆角, 深浅差), Backdrop / 网点 |
 | Checkbox | Card / 外观 (显示, 描边), Caption / 字体 (大写) |
 | Text, and text with a placeholder | Caption / 文字 (标题; 备注 with a placeholder) |
 | Colour, in hex and in oklch | Card / 外观 (描边色 hex, 底色 oklch), Card / 阴影 (颜色), Caption / 字体 (颜色), Grid / 方块 (颜色) |
 | Colour tokens (#23) | Every colour control on the main page lists the page's `--sc-*` tokens; the four token states are on `tokens.html`, Subject Swatches (below) |
-| Select | Card / 尺寸 (形状), Caption / 字体 (字重) |
+| Select | Card / 尺寸形状 (形状), Caption / 字体 (字重) |
 | Image | Card / 外观 (封面) |
 | Paired control, unlocked (#22, layout #63) | Grid / 内边距 (左右) |
 | Paired control, locked (drag either value and both move) | Grid / 内边距 (上下) |
 | Paired control without a lock | Grid / 布局 (间距) |
-| Position: a pair whose values have their own ranges, negative allowed (#56) | Card / 位置 |
+| Position: a pair whose values have their own ranges, negative allowed (#56) | Card / 摆放 (位置) |
 | Transition: spring, time form (`visualDuration`, `bounce`) | Card / 动效 (移动) |
 | Transition: spring, physics form (`stiffness`, `damping`, `mass`) | Card / 动效 (落定) |
 | Transition: easing curve | Card / 动效 (淡入) |
@@ -44,7 +44,7 @@ The timeline dock at the bottom of the stage (`Intro`) animates the card and the
 | Consecutive buttons stacking into a button group | Grid / 按钮组 |
 | `ButtonGroup` as a standalone component | On the stage, right column (Replay and Pause drive the timeline) |
 | Reset button on a control off its default (#14) | The stage's **Off defaults** puts Card, Caption and Grid off their defaults at once; **Back to defaults** returns them |
-| Hint on hover | Card / 尺寸 (大小), Card / 位置, Card / 外观 (底色, 翻面), Card / 动效, Caption / 文字 (备注), Grid / 布局 (间距), Grid / 内边距, Grid / 方块 (深浅差) |
+| Hint on hover | Card / 尺寸形状 (大小), Card / 摆放 (位置), Card / 外观 (底色, 翻面), Card / 动效, Caption / 文字 (备注), Grid / 布局 (间距), Grid / 内边距, Grid / 方块 (深浅差), Grid / 按钮组 (复原), Backdrop / 网点 (大小) |
 | A Section that starts collapsed | Card / 阴影 |
 | Two Subjects with the same initial (#12) | Card and Caption: the initials bar shows "Car" and "Cap" |
 | An archived Subject (#13) | Backdrop: `structure.archived` is `true` in its file, so it is in neither the initials bar nor the sidebar, yet its values still draw the dots. The sidebar has no archive or restore button (#77): `dialstudio restore backdrop` brings it back, `dialstudio archive <subject>` archives one |

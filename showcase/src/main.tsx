@@ -20,6 +20,7 @@ import {
   type DialTheme,
   type DialValue,
   type TimelineConfig,
+  type TransitionConfig,
 } from 'dialstudio';
 import 'dialstudio/styles.css';
 import './showcase.css';
@@ -32,9 +33,9 @@ const IMAGES = [
   { value: '/images/ember.svg', label: 'Ember' },
 ];
 
-// Card: the figure in the middle of the stage. Its size and shape, its position (a pair whose two values have
-// ranges of their own, negative allowed, #56), its look (a lone button among the controls flips it), its shadow (a
-// Section that starts collapsed) and its motion (both forms of spring and an easing curve).
+// Card: the figure in the middle of the stage. Its size and shape; where it sits (a position pair whose two values
+// have ranges of their own, negative allowed, #56, and its rotation); its look (a lone button among the controls
+// flips it); its shadow (a Section that starts collapsed); its motion (both forms of spring and an easing curve).
 const cardConfig = {
   size: [64, 16, 160, 1],
   radius: [12, 0, 48],
@@ -64,7 +65,7 @@ const cardConfig = {
   flip: { type: 'action' },
 } satisfies SubjectConfig;
 
-// Caption: the text under the card's cover. Its words (one text with a placeholder) and its type.
+// Caption: the text under the card, a thing of its own: moving, turning or fading the card leaves it be. Its words (one text with a placeholder) and its type.
 const captionConfig = {
   title: 'Compact Slate',
   note: { type: 'text', default: '', placeholder: 'Add a note…' },
@@ -160,11 +161,9 @@ const THEMES: Array<{ value: DialTheme; label: string }> = [
   { value: 'system', label: 'System' },
 ];
 
-type Transition = { type: 'spring'; visualDuration?: number; bounce?: number; stiffness?: number; damping?: number; mass?: number } | { type: 'easing'; duration: number; ease: number[] | string };
-
 /** A transition control's value as a CSS transition for one property. A spring's time form gives its duration and
  * an overshoot as strong as its bounce; its physics form settles in about four time constants (8 m / c). */
-function cssTransition(property: string, t: Transition): string {
+function cssTransition(property: string, t: TransitionConfig): string {
   if (t.type === 'easing') {
     const ease = Array.isArray(t.ease) ? `cubic-bezier(${t.ease.join(', ')})` : 'ease';
     return `${property} ${t.duration}s ${ease}`;
@@ -176,7 +175,9 @@ function cssTransition(property: string, t: Transition): string {
   return `${property} ${seconds.toFixed(2)}s cubic-bezier(0.22, 1, 0.36, 1)`;
 }
 
-const TILE_ORDER = (count: number) => Array.from({ length: count }, (_, i) => i % 4);
+/** The most tiles the grid draws (6 columns by 4 rows), and their opacity steps in their first order. */
+const MAX_TILES = 24;
+const TILE_ORDER = () => Array.from({ length: MAX_TILES }, (_, i) => i % 4);
 
 function Showcase() {
   const [theme, setTheme] = useShowcaseTheme();
@@ -197,10 +198,9 @@ function Showcase() {
     id: 'grid',
     onAction: (path) => {
       setLog(path);
-      const count = 24;
-      if (path === 'shuffle') setOrder((o) => [...(o ?? TILE_ORDER(count))].sort(() => Math.random() - 0.5));
-      if (path === 'invert') setOrder((o) => (o ?? TILE_ORDER(count)).map((n) => 3 - n));
-      if (path === 'randomize') setOrder(Array.from({ length: count }, () => Math.floor(Math.random() * 4)));
+      if (path === 'shuffle') setOrder((o) => [...(o ?? TILE_ORDER())].sort(() => Math.random() - 0.5));
+      if (path === 'invert') setOrder((o) => (o ?? TILE_ORDER()).map((n) => 3 - n));
+      if (path === 'randomize') setOrder(Array.from({ length: MAX_TILES }, () => Math.floor(Math.random() * 4)));
       if (path === 'restore') setOrder(null);
     },
   });
@@ -212,7 +212,7 @@ function Showcase() {
 
   const card = t.card.current;
   const radius = c.shape === 'circle' ? '50%' : c.shape === 'pill' ? '999px' : `${c.radius}px`;
-  const tiles = order ?? TILE_ORDER(24);
+  const tiles = order ?? TILE_ORDER();
   const backdrop: CSSProperties = {
     backgroundImage: `radial-gradient(var(--sc-line) ${bd.dot}px, transparent ${bd.dot}px)`,
     backgroundSize: `${bd.spacing}px ${bd.spacing}px`,
@@ -247,27 +247,30 @@ function Showcase() {
       </header>
 
       <main className="showcase-stage" data-thing="backdrop" style={backdrop}>
-        <figure
-          className="showcase-card"
-          data-thing="card"
-          style={{
-            opacity: (c.visible ? c.opacity : 0) * card.opacity,
-            transform: `translate(${c.x}px, ${-c.y + card.y}px) rotate(${c.rotate}deg) scale(${card.scale}) scaleX(${flipped ? -1 : 1})`,
-            borderRadius: radius,
-            outline: c.outline ? `2px solid ${c.edge}` : 'none',
-            background: c.surface,
-            boxShadow: `0 ${c.shadowBlur / 3}px ${c.shadowBlur}px ${c.spread}px ${c.shadowTint}55`,
-            width: c.size * 3,
-            transition: [
-              cssTransition('transform', c.move as Transition),
-              cssTransition('width', c.settle as Transition),
-              cssTransition('border-radius', c.settle as Transition),
-              cssTransition('opacity', c.fade as Transition),
-            ].join(', '),
-          }}
-        >
-          {c.cover && <img src={c.cover} alt="" style={{ borderRadius: `calc(${radius} - 4px)` }} />}
-          <figcaption
+        <div className="showcase-hero">
+          <figure
+            className="showcase-card"
+            data-thing="card"
+            style={{
+              opacity: (c.visible ? c.opacity : 0) * card.opacity,
+              transform: `translate(${c.x}px, ${-c.y + card.y}px) rotate(${c.rotate}deg) scale(${card.scale}) scaleX(${flipped ? -1 : 1})`,
+              borderRadius: radius,
+              outline: c.outline ? `2px solid ${c.edge}` : 'none',
+              background: c.surface,
+              boxShadow: `0 ${c.shadowBlur / 3}px ${c.shadowBlur}px ${c.spread}px ${c.shadowTint}55`,
+              width: c.size * 3,
+              transition: [
+                cssTransition('transform', c.move),
+                cssTransition('width', c.settle),
+                cssTransition('border-radius', c.settle),
+                cssTransition('opacity', c.fade),
+              ].join(', '),
+            }}
+          >
+            {c.cover && <img src={c.cover} alt="" style={{ borderRadius: `calc(${radius} - 4px)` }} />}
+          </figure>
+          <p
+            className="showcase-caption"
             data-thing="caption"
             style={{
               color: cap.color,
@@ -280,8 +283,8 @@ function Showcase() {
           >
             {cap.title}
             {cap.note && <small>{cap.note}</small>}
-          </figcaption>
-        </figure>
+          </p>
+        </div>
 
         <section
           className="showcase-grid"
