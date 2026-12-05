@@ -1,0 +1,109 @@
+{
+  "values": {
+    "title": "Compact Slate",
+    "note": "",
+    "color": "#7c8aa5",
+    "fontSize": 15,
+    "weight": "600",
+    "upper": false
+  },
+  "defaults": {
+    "title": "Compact Slate",
+    "note": "",
+    "color": "#7c8aa5",
+    "fontSize": 15,
+    "weight": "600",
+    "upper": false
+  },
+  "declared": {
+    "label": "Caption",
+    "controls": {
+      "title": {
+        "type": "text"
+      },
+      "note": {
+        "type": "text"
+      },
+      "color": {
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
+      },
+      "fontSize": {
+        "type": "slider",
+        "min": 11,
+        "max": 28,
+        "step": 1
+      },
+      "weight": {
+        "type": "select",
+        "options": [
+          {
+            "value": "400",
+            "label": "常规"
+          },
+          {
+            "value": "500",
+            "label": "中等"
+          },
+          {
+            "value": "600",
+            "label": "半粗"
+          },
+          {
+            "value": "700",
+            "label": "粗体"
+          }
+        ]
+      },
+      "upper": {
+        "type": "toggle"
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "文字",
+        "controls": [
+          "title",
+          "note"
+        ]
+      },
+      {
+        "label": "字体",
+        "controls": [
+          "color",
+          "fontSize",
+          "weight",
+          "upper"
+        ]
+      }
+    ],
+    "controls": {
+      "title": {
+        "label": "标题"
+      },
+      "note": {
+        "label": "备注",
+        "hint": "空着时不显示"
+      },
+      "color": {
+        "label": "颜色"
+      },
+      "fontSize": {
+        "label": "字号"
+      },
+      "weight": {
+        "label": "字重"
+      },
+      "upper": {
+        "label": "大写"
+      }
+    }
+  }
+}

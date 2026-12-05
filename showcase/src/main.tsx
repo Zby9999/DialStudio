@@ -1,8 +1,13 @@
-// Every control Dialstudio has, rendered by the real components, for tuning the look in the
-// workbench. Open it through the workbench (/__dialstudio): the controls are in the sidebar, the
-// stage shows what they drive, the timeline dock sits at the bottom of the stage. Opened directly,
-// the page draws its own floating panel instead.
-import { StrictMode, useState } from 'react';
+// Every control Dialstudio has, rendered by the real components, for tuning the look in the workbench. Open it
+// through the workbench (/__dialstudio): the controls are in the sidebar, the stage shows what they drive, the
+// timeline dock sits at the bottom of the stage. Opened directly, the page draws its own floating panel instead.
+//
+// The page is also the example of how to group (#65, GLOSSARY.md): each Subject is one thing on the stage (the card,
+// its caption, the tile grid, the backdrop behind them), and each of its Sections is one direction of tuning that
+// thing. Every control acts on its own Subject's thing and nothing else; `data-thing` marks each one, and
+// scripts/test-showcase-browser.mjs holds the page to it. Sections, labels and hints are data, not code
+// (docs/adr/0003): see "structure" in showcase/dialstudio/works/default/*.json, written with the dialstudio command.
+import { StrictMode, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ButtonGroup,
@@ -27,112 +32,107 @@ const IMAGES = [
   { value: '/images/ember.svg', label: 'Ember' },
 ];
 
-// Subject 1: one of every single-value control.
-const basics = {
+// Card: the figure in the middle of the stage. Its size and shape, its position (a pair whose two values have
+// ranges of their own, negative allowed, #56), its look (a lone button among the controls flips it), its shadow (a
+// Section that starts collapsed) and its motion (both forms of spring and an easing curve).
+const cardConfig = {
   size: [64, 16, 160, 1],
   radius: [12, 0, 48],
-  opacity: 0.9,
-  rotate: [0, -180, 180, 1],
-  visible: true,
-  outline: false,
-  title: 'Compact Slate',
-  caption: { type: 'text', default: '', placeholder: 'Add a caption…' },
-  accent: '#7c8aa5',
-  surface: 'oklch(0.32 0.02 255)',
   shape: {
     type: 'select',
     options: [
-      { value: 'square', label: 'Square' },
-      { value: 'circle', label: 'Circle' },
-      { value: 'pill', label: 'Pill' },
+      { value: 'square', label: '方形' },
+      { value: 'circle', label: '圆形' },
+      { value: 'pill', label: '胶囊' },
     ],
     default: 'square',
   },
+  rotate: [0, -180, 180, 1],
+  position: { type: 'pair', of: { x: [0, -60, 60, 1], y: [0, -30, 30, 1] } },
+  opacity: 0.9,
+  visible: true,
+  outline: false,
+  edge: '#7c8aa5',
+  surface: 'oklch(0.32 0.02 255)',
   cover: { type: 'image', options: IMAGES },
-  // A position: a pair, each value read by its own key (b.offsetX, b.offsetY), with its own range (#56).
-  offset: { type: 'pair', of: { offsetX: [0, -1, 1, 0.01], offsetY: [0, -1, 1, 0.01] } },
-} satisfies SubjectConfig;
-
-// Subject 2: the transition editor, both spring forms and an easing curve.
-const motionConfig = {
-  enter: { type: 'spring', visualDuration: 0.4, bounce: 0.25 },
-  settle: { type: 'spring', stiffness: 220, damping: 22, mass: 1 },
-  fade: { type: 'easing', duration: 0.3, ease: [0.25, 0.1, 0.25, 1] },
-} satisfies SubjectConfig;
-
-// Subject 3: a lone button, then consecutive actions, which stack into a button group (the Section "按钮组" in
-// showcase/dialstudio/works/default/actions.json puts them under a title).
-const actions = {
-  shuffle: { type: 'action', label: 'Shuffle' },
-  invert: { type: 'action', label: 'Invert' },
-  randomize: { type: 'action', label: 'Random' },
-  reset: { type: 'action', label: 'Reset' },
-} satisfies SubjectConfig;
-
-// Subject 4: controls in Sections. Sections, labels and hints are data, not code (docs/adr/0003): see "structure"
-// in showcase/dialstudio/works/default/*.json.
-const sections = {
-  gap: [12, 0, 48, 1],
-  columns: [3, 1, 6, 1],
   shadowBlur: [16, 0, 64],
   spread: [0, -16, 16, 1],
   shadowTint: '#000000',
-  jitter: [0.2, 0, 1],
-  depth: [2, 0, 8, 1],
-  wrap: true,
+  move: { type: 'spring', visualDuration: 0.4, bounce: 0.25 },
+  settle: { type: 'spring', stiffness: 220, damping: 22, mass: 1 },
+  fade: { type: 'easing', duration: 0.3, ease: [0.25, 0.1, 0.25, 1] },
+  flip: { type: 'action' },
 } satisfies SubjectConfig;
 
-// Subject 5: its label, Spacing, starts with the letter of the Subject labelled Sections, so the workbench's
-// initials bar shows both with two letters (Sp, Se). /lone.html is a page with a single Subject, where the bar is not shown.
-const spacing = {
-  padding: [16, 0, 48, 1],
-  inset: [0, 0, 32, 1],
+// Caption: the text under the card's cover. Its words (one text with a placeholder) and its type.
+const captionConfig = {
+  title: 'Compact Slate',
+  note: { type: 'text', default: '', placeholder: 'Add a note…' },
+  color: '#7c8aa5',
+  fontSize: [15, 11, 28, 1],
+  weight: {
+    type: 'select',
+    options: [
+      { value: '400', label: '常规' },
+      { value: '500', label: '中等' },
+      { value: '600', label: '半粗' },
+      { value: '700', label: '粗体' },
+    ],
+    default: '600',
+  },
+  upper: false,
 } satisfies SubjectConfig;
 
-// Subject 6: the default value made visible (Ticket #14). The slider has a dot at its default and holds a drag
-// there for a moment; every control without a track shows a reset button while it is off its default. The stage's
-// "偏离默认" and "回到默认" buttons put the whole Subject in either state.
-const defaultsConfig = {
-  level: [50, 0, 100, 1],
-  fine: [0.25, 0, 1],
-  enabled: true,
-  name: 'Default',
-  tint: '#7c8aa5',
-  mode: { type: 'select', options: ['auto', 'manual', 'off'], default: 'auto' },
-  picture: { type: 'image', options: IMAGES },
-  ease: { type: 'spring', visualDuration: 0.3, bounce: 0.2 },
+// Grid: the tiles under the card. Its layout (the column and row gaps are a pair with no lock), its padding (left
+// and right unlocked, top and bottom locked: drag either and both move), its tiles, and a Section of consecutive
+// buttons, which stack into a button group.
+const gridConfig = {
+  columns: [3, 1, 6, 1],
+  rows: [2, 1, 4, 1],
+  gaps: { type: 'pair', of: { colGap: 12, rowGap: 12 }, range: [0, 32, 1] },
+  sides: { type: 'pair', of: { padL: 16, padR: 16 }, range: [0, 48, 1], lock: 'unlocked' },
+  ends: { type: 'pair', of: { padT: 16, padB: 16 }, range: [0, 48, 1], lock: 'locked' },
+  tile: [56, 24, 96, 1],
+  tileColor: '#7c8aa5',
+  tileRadius: [12, 0, 48, 1],
+  fade: [0.15, 0, 0.25],
+  shuffle: { type: 'action' },
+  invert: { type: 'action' },
+  randomize: { type: 'action' },
+  restore: { type: 'action' },
 } satisfies SubjectConfig;
 
-const OFF_DEFAULTS: Record<string, DialValue> = {
-  level: 80,
-  fine: 0.7,
-  enabled: false,
-  name: 'Changed',
-  tint: '#d9534f',
-  mode: 'manual',
-  picture: IMAGES[1].value,
-  ease: { type: 'spring', visualDuration: 0.6, bounce: 0.5 },
+// Backdrop: the dot pattern behind everything on the stage. Archived (#13): `"archived": true` in its file keeps it
+// out of the initials bar and the sidebar, yet its values still draw the dots. `dialstudio restore backdrop` brings
+// it back and `dialstudio archive <subject>` archives another; the sidebar has no button for either (#77).
+const backdropConfig = {
+  dot: [1, 0, 4, 0.5],
+  spacing: [20, 8, 48, 1],
+} satisfies SubjectConfig;
+
+// The stage's "Off defaults" puts the card, the caption and the grid off their defaults at once, so every kind of
+// control shows how it marks its default (#14): a slider's dot, every other control's reset button.
+const OFF_DEFAULTS: Record<string, Record<string, DialValue>> = {
+  card: {
+    size: 88,
+    radius: 24,
+    shape: 'pill',
+    rotate: -6,
+    x: 30,
+    y: -12,
+    opacity: 0.75,
+    outline: true,
+    edge: '#d9534f',
+    surface: 'oklch(0.45 0.08 30)',
+    cover: IMAGES[1].value,
+    shadowBlur: 36,
+    move: { type: 'spring', visualDuration: 0.6, bounce: 0.5 },
+    settle: { type: 'spring', stiffness: 120, damping: 12, mass: 1 },
+    fade: { type: 'easing', duration: 0.6, ease: [0.4, 0, 0.2, 1] },
+  },
+  caption: { title: 'Changed', note: 'Off its default', color: '#d9534f', fontSize: 18, weight: '400', upper: true },
+  grid: { columns: 4, colGap: 4, rowGap: 20, padL: 4, padR: 28, padT: 24, padB: 24, tileColor: '#d9534f', tileRadius: 4 },
 };
-
-// Subject 7: paired controls (Ticket #22). Two values in one row, each read by its own key (p.l, p.r...). `inner`
-// starts unlocked, `outer` locked, `gaps` has no lock. Labels and the values' names are in "structure" in
-// showcase/dialstudio/works/default/pairs.json. "偏离默认" and "回到默认" switch the Subject's state.
-const pairsConfig = {
-  inner: { type: 'pair', of: { l: 12, r: 12 }, range: [0, 48, 1], lock: 'unlocked' },
-  outer: { type: 'pair', of: { t: 8, b: 8 }, range: [0, 48, 1], lock: 'locked' },
-  gaps: { type: 'pair', of: { x: 4, y: 16 }, range: [0, 32, 1] },
-  // A position, which the pair takes over from the pad (#56): each value with its own range, negative allowed.
-  spot: { type: 'pair', of: { h: [0, -60, 60, 1], v: [0, -30, 30, 1] } },
-} satisfies SubjectConfig;
-
-// Subject 8: archived (Ticket #13), with `"archived": true` in showcase/dialstudio/works/default/shelved.json. It is
-// not in the initials bar; its value still tilts the grid's tiles. `dialstudio restore shelved` brings it back and
-// `dialstudio archive <subject>` archives another; the sidebar has no button for either (#77).
-const shelved = {
-  tilt: [6, 0, 20, 1],
-} satisfies SubjectConfig;
-
-const PAIRS_OFF_DEFAULTS: Record<string, DialValue> = { l: 4, r: 28, t: 20, b: 20, x: 12, y: 2, h: -40, v: 18 };
 
 const timelineConfig = {
   card: {
@@ -155,37 +155,74 @@ const timelineConfig = {
 const STILL = new URLSearchParams(window.location.search).has('still');
 
 const THEMES: Array<{ value: DialTheme; label: string }> = [
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
-  { value: 'system', label: '跟随系统' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
 ];
+
+type Transition = { type: 'spring'; visualDuration?: number; bounce?: number; stiffness?: number; damping?: number; mass?: number } | { type: 'easing'; duration: number; ease: number[] | string };
+
+/** A transition control's value as a CSS transition for one property. A spring's time form gives its duration and
+ * an overshoot as strong as its bounce; its physics form settles in about four time constants (8 m / c). */
+function cssTransition(property: string, t: Transition): string {
+  if (t.type === 'easing') {
+    const ease = Array.isArray(t.ease) ? `cubic-bezier(${t.ease.join(', ')})` : 'ease';
+    return `${property} ${t.duration}s ${ease}`;
+  }
+  if (t.visualDuration !== undefined) {
+    return `${property} ${t.visualDuration}s cubic-bezier(0.34, ${1 + (t.bounce ?? 0) * 1.5}, 0.64, 1)`;
+  }
+  const seconds = (8 * (t.mass ?? 1)) / Math.max(t.damping ?? 10, 1);
+  return `${property} ${seconds.toFixed(2)}s cubic-bezier(0.22, 1, 0.36, 1)`;
+}
+
+const TILE_ORDER = (count: number) => Array.from({ length: count }, (_, i) => i % 4);
 
 function Showcase() {
   const [theme, setTheme] = useShowcaseTheme();
   const [log, setLog] = useState('—');
+  const [flipped, setFlipped] = useState(false);
+  const [order, setOrder] = useState<number[] | null>(null);
   const inWorkbench = hostDocument() !== null;
 
-  const b = useDialKit('Basics', basics, { id: 'basics' });
-  const m = useDialKit('Motion', motionConfig, { id: 'motion' });
-  const s = useDialKit('Sections', sections, { id: 'sections' });
-  useDialKit('Buttons', actions, { id: 'actions', onAction: (path) => setLog(path) });
-  const sp = useDialKit('Spacing', spacing, { id: 'spacing' });
-  useDialKit('Defaults', defaultsConfig, { id: 'defaults' });
-  const p = useDialKit('Pairs', pairsConfig, { id: 'pairs' });
-  const sh = useDialKit('Archived', shelved, { id: 'shelved' });
+  const c = useDialKit('Card', cardConfig, {
+    id: 'card',
+    onAction: (path) => {
+      setFlipped((f) => !f);
+      setLog(path);
+    },
+  });
+  const cap = useDialKit('Caption', captionConfig, { id: 'caption' });
+  const g = useDialKit('Grid', gridConfig, {
+    id: 'grid',
+    onAction: (path) => {
+      setLog(path);
+      const count = 24;
+      if (path === 'shuffle') setOrder((o) => [...(o ?? TILE_ORDER(count))].sort(() => Math.random() - 0.5));
+      if (path === 'invert') setOrder((o) => (o ?? TILE_ORDER(count)).map((n) => 3 - n));
+      if (path === 'randomize') setOrder(Array.from({ length: count }, () => Math.floor(Math.random() * 4)));
+      if (path === 'restore') setOrder(null);
+    },
+  });
+  const bd = useDialKit('Backdrop', backdropConfig, { id: 'backdrop' });
   // `?still` keeps the timeline paused at 0, so screenshots of the page are repeatable.
   const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true, autoplay: !STILL });
   // Last, so its initials button is last: the workbench's own look (#50).
   useAppearanceSubject();
 
   const card = t.card.current;
-  const radius = b.shape === 'circle' ? '50%' : b.shape === 'pill' ? '999px' : `${b.radius}px`;
+  const radius = c.shape === 'circle' ? '50%' : c.shape === 'pill' ? '999px' : `${c.radius}px`;
+  const tiles = order ?? TILE_ORDER(24);
+  const backdrop: CSSProperties = {
+    backgroundImage: `radial-gradient(var(--sc-line) ${bd.dot}px, transparent ${bd.dot}px)`,
+    backgroundSize: `${bd.spacing}px ${bd.spacing}px`,
+  };
 
   return (
     <div className="showcase" data-theme={theme}>
       <header className="showcase-bar">
-        <strong>Dialstudio 组件展示</strong>
-        <div className="showcase-themes" role="radiogroup" aria-label="主题">
+        <strong>Dialstudio showcase</strong>
+        <div className="showcase-themes" role="radiogroup" aria-label="Theme">
           {THEMES.map((option) => (
             <button
               key={option.value}
@@ -199,46 +236,71 @@ function Showcase() {
             </button>
           ))}
         </div>
-        <a className="showcase-link" href="/lone.html">只有一个 Subject 的页面</a>
-        <a className="showcase-link" href="/playbar.html">播放条：可拖动</a>
-        <a className="showcase-link" href="/replay.html">播放条：只有重播</a>
-        <a className="showcase-link" href="/tokens.html">颜色 token</a>
-        <a className="showcase-link" href="/poster.html">海报（3:4）</a>
+        <a className="showcase-link" href="/lone.html">One Subject only</a>
+        <a className="showcase-link" href="/playbar.html">Play bar: scrub</a>
+        <a className="showcase-link" href="/replay.html">Play bar: replay only</a>
+        <a className="showcase-link" href="/tokens.html">Color tokens</a>
+        <a className="showcase-link" href="/poster.html">Poster (3:4)</a>
         {!inWorkbench && (
-          <a className="showcase-link" href="/__dialstudio">在工作台中打开</a>
+          <a className="showcase-link" href="/__dialstudio">Open in the workbench</a>
         )}
       </header>
 
-      <main className="showcase-stage">
+      <main className="showcase-stage" data-thing="backdrop" style={backdrop}>
         <figure
           className="showcase-card"
+          data-thing="card"
           style={{
-            opacity: (b.visible ? b.opacity : 0) * card.opacity,
-            transform: `translate(${b.offsetX * 80}px, ${-b.offsetY * 80 + card.y}px) rotate(${b.rotate}deg) scale(${card.scale})`,
+            opacity: (c.visible ? c.opacity : 0) * card.opacity,
+            transform: `translate(${c.x}px, ${-c.y + card.y}px) rotate(${c.rotate}deg) scale(${card.scale}) scaleX(${flipped ? -1 : 1})`,
             borderRadius: radius,
-            outline: b.outline ? `2px solid ${b.accent}` : 'none',
-            background: b.surface,
-            boxShadow: `0 ${s.shadowBlur / 3}px ${s.shadowBlur}px ${s.spread}px ${s.shadowTint}55`,
-            width: b.size * 3,
-            transition: `transform ${'visualDuration' in m.enter ? m.enter.visualDuration ?? 0.3 : 0.3}s`,
+            outline: c.outline ? `2px solid ${c.edge}` : 'none',
+            background: c.surface,
+            boxShadow: `0 ${c.shadowBlur / 3}px ${c.shadowBlur}px ${c.spread}px ${c.shadowTint}55`,
+            width: c.size * 3,
+            transition: [
+              cssTransition('transform', c.move as Transition),
+              cssTransition('width', c.settle as Transition),
+              cssTransition('border-radius', c.settle as Transition),
+              cssTransition('opacity', c.fade as Transition),
+            ].join(', '),
           }}
         >
-          {b.cover && <img src={b.cover} alt="" style={{ borderRadius: `calc(${radius} - 4px)` }} />}
-          <figcaption style={{ color: b.accent, opacity: t.caption.current.opacity, transform: `translateX(${t.caption.current.x}px)` }}>
-            {b.title}
-            {b.caption && <small>{b.caption}</small>}
+          {c.cover && <img src={c.cover} alt="" style={{ borderRadius: `calc(${radius} - 4px)` }} />}
+          <figcaption
+            data-thing="caption"
+            style={{
+              color: cap.color,
+              fontSize: cap.fontSize,
+              fontWeight: Number(cap.weight),
+              textTransform: cap.upper ? 'uppercase' : 'none',
+              opacity: t.caption.current.opacity,
+              transform: `translateX(${t.caption.current.x}px)`,
+            }}
+          >
+            {cap.title}
+            {cap.note && <small>{cap.note}</small>}
           </figcaption>
         </figure>
 
-        <section className="showcase-grid" style={{ gap: s.gap, gridTemplateColumns: `repeat(${s.columns}, 56px)`, padding: sp.padding, margin: sp.inset }}>
-          {Array.from({ length: s.columns * 2 }, (_, i) => (
-            <span key={i} style={{ background: b.accent, borderRadius: radius, opacity: 0.25 + (i % 4) * 0.15, transform: `rotate(${sh.tilt}deg)` }} />
+        <section
+          className="showcase-grid"
+          data-thing="grid"
+          style={{
+            columnGap: g.colGap,
+            rowGap: g.rowGap,
+            gridTemplateColumns: `repeat(${g.columns}, ${g.tile}px)`,
+            padding: `${g.padT}px ${g.padR}px ${g.padB}px ${g.padL}px`,
+          }}
+        >
+          {Array.from({ length: g.columns * g.rows }, (_, i) => (
+            <span key={i} style={{ background: g.tileColor, borderRadius: g.tileRadius, opacity: 0.4 + (tiles[i] ?? 0) * g.fade }} />
           ))}
         </section>
 
         <aside className="showcase-standalone">
-          <h2>独立组件</h2>
-          <p>侧栏只渲染配置里的控件；<code>ButtonGroup</code> 是单独导出的组件，在这里用真实组件渲染。最近的 action：<code>{log}</code></p>
+          <h2>Standalone component</h2>
+          <p>The sidebar renders only the controls in a config; <code>ButtonGroup</code> is exported on its own and rendered here by the real component. Last action: <code>{log}</code></p>
           <div className="dialkit-root" data-theme={theme}>
             <div className="dialkit-panel showcase-standalone-panel">
               <ButtonGroup
@@ -249,23 +311,23 @@ function Showcase() {
               />
             </div>
           </div>
-          <h2>默认值</h2>
-          <p>Subject「Defaults」（<code>defaults</code>）：滑杆上的点标出默认值，拖过它时停顿一下；其余控件偏离默认值时出现 reset 按钮。</p>
+          <h2>Defaults</h2>
+          <p>Puts Card, Caption and Grid off their defaults, or back. A slider marks its default with a dot and holds a drag there for a moment; every other control shows a reset button while it is off its default.</p>
           <div className="showcase-defaults">
-            <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('defaults', OFF_DEFAULTS)}>偏离默认</button>
-            <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('defaults', { ...DialStore.getDefaults('defaults') })}>回到默认</button>
-          </div>
-          <h2>成对控件</h2>
-          <p>Subject「Pairs」（<code>pairs</code>）：一行调两个值，各有键名（<code>p.l</code>、<code>p.r</code>）。内边距未锁，外边距已锁（拖任意一个两个一起动），间隔没有锁，位置的两个值各有范围，可为负。</p>
-          <div className="showcase-defaults">
-            <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('pairs', { ...PAIRS_OFF_DEFAULTS, inner: false, outer: true })}>偏离默认</button>
-            <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('pairs', { ...DialStore.getDefaults('pairs') })}>回到默认</button>
-          </div>
-          <div
-            className="showcase-pair-box"
-            style={{ padding: `${p.t}px ${p.r}px ${p.b}px ${p.l}px`, columnGap: p.x, rowGap: p.y, border: `1px solid ${b.accent}`, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}
-          >
-            {Array.from({ length: 6 }, (_, i) => <span key={i} style={{ height: 12, background: b.accent, opacity: i === 0 ? 1 : 0.4, transform: i === 0 ? `translate(${p.h}px, ${-p.v}px)` : undefined }} />)}
+            <button
+              type="button"
+              className="showcase-theme"
+              onClick={() => { for (const [id, values] of Object.entries(OFF_DEFAULTS)) DialStore.updateValues(id, values); }}
+            >
+              Off defaults
+            </button>
+            <button
+              type="button"
+              className="showcase-theme"
+              onClick={() => { for (const id of Object.keys(OFF_DEFAULTS)) DialStore.updateValues(id, { ...DialStore.getDefaults(id) }); }}
+            >
+              Back to defaults
+            </button>
           </div>
         </aside>
       </main>

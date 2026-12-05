@@ -1,0 +1,270 @@
+{
+  "values": {
+    "columns": 3,
+    "rows": 2,
+    "colGap": 12,
+    "rowGap": 12,
+    "padL": 16,
+    "padR": 16,
+    "sides": false,
+    "padT": 16,
+    "padB": 16,
+    "ends": true,
+    "tile": 56,
+    "tileColor": "#7c8aa5",
+    "tileRadius": 12,
+    "fade": 0.15,
+    "shuffle": {
+      "type": "action",
+      "label": "Shuffle"
+    },
+    "invert": {
+      "type": "action",
+      "label": "Invert"
+    },
+    "randomize": {
+      "type": "action",
+      "label": "Random"
+    },
+    "restore": {
+      "type": "action",
+      "label": "Restore"
+    }
+  },
+  "defaults": {
+    "columns": 3,
+    "rows": 2,
+    "colGap": 12,
+    "rowGap": 12,
+    "padL": 16,
+    "padR": 16,
+    "sides": false,
+    "padT": 16,
+    "padB": 16,
+    "ends": true,
+    "tile": 56,
+    "tileColor": "#7c8aa5",
+    "tileRadius": 12,
+    "fade": 0.15,
+    "shuffle": {
+      "type": "action",
+      "label": "Shuffle"
+    },
+    "invert": {
+      "type": "action",
+      "label": "Invert"
+    },
+    "randomize": {
+      "type": "action",
+      "label": "Random"
+    },
+    "restore": {
+      "type": "action",
+      "label": "Restore"
+    }
+  },
+  "declared": {
+    "label": "Grid",
+    "controls": {
+      "columns": {
+        "type": "slider",
+        "min": 1,
+        "max": 6,
+        "step": 1
+      },
+      "rows": {
+        "type": "slider",
+        "min": 1,
+        "max": 4,
+        "step": 1
+      },
+      "gaps": {
+        "type": "pair",
+        "keys": [
+          "colGap",
+          "rowGap"
+        ],
+        "ranges": [
+          [
+            0,
+            32,
+            1
+          ],
+          [
+            0,
+            32,
+            1
+          ]
+        ]
+      },
+      "sides": {
+        "type": "pair",
+        "keys": [
+          "padL",
+          "padR"
+        ],
+        "ranges": [
+          [
+            0,
+            48,
+            1
+          ],
+          [
+            0,
+            48,
+            1
+          ]
+        ],
+        "lock": "unlocked"
+      },
+      "ends": {
+        "type": "pair",
+        "keys": [
+          "padT",
+          "padB"
+        ],
+        "ranges": [
+          [
+            0,
+            48,
+            1
+          ],
+          [
+            0,
+            48,
+            1
+          ]
+        ],
+        "lock": "locked"
+      },
+      "tile": {
+        "type": "slider",
+        "min": 24,
+        "max": 96,
+        "step": 1
+      },
+      "tileColor": {
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
+      },
+      "tileRadius": {
+        "type": "slider",
+        "min": 0,
+        "max": 48,
+        "step": 1
+      },
+      "fade": {
+        "type": "slider",
+        "min": 0,
+        "max": 0.25,
+        "step": 0.01
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "布局",
+        "controls": [
+          "columns",
+          "rows",
+          "tile",
+          "gaps"
+        ]
+      },
+      {
+        "label": "内边距",
+        "controls": [
+          "sides",
+          "ends"
+        ]
+      },
+      {
+        "label": "方块",
+        "controls": [
+          "tileColor",
+          "tileRadius",
+          "fade"
+        ]
+      },
+      {
+        "label": "按钮组",
+        "controls": [
+          "shuffle",
+          "invert",
+          "randomize",
+          "restore"
+        ]
+      }
+    ],
+    "controls": {
+      "columns": {
+        "label": "列数"
+      },
+      "rows": {
+        "label": "行数"
+      },
+      "tile": {
+        "label": "方块大小"
+      },
+      "gaps": {
+        "label": "间距",
+        "hint": "没有锁，两个值各自调"
+      },
+      "colGap": {
+        "label": "列间距"
+      },
+      "rowGap": {
+        "label": "行间距"
+      },
+      "sides": {
+        "label": "左右",
+        "hint": "未锁：两个值各自调"
+      },
+      "padL": {
+        "label": "左边距"
+      },
+      "padR": {
+        "label": "右边距"
+      },
+      "ends": {
+        "label": "上下",
+        "hint": "已锁：拖任意一个两个一起动"
+      },
+      "padT": {
+        "label": "上边距"
+      },
+      "padB": {
+        "label": "下边距"
+      },
+      "tileColor": {
+        "label": "颜色"
+      },
+      "tileRadius": {
+        "label": "圆角"
+      },
+      "fade": {
+        "label": "深浅差",
+        "hint": "相邻方块不透明度的差"
+      },
+      "shuffle": {
+        "label": "打乱"
+      },
+      "invert": {
+        "label": "反转"
+      },
+      "randomize": {
+        "label": "随机"
+      },
+      "restore": {
+        "label": "复原",
+        "hint": "回到原来的深浅顺序"
+      }
+    }
+  }
+}

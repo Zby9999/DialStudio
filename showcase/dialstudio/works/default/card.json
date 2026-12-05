@@ -1,0 +1,339 @@
+{
+  "values": {
+    "size": 64,
+    "radius": 12,
+    "shape": "square",
+    "rotate": 0,
+    "x": 0,
+    "y": 0,
+    "opacity": 0.9,
+    "visible": true,
+    "outline": false,
+    "edge": "#7c8aa5",
+    "surface": "oklch(0.32 0.02 255)",
+    "cover": "/images/dunes.svg",
+    "flip": {
+      "type": "action",
+      "label": "Flip"
+    },
+    "shadowBlur": 16,
+    "spread": 0,
+    "shadowTint": "#000000",
+    "move": {
+      "type": "spring",
+      "visualDuration": 0.4,
+      "bounce": 0.25
+    },
+    "settle": {
+      "type": "spring",
+      "stiffness": 220,
+      "damping": 22,
+      "mass": 1
+    },
+    "fade": {
+      "type": "easing",
+      "duration": 0.3,
+      "ease": [
+        0.25,
+        0.1,
+        0.25,
+        1
+      ]
+    }
+  },
+  "defaults": {
+    "size": 64,
+    "radius": 12,
+    "shape": "square",
+    "rotate": 0,
+    "x": 0,
+    "y": 0,
+    "opacity": 0.9,
+    "visible": true,
+    "outline": false,
+    "edge": "#7c8aa5",
+    "surface": "oklch(0.32 0.02 255)",
+    "cover": "/images/dunes.svg",
+    "flip": {
+      "type": "action",
+      "label": "Flip"
+    },
+    "shadowBlur": 16,
+    "spread": 0,
+    "shadowTint": "#000000",
+    "move": {
+      "type": "spring",
+      "visualDuration": 0.4,
+      "bounce": 0.25
+    },
+    "settle": {
+      "type": "spring",
+      "stiffness": 220,
+      "damping": 22,
+      "mass": 1
+    },
+    "fade": {
+      "type": "easing",
+      "duration": 0.3,
+      "ease": [
+        0.25,
+        0.1,
+        0.25,
+        1
+      ]
+    }
+  },
+  "declared": {
+    "label": "Card",
+    "controls": {
+      "size": {
+        "type": "slider",
+        "min": 16,
+        "max": 160,
+        "step": 1
+      },
+      "radius": {
+        "type": "slider",
+        "min": 0,
+        "max": 48,
+        "step": 1
+      },
+      "shape": {
+        "type": "select",
+        "options": [
+          {
+            "value": "square",
+            "label": "方形"
+          },
+          {
+            "value": "circle",
+            "label": "圆形"
+          },
+          {
+            "value": "pill",
+            "label": "胶囊"
+          }
+        ]
+      },
+      "rotate": {
+        "type": "slider",
+        "min": -180,
+        "max": 180,
+        "step": 1
+      },
+      "position": {
+        "type": "pair",
+        "keys": [
+          "x",
+          "y"
+        ],
+        "ranges": [
+          [
+            -60,
+            60,
+            1
+          ],
+          [
+            -30,
+            30,
+            1
+          ]
+        ]
+      },
+      "opacity": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "visible": {
+        "type": "toggle"
+      },
+      "outline": {
+        "type": "toggle"
+      },
+      "edge": {
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
+      },
+      "surface": {
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
+      },
+      "cover": {
+        "type": "image",
+        "options": [
+          {
+            "value": "/images/dunes.svg",
+            "label": "Dunes"
+          },
+          {
+            "value": "/images/lagoon.svg",
+            "label": "Lagoon"
+          },
+          {
+            "value": "/images/ember.svg",
+            "label": "Ember"
+          }
+        ]
+      },
+      "shadowBlur": {
+        "type": "slider",
+        "min": 0,
+        "max": 64,
+        "step": 1
+      },
+      "spread": {
+        "type": "slider",
+        "min": -16,
+        "max": 16,
+        "step": 1
+      },
+      "shadowTint": {
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
+      },
+      "move": {
+        "type": "transition"
+      },
+      "settle": {
+        "type": "transition"
+      },
+      "fade": {
+        "type": "transition"
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "尺寸",
+        "controls": [
+          "size",
+          "radius",
+          "shape",
+          "rotate"
+        ]
+      },
+      {
+        "label": "位置",
+        "controls": [
+          "position"
+        ]
+      },
+      {
+        "label": "外观",
+        "controls": [
+          "flip",
+          "opacity",
+          "visible",
+          "outline",
+          "edge",
+          "surface",
+          "cover"
+        ]
+      },
+      {
+        "label": "阴影",
+        "controls": [
+          "shadowBlur",
+          "spread",
+          "shadowTint"
+        ],
+        "collapsed": true
+      },
+      {
+        "label": "动效",
+        "controls": [
+          "move",
+          "settle",
+          "fade"
+        ]
+      }
+    ],
+    "controls": {
+      "flip": {
+        "label": "翻面",
+        "hint": "单独的按钮：左右翻转卡片"
+      },
+      "size": {
+        "label": "大小",
+        "hint": "卡片宽度，乘 3 后是像素"
+      },
+      "radius": {
+        "label": "圆角"
+      },
+      "shape": {
+        "label": "形状"
+      },
+      "rotate": {
+        "label": "旋转"
+      },
+      "position": {
+        "label": "位置",
+        "hint": "两个值各有范围，可为负；向右、向上为正"
+      },
+      "x": {
+        "label": "水平"
+      },
+      "y": {
+        "label": "垂直"
+      },
+      "opacity": {
+        "label": "不透明度"
+      },
+      "visible": {
+        "label": "显示"
+      },
+      "outline": {
+        "label": "描边"
+      },
+      "edge": {
+        "label": "描边色"
+      },
+      "surface": {
+        "label": "底色",
+        "hint": "oklch 写法的颜色"
+      },
+      "cover": {
+        "label": "封面"
+      },
+      "shadowBlur": {
+        "label": "模糊"
+      },
+      "spread": {
+        "label": "扩散"
+      },
+      "shadowTint": {
+        "label": "颜色"
+      },
+      "move": {
+        "label": "移动",
+        "hint": "spring 的时间写法，作用于位置和旋转"
+      },
+      "settle": {
+        "label": "落定",
+        "hint": "spring 的物理写法，作用于大小和圆角"
+      },
+      "fade": {
+        "label": "淡入",
+        "hint": "贝塞尔缓动，作用于不透明度"
+      }
+    }
+  }
+}

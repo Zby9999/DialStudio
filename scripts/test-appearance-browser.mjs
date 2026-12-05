@@ -184,14 +184,14 @@ try {
       await until(async () => (await host(page)).sidebarBg === 'rgb(0, 255, 0)', 'light takes the light values (palette 50)');
       // The showcase's own switch overrides the system, both ways.
       const stage = page.frameLocator('iframe[data-dialstudio-stage]');
-      await stage.getByRole('radio', { name: '深色' }).click();
+      await stage.getByRole('radio', { name: 'Dark' }).click();
       await until(async () => (await host(page)).sidebarBg === 'rgb(0, 0, 255)', 'dark chosen in the showcase, system light: the dark values');
       await page.emulateMedia({ colorScheme: 'dark' });
-      await stage.getByRole('radio', { name: '浅色' }).click();
+      await stage.getByRole('radio', { name: 'Light' }).click();
       await until(async () => (await host(page)).sidebarBg === 'rgb(0, 255, 0)', 'light chosen in the showcase, system dark: the light values');
 
       // The play bar is on another page of the showcase: it takes the kept values too.
-      await page.frameLocator('iframe[data-dialstudio-stage]').getByRole('link', { name: '播放条：可拖动' }).click();
+      await page.frameLocator('iframe[data-dialstudio-stage]').getByRole('link', { name: 'Play bar: scrub' }).click();
       await until(async () => (await host(page)).playbarHeight === 52, 'the play bar takes its height');
       await until(async () => (await host(page)).sidebarBg === 'rgb(0, 255, 0)', 'and the host keeps the look on that page');
       assert.deepEqual(errors, []);
