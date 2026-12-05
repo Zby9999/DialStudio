@@ -203,6 +203,14 @@ Use `useDialKitController` in React and `createDialKitController` in vanilla. Va
 
 Programmatic edits update the active preset, or the base values when V1 is selected. Values follow the same rules as the controls: sliders clamp to their range and snap to their step, and a value of the wrong type is ignored with a console warning. Configs are plain data, and a change is detected when a new config object serializes differently, so pass a new object rather than mutating one in place. When a default changes, values still at the old default take the new one and tuned values are kept; this applies to hot updates, `updateConfig`, and values read from a Subject file. Saved versions follow the same rule, so a version whose value equals the old default takes the new one. `setValues` does not trigger actions.
 
+When the code changes under kept values (Ticket #6):
+
+- A tuned slider or pair value is clamped to a narrowed range and snapped to the new step; a locked pair stays equal.
+- A value that no longer fits goes back to the default: a dropdown option that was removed, a color token reference the control's `tokens` no longer lists, a value of a control that changed type. A token the page lacks right now is not a reason (tokens can load late or change with a media query), and a reference outside a control's declared `tokens` is refused when set.
+- Text, checkbox, image (an upload need not be one of the options) and Transition values are kept while they are of the right type.
+- A control removed from the code leaves the Subject's file as soon as the page runs the new code, also when an agent's `dialstudio set` lands first. While the page stays open, a control removed and put back by a hot update (an edit undone in the editor) gets its tuned value back; after a reload it starts from its default.
+- Following new code is not an undo step (a change to the file from elsewhere still is, as before).
+
 ### Vanilla lifecycle
 
 Vanilla controllers additionally expose:
