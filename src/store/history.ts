@@ -64,7 +64,7 @@ export class ValueHistory {
     const writtenAt = options.from === 'file' ? options.writtenAt ?? null : null;
     // Only while the command's step is on top: a step pushed since (a click, a key) parts them. A drag going on
     // underneath (its step stays open below) does not.
-    if (writtenAt !== null && this.fromFiles?.step === top && Math.abs(writtenAt - this.fromFiles.writtenAt) <= ONE_WRITE_MS) {
+    if (writtenAt !== null && this.fromFiles && this.fromFiles.step === top && Math.abs(writtenAt - this.fromFiles.writtenAt) <= ONE_WRITE_MS) {
       step = this.fromFiles.step;
     } else if (key && this.open?.key === key && (key === 'gesture' ? this.done.includes(this.open.step) : top === this.open.step)) {
       step = this.open.step;
