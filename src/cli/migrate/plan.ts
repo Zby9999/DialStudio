@@ -33,6 +33,8 @@ export type PlannedPanel = {
 export type Plan = { version: 1; panels: Record<string, PlannedPanel> };
 
 export const KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
+/** A key a Subject file can be named by and code can read: letters, digits and _, starting with a letter. */
+const isKey = (key: string) => FILE_KEY.test(key) && KEY.test(key);
 const ENGLISH = /^[\x20-\x7e]*$/;
 
 /** What the command did for the person to check, one line each. */
@@ -67,7 +69,7 @@ export function subjectKey(id: string): string {
   const words = id.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[^A-Za-z0-9]+/).filter(Boolean);
   while (words.length > 1 && /^(\d+|zh|cn|en|v\d+)$/i.test(words[words.length - 1])) words.pop();
   const key = words.map((w, i) => (i ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase())).join('');
-  return FILE_KEY.test(key) && KEY.test(key) ? key : '';
+  return isKey(key) ? key : '';
 }
 
 function uniqueKey(key: string, taken: Set<string>): string {
@@ -136,8 +138,10 @@ function proposePanel(panel: ExportedPanel, key: string, suggested: Map<string, 
   return { name: panel.name, subjects, controls: Object.fromEntries(entries) };
 }
 
-type Placed = { subject: string; key: string; section: string | null; label: string; hint?: string };
-const placed = (entry: PlannedControl): entry is Placed => 'subject' in entry;
+type Placed = Extract<PlannedControl, { subject: string }>;
+/** An entry that puts the control in a Subject (not replay, not dropped). */
+export const isPlaced = (entry: PlannedControl): entry is Placed => 'subject' in entry;
+const placed = isPlaced;
 
 /** A Section over capacity becomes several, in order: "光", "光 2"… */
 function splitSections(id: string, entries: [string, PlannedControl][], notes: Notes): void {
@@ -175,19 +179,30 @@ function splitSubject(id: string, key: string, subjects: Record<string, string>,
   notes.push(`${id}: split into ${parts.join(' and ')}; give each Subject one thing on the stage (a light, a hand, the camera) in the plan if this cut is not right`);
 }
 
-/** Everything in the plan that stops it from being written, one line each, `<panel> <path>: <why>`. */
-export function checkPlan(plan: Plan): string[] {
+/**
+ * Everything in the plan that stops it from being written, one line each, `<panel> <path>: <why>`. The panels say
+ * which entries are buttons, whose labels have the shorter limit.
+ */
+export function checkPlan(plan: Plan, panels: ExportedPanel[]): string[] {
   const problems: string[] = [];
+  const owner = new Map<string, string>();
   for (const [id, panel] of Object.entries(plan.panels)) {
     const subjectKeys = Object.keys(panel.subjects ?? {});
+    const buttons = new Set(leaves(panels.find((p) => p.id === id)?.controls ?? []).filter(({ control }) => control.type === 'action').map(({ control }) => control.path));
     for (const [key, label] of Object.entries(panel.subjects ?? {})) {
-      if (!FILE_KEY.test(key) || !KEY.test(key)) problems.push(`${id}: the Subject key ${JSON.stringify(key)} is not a key (letters, digits and _, starting with a letter)`);
+      if (!isKey(key)) problems.push(`${id}: the Subject key ${JSON.stringify(key)} is not a key (letters, digits and _, starting with a letter)`);
+      else if (owner.has(key)) problems.push(`${id}: the Subject key ${JSON.stringify(key)} is also one of ${owner.get(key)}'s; give one of them another`);
+      else owner.set(key, id);
       if (!label || !ENGLISH.test(label)) problems.push(`${id}: Subject ${key} needs an English label`);
       else if (isOverLimit('subject', estimateLabelWidth(label))) problems.push(`${id}: the Subject label ${JSON.stringify(label)} is wider than the ${LABEL_LIMITS.subject} a Subject label may be; shorten it`);
     }
     const keys = new Map<string, Set<string>>();
     const sections = new Map<string, Map<string, number>>();
     for (const [p, entry] of Object.entries(panel.controls ?? {})) {
+      if (!isRecord(entry)) {
+        problems.push(`${id} ${p}: is not an entry (an object with subject, key, section and label; { "replay": true }; or { "drop": "…" })`);
+        continue;
+      }
       if (!placed(entry)) continue;
       if (!subjectKeys.includes(entry.subject)) problems.push(`${id} ${p}: Subject ${JSON.stringify(entry.subject)} is not one of ${subjectKeys.join(', ')}`);
       if (!entry.key) problems.push(`${id} ${p}: needs an English key`);
@@ -198,8 +213,9 @@ export function checkPlan(plan: Plan): string[] {
         inSubject.add(entry.key);
         keys.set(entry.subject, inSubject);
       }
+      const kind: LabelKind = buttons.has(p) ? 'button' : 'control';
       if (!entry.label) problems.push(`${id} ${p}: needs a label`);
-      else if (isOverLimit('control', estimateLabelWidth(entry.label))) problems.push(`${id} ${p}: the label ${JSON.stringify(entry.label)} is wider than the ${LABEL_LIMITS.control} a label may be; shorten it (the explanation goes in "hint")`);
+      else if (isOverLimit(kind, estimateLabelWidth(entry.label))) problems.push(`${id} ${p}: the ${kind === 'button' ? 'button label' : 'label'} ${JSON.stringify(entry.label)} is wider than the ${LABEL_LIMITS[kind]} a ${kind === 'button' ? 'button label' : 'label'} may be; shorten it (the explanation goes in "hint")`);
       if (entry.section !== null) {
         const bySection = sections.get(entry.subject) ?? new Map();
         bySection.set(entry.section, (bySection.get(entry.section) ?? 0) + 1);
@@ -219,8 +235,4 @@ export function checkPlan(plan: Plan): string[] {
   return problems;
 }
 
-export function isPlaced(entry: PlannedControl): entry is Placed {
-  return placed(entry);
-}
 
-export type { ExportedControl };

@@ -473,15 +473,29 @@
               "min": 0,
               "max": 2,
               "step": 0.1
+            },
+            {
+              "type": "select",
+              "path": "light.mode",
+              "label": "Mode",
+              "options": [
+                {
+                  "value": "warm",
+                  "label": "暖色调的柔和光线"
+                },
+                "cool"
+              ]
             }
           ]
         }
       ],
       "values": {
-        "light.power": 1
+        "light.power": 1,
+        "light.mode": "warm"
       },
       "defaults": {
-        "light.power": 1
+        "light.power": 1,
+        "light.mode": "warm"
       }
     },
     {

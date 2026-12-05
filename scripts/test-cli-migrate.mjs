@@ -85,6 +85,9 @@ try {
     const result = run(['dialkit-export.json']);
     assert.equal(result.code, 0, result.err);
     assert.ok(result.out.includes('Run again with --write'), result.out);
+    assert.ok(result.out.includes('changes src/Card.tsx'), 'the files it would change: ' + result.out);
+    assert.ok(/then left to do by hand:\n[^]*src\/Scene\.tsx:\d+: scene is split into scene, scene2/.test(result.out), 'what --write would leave to do by hand, before anything is written: ' + result.out);
+    assert.ok(result.out.includes('src/Lamp.tsx:9: the option label "暖色调的柔和光线" of lamp light.mode is wider than the 6 an option label may be; shorten it in the code'), result.out);
     assert.equal(exists('dialstudio/works'), false);
   });
 
@@ -144,7 +147,7 @@ try {
     assert.ok(out.includes('src/follow-card.ts:3: reads "dialkit:card-zh"'), out);
     assert.ok(!out.includes('card-feel.ts'), `a comment that says DialKit is not reported: ${out}`);
     assert.ok(!out.includes('re-opens'), `prose that says dialkit is not reported: ${out}`);
-    assert.ok(out.includes('card "Card": 5 controls in 2 Sections') && out.includes('lamp "Lamp": 1 control in 1 Section'), out);
+    assert.ok(out.includes('card "Card": 5 controls in 2 Sections') && out.includes('lamp "Lamp": 2 controls in 1 Section'), out);
     assert.ok(out.includes('package.json: replace the dialkit dependency (dependencies) with dialstudio'), out);
     assert.equal(read('src/Scene.tsx'), scene.replace('from "dialkit"', 'from "dialstudio"'), 'only the import changes');
   });
@@ -156,7 +159,33 @@ try {
     const out = run(['dialkit-export.json', '--write']).out;
     assert.ok(out.includes("src/Lamp.tsx:9: lamp's values are handed on without a name to read them by, so its config is not changed"), out);
     assert.equal(read('src/Lamp.tsx'), lamp.replace('from "dialkit"', 'from "dialstudio"'));
-    assert.deepEqual(subject('lamp').values, { power: 1 }, 'its Subject file is written all the same');
+    assert.deepEqual(subject('lamp').values, { power: 1, mode: 'warm' }, 'its Subject file is written all the same');
+  });
+
+  test('a button kept in the sidebar is held to the button label limit', () => {
+    run(['dialkit-export.json']);
+    fillKeys();
+    const data = plan();
+    data.panels['card-zh'].controls['预览.replay'] = { subject: 'card', key: 'replay', section: null, label: '重放这段动画' };
+    writePlan(data);
+    const result = run(['dialkit-export.json']);
+    assert.equal(result.code, 1, result.out);
+    assert.ok(result.err.includes('card-zh 预览.replay: the button label "重放这段动画" is wider than the 4 a button label may be'), result.err);
+  });
+
+  test('a plan edited by hand: two panels given one Subject key, or an entry that is not one, is refused with a line each', () => {
+    run(['dialkit-export.json']);
+    fillKeys();
+    const data = plan();
+    data.panels.chip.subjects = { lamp: 'Chip' };
+    data.panels.chip.controls.gap.subject = 'lamp';
+    data.panels.lamp.controls['light.power'] = null;
+    writePlan(data);
+    const result = run(['dialkit-export.json', '--write']);
+    assert.equal(result.code, 1, result.out);
+    assert.ok(result.err.includes('chip: the Subject key "lamp" is also one of lamp\'s; give one of them another'), result.err);
+    assert.ok(result.err.includes('lamp light.power: is not an entry (an object with subject, key, section and label; { "replay": true }; or { "drop": "…" })'), result.err);
+    assert.equal(exists('dialstudio/works'), false);
   });
 
   test('a second run refuses to write over the Subjects it wrote', () => {

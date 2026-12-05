@@ -8,10 +8,12 @@
 //                                              to do by hand
 //
 // The plan (dialstudio/migrate-plan.json, src/cli/migrate/plan.ts) is where the decisions live; each run keeps the
-// ones already made. Nothing is written while the plan has a problem, and the run says what to fix.
+// ones already made. Every run writes the plan; nothing else is written while the plan has a problem, and the run
+// says what to fix. A run without --write also lists what --write would leave to do by hand.
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_WORK, STUDIO_DIR, type DeclaredControl } from '../../writer/protocol';
+import { estimateLabelWidth, isOverLimit, LABEL_LIMITS } from '../../label-limits';
 import { CommandError, writeFiles, type Json } from '../subjects';
 import { EXPORT_SCRIPT, leaves, readExports, type ExportedControl, type ExportedPanel } from './export';
 import { checkPlan, isPlaced, makePlan, PLAN_FILE, type Notes, type Plan } from './plan';
@@ -72,7 +74,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
   const planText = JSON.stringify(plan, null, 2) + '\n';
   if (!fs.existsSync(planPath) || fs.readFileSync(planPath, 'utf8') !== planText) fs.writeFileSync(planPath, planText);
 
-  const problems = checkPlan(plan);
+  const problems = checkPlan(plan, panels);
   for (const key of Object.values(plan.panels).flatMap((p) => Object.keys(p.subjects))) {
     if (fs.existsSync(subjectFile(root, key))) problems.push(`${key}: ${rel(subjectFile(root, key))} already exists; this Subject was migrated before (pick another key in the plan, or delete the file)`);
   }
@@ -139,7 +141,17 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     const planned = plan.panels[panel.id];
     const site = siteOf.get(panel.id);
     const subjectKeys = Object.keys(planned.subjects);
-    const keyMap = Object.entries(planned.controls).filter(([, e]) => isPlaced(e)).map(([from, e]) => `${from} → ${isPlaced(e) ? (subjectKeys.length > 1 ? `${e.subject}.${e.key}` : e.key) : ''}`);
+    const placedEntries = Object.entries(planned.controls).flatMap(([from, e]) => (isPlaced(e) ? [[from, e] as const] : []));
+    const keyMap = placedEntries.map(([from, e]) => `${from} → ${subjectKeys.length > 1 ? `${e.subject}.${e.key}` : e.key}`);
+    const keysToGive = `give it flat English keys (${keyMap.slice(0, 3).join(', ')}${keyMap.length > 3 ? `, … ${keyMap.length} in all, in ${PLAN_FILE}` : ''})`;
+    for (const { control } of leaves(panel.controls)) {
+      for (const option of control.options ?? []) {
+        const label = typeof option === 'string' ? option : option.label;
+        if (isOverLimit('option', estimateLabelWidth(label))) {
+          manual.push(`${site ? `${rel(site.mod.file)}:${site.line}` : panel.id}: the option label ${JSON.stringify(label)} of ${subjectKeys.length > 1 ? panel.id : subjectKeys[0]} ${control.path} is wider than the ${LABEL_LIMITS.option} an option label may be; shorten it in the code`);
+        }
+      }
+    }
     if (!site) {
       manual.push(`${panel.id}: no useDialKit or createDialKit call with this id in the source; declare ${subjectKeys.join(', ')} by hand with the keys in the plan`);
       continue;
@@ -151,15 +163,15 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
       manual.push(`${where}: ${panel.id} is split into ${subjectKeys.join(', ')}: declare one Subject per call, each with its flat keys (${PLAN_FILE} lists them)`);
       continue;
     }
-    const ordered = Object.entries(planned.controls).filter(([, e]) => isPlaced(e)).map(([from, e]) => [from, isPlaced(e) ? e.key : ''] as [string, string]);
+    const ordered = placedEntries.map(([from, e]) => [from, e.key] as [string, string]);
     if (!site.config || ordered.some(([from]) => !configValue(site.config!, from))) {
-      manual.push(`${where}: ${panel.id}'s config is built at run time, so it is not changed: give it flat English keys (${keyMap.slice(0, 3).join(', ')}${keyMap.length > 3 ? `, … ${keyMap.length} in all, in ${PLAN_FILE}` : ''}), name the Subject ${JSON.stringify(planned.subjects[subjectKeys[0]])} with id ${JSON.stringify(subjectKeys[0])}, and drop persist`);
+      manual.push(`${where}: ${panel.id}'s config is built at run time, so it is not changed: ${keysToGive}, name the Subject ${JSON.stringify(planned.subjects[subjectKeys[0]])} with id ${JSON.stringify(subjectKeys[0])}, and drop persist`);
       if (replay.length) manual.push(`${where}: the replay button ${replay.join(', ')} goes to the title bar: call usePlaybarReplay(() => …) (createPlaybarReplay without React) with what it did`);
       continue;
     }
     const why = untouchable(site, panel.id);
     if (why) {
-      manual.push(`${where}: ${why}: give it flat English keys (${keyMap.slice(0, 3).join(', ')}${keyMap.length > 3 ? `, … ${keyMap.length} in all, in ${PLAN_FILE}` : ''}), read the values by them, name the Subject ${JSON.stringify(planned.subjects[subjectKeys[0]])} with id ${JSON.stringify(subjectKeys[0])}, and drop persist`);
+      manual.push(`${where}: ${why}: ${keysToGive}, read the values by them, name the Subject ${JSON.stringify(planned.subjects[subjectKeys[0]])} with id ${JSON.stringify(subjectKeys[0])}, and drop persist`);
       continue;
     }
     editsByMod.get(site.mod)!.set(site, { key: subjectKeys[0], label: planned.subjects[subjectKeys[0]], controls: ordered, replay });
@@ -181,6 +193,11 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
   if (!write) {
     lines.push('ready: nothing needs deciding. Run again with --write to write these Subjects and change the code:');
     for (const done of subjectsDone) lines.push(`  ${done}`);
+    for (const file of changedFiles) lines.push(`  changes ${file}`);
+    if (manual.length) {
+      lines.push('then left to do by hand:');
+      for (const line of manual) lines.push(`  ${line}`);
+    }
     return { code: 0, out: lines.join('\n') + '\n', err: '' };
   }
   writeFiles(writes);
