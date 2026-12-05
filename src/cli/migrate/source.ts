@@ -107,11 +107,12 @@ function stringMentions(mod: Mod): Scan['mentions'] {
   const out: Scan['mentions'] = [];
   const visit = (n: N) => {
     const value = n.type === 'StringLiteral' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : null;
-    if (typeof value === 'string' && /dialkit/i.test(value) && !sources.has(n)) {
+    // A name or a key (no spaces) that says dialkit; prose that mentions it is not code that uses it.
+    if (typeof value === 'string' && /dialkit/i.test(value) && !/\s/.test(value) && !sources.has(n)) {
       const line = lineOf(mod.text, n.start);
       out.push({ file: mod.file, line, text: /^dialkit:/.test(value)
         ? `reads ${JSON.stringify(value)}, where DialKit kept values in the browser; Dialstudio keeps them in Subject files, so this finds nothing new`
-        : `mentions ${JSON.stringify(value)}; check it by hand` });
+        : `mentions ${JSON.stringify(value.length > 60 ? `${value.slice(0, 57)}...` : value)}; check it by hand` });
     }
     for (const c of children(n)) visit(c);
   };

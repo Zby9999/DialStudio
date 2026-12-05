@@ -142,6 +142,7 @@ try {
     assert.ok(out.includes('src/Badge.tsx:5: badge was not on the exported page, so it is not migrated: export from a page that shows it, and run again'), out);
     assert.ok(out.includes('src/follow-card.ts:3: reads "dialkit:card-zh"'), out);
     assert.ok(!out.includes('card-feel.ts'), `a comment that says DialKit is not reported: ${out}`);
+    assert.ok(!out.includes('re-opens'), `prose that says dialkit is not reported: ${out}`);
     assert.ok(out.includes('card "Card": 5 controls in 2 Sections') && out.includes('lamp "Lamp": 1 control in 1 Section'), out);
     assert.ok(out.includes('package.json: replace the dialkit dependency (dependencies) with dialstudio'), out);
     assert.equal(read('src/Scene.tsx'), scene.replace('from "dialkit"', 'from "dialstudio"'), 'only the import changes');
