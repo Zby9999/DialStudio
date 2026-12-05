@@ -248,15 +248,27 @@ function isTransition(value: unknown): boolean {
 }
 
 /**
- * Write the Subject's file with new values, whole and renamed into place (as the dev server does), so a running
- * page's watcher sees one change and a reader never sees half a file.
+ * Write Subjects' files with new values, each whole and renamed into place (as the dev server does), so a running
+ * page's watcher sees one change and a reader never sees half a file. Every file is written aside before any is
+ * renamed, so a failure to write leaves them all as they were.
  */
-export function writeValues(subject: Subject, values: Record<string, Json>): void {
-  const file = { ...subject.file, values: { ...subject.file.values, ...values } };
-  const temp = `${subject.filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, JSON.stringify(file, null, 2) + '\n');
-  fs.renameSync(temp, subject.filePath);
-  subject.file = file;
+export function writeValues(changes: Map<Subject, Record<string, Json>>): void {
+  const staged: { subject: Subject; file: Subject['file']; temp: string }[] = [];
+  try {
+    for (const [subject, values] of changes) {
+      const file = { ...subject.file, values: { ...subject.file.values, ...values } };
+      const temp = `${subject.filePath}.${process.pid}.tmp`;
+      fs.writeFileSync(temp, JSON.stringify(file, null, 2) + '\n');
+      staged.push({ subject, file, temp });
+    }
+  } catch (error) {
+    for (const { temp } of staged) fs.rmSync(temp, { force: true });
+    throw error;
+  }
+  for (const { subject, file, temp } of staged) {
+    fs.renameSync(temp, subject.filePath);
+    subject.file = file;
+  }
 }
 
 export function sameJson(a: Json, b: Json): boolean {

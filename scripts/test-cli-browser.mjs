@@ -127,6 +127,19 @@ try {
   // After the drag the command reaches Size again.
   dialstudio('set', 'hero.size', '33');
   await until(async () => (await shown('size')) === 33, 'Size follows the command after the drag');
+  await page.waitForTimeout(400);
+
+  // A drag that ends just before the command, its last value not yet written: the user's value is kept too.
+  await page.mouse.move(box.x + box.width * 0.33, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.8, y, { steps: 4 });
+  await page.mouse.up();
+  const dropped = await shown('size');
+  assert.ok(dropped > 60, `the second drag moved Size (now ${dropped})`);
+  dialstudio('set', 'hero.gap', '5');
+  await until(async () => (await shown('gap')) === 5, 'Gap follows the command right after the drag');
+  await until(() => readFile('hero').values.size === dropped && readFile('hero').values.gap === 5, 'the file keeps the drag\'s last Size and the command\'s Gap');
+  assert.equal(await shown('size'), dropped, 'the page keeps the drag\'s last Size');
 
   // The vanilla adapter: the same live update and flash.
   const vanilla = await browser.newPage({ viewport: { width: 1280, height: 900 } });

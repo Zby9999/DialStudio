@@ -5,6 +5,7 @@
 // it to the page, which shows the new value without a reload or a hot update and highlights the control
 // (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
 // simply there for the next page load.
+import { resolvePadAxis } from '../dial-pad';
 import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
 
 export const COMMANDS = ['list', 'get', 'set'] as const;
@@ -100,8 +101,9 @@ function set(subjects: Subject[], args: string[], json: boolean): string {
     bySubject.set(change.subject, values);
   }
   for (const [subject, values] of bySubject) {
-    if (Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) writeValues(subject, values);
+    if (!Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) bySubject.delete(subject);
   }
+  writeValues(bySubject);
   if (json) return JSON.stringify(changes.map(({ control, value }) => ({ path: control.path, from: control.value, to: value }))) + '\n';
   return changes.map(({ control, value, note }) => sameJson(control.value, value)
     ? `${control.path} = ${show(value)} (unchanged)\n`
@@ -126,7 +128,8 @@ function subjectJson(subject: Subject, controls: Control[]) {
       const { declared } = control;
       const extra: Record<string, unknown> = {};
       for (const field of ['min', 'max', 'step', 'options', 'x', 'y'] as const) if (declared?.[field] !== undefined) extra[field] = declared[field];
-      return { key: control.key, path: control.path, label: control.label, type: control.type, value: control.value, default: control.default, ...extra };
+      // Sections are not data yet (#8): every control is in none, the place the Section will take.
+      return { key: control.key, path: control.path, label: control.label, section: null, type: control.type, value: control.value, default: control.default, ...extra };
     }),
   };
 }
@@ -146,7 +149,10 @@ function declarationText(control: Control): string {
     case 'select':
       return `select ${(declared.options ?? []).map((option) => (typeof option === 'string' ? option : option.value)).join('|')}`;
     case 'pad': {
-      const axis = (value?: [number, number, number, number?]) => (value ? range(value[1], value[2], value[3]) : range(-1, 1, 0.01));
+      const axis = (value?: [number, number, number, number?]) => {
+        const { min, max, step } = resolvePadAxis(value);
+        return range(min, max, step);
+      };
       return `pad x ${axis(declared.x)}, y ${axis(declared.y)}`;
     }
     default:

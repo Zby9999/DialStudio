@@ -76,9 +76,9 @@ try {
     assert.deepEqual(list.subjects.map((subject) => subject.key), ['backdrop', 'hero', 'legacy']);
     const hero = list.subjects[1];
     assert.equal(hero.label, 'Hero');
-    assert.deepEqual(hero.controls[0], { key: 'size', path: 'hero.size', label: 'Size', type: 'slider', value: 60, default: 40, min: 0, max: 100, step: 0.5 });
+    assert.deepEqual(hero.controls[0], { key: 'size', path: 'hero.size', label: 'Size', section: null, type: 'slider', value: 60, default: 40, min: 0, max: 100, step: 0.5 });
     assert.deepEqual(hero.controls[2].options, ['a', 'b', { value: 'c', label: 'Cee' }]);
-    assert.deepEqual(list.subjects[2].controls[0], { key: 'speed', path: 'legacy.speed', label: null, type: 'number', value: 2, default: 1 });
+    assert.deepEqual(list.subjects[2].controls[0], { key: 'speed', path: 'legacy.speed', label: null, section: null, type: 'number', value: 2, default: 1 });
   });
 
   test('list finds the project from a folder inside it, or from --root', () => {

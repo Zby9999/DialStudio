@@ -16,11 +16,12 @@ export interface SubjectFiles {
   /** Every Subject file of the work as compact JSON text, keyed by Subject. Unreadable files are left out. */
   read(): SubjectTexts;
   /**
-   * Keep a Subject's file. Resolves once it is on disk with its compact text, or null when nothing changed. When
-   * someone else changed the file since this process last saw it (`dialstudio set` mid-drag), the page's text is
-   * older than the file: it is not written, and the file's text comes back with `external` so pages adopt it.
+   * Keep a Subject's file. Resolves once it is on disk with its compact text, or null when nothing changed.
+   * `base` is what the page believes the file holds (compact text, null for no file). When the file holds
+   * something else, someone wrote it in between (`dialstudio set` mid-drag): the page's text is not written,
+   * and the file's text comes back with `external` so every page adopts it and merges its own changes.
    */
-  write(subject: string, text: string): Promise<{ text: string; external: boolean } | null>;
+  write(subject: string, text: string, base?: string | null): Promise<{ text: string; external: boolean } | null>;
   /** Whether a watcher event's path is one of the work's Subject files. */
   owns(file: string): boolean;
   /**
@@ -77,7 +78,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
       }
       return texts;
     },
-    write(subject, text) {
+    write(subject, text, base) {
       if (!FILE_KEY.test(subject)) return Promise.reject(new Error(`"${subject}" can't name a Subject file`));
       if (text.length > MAX_SUBJECT_FILE) return Promise.reject(new Error(`the file for "${subject}" would be over ${MAX_SUBJECT_FILE} bytes`));
       const compact = compactSubjectText(text);
@@ -91,7 +92,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
           known.set(subject, compact);
           return null;
         }
-        if (onDisk !== null && known.has(subject) && known.get(subject) !== onDisk) {
+        if (onDisk !== null && base !== undefined && base !== onDisk) {
           known.set(subject, onDisk);
           return { text: onDisk, external: true };
         }

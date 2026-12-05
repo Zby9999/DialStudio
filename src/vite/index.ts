@@ -284,7 +284,8 @@ function writeSubject(server: ViteDevServer, files: SubjectFiles, data: unknown,
   const subject = data.subject;
   const from = typeof data.from === 'string' ? data.from : null;
   // Every open page hears about it; the page that sent it knows it already and skips it.
-  files.write(subject, data.text).then((written) => {
+  const base = typeof data.base === 'string' || data.base === null ? data.base : undefined;
+  files.write(subject, data.text, base).then((written) => {
     // A file changed elsewhere meanwhile goes to every page, the sender included, as a change from outside.
     if (written) server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: { work: DEFAULT_WORK, from: written.external ? null : from, subject, text: written.text } });
   }, (error) => {
