@@ -1,0 +1,60 @@
+{
+  "values": {},
+  "structure": {
+    "sections": [
+      {
+        "label": "文字",
+        "controls": [
+          "fontSize",
+          "fontWeight"
+        ]
+      },
+      {
+        "label": "位移",
+        "controls": [
+          "scale",
+          "baseFrequencyX",
+          "baseFrequencyY",
+          "numOctaves",
+          "seed"
+        ]
+      },
+      {
+        "label": "噪点",
+        "controls": [
+          "noiseOpacity",
+          "noiseFrequency"
+        ]
+      }
+    ],
+    "controls": {
+      "fontSize": {
+        "label": "字号"
+      },
+      "fontWeight": {
+        "label": "字重"
+      },
+      "scale": {
+        "label": "强度"
+      },
+      "baseFrequencyX": {
+        "label": "横向频率"
+      },
+      "baseFrequencyY": {
+        "label": "纵向频率"
+      },
+      "numOctaves": {
+        "label": "层数"
+      },
+      "seed": {
+        "label": "种子"
+      },
+      "noiseOpacity": {
+        "label": "浓度"
+      },
+      "noiseFrequency": {
+        "label": "频率"
+      }
+    }
+  }
+}

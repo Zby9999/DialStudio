@@ -17,7 +17,7 @@ export function PhotoStack() {
     setStep((s) => s + 1);
   };
 
-  const params = useDialKit('Photo Stack', {
+  const params = useDialKit('照片堆叠', {
     title: 'Tokyo',
     subtitle: { type: 'text' as const, default: 'December 2025', placeholder: 'Enter subtitle...' },
     shadowTint: '#000000',
@@ -30,20 +30,14 @@ export function PhotoStack() {
       ],
       default: 'portrait',
     },
-    backPhoto: {
-      _collapsed: true,
-      offsetX: [239, 0, 400],
-      offsetY: [0, 0, 150],
-      scale: [0.7, 0.5, 0.95],
-      overlayOpacity: [0.6, 0, 1],
-    },
-    shadow: {
-      _collapsed: true,
-      scale: [1.03, 1, 1.2],
-      opacity: [0.25, 0, 1],
-      blur: [14, 0, 60],
-      yOffset: [8, 0, 60],
-    },
+    backOffsetX: [239, 0, 400],
+    backOffsetY: [0, 0, 150],
+    backScale: [0.7, 0.5, 0.95],
+    backOverlay: [0.6, 0, 1],
+    shadowScale: [1.03, 1, 1.2],
+    shadowOpacity: [0.25, 0, 1],
+    shadowBlur: [14, 0, 60],
+    shadowY: [8, 0, 60],
     transitionSpring: {
       type: 'spring' as const,
       visualDuration: 0.5,
@@ -52,22 +46,23 @@ export function PhotoStack() {
     darkMode: false,
     next: { type: 'action' as const },
   }, {
+    id: 'photoStack',
     shortcuts: {
-      'backPhoto.offsetX': { key: 'x', mode: 'coarse' },
-      'shadow.opacity': { key: 'o', mode: 'fine' },
+      backOffsetX: { key: 'x', mode: 'coarse' },
+      shadowOpacity: { key: 'o', mode: 'fine' },
     },
     onAction: (action) => {
       if (action === 'next') next();
     },
   });
 
-  const stage = useDialKit('Stage', {
+  const stage = useDialKit('页面', {
     pagePadding: [40, 16, 96],
     stackGap: [24, 8, 72],
     titleInset: [8, 0, 48],
     lightBackground: { type: 'color' as const, default: '#ffffff' },
     darkBackground: { type: 'color' as const, default: '#0d0d0d' },
-  });
+  }, { id: 'stage' });
 
   const visibleCount = 2;
   const visiblePhotos = [];
@@ -142,18 +137,18 @@ export function PhotoStack() {
             {visiblePhotos.map((photo) => {
               const stackIndex = photo.stackIndex;
               const isTop = stackIndex === 0;
-              const targetX = stackIndex * params.backPhoto.offsetX;
-              const targetY = stackIndex * params.backPhoto.offsetY;
-              const targetScale = stackIndex === 0 ? 1 : params.backPhoto.scale;
-              const shadowOpacity = isTop ? params.shadow.opacity : params.shadow.opacity * 0.5;
+              const targetX = stackIndex * params.backOffsetX;
+              const targetY = stackIndex * params.backOffsetY;
+              const targetScale = stackIndex === 0 ? 1 : params.backScale;
+              const shadowOpacity = isTop ? params.shadowOpacity : params.shadowOpacity * 0.5;
 
               return (
                 <motion.div
                   key={photo.entranceKey}
                   initial={{
-                    x: params.backPhoto.offsetX,
-                    y: params.backPhoto.offsetY,
-                    scale: params.backPhoto.scale * 0.8,
+                    x: params.backOffsetX,
+                    y: params.backOffsetY,
+                    scale: params.backScale * 0.8,
                   }}
                   animate={{
                     x: targetX,
@@ -183,8 +178,8 @@ export function PhotoStack() {
                     style={{
                       position: 'absolute',
                       inset: 0,
-                      transform: `scale(${params.shadow.scale}) translateY(${params.shadow.yOffset}px)`,
-                      filter: `blur(${params.shadow.blur}px)`,
+                      transform: `scale(${params.shadowScale}) translateY(${params.shadowY}px)`,
+                      filter: `blur(${params.shadowBlur}px)`,
                       borderRadius: 2,
                       overflow: 'hidden',
                       background: photo.color,
@@ -207,18 +202,18 @@ export function PhotoStack() {
             {visiblePhotos.map((photo) => {
               const stackIndex = photo.stackIndex;
               const isTop = stackIndex === 0;
-              const targetX = stackIndex * params.backPhoto.offsetX;
-              const targetY = stackIndex * params.backPhoto.offsetY;
-              const targetScale = stackIndex === 0 ? 1 : params.backPhoto.scale;
-              const overlayOpacity = isTop ? 0 : params.backPhoto.overlayOpacity;
+              const targetX = stackIndex * params.backOffsetX;
+              const targetY = stackIndex * params.backOffsetY;
+              const targetScale = stackIndex === 0 ? 1 : params.backScale;
+              const overlayOpacity = isTop ? 0 : params.backOverlay;
 
               return (
                 <motion.div
                   key={photo.entranceKey}
                   initial={{
-                    x: params.backPhoto.offsetX,
-                    y: params.backPhoto.offsetY,
-                    scale: params.backPhoto.scale * 0.8,
+                    x: params.backOffsetX,
+                    y: params.backOffsetY,
+                    scale: params.backScale * 0.8,
                   }}
                   animate={{
                     x: targetX,

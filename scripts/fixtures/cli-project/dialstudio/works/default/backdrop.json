@@ -6,9 +6,9 @@
     "blur": 4
   },
   "declared": {
-    "label": "Backdrop",
+    "label": "背景",
     "controls": {
-      "blur": { "type": "slider", "label": "Blur", "min": 0, "max": 20, "step": 1 }
+      "blur": { "type": "slider", "min": 0, "max": 20, "step": 1 }
     }
   }
 }

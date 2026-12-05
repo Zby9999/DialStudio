@@ -10,8 +10,8 @@ import { CommandError, findProject, findSubject, parseValue, readSubjects, resol
 
 export const COMMANDS = ['list', 'get', 'set'] as const;
 
-export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]                 every Subject and control: key "label" = value (default) type and range;
-                                                    <text> keeps the ones whose label or key contains it
+export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]                 every Subject, Section and control: key "label" = value (default) type and range;
+                                                    <text> keeps the ones whose label, key or Section contains it
   dialstudio get <subject[.control]>... [--json]    current and default values
   dialstudio set <subject.control> <value>...       change values (all or none); a running page follows at once
   options: --root <project> (default: the nearest folder with dialstudio/works)`;
@@ -57,7 +57,7 @@ function list(subjects: Subject[], args: string[], json: boolean): string {
       subject,
       controls: !filter || matches(subject.key) || matches(subject.label)
         ? subject.controls
-        : subject.controls.filter((control) => matches(control.key) || matches(control.label)),
+        : subject.controls.filter((control) => matches(control.key) || matches(control.label) || matches(control.section)),
     }))
     .filter(({ controls }) => controls.length > 0 || !filter);
   if (json) return JSON.stringify({ subjects: shown.map(({ subject, controls }) => subjectJson(subject, controls)) }) + '\n';
@@ -110,13 +110,19 @@ function set(subjects: Subject[], args: string[], json: boolean): string {
     : `${control.path} ${show(control.value)} → ${show(value)}${note ? ` (${note})` : ''}\n`).join('');
 }
 
+/** The Subject's line, then a line per control; controls in a Section come under a `section "<label>"` line. */
 function subjectText(subject: Subject, controls: Control[]): string {
   const head = subject.label === null
-    ? `${subject.key} (no declaration yet: open the page once to record labels and ranges)\n`
+    ? `${subject.key} (no declaration yet: open the page once to record types and ranges)\n`
     : `${subject.key} ${JSON.stringify(subject.label)}\n`;
+  let section: string | null = null;
   return head + controls.map((control) => {
-    const label = control.label === null ? '' : ` ${JSON.stringify(control.label)}`;
-    return `  ${control.key}${label} = ${valueText(control)} ${declarationText(control)}\n`;
+    const label = control.label === null ? ' (no label)' : ` ${JSON.stringify(control.label)}`;
+    const hint = control.hint === null ? '' : ` hint ${JSON.stringify(control.hint)}`;
+    const opens = control.section !== null && control.section !== section ? `  section ${JSON.stringify(control.section)}\n` : '';
+    section = control.section;
+    const indent = section === null ? '  ' : '    ';
+    return `${opens}${indent}${control.key}${label} = ${valueText(control)} ${declarationText(control)}${hint}\n`;
   }).join('');
 }
 
@@ -124,12 +130,12 @@ function subjectJson(subject: Subject, controls: Control[]) {
   return {
     key: subject.key,
     label: subject.label,
+    sections: subject.sections,
     controls: controls.map((control) => {
       const { declared } = control;
       const extra: Record<string, unknown> = {};
       for (const field of ['min', 'max', 'step', 'options', 'x', 'y'] as const) if (declared?.[field] !== undefined) extra[field] = declared[field];
-      // Sections are not data yet (#8): every control is in none, the place the Section will take.
-      return { key: control.key, path: control.path, label: control.label, section: null, type: control.type, value: control.value, default: control.default, ...extra };
+      return { key: control.key, path: control.path, label: control.label, hint: control.hint, section: control.section, type: control.type, value: control.value, default: control.default, ...extra };
     }),
   };
 }

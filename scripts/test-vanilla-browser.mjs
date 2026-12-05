@@ -42,23 +42,20 @@ try {
   await page.getByRole('button', { name: 'Coral', exact: true }).click();
   assert.ok((await values()).cover.startsWith('data:image/'));
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Motion', exact: true }).click();
   await page.getByRole('radio', { name: 'Physics', exact: true }).first().click();
   await page.getByRole('slider', { name: 'Stiffness', exact: true }).focus();
   await page.keyboard.press('ArrowRight');
-  assert.equal((await values()).motion.spring.stiffness, 201);
+  assert.equal((await values()).spring.stiffness, 201);
   await page.getByRole('radio', { name: 'Time', exact: true }).first().click();
-  assert.equal((await values()).motion.spring.visualDuration, .3);
+  assert.equal((await values()).spring.visualDuration, .3);
   await page.getByRole('button', { name: /^Bézier handle 1:/ }).focus();
   await page.keyboard.press('ArrowRight');
-  assert.equal((await values()).motion.transition.ease[0], .26);
+  assert.equal((await values()).transition.ease[0], .26);
   await page.getByRole('radio', { name: 'Time', exact: true }).nth(1).click();
   await page.getByRole('radio', { name: 'Easing', exact: true }).nth(1).click();
-  assert.equal((await values()).motion.transition.ease[0], .26);
-  await page.getByRole('button', { name: 'Motion', exact: true }).click();
-  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  assert.equal((await values()).transition.ease[0], .26);
   await page.getByRole('button', { name: 'Center', exact: true }).click();
-  assert.equal(await page.getByRole('status', { name: 'Last action' }).textContent(), 'actions.center');
+  assert.equal(await page.getByRole('status', { name: 'Last action' }).textContent(), 'center');
   assert.deepEqual((await values()).position, { x: 0, y: 0 });
   await page.evaluate(() => window.demo.timeline.pause());
   await page.evaluate(() => window.demo.kit.setValue('radius', 50));
@@ -73,7 +70,6 @@ try {
   await page.keyboard.down('r'); await page.keyboard.press('ArrowRight'); await page.keyboard.up('r');
   assert.equal((await values()).radius, 52);
   await page.evaluate(() => window.extraRoot.destroy());
-  await page.getByRole('button', { name: 'Actions', exact: true }).click();
   // Moving the collapsed panel must not turn the drag's release into a click.
   await page.getByRole('button', { name: 'Close panel', exact: true }).click();
   const bubble = page.locator('.dialkit-panel-inner');
@@ -88,6 +84,8 @@ try {
   await page.getByRole('button', { name: 'Open panel', exact: true }).click();
   // Return the panel to its original corner before using the canvas.
   await page.evaluate(() => { window.demo.root.destroy(); window.demo.root = DialKit.createDialRoot({ theme: 'dark' }); });
+  // Every control of the flat example is in view at once, which covers the dock: collapse the panel while using it.
+  await page.getByRole('button', { name: 'Close panel', exact: true }).click();
   // Timeline transport, clip editing, dragging, and resizing use the same store.
   const ruler = await page.locator('.dialkit-timeline-ruler').boundingBox();
   await page.mouse.click(ruler.x + ruler.width / 2, ruler.y + ruler.height / 2);
@@ -130,6 +128,7 @@ try {
   assert.equal(await page.locator('.dialkit-timeline-horizontal-scroll').isVisible(), false);
   await page.evaluate(() => window.demo.dock.setVisible(false));
   assert.equal(await page.locator('.dialkit-timeline').isVisible(), false);
+  await page.getByRole('button', { name: 'Open panel', exact: true }).click();
   await page.getByRole('button', { name: 'Toggle timeline', exact: true }).click();
   assert.equal(await page.locator('.dialkit-timeline').isVisible(), true);
   // Nothing is kept in browser storage: a file:// page has no dev server to keep values in
@@ -144,7 +143,7 @@ try {
   await page.keyboard.down('r'); await page.mouse.wheel(0, -100); await page.keyboard.up('r');
   // Root membership and inline/light rendering tolerate dynamic registration.
   await page.goto(url + '&inline&theme=light'); await page.waitForFunction(() => window.demo);
-  await page.evaluate(() => { window.second = DialKit.createDialKit('Second', { speed: 1 }); });
+  await page.evaluate(() => { window.second = DialKit.createDialKit('Second', { speed: 1 }, { id: 'second' }); });
   assert.equal(await page.locator('.dialkit-panel').getAttribute('data-multiple'), 'true');
   await page.getByRole('button', { name: 'Second', exact: true }).click();
   await page.evaluate(() => window.second.setOpen(true));

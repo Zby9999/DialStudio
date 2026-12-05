@@ -38,7 +38,7 @@ export default defineConfig({
 
 When you start the dev server, the terminal prints `[dialstudio] Save changes is on`. The helper runs only in development and adds nothing to production builds. You can skip this step: the panel then offers **Copy prompt** instead. See [setup](docs/reference.md#setup) for every framework.
 
-Register panels anywhere, and mount one root to display them all.
+Declare each Subject (a thing on the page you tune) anywhere, and mount one root to display them all. A Subject has a label (the first argument, Chinese by default), a key (`id`, a stable English name unique in the project) and flat controls; development throws when one is missing or a control group is nested.
 
 ### React
 
@@ -47,10 +47,10 @@ import { DialRoot, useDialKit } from "dialstudio";
 import "dialstudio/styles.css";
 
 export default function App() {
-  const values = useDialKit("Card", {
+  const values = useDialKit("卡片", {
     radius: [24, 0, 64],
     color: "#a78bfa",
-  });
+  }, { id: "card" });
 
   return (
     <>
@@ -71,7 +71,7 @@ import "dialstudio/vanilla/styles.css";
 
 const card = document.querySelector("#card");
 const root = createDialRoot();
-const kit = createDialKit("Card", { radius: [24, 0, 64] });
+const kit = createDialKit("卡片", { radius: [24, 0, 64] }, { id: "card" });
 
 kit.subscribe(values => {
   card.style.borderRadius = `${values.radius}px`;
@@ -94,7 +94,7 @@ Without the helper, step 2 is **Copy prompt**: it copies the values with an inst
 
 ## Controls
 
-Define controls with an object. Keys become labels, and returned values keep the same nesting.
+Define controls with a flat object: one key per control. A value's path is the Subject key and the control key (`card.radius`), and the returned values are flat too. Sections, labels and hints are not in code: they are data in the Subject's file (see [Sections, labels and hints](#sections-labels-and-hints)).
 
 | Control | Definition | Returned value |
 | --- | --- | --- |
@@ -109,20 +109,19 @@ Define controls with an object. Keys become labels, and returned values keep the
 | Spring | `motion: { type: "spring", visualDuration: 0.3, bounce: 0.2 }` | `TransitionConfig` |
 | Easing | `motion: { type: "easing", duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }` | `TransitionConfig` |
 | Action | `shuffle: { type: "action" }` | Calls `onAction(path)` |
-| Folder | `shadow: { blur: [12, 0, 40] }` | Nested values |
 
-Add `_collapsed: true` inside a folder to start it closed. Colors accept hex, RGB, HSL, OKLCH, and Display P3. Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
+A nested group (`shadow: { blur: [12, 0, 40] }`) or a key with a `.` throws in development: put the controls side by side (`shadowBlur`) and group them in a Section. Colors accept hex, RGB, HSL, OKLCH, and Display P3. Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
 
 ## Panel API
 
 ```ts
-useDialKit(name, config, options);    // React
-createDialKit(name, config, options); // vanilla
+useDialKit(label, controls, options);    // React
+createDialKit(label, controls, options); // vanilla
 ```
 
 | Option | Purpose |
 | --- | --- |
-| `id` | Stable panel ID, which is also the Subject key its values file is named by; mounts that share it share values |
+| `id` | Required. The Subject key: names its file in `dialstudio/`; places that declare the same key with the same label and controls share one set of values, and a different declaration under a key already taken throws in development |
 | `defaultCollapsed` | Start this panel closed, overriding the root's `defaultOpen` |
 | `onAction` | Receive the path of a clicked action, such as `"shuffle"` |
 | `shortcuts` | Assign keyboard shortcuts by control path |
@@ -132,13 +131,13 @@ createDialKit(name, config, options); // vanilla
 Use `useDialKitController` in React. Vanilla's `createDialKit` already returns a controller.
 
 ```tsx
-const dial = useDialKitController("Card", {
+const dial = useDialKitController("卡片", {
   radius: [24, 0, 64],
-  shadow: { blur: [12, 0, 40] },
-});
+  shadowBlur: [12, 0, 40],
+}, { id: "card" });
 
 dial.setValue("radius", 32);
-dial.setValues({ radius: 16, shadow: { blur: 8 } });
+dial.setValues({ radius: 16, shadowBlur: 8 });
 dial.resetValues();
 dial.setOpen(false);
 ```
@@ -147,14 +146,33 @@ Read values with `dial.values`.
 
 ### Current values live in your project
 
-With the [Vite plugin](#save-changes) running, every change to a panel with an `id` is kept in a JSON file in your project, with nothing to save and nothing in browser storage. The values in your code are only defaults.
+With the [Vite plugin](#save-changes) running, every change to a Subject is kept in a JSON file in your project, with nothing to save and nothing in browser storage. The values in your code are only defaults.
 
 ```tsx
-useDialKit("Card", { radius: [24, 0, 64] }, { id: "card" });
-// dragging Radius writes dialstudio/works/default/card.json
+useDialKit("卡片", { radius: [24, 0, 64] }, { id: "card" });
+// dragging the radius control writes dialstudio/works/default/card.json
 ```
 
 Reloads and dev server restarts read the file back, and an edit to the file (by you, an agent, or a checkout) shows up in the open page. Agents read and change values with `dialstudio list`, `dialstudio get card.radius` and `dialstudio set card.radius 40`, which checks the value, writes the file and makes the open page follow with a brief highlight on the control. Commit the `dialstudio/` folder to keep values with the code. See [current values](docs/reference.md#current-values).
+
+### Sections, labels and hints
+
+Which Section a control is in, the order, its label and its hint live next to the values, under `structure` in the Subject's file:
+
+```json
+{
+  "values": { "radius": 24, "shadowBlur": 12 },
+  "structure": {
+    "sections": [{ "label": "阴影", "controls": ["shadowBlur"] }],
+    "controls": {
+      "radius": { "label": "圆角", "hint": "卡片四角的半径" },
+      "shadowBlur": { "label": "模糊" }
+    }
+  }
+}
+```
+
+Controls in no Section come first, in the order the code declares them; then each Section, its controls in the order listed. Sections are one level. Editing `structure` changes the sidebar at once, with no reload or hot update, and changes no value or code: a control's path stays `card.shadowBlur` whichever Section it is in. A hint shows when the pointer rests on the control. A control with no label shows its key and warns in development. `dialstudio list` prints labels, hints and Sections. See [structure](docs/reference.md#sections-labels-and-hints).
 
 ### The workbench
 
@@ -190,7 +208,8 @@ In vanilla, pass the container: `createDialRoot({ mode: "inline", target: aside 
 ## Shortcuts
 
 ```tsx
-useDialKit("Card", { radius: [24, 0, 64], visible: true }, {
+useDialKit("卡片", { radius: [24, 0, 64], visible: true }, {
+  id: "card",
   shortcuts: {
     radius: { key: "r", mode: "fine" },
     visible: { key: "v" },

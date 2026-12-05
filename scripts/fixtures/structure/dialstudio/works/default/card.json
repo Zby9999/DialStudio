@@ -1,0 +1,17 @@
+{
+  "values": {
+    "radius": 12,
+    "opacity": 1
+  },
+  "defaults": {
+    "radius": 12,
+    "opacity": 1
+  },
+  "structure": {
+    "sections": [{ "label": "外观", "controls": ["opacity"] }],
+    "controls": {
+      "radius": { "label": "圆角", "hint": "卡片四角" },
+      "opacity": { "label": "不透明度" }
+    }
+  }
+}

@@ -44,46 +44,54 @@ function test(name, body) {
 }
 
 try {
-  test('list: every Subject and control with key, label, current value, default value and declaration', () => {
+  test('list: every Subject and control with key, label, Section, current value, default value and declaration', () => {
     assert.equal(ok(['list']), [
-      'backdrop "Backdrop"',
-      '  blur "Blur" = 4 (default) slider 0..20 step 1',
-      'hero "Hero"',
-      '  size "Size" = 60 (default 40) slider 0..100 step 0.5',
-      '  visible "Visible" = true (default) toggle',
-      '  mode "Mode" = "b" (default "a") select a|b|c',
-      '  tint "Tint" = "#ff0000" (default) color',
-      '  title "Title" = "你好" (default "Hello") text',
-      '  layout.gap "Gap" = 8 (default) slider 0..32 step 1',
-      '  layout.origin "Origin" = {"x":0,"y":0} (default) pad x -1..1 step 0.1, y -1..1 step 0.1',
-      '  enter "Enter" = {"type":"spring","visualDuration":0.3,"bounce":0.2} (default) transition',
-      'legacy (no declaration yet: open the page once to record labels and ranges)',
-      '  speed = 2 (default 1) number',
-      '  loop = false (default) boolean',
+      'backdrop "背景"',
+      '  blur (no label) = 4 (default) slider 0..20 step 1',
+      'hero "主视觉"',
+      '  size "大小" = 60 (default 40) slider 0..100 step 0.5 hint "主标题的字号"',
+      '  mode "模式" = "b" (default "a") select a|b|c',
+      '  title "标题" = "你好" (default "Hello") text',
+      '  enter "入场" = {"type":"spring","visualDuration":0.3,"bounce":0.2} (default) transition',
+      '  section "布局"',
+      '    gap "间距" = 8 (default) slider 0..32 step 1',
+      '    origin "原点" = {"x":0,"y":0} (default) pad x -1..1 step 0.1, y -1..1 step 0.1',
+      '  section "外观"',
+      '    tint "色调" = "#ff0000" (default) color',
+      '    visible "显示" = true (default) toggle',
+      'legacy (no declaration yet: open the page once to record types and ranges)',
+      '  speed (no label) = 2 (default 1) number',
+      '  loop (no label) = false (default) boolean',
       '',
     ].join('\n'));
   });
 
-  test('list <text>: filters by label or key, case-insensitively; a Subject match keeps all its controls', () => {
-    assert.equal(ok(['list', 'size']), 'hero "Hero"\n  size "Size" = 60 (default 40) slider 0..100 step 0.5\n');
-    assert.equal(ok(['list', 'ORIGIN']), 'hero "Hero"\n  layout.origin "Origin" = {"x":0,"y":0} (default) pad x -1..1 step 0.1, y -1..1 step 0.1\n');
-    assert.equal(ok(['list', 'backdrop']), 'backdrop "Backdrop"\n  blur "Blur" = 4 (default) slider 0..20 step 1\n');
+  test('list <text>: filters by label, key or Section, case-insensitively; a Subject or Section match keeps all its controls', () => {
+    assert.equal(ok(['list', 'size']), 'hero "主视觉"\n  size "大小" = 60 (default 40) slider 0..100 step 0.5 hint "主标题的字号"\n');
+    assert.equal(ok(['list', '间距']), 'hero "主视觉"\n  section "布局"\n    gap "间距" = 8 (default) slider 0..32 step 1\n');
+    assert.equal(ok(['list', 'ORIGIN']), 'hero "主视觉"\n  section "布局"\n    origin "原点" = {"x":0,"y":0} (default) pad x -1..1 step 0.1, y -1..1 step 0.1\n');
+    assert.equal(ok(['list', '外观']), 'hero "主视觉"\n  section "外观"\n    tint "色调" = "#ff0000" (default) color\n    visible "显示" = true (default) toggle\n');
+    assert.equal(ok(['list', 'backdrop']), 'backdrop "背景"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
     assert.equal(ok(['list', 'nothing-like-this']), 'no control matches "nothing-like-this"\n');
   });
 
-  test('list --json: the same, structured', () => {
+  test('list --json: the same, structured, with each control\'s Section and hint', () => {
     const list = JSON.parse(ok(['list', '--json']));
     assert.deepEqual(list.subjects.map((subject) => subject.key), ['backdrop', 'hero', 'legacy']);
     const hero = list.subjects[1];
-    assert.equal(hero.label, 'Hero');
-    assert.deepEqual(hero.controls[0], { key: 'size', path: 'hero.size', label: 'Size', section: null, type: 'slider', value: 60, default: 40, min: 0, max: 100, step: 0.5 });
-    assert.deepEqual(hero.controls[2].options, ['a', 'b', { value: 'c', label: 'Cee' }]);
-    assert.deepEqual(list.subjects[2].controls[0], { key: 'speed', path: 'legacy.speed', label: null, section: null, type: 'number', value: 2, default: 1 });
+    assert.equal(hero.label, '主视觉');
+    assert.deepEqual(hero.sections, [{ label: '布局', controls: ['gap', 'origin'] }, { label: '外观', controls: ['tint', 'visible'] }]);
+    assert.deepEqual(hero.controls.map((control) => control.key), ['size', 'mode', 'title', 'enter', 'gap', 'origin', 'tint', 'visible'], 'in the order the sidebar shows them');
+    assert.deepEqual(hero.controls[0], { key: 'size', path: 'hero.size', label: '大小', hint: '主标题的字号', section: null, type: 'slider', value: 60, default: 40, min: 0, max: 100, step: 0.5 });
+    assert.deepEqual(hero.controls[4], { key: 'gap', path: 'hero.gap', label: '间距', hint: null, section: '布局', type: 'slider', value: 8, default: 8, min: 0, max: 32, step: 1 });
+    assert.deepEqual(hero.controls[1].options, ['a', 'b', { value: 'c', label: 'Cee' }]);
+    assert.deepEqual(list.subjects[0].sections, []);
+    assert.deepEqual(list.subjects[2].controls[0], { key: 'speed', path: 'legacy.speed', label: null, hint: null, section: null, type: 'number', value: 2, default: 1 });
   });
 
   test('list finds the project from a folder inside it, or from --root', () => {
-    assert.equal(ok(['list', 'blur'], path.join(project, 'src')), 'backdrop "Backdrop"\n  blur "Blur" = 4 (default) slider 0..20 step 1\n');
-    assert.equal(ok(['list', 'blur', '--root', project], scratch), 'backdrop "Backdrop"\n  blur "Blur" = 4 (default) slider 0..20 step 1\n');
+    assert.equal(ok(['list', 'blur'], path.join(project, 'src')), 'backdrop "背景"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
+    assert.equal(ok(['list', 'blur', '--root', project], scratch), 'backdrop "背景"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
     const result = run(['list'], scratch);
     assert.equal(result.code, 1);
     assert.equal(result.err, `error: no dialstudio/works folder in ${scratch} or above it; open the page with the dev server once, or pass --root <project>\n`);
@@ -92,7 +100,7 @@ try {
   test('get: one value per line, or a whole Subject', () => {
     assert.equal(ok(['get', 'hero.size']), 'hero.size = 60 (default 40)\n');
     assert.equal(ok(['get', 'hero.size', 'hero.mode', 'legacy.loop']), 'hero.size = 60 (default 40)\nhero.mode = "b" (default "a")\nlegacy.loop = false (default)\n');
-    assert.equal(ok(['get', 'backdrop']), 'backdrop "Backdrop"\n  blur "Blur" = 4 (default) slider 0..20 step 1\n');
+    assert.equal(ok(['get', 'backdrop']), 'backdrop "背景"\n  blur (no label) = 4 (default) slider 0..20 step 1\n');
     assert.deepEqual(JSON.parse(ok(['get', 'hero.size', '--json'])), [{ path: 'hero.size', value: 60, default: 40 }]);
   });
 
@@ -101,23 +109,24 @@ try {
     const hero = file('hero');
     assert.equal(hero.values.size, 72);
     assert.equal(hero.defaults.size, 40, 'the default is untouched');
-    assert.equal(hero.declared.label, 'Hero', 'the rest of the file is kept');
+    assert.equal(hero.declared.label, '主视觉', 'the rest of the file is kept');
+    assert.equal(hero.structure.controls.size.label, '大小', 'Sections, labels and hints are kept');
     assert.ok(fileText('hero').endsWith('}\n') && fileText('hero').includes('\n  "values": {'), 'pretty JSON with a trailing newline');
     assert.deepEqual(fs.readdirSync(works).sort(), ['backdrop.json', 'hero.json', 'legacy.json'], 'no temporary file is left');
   });
 
   test('set: several values at once, each parsed for its control', () => {
-    const out = ok(['set', 'hero.visible', 'false', 'hero.mode', 'c', 'hero.tint', 'oklch(0.7 0.1 200)', 'hero.title', '123', 'hero.layout.gap', '12']);
+    const out = ok(['set', 'hero.visible', 'false', 'hero.mode', 'c', 'hero.tint', 'oklch(0.7 0.1 200)', 'hero.title', '123', 'hero.gap', '12']);
     assert.equal(out, [
       'hero.visible true → false',
       'hero.mode "b" → "c"',
       'hero.tint "#ff0000" → "oklch(0.7 0.1 200)"',
       'hero.title "你好" → "123"',
-      'hero.layout.gap 8 → 12',
+      'hero.gap 8 → 12',
       '',
     ].join('\n'));
     const { values } = file('hero');
-    assert.deepEqual([values.visible, values.mode, values.tint, values.title, values['layout.gap']], [false, 'c', 'oklch(0.7 0.1 200)', '123', 12]);
+    assert.deepEqual([values.visible, values.mode, values.tint, values.title, values.gap], [false, 'c', 'oklch(0.7 0.1 200)', '123', 12]);
   });
 
   test('set: a slider value off its step is rounded, and says so; an equal value is reported unchanged', () => {
@@ -126,10 +135,10 @@ try {
   });
 
   test('set: pads and transitions take JSON (a pad also "x,y")', () => {
-    assert.equal(ok(['set', 'hero.layout.origin', '0.5,-0.2']), 'hero.layout.origin {"x":0,"y":0} → {"x":0.5,"y":-0.2}\n');
+    assert.equal(ok(['set', 'hero.origin', '0.5,-0.2']), 'hero.origin {"x":0,"y":0} → {"x":0.5,"y":-0.2}\n');
     assert.equal(ok(['set', 'hero.enter', '{"type":"easing","duration":0.4,"ease":[0.2,0,0,1]}']),
       'hero.enter {"type":"spring","visualDuration":0.3,"bounce":0.2} → {"type":"easing","duration":0.4,"ease":[0.2,0,0,1]}\n');
-    assert.deepEqual(file('hero').values['layout.origin'], { x: 0.5, y: -0.2 });
+    assert.deepEqual(file('hero').values.origin, { x: 0.5, y: -0.2 });
   });
 
   test('set: a Subject with no declaration yet checks the type against its default', () => {
@@ -143,7 +152,7 @@ try {
     fails(['set', 'hero.visible', 'yes'], 'error: hero.visible expects true or false, got "yes"');
     fails(['set', 'hero.mode', 'd'], 'error: hero.mode: "d" is not an option (a, b, c)');
     fails(['set', 'hero.tint', 'bluish'], 'error: hero.tint: "bluish" is not a color (use #rrggbb, rgb(), hsl() or oklch())');
-    fails(['set', 'hero.layout.origin', '2,0'], 'error: hero.layout.origin: x 2 is outside -1..1');
+    fails(['set', 'hero.origin', '2,0'], 'error: hero.origin: x 2 is outside -1..1');
     fails(['set', 'hero.enter', 'fast'], 'error: hero.enter expects a transition as JSON, e.g. {"type":"spring","visualDuration":0.3,"bounce":0.2}');
     fails(['set', 'hero.sise', '3'], 'error: hero has no control "sise"; did you mean hero.size?');
     fails(['set', 'hero.zzz', '3'], 'error: hero has no control "zzz" (see: dialstudio list hero)');
