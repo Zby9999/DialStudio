@@ -13,7 +13,7 @@ import { PlaybarStore } from '../playbar/store';
 /** How long unheld Transition changes must pause before the page replays (#58): longer than a key's repeat interval. */
 const TRANSITION_SETTLE_MS = 150;
 import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
-import { parseRetired, retireAndRestore, valueOwners, type Kept, type Retired } from './retired';
+import { parseRetired, retireAndRestore, valueOwners, type Kept, type Retired, type ValueOwner } from './retired';
 export type { SubjectStructure, SectionData, ControlWords } from './structure';
 import { REMOVED_PAD_AXIS, enforcePairLocks, isPairConfigValue, pairKeys, type LockedPair, type PairConfig, type PairMeta } from '../pair';
 export type { PairConfig, PairLock, PairMeta } from '../pair';
@@ -700,7 +700,7 @@ class DialStoreClass {
   /** Per Subject, the tuned values of controls that left the code, as its file keeps them under `retired` (issue #74). */
   private retired = new Map<string, Retired>();
   /** Per Subject, the control each value key belonged to when it last registered: what `retired` records for a key that leaves. */
-  private owners = new Map<string, ReturnType<typeof valueOwners>>();
+  private owners = new Map<string, Map<string, ValueOwner>>();
   private mirroredTokenNames = '';
   private controlsByPanel = new WeakMap<PanelConfig, Map<string, ControlMeta>>();
   /** Each Subject's controls as the code declares them, flat and in order, before its structure arranges them. */
@@ -1443,7 +1443,7 @@ class DialStoreClass {
 
   /** What each value key of the panel's declaration belongs to, for `retired` when one leaves the code. */
   private rememberOwners(id: string, panel: PanelConfig, declared: ControlMeta[]): void {
-    this.owners.set(id, valueOwners(declaredSubject(panel, declared, () => NO_TOKENS).controls));
+    this.owners.set(id, valueOwners(declaredSubject(panel, declared, (names) => this.getColorTokens(names)).controls));
   }
 
   /** `previousDefaults` are the defaults `previousValues` were reconciled against; without
@@ -1932,7 +1932,7 @@ class DialStoreClass {
 /** retireAndRestore against a Subject's parsed declaration. */
 function moveRetired(
   kept: Kept<DialValue>,
-  owners: ReturnType<typeof valueOwners>,
+  owners: Map<string, ValueOwner>,
   retired: Retired,
   defaults: Record<string, DialValue>,
   controls: Map<string, ControlMeta>,

@@ -70,9 +70,9 @@ _Avoid_: 重置全部、恢复按钮
 一个控件此刻生效的值。每次改动都自动留存，不需要保存也不会丢。
 _Avoid_: 已存值、persist 值
 
-**留存值 (Retired value)**:
+**退役值 (Retired value)**:
 A tuned current value whose control left the code, kept under `retired` in the Subject's file with the default and declaration it had. It applies to nothing and is not shown in the sidebar; when the code declares a control of that key and type again, it becomes the current value again. An untouched value is not kept. Only `dialstudio discard` deletes one, so removing a control from the code never loses what was tuned.
-_Avoid_: 已删除的值、回收站、archive（归档 is for Subjects）
+_Avoid_: 留存值（留存 means a current value being kept）、已删除的值、回收站、归档（归档 is for Subjects）
 
 **保存**:
 把当前值定为新的默认值的显式操作，只在用户明确要求时发生。

@@ -118,6 +118,19 @@ try {
     fails(['discard', 'card.size', 'card.nope'], 'card.nope is not retired; retired in card: size, padding, padLeft, padRight');
   });
 
+  test('add of a retired key with a compatible type takes the retired value back; of another type it stays retired', () => {
+    const file = card();
+    file.retired.depth = { value: 9, default: 3, control: slider(0, 20, 1) };
+    file.retired.note = { value: 'hi', default: '', control: { type: 'text' } };
+    fs.writeFileSync(cardPath(), JSON.stringify(file, null, 2) + '\n');
+    assert.ok(ok(['add', 'card.depth', 'slider', '5', '0', '20', '--label', '深度']).endsWith('back from retired: card.depth = 9\n'));
+    let after = card();
+    assert.deepEqual([after.values.depth, after.defaults.depth, 'depth' in after.retired], [9, 3, false], 'the tuned value with the default it was tuned from; the page reconciles it against 5');
+    assert.ok(!ok(['add', 'card.note', 'slider', '1', '0', '4', '--label', '备注']).includes('back from retired'));
+    after = card();
+    assert.deepEqual([after.values.note, after.retired.note.value], [1, 'hi']);
+  });
+
   test('save writes only declared values into the source: retired ones stay retired', () => {
     const source = fs.readFileSync(path.join(project, 'src/Card.tsx'), 'utf8');
     run(['save', 'card']);

@@ -7,7 +7,7 @@ import type { DeclaredControl, DeclaredSubject, RetiredValue } from '../writer/p
 export type Retired = Record<string, RetiredValue>;
 
 /** The control a value key belongs to, as `retired` records it. */
-type ValueOwner = { control: DeclaredControl; pair?: string };
+export type ValueOwner = { control: DeclaredControl; pair?: string };
 
 /**
  * Each value key of a declaration with its control: a pair's two values are sliders over their own ranges, naming
@@ -64,7 +64,7 @@ export function retireAndRestore<V>(
   const restored: string[] = [];
   for (const [key, entry] of Object.entries(nextRetired)) {
     if (!(key in nextDefaults) || key in values) continue;
-    if (entry.control && entry.control.type !== typeOf(key)) continue;
+    if (!comesBackAs(entry, typeOf(key), nextDefaults[key])) continue;
     values[key] = entry.value as V;
     if ('default' in entry) defaults[key] = entry.default as V;
     else delete defaults[key];
@@ -72,6 +72,17 @@ export function retireAndRestore<V>(
     restored.push(key);
   }
   return { values, defaults, retired: nextRetired, restored };
+}
+
+/**
+ * Whether a retired value comes back as a control of `type` whose default is `nextDefault`: its control had that type
+ * (a pair's value is a slider), or, retired without its declaration (a file from before `declared`), the value is the
+ * same kind of data as the new default.
+ */
+export function comesBackAs(entry: RetiredValue, type: string | undefined, nextDefault: unknown): boolean {
+  if (entry.control) return entry.control.type === type;
+  const kind = (value: unknown) => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
+  return kind(entry.value) === kind(nextDefault);
 }
 
 /** `retired` as a file holds it, or nothing when it is not an object of entries. */

@@ -174,6 +174,14 @@ try {
     assert.equal(DialStore.undo(), false);
   });
 
+  test('a value retired without its declaration (a file from before declared) comes back only as the same kind of data', () => {
+    const id = `r${next++}`;
+    files.set(id, { values: {}, defaults: {}, retired: { size: { value: 70, default: 40 }, mode: { value: 'big', default: 'small' } } });
+    DialStore.registerPanel(id, id, { size: [40, 0, 100, 1], mode: [1, 0, 4, 1] }, undefined, options);
+    assert.deepEqual(DialStore.getValues(id), { size: 70, mode: 1 });
+    assert.deepEqual(Object.keys(files.get(id).retired), ['mode'], 'a string does not come back as a slider');
+  });
+
   test('a page\'s first values (before it registers) already have the value that comes back', () => {
     const id = tuned({ size: [40, 0, 100, 1] }, { size: 70 });
     reload(id, {});
