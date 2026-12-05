@@ -6,7 +6,7 @@ The problems the user ran into upstream all came from "values having two sources
 
 ## Considered Options
 
-- **Make upstream's manual write-back to source automatic**: it would reuse upstream's roughly 2,450 lines of AST write-back for free, and the code would always hold the real values. Rejected because: several Works of the same picture each have their own set of values, and the source has nowhere to keep them; if the values in the code always equal the current values, "default value" loses its source; changing the source on every drag sets off a hot-update loop; and configuration written dynamically cannot be written back.
+- **Make upstream's manual write-back to source automatic**: it would reuse upstream's roughly 2,450 lines of AST write-back for free, and the code would always hold the real values. Rejected: several Works of the same picture each have their own set of values, and the source has nowhere to keep them; if the values in the code always equal the current values, "default value" loses its source; changing the source on every drag sets off a hot-update loop; and configuration written dynamically cannot be written back.
 - **Keep localStorage**: agents cannot access it, which is exactly the problem today.
 
 ## Consequences

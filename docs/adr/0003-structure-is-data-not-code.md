@@ -2,11 +2,11 @@
 
 The code declares only each control's key, type, range and default value, and the path to a value is flat (`hero.dotSize`). Which Section a control belongs to, its position, label, hint and whether it is archived are all stored in JSON, like the current values. Adding, moving, renaming and archiving are done only through `dialstudio` commands.
 
-Upstream's grouping is the nesting of the configuration object, and the path to a value follows the nesting, so moving a control to another group means changing both the configuration and every piece of code that uses it. That makes "organizing" slow and error-prone, and the speed at which an agent adds, changes and organizes is exactly this project's performance goal (≥10× upstream). With structure as data, organizing is one command, with no code change and no hot update; the command is also the first check on name length and Section capacity.
+Upstream's grouping is the nesting of the configuration object, and the path to a value follows the nesting, so moving a control to another group means changing both the configuration and every piece of code that uses it. That makes "organizing" slow and error-prone, and the speed at which an agent adds, changes and organizes is exactly this project's performance goal (≥10× upstream). With structure as data, organizing is one command, with no code change and no hot update; the command is also the first check on label length and Section capacity.
 
 ## Considered Options
 
-- **Keep structure in the code and have commands rewrite the source**: organizing would be about as fast, and reading the code alone would show the whole panel. Rejected because: configuration written dynamically cannot be rewritten, and every organizing step would trigger a hot update.
+- **Keep structure in the code and have commands rewrite the source**: organizing would be about as fast, and reading the code alone would show the whole sidebar. Rejected: configuration written dynamically cannot be rewritten, and every organizing step would trigger a hot update.
 
 ## Consequences
 

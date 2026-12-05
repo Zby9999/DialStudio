@@ -57,7 +57,7 @@ _Avoid_: 描述 (description), 备注 (remark)
 ### Values
 
 **Default value (默认值)**:
-The value the author declares for a control, and the value it falls back to. Agents do not normally change it.
+The value the author declares for a control, and the value a reset returns to. Agents do not normally change it.
 _Avoid_: 初始值 (initial value), 基准值 (baseline value)
 
 **Detent (停顿)**:
@@ -86,7 +86,7 @@ _Avoid_: 色板 (swatches), 调色板 (palette), 主题色 (theme colour), 颜�
 
 **Seed variant (Seed 变体)**:
 What the same Work gives with only the seed changed. Not saved; only the chosen seed is remembered.
-_Avoid_: 变体 (variant), 作品 (Work)
+_Avoid_: 变体 (variant), 作品 (Work; a Seed variant is not a Work of its own)
 
 ### Interface
 
