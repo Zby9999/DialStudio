@@ -1,0 +1,205 @@
+{
+  "values": {
+    "size": 70,
+    "visible": false,
+    "title": "Hi",
+    "accent": "var(--brand)",
+    "ink": "#00ff00",
+    "shape": "circle",
+    "cover": "/b.png",
+    "enter": {
+      "type": "spring",
+      "visualDuration": 0.8,
+      "bounce": 0.5
+    },
+    "exit": {
+      "type": "easing",
+      "duration": 0.3,
+      "ease": [
+        0.4,
+        0,
+        0.2,
+        1
+      ]
+    },
+    "padLeft": 20,
+    "padRight": 20,
+    "padding": true,
+    "x": 30,
+    "y": -10
+  },
+  "defaults": {
+    "size": 40,
+    "visible": true,
+    "title": "Hello",
+    "accent": "#ff0000",
+    "ink": "#222222",
+    "shape": "square",
+    "cover": "/a.png",
+    "enter": {
+      "type": "spring",
+      "visualDuration": 0.4,
+      "bounce": 0.2
+    },
+    "exit": {
+      "type": "spring",
+      "stiffness": 200,
+      "damping": 25,
+      "mass": 1
+    },
+    "padLeft": 16,
+    "padRight": 24,
+    "padding": false,
+    "x": 0,
+    "y": 0
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "外观",
+        "controls": [
+          "accent",
+          "ink"
+        ]
+      }
+    ],
+    "controls": {
+      "size": {
+        "label": "大小"
+      },
+      "visible": {
+        "label": "显示"
+      },
+      "title": {
+        "label": "标题"
+      },
+      "accent": {
+        "label": "强调色"
+      },
+      "ink": {
+        "label": "墨色"
+      },
+      "shape": {
+        "label": "形状"
+      },
+      "cover": {
+        "label": "封面"
+      },
+      "enter": {
+        "label": "入场"
+      },
+      "exit": {
+        "label": "退场"
+      },
+      "padding": {
+        "label": "内边距"
+      },
+      "padLeft": {
+        "label": "左边距"
+      },
+      "padRight": {
+        "label": "右边距"
+      },
+      "position": {
+        "label": "位置"
+      },
+      "x": {
+        "label": "水平"
+      },
+      "y": {
+        "label": "垂直"
+      }
+    }
+  },
+  "declared": {
+    "label": "Card",
+    "controls": {
+      "size": {
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      },
+      "visible": {
+        "type": "toggle"
+      },
+      "title": {
+        "type": "text"
+      },
+      "accent": {
+        "type": "color",
+        "tokens": [
+          "--brand",
+          "--ink"
+        ]
+      },
+      "ink": {
+        "type": "color",
+        "tokens": [
+          "--brand",
+          "--ink"
+        ]
+      },
+      "shape": {
+        "type": "select",
+        "options": [
+          "square",
+          "circle",
+          "pill"
+        ]
+      },
+      "cover": {
+        "type": "image",
+        "options": [
+          "/a.png",
+          "/b.png"
+        ]
+      },
+      "enter": {
+        "type": "transition"
+      },
+      "exit": {
+        "type": "transition"
+      },
+      "padding": {
+        "type": "pair",
+        "keys": [
+          "padLeft",
+          "padRight"
+        ],
+        "ranges": [
+          [
+            0,
+            64,
+            1
+          ],
+          [
+            0,
+            64,
+            1
+          ]
+        ],
+        "lock": "unlocked"
+      },
+      "position": {
+        "type": "pair",
+        "keys": [
+          "x",
+          "y"
+        ],
+        "ranges": [
+          [
+            -100,
+            100,
+            1
+          ],
+          [
+            -50,
+            50,
+            1
+          ]
+        ]
+      }
+    }
+  }
+}

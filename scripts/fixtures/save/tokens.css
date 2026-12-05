@@ -1,0 +1,5 @@
+/* The page's color tokens, for a color control set to a reference. */
+:root {
+  --brand: #2563eb;
+  --ink: #1f2937;
+}

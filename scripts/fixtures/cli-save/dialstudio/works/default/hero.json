@@ -1,0 +1,26 @@
+{
+  "values": {
+    "size": 24
+  },
+  "defaults": {
+    "size": 24
+  },
+  "structure": {
+    "controls": {
+      "size": {
+        "label": "字号"
+      }
+    }
+  },
+  "declared": {
+    "label": "Hero",
+    "controls": {
+      "size": {
+        "type": "slider",
+        "min": 0,
+        "max": 48,
+        "step": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "values": {
+    "size": 70,
+    "accent": "var(--brand)",
+    "visible": false,
+    "enter": {
+      "type": "spring",
+      "visualDuration": 0.8,
+      "bounce": 0.5
+    },
+    "padLeft": 30,
+    "padRight": 16,
+    "padding": false,
+    "shadow": "#444444"
+  },
+  "defaults": {
+    "size": 40,
+    "accent": "#ff0000",
+    "visible": true,
+    "enter": {
+      "type": "spring",
+      "visualDuration": 0.4,
+      "bounce": 0.2
+    },
+    "padLeft": 16,
+    "padRight": 16,
+    "padding": false,
+    "shadow": "#000000"
+  },
+  "structure": {
+    "controls": {
+      "size": {
+        "label": "大小"
+      },
+      "accent": {
+        "label": "强调色"
+      },
+      "visible": {
+        "label": "显示"
+      },
+      "enter": {
+        "label": "入场"
+      },
+      "padding": {
+        "label": "内边距"
+      },
+      "padLeft": {
+        "label": "左边距"
+      },
+      "padRight": {
+        "label": "右边距"
+      },
+      "shadow": {
+        "label": "阴影"
+      }
+    }
+  }
+}

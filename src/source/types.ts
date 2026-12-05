@@ -17,6 +17,11 @@ export interface WireControl {
   step?: number;
   options?: unknown[];
   placeholder?: string;
+  /**
+   * For one value of a paired control (src/pair.ts): the key of the pair that declares it, inside whose `of` its
+   * default is written. The pair's own edit (type `pair`, its path the pair's key) is its lock's state.
+   */
+  pair?: string;
 }
 
 export interface ApplyEdit {

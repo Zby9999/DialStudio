@@ -1,7 +1,9 @@
 /** Writing panel values: config paths, control declarations, scalars, and transition objects. */
-import { Plan, skip, fmtNumber, fmtString, fmtLiteral, fmtKey, quoteOf, objectQuote, decimalsForStep, usesAsConst, lineStart } from './emit';
+import { Plan, Skip, skip, fmtNumber, fmtString, fmtLiteral, fmtKey, quoteOf, objectQuote, decimalsForStep, usesAsConst, lineStart } from './emit';
 import { derefNode, evalStatic, findKey, hasUnknown, keyName, unwrap, UNKNOWN, children, lookupBinding, refIndex, isTopLevel, enclosingBindings, keyPathTo, memberPathOf, lineOf, type Binding, type CallSite, type Loader, type Mod, type N, type Ref, type Static } from './module';
 import { isNum, isObj } from './guards';
+import { referencedToken } from '../color-reference';
+import { lockState } from '../pair';
 import type { ApplyEdit, Strategy, WireControl } from './types';
 
 export interface Outcome { strategy: Strategy; note?: string }
@@ -223,7 +225,7 @@ export function validTransition(v: unknown, needEasingDuration: boolean): Record
 const isOption = (o: unknown) => typeof o === 'string' || (isObj(o) && typeof o.value === 'string' && (o.label === undefined || typeof o.label === 'string'));
 
 /** Every control type the page may send; validate() decides what each accepts. The plugin defers to this list. */
-export const CONTROL_TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'transition', 'action', 'folder'] as const;
+export const CONTROL_TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'transition', 'pair', 'action', 'folder'] as const;
 
 export function validate(edit: ApplyEdit): void {
   const { value: v, control: c } = edit;
@@ -232,8 +234,11 @@ export function validate(edit: ApplyEdit): void {
   if (c.options !== undefined && (!Array.isArray(c.options) || !c.options.every(isOption))) skip('malformed control options');
   if (c.placeholder !== undefined && typeof c.placeholder !== 'string') skip('malformed control placeholder');
   for (const k of ['min', 'max', 'step'] as const) if (c[k] !== undefined && !isNum(c[k])) skip(`malformed control ${k}`);
+  if (c.pair !== undefined && (typeof c.pair !== 'string' || !c.pair || c.pair.includes('.') || c.type !== 'slider')) skip('malformed pair');
   switch (c.type) {
     case 'slider': if (!isNum(v)) skip('the value is not a finite number'); break;
+    // A pair's own value is its lock's state; its two values are sliders that name it (`pair`).
+    case 'pair': if (typeof v !== 'boolean') skip("the pair's lock is not a boolean"); break;
     case 'toggle': if (typeof v !== 'boolean') skip('the value is not a boolean'); break;
     case 'text': case 'color': case 'select': case 'image':
       if (typeof v !== 'string') skip('the value is not a string');
@@ -603,6 +608,12 @@ function declare(ctx: Ctx, plan: Plan, pos: Ref, edit: ApplyEdit, chain: Ref[], 
         plan.replace(pos.mod, unwrap(pos.node)!, synthDecl(c, v, q, false));
         return { strategy: 'shape', note: `a bare string would change the control kind, so it became { type: '${c.type}' }` };
       }
+      // A color token reference (Ticket #23) is a color only in the explicit form; as a bare string it is text.
+      if (c.type === 'color' && referencedToken(v)) {
+        guardNames(pos.mod, unwrap(pos.node)!);
+        plan.replace(pos.mod, unwrap(pos.node)!, synthDecl(c, v, q, false));
+        return { strategy: 'shape', note: "a color token reference is a color only in the explicit form, so it became { type: 'color' }" };
+      }
       return writeScalar(ctx, plan, pos, v as string, chain, str(v as string));
     }
     case 'transition': {
@@ -740,4 +751,65 @@ export function writeConfigPath(ctx: Ctx, plan: Plan, root: Ref, segs: string[],
     return writeControl(ctx, plan, hit.ref, edit, ownChain, uncertain, null);
   }
   return writeControl(ctx, plan, { mod: obj.mod, node: hit.prop.value }, edit, ch, uncertain || !hit.certain, appendOverride);
+}
+
+// ---------- paired controls ----------
+
+/** A pair edit that can't be written: which one, so the pair's other edits can say what kept them back. */
+export class PairSkip extends Skip {
+  constructor(readonly edit: ApplyEdit, message: string) {
+    super(message);
+  }
+}
+
+/** Where key `name` of object `obj` is declared, when nothing may override it: the property's value, or a spread's. */
+function certainKey(ctx: Ctx, obj: Ref, name: string, label: string): { pos: Ref; refs: Ref[] } {
+  const hit = findKey(ctx.loader, obj.mod, obj.node, name);
+  if (hit.where === 'none') return skip(hit.unknownSpreads.length ? `${label} comes from a spread, so there is nothing to write into` : `${CHANGED} (${label} is not in the source)`);
+  if (hit.where === 'prop' && hit.prop.type !== 'ObjectProperty') return skip(`${label} is a method`);
+  if (!hit.certain) return skip(`a later spread may override ${label}`);
+  if (hit.where === 'prop') return { pos: { mod: obj.mod, node: hit.prop.value }, refs: [] };
+  return { pos: hit.ref, refs: derefNode(ctx.loader, obj.mod, hit.spread.argument).refs };
+}
+
+/**
+ * Write a paired control's edits (src/pair.ts) into its declaration, `{ type: 'pair', of: { padLeft: 16, padRight: 16 },
+ * range, lock }`: its lock's state (the edit at the pair's own key, written as `lock: 'locked' | 'unlocked'`) and its
+ * two values (edits whose control names the pair, written into `of`, as a number or a tuple's first element). Throws
+ * at the first edit that can't be written, so the caller writes all of them or none: a lock saved without its values
+ * (or the other way round) could leave a pair that starts locked with two different defaults, which the page refuses.
+ */
+export function writePair(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], pairKey: string, edits: ApplyEdit[]): Map<ApplyEdit, Outcome> {
+  const at = certainKey(ctx, root, pairKey, `the pair "${pairKey}"`);
+  const decl = container(ctx, at.pos, [...chain, ...at.refs], `the pair "${pairKey}"`);
+  const declared = evalStatic(ctx.loader, decl.ref.mod, decl.ref.node);
+  if (!isObj(declared) || declared.type !== 'pair') return skip(`${CHANGED} (the source declares no pair "${pairKey}" here)`);
+  const out = new Map<ApplyEdit, Outcome>();
+  for (const edit of edits) {
+    try {
+      out.set(edit, edit.control.type === 'pair' ? writeLock(ctx, plan, decl, pairKey, edit) : writePairValue(ctx, plan, decl, pairKey, edit));
+    } catch (error) {
+      if (error instanceof Skip && !(error instanceof PairSkip)) throw new PairSkip(edit, error.message);
+      throw error;
+    }
+  }
+  return out;
+}
+
+function writeLock(ctx: Ctx, plan: Plan, decl: { ref: Ref; chain: Ref[] }, pairKey: string, edit: ApplyEdit): Outcome {
+  const { pos, refs } = certainKey(ctx, decl.ref, 'lock', `the lock of "${pairKey}"`);
+  const now = evalStatic(ctx.loader, pos.mod, pos.node);
+  if (now === UNKNOWN) return skip(`the lock's starting state of "${pairKey}" cannot be read without running the code; not changed`);
+  if (now !== lockState(edit.expected)) return skip(CHANGED);
+  const want = lockState(edit.value);
+  const q = objectQuote(decl.ref.node, ctx.quote);
+  return writeScalar(ctx, plan, pos, want, [...decl.chain, ...refs], (_raw, quote) => fmtString(want, quote ?? q));
+}
+
+function writePairValue(ctx: Ctx, plan: Plan, decl: { ref: Ref; chain: Ref[] }, pairKey: string, edit: ApplyEdit): Outcome {
+  const at = certainKey(ctx, decl.ref, 'of', `the values of "${pairKey}"`);
+  const of = container(ctx, at.pos, [...decl.chain, ...at.refs], `the values of "${pairKey}"`);
+  const value = certainKey(ctx, of.ref, edit.path, `the value "${edit.path}" of "${pairKey}"`);
+  // A value is a default (in the pair's range) or `[default, min, max, step?]`: a slider's declaration either way.
+  return writeControl(ctx, plan, value.pos, edit, [...of.chain, ...value.refs], false, null);
 }
