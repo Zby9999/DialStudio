@@ -203,3 +203,53 @@ export async function checkChangeBeforeConnect({ browser, url, file, host, kind 
   await observer.close();
   assert.deepEqual(errors, [], `${host}: no page errors`);
 }
+
+/**
+ * Retired values (issue #74), end to end on a running dev server. The page is tuned with `dialstudio set`, then the
+ * code loses the size control (`withoutSize`), an agent sets another value (`other`, when the Subject has one) at the
+ * same moment, and the page is reloaded: size no longer applies or shows, its value waits under `retired` in the file,
+ * and the agent's value is kept. Then the code declares size again over a narrower range (`narrowed`): after a reload the page and the sidebar
+ * have the tuned value back, clamped (Ticket #6), and `retired` is gone. The code is left as it was.
+ */
+export async function checkRetired({ browser, url, project, cli, code, withoutSize, narrowed, other, host }) {
+  const file = path.join(project, 'dialstudio/works/default/hero.json');
+  const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+  const original = fs.readFileSync(code, 'utf8');
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const open = async () => {
+    await page.goto(url);
+    await page.locator('#size').waitFor();
+  };
+  const shown = () => page.locator('#size').innerText();
+  const slider = page.getByRole('slider', { name: 'Size', exact: true });
+  try {
+    await open();
+    dialstudio(cli, project, 'set', 'hero.size', '70');
+    await until(async () => (await shown()) === '70', `${host}: the page follows the set`);
+
+    fs.writeFileSync(code, withoutSize(original));
+    if (other) dialstudio(cli, project, 'set', `hero.${other.key}`, String(other.value));
+    await until(() => !('size' in read().values), `${host}: the page running the new code takes size out of the values`, 15_000);
+    await open();
+    await until(async () => (await shown()) === 'undefined', `${host}: the page no longer has a size`);
+    assert.equal(await slider.count(), 0, `${host}: the panel does not show it`);
+    if (other) await until(() => read().values[other.key] === other.value, `${host}: the agent's value set meanwhile is kept`);
+    assert.deepEqual(read().retired, { size: { value: 70, default: 40, control: { type: 'slider', min: 0, max: 100, step: 1 } } }, `${host}: size is retired with its default and range`);
+    assert.match(dialstudio(cli, project, 'list', 'hero'), /\n  retired size( "[^"]*")? = 70 \(default 40\) slider 0\.\.100 step 1\n/, `${host}: list shows it`);
+
+    fs.writeFileSync(code, narrowed(original));
+    // The dev server may reload the page itself as the code changes; open it again until it runs the new code.
+    await until(async () => {
+      await open();
+      return (await shown()) === '60';
+    }, `${host}: declared again, size comes back clamped to the new range`, 30_000);
+    assert.equal(await slider.getAttribute('aria-valuenow'), '60', `${host}: the panel shows it`);
+    await until(() => read().values.size === 60 && !('retired' in read()), `${host}: the file has it as a value again, and nothing retired`);
+    assert.deepEqual(errors, [], `${host}: no page errors`);
+  } finally {
+    fs.writeFileSync(code, original);
+    await page.close();
+  }
+}

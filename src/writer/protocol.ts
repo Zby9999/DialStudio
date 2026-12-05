@@ -105,6 +105,20 @@ export type DeclaredControl = {
   tokens?: string[];
 };
 
+/**
+ * One entry of `retired` in a Subject file (issue #74), under its value key: a tuned value whose control left the
+ * code, kept with the default it was tuned from and the declaration it had then (for a pair's value, a slider over
+ * its own range, with `pair` naming the pair; for a pair's lock, the pair). It applies to nothing and the sidebar does
+ * not show it. When the code declares a control of that key and type again, the value comes back and the entry goes.
+ * Only `dialstudio discard` deletes an entry otherwise.
+ */
+export type RetiredValue = {
+  value: unknown;
+  default?: unknown;
+  control?: DeclaredControl;
+  pair?: string;
+};
+
 /** `declared` in a Subject file: the Subject's label (declared in code with its key) and its controls by key, in declaration order. */
 export type DeclaredSubject = {
   label: string;

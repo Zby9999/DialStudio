@@ -1,7 +1,7 @@
 // Run after npm run build. When the code's defaults, ranges, options or controls change, what a Subject's file
 // keeps (Ticket #6): untouched values follow the new default, tuned values are kept (clamped to a narrowed range
 // and snapped to its step), values that no longer fit go back to the default, and values of removed controls leave
-// the file. Drives the page's store directly through its public interface, with an in-memory Subject-file bridge
+// the file's values (a tuned one is retired, scripts/test-retired.mjs). Drives the page's store directly through its public interface, with an in-memory Subject-file bridge
 // in place of the dev server's (the boundary the store talks to), for every control type, on both ways new code
 // arrives: a page opened after the edit (registration reads the file) and a hot update (the page is open).
 import assert from 'node:assert/strict';

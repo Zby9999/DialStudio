@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
-import { checkChangeBeforeConnect } from './lib/host-checks.mjs';
+import { checkChangeBeforeConnect, checkRetired } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -210,6 +210,14 @@ try {
 
   // A change to the file before the page's HMR socket connects (#54).
   await checkChangeBeforeConnect({ browser, url: server.resolvedUrls.local[0], file, host: 'Vite', kind: 'socket' });
+
+  // A control removed from the code and put back (issue #74), on React.
+  await checkRetired({
+    browser, url: server.resolvedUrls.local[0], project, cli: path.join(root, 'dist/writer/cli.js'), host: 'Vite + React',
+    code: main,
+    withoutSize: (code) => code.replace("{ size: [40, 0, 100, 1] }", "{}"),
+    narrowed: (code) => code.replace("{ size: [40, 0, 100, 1] }", "{ size: [40, 0, 60, 1] }"),
+  });
 
   // Nothing went to browser storage.
   assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0], 'no browser storage');

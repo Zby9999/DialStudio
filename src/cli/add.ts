@@ -28,6 +28,7 @@ import { FILE_KEY, type DeclaredControl } from '../writer/protocol';
 import { checkButton, checkLabel, checkPlacement } from './rules';
 import { labelKindOf } from '../label-limits';
 import { REMOVED_PAD_AXIS } from '../pair';
+import { comesBackAs, parseRetired } from '../store/retired';
 import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
 
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>] [--json]
@@ -194,7 +195,8 @@ async function addControl(project: string, target: string, type: string | undefi
 
   // Subject file: value, default, declaration, label, hint, Section.
   const subjectLabel = sites.map((site) => site.site.name).find((name): name is string => typeof name === 'string') ?? subject?.label ?? subjectKey;
-  writes.unshift(subjectFileWithControl(project, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section, names));
+  const { restored, ...subjectWrite } = subjectFileWithControl(project, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section, names);
+  writes.unshift(subjectWrite);
   // A running page may have written the Subject file (a drag) since it was read: then start over rather than lose that.
   if (subject) checkUnchanged(subject, `adding ${subjectKey}.${key}`);
   writeFiles(writes);
@@ -208,14 +210,19 @@ async function addControl(project: string, target: string, type: string | undefi
   const head = where
     ? `added ${path_} ${placed} (${where.file}:${where.line})`
     : `recorded ${path_} ${placed} (source not changed: declare ${fmtKey(key, "'")}: ${spec.code("'", false)} in it)`;
-  return `${head}\nin code: ${code}\n`;
+  const back = restored.map((entry) => `back from retired: ${subjectKey}.${entry.key} = ${JSON.stringify(entry.value)}\n`).join('');
+  return `${head}\nin code: ${code}\n${back}`;
 }
 
-/** The Subject file with the new control: created when the Subject has none yet; every other field kept. */
+/**
+ * The Subject file with the new control: created when the Subject has none yet; every other field kept. A value key
+ * that is retired (issue #74) with a compatible type takes its retired value back, with the default it was tuned
+ * from, so the page reconciles it against the new default as it would on its own; `restored` lists those.
+ */
 function subjectFileWithControl(
   project: string, subjectKey: string, subject: Subject | undefined, subjectLabel: string,
   key: string, spec: Spec, words: { label: string; hint: string | null }, section: string | null, names: string[] = [],
-): { file: string; text: string } {
+): { file: string; text: string; restored: { key: string; value: Json }[] } {
   if (!FILE_KEY.test(subjectKey)) throw new CommandError(`Subject key ${JSON.stringify(subjectKey)} can't name a file; fix its { id } in the source first`);
   const filePath = subjectFilePath(project, subjectKey);
   if (!subject && fs.existsSync(filePath)) throw new CommandError(`${rel(project, filePath)} is not a Subject file the command can read; fix or remove it first`);
@@ -224,11 +231,20 @@ function subjectFileWithControl(
     : { values: {}, defaults: {}, declared: { label: subjectLabel, controls: {} } };
   const where = rel(project, filePath);
   const values: [string, Json][] = [...(spec.members ?? []).map((member): [string, Json] => [member.key, member.value]), ...(spec.value === undefined ? [] : [[key, spec.value] as [string, Json]])];
+  const retired = parseRetired(file.retired);
+  const restored: { key: string; value: Json }[] = [];
   for (const [name, value] of values) {
-    (file.values as Record<string, Json>)[name] = value;
+    const entry = retired[name];
+    // A pair's values are sliders; its own key, the lock, is the pair.
+    const back = entry !== undefined && comesBackAs(entry, name === key ? spec.declared?.type : 'slider', value);
+    (file.values as Record<string, Json>)[name] = back ? entry.value as Json : value;
     if (file.defaults === undefined) file.defaults = {};
-    if (isRecord(file.defaults)) file.defaults[name] = value;
+    if (isRecord(file.defaults)) file.defaults[name] = back && 'default' in entry ? entry.default as Json : value;
+    if (!back) continue;
+    restored.push({ key: name, value: entry.value as Json });
+    delete (file.retired as Record<string, Json>)[name];
   }
+  if (isRecord(file.retired) && !Object.keys(file.retired).length) delete file.retired;
   if (spec.declared && isRecord(file.declared) && isRecord(file.declared.controls)) file.declared.controls[key] = spec.declared as unknown as Json;
 
   const structure = file.structure ?? {};
@@ -255,7 +271,7 @@ function subjectFileWithControl(
   delete structure.controls;
   structure.controls = controls; // after "sections"
   file.structure = structure;
-  return { file: filePath, text: JSON.stringify(file, null, 2) + '\n' };
+  return { file: filePath, text: JSON.stringify(file, null, 2) + '\n', restored };
 }
 
 /** What the agent writes in the component to read the value, from how the declaring call's result is named. */

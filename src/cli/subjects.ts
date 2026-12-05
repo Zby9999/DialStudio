@@ -7,6 +7,7 @@ import path from 'node:path';
 import { parseColor } from '../color';
 import { tokenNameOf, tokenReference } from '../color-reference';
 import { roundValue } from '../numeric';
+import { parseRetired } from '../store/retired';
 import { arrange, isArchived, sectionByKey, type SectionData } from '../store/structure';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 
@@ -43,6 +44,12 @@ export type Subject = {
   sections: SectionData[];
   /** Archived (Ticket #13): its values apply, the sidebar leaves it out. */
   archived: boolean;
+  /**
+   * Tuned values of controls that left the code (issue #74), in the file's order, each as a control with the
+   * declaration it had (a pair's value as a slider naming its pair). They apply to nothing until the code declares
+   * the control again; `dialstudio discard` deletes them.
+   */
+  retired: Control[];
   /** The file as read, so a write keeps every field it does not change. */
   file: Record<string, Json> & { values: Record<string, Json> };
   filePath: string;
@@ -106,7 +113,8 @@ function toSubject(key: string, file: Subject['file'], filePath: string): Subjec
   const declared = readDeclared(file.declared);
   const keys = declared ? Object.keys(declared.controls) : Object.keys(file.values);
   const members = keys.flatMap((control) => pairValueKeys(declared?.controls[control]));
-  const arrangement = arrange(keys, file.structure, members);
+  const retired = parseRetired(file.retired);
+  const arrangement = arrange(keys, file.structure, [...members, ...Object.keys(retired)]);
   const sections = sectionByKey(arrangement);
   const ordered = [...arrangement.loose, ...arrangement.sections.flatMap((section) => section.controls)];
   const toControl = (control: string, meta: DeclaredControl | null, section: string | null, pair: string | null): Control => {
@@ -137,7 +145,13 @@ function toSubject(key: string, file: Subject['file'], filePath: string): Subjec
       return toControl(member, { type: 'slider', min, max, step }, section, control);
     })];
   });
-  return { key, label: declared?.label ?? null, controls, keys, sections: arrangement.sections, archived: isArchived(file.structure), file, filePath };
+  const retiredControls = Object.entries(retired).map(([control, entry]): Control => ({
+    ...toControl(control, entry.control ?? null, null, entry.pair ?? null),
+    type: entry.control?.type ?? jsonType(entry.value as Json),
+    value: entry.value as Json,
+    default: (entry.default ?? entry.value) as Json,
+  }));
+  return { key, label: declared?.label ?? null, controls, keys, sections: arrangement.sections, archived: isArchived(file.structure), retired: retiredControls, file, filePath };
 }
 
 /** The value keys of a declared pair; none for anything else. */
@@ -168,6 +182,9 @@ export function resolveControl(subjects: Subject[], name: string): { subject: Su
   const key = name.slice(dot + 1);
   const control = subject.controls.find((candidate) => candidate.key === key);
   if (control) return { subject, control };
+  if (subject.retired.some((candidate) => candidate.key === key)) {
+    throw new CommandError(`${name} is retired: its control is no longer in the code. It comes back when the code declares it again; dialstudio discard ${name} deletes it`);
+  }
   const near = nearest(key, subject.controls.map((candidate) => candidate.key));
   throw new CommandError(near
     ? `${subject.key} has no control "${key}"; did you mean ${subject.key}.${near}?`
