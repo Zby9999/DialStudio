@@ -91,6 +91,10 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
     for (const [key, value] of Object.entries(mine.values ?? {})) {
       if (!same(value, base.values?.[key])) values[key] = value;
     }
+    // A value this page dropped (its control is no longer declared, Ticket #6) stays dropped.
+    for (const key of Object.keys(base.values ?? {})) {
+      if (!(key in (mine.values ?? {}))) delete values[key];
+    }
     const owned = {};
     for (const key of ['defaults', 'declared']) if (key in mine) owned[key] = mine[key];
     return { ...theirs, ...owned, values };
