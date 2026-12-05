@@ -79,7 +79,9 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
     if (timer === null) timer = setTimeout(flush, ${WRITE_INTERVAL_MS});
   };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  // Theirs, with this page's own changes not yet on disk laid over it, control by control.
+  // Theirs, with this page's own changes not yet on disk laid over it, control by control. The page owns only
+  // values, defaults and declared; everything else (the structure: Sections, labels, hints) is theirs, since the
+  // page only writes back what it read.
   const merge = (subject, theirs) => {
     const mineText = texts.get(subject);
     if (mineText === undefined || mineText === disk.get(subject)) return theirs;
@@ -89,7 +91,9 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
     for (const [key, value] of Object.entries(mine.values ?? {})) {
       if (!same(value, base.values?.[key])) values[key] = value;
     }
-    return { ...theirs, ...mine, values };
+    const owned = {};
+    for (const key of ['defaults', 'declared']) if (key in mine) owned[key] = mine[key];
+    return { ...theirs, ...owned, values };
   };
   const bridge = {
     read(subject) {

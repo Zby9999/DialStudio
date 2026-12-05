@@ -66,13 +66,11 @@ export const MAX_SUBJECT_FILE = 1_000_000;
 /**
  * One control as the page's code declares it, mirrored into the Subject file (`declared.controls`) every time
  * the page writes it, so `dialstudio list|get|set` can check values without the page. The code stays the
- * source: the page rewrites this whenever the declaration changes. Folders and buttons have no entry.
- * Labels are mirrored too, as the page shows them today (derived from the key); when labels become data (#8,
- * ADR 0003) they move out of this mirror.
+ * source: the page rewrites this whenever the declaration changes. Buttons have no entry. Labels are not here:
+ * they are data, in the file's `structure` (src/store/structure.ts, docs/adr/0003).
  */
 export type DeclaredControl = {
   type: 'slider' | 'toggle' | 'transition' | 'select' | 'color' | 'image' | 'text' | 'pad';
-  label: string;
   min?: number;
   max?: number;
   step?: number;
@@ -83,7 +81,7 @@ export type DeclaredControl = {
   y?: [number, number, number, number?];
 };
 
-/** `declared` in a Subject file: the Subject's label and its controls by path, in declaration order. */
+/** `declared` in a Subject file: the Subject's label (declared in code with its key) and its controls by key, in declaration order. */
 export type DeclaredSubject = {
   label: string;
   controls: Record<string, DeclaredControl>;

@@ -6,18 +6,18 @@ Import APIs and types from the entry for your adapter: `dialstudio` (React) or `
 
 ## Controls
 
-A `DialConfig` maps keys to control definitions. Keys become labels, with camelCase converted to words. Nested objects become folders; their values retain the same paths.
+A Subject's controls are a flat object of control keys to definitions (`SubjectConfig`). A value's path is the Subject key and the control key, `card.radius`. Code declares only keys, types, ranges and defaults: Sections, labels and hints are data in the Subject's file ([Sections, labels and hints](#sections-labels-and-hints), docs/adr/0003). In development, `useDialKit` and `createDialKit` throw a `SubjectDeclarationError` where they are called when the Subject has no label or no key, when a control is a nested group, or when a control key contains `.`. A control with no label shows its key, converted from camelCase to words, and warns in development.
 
 ### Sliders
 
 ```ts
-import type { DialConfig } from "dialstudio";
+import type { SubjectConfig } from "dialstudio";
 
 const config = {
   radius: [24, 0, 64],       // [default, min, max]
   spacing: [16, 0, 64, 2],   // [default, min, max, step]
   scale: 1.2,               // Infer the range and step
-} satisfies DialConfig;
+} satisfies SubjectConfig;
 ```
 
 When a tuple omits its step, Dialstudio uses `0.01` for ranges up to 1, `0.1` up to 10, `1` up to 100, and `10` above 100. Bare numbers use these ranges:
@@ -134,27 +134,25 @@ All three definitions open the same transition editor:
 
 Switching modes restores the previous edits for that mode while the editor remains mounted. The returned type is `TransitionConfig`, a union of `SpringConfig` and `EasingConfig`, because users can switch between them.
 
-### Actions and folders
+### Actions
 
 ```tsx
-const values = useDialKit("Card", {
-  shuffle: { type: "action", label: "Shuffle layout" },
-  shadow: {
-    _collapsed: true,
-    blur: [12, 0, 40],
-    reset: { type: "action" },
-  },
+const values = useDialKit("卡片", {
+  shuffle: { type: "action" },
+  shadowBlur: [12, 0, 40],
+  resetShadow: { type: "action" },
 }, {
-  onAction(path) {
-    if (path === "shuffle") shuffleLayout();
-    if (path === "shadow.reset") resetShadow();
+  id: "card",
+  onAction(key) {
+    if (key === "shuffle") shuffleLayout();
+    if (key === "resetShadow") resetShadow();
   },
 });
 ```
 
-Actions call `onAction` with their full dot path. They are not writable values. Action buttons stack vertically, including inside `ButtonGroup`.
+Actions call `onAction` with their control key. They are not writable values. Action buttons stack vertically, including inside `ButtonGroup`. The button shows its label from the Subject's structure, else the `label` of its definition, else its key.
 
-Folders can nest. `_collapsed: true` starts a folder closed; it is UI metadata and is omitted from resolved values. Use `defaultCollapsed` in panel options to close the entire panel.
+There are no folders in code: group controls in a Section of the Subject's structure. Use `defaultCollapsed` in panel options to close the entire panel.
 
 ## Controllers
 
@@ -164,8 +162,8 @@ Use `useDialKitController` in React and `createDialKitController` in vanilla. Va
 | --- | --- |
 | `values` | Resolved values: object in React, snapshot getter in vanilla |
 | `getValues()` | Read the latest resolved snapshot |
-| `setValue(path, value)` | Update one control using a dot path |
-| `setValues(values)` | Apply a nested partial object in one update |
+| `setValue(key, value)` | Update one control by its key |
+| `setValues(values)` | Apply a partial object of values in one update |
 | `resetValues()` | Restore current config defaults and clear the active preset |
 | `setOpen(open)` | Open or close this panel; opening also reveals its containing root |
 | `getOpen()` | Read open state; `undefined` means the root default has not been initialized |
@@ -187,22 +185,26 @@ Snapshots are plain objects. Read them again after updates or use a subscription
 
 ## Current values
 
-Pass a stable `id` to reconnect to a panel across mounts. Without one, a panel keeps its values across a hot update of its file in React, but starts fresh when it is unmounted and mounted again, including when another panel of the same name takes its place. Multiple registrations with the same ID share values. Keep their configs consistent; the most recent one is used, and a difference logs a warning.
+Every Subject has a key, its `id`, which reconnects it across mounts. Several places that declare the same key with the same label and controls are one Subject rendered several times and share one set of values. A different declaration under a key already taken throws in development (a warning in production, where the most recent one is used). In a production build a missing `id` is not checked: that panel gets a generated one and starts fresh when it is mounted again.
 
-The `id` is also the panel's Subject key. While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (Next.js with `withDialKit`, a site without a bundler with `dialstudio serve`; see [the workbench elsewhere](#the-workbench-with-nextjs-and-without-a-bundler)), each change to the panel's values is kept in `dialstudio/works/default/<id>.json` at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, and the panel's declaration as the page last saw it, which the command line checks values against:
+While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (Next.js with `withDialKit`, a site without a bundler with `dialstudio serve`; see [the workbench elsewhere](#the-workbench-with-nextjs-and-without-a-bundler)), each change to a Subject's values is kept in `dialstudio/works/default/<id>.json` at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, the Subject's structure, and its declaration as the page last saw it, which the command line checks values against:
 
 ```json
 {
   "values": { "radius": 32 },
   "defaults": { "radius": 24 },
+  "structure": {
+    "sections": [{ "label": "形状", "controls": ["radius"] }],
+    "controls": { "radius": { "label": "圆角", "hint": "卡片四角的半径" } }
+  },
   "declared": {
-    "label": "Card",
-    "controls": { "radius": { "type": "slider", "label": "Radius", "min": 0, "max": 64, "step": 1 } }
+    "label": "卡片",
+    "controls": { "radius": { "type": "slider", "min": 0, "max": 64, "step": 1 } }
   }
 }
 ```
 
-The page rewrites `declared` whenever the code changes; edit `values` only. `default` is the project's one work. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. The file is the same on every setup. Without the plugin or the proxy (a production build, a Next.js page opened on `next dev`'s own port, a page another server serves), values live in memory for the page's lifetime. Open state is never written.
+The page rewrites `declared` whenever the code changes, and writes `structure` back as it read it; edit `values` and `structure`. `default` is the project's one work. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. The file is the same on every setup. Without the plugin or the proxy (a production build, a Next.js page opened on `next dev`'s own port, a page another server serves), values live in memory for the page's lifetime. Open state is never written.
 
 ### The workbench with Next.js and without a bundler
 
@@ -213,18 +215,38 @@ Vite serves the workbench itself. For Next.js and for sites without a bundler, D
 
 The proxy listens on `localhost` only and answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]`; it takes a Subject file only from a page of its own origin.
 
+### Sections, labels and hints
+
+`structure` says how the sidebar shows the Subject (docs/adr/0003):
+
+- `sections`: a list of `{ "label", "controls" }`, in the order shown; `controls` lists control keys in their order. Sections are one level: a Section lists control keys, never another Section.
+- `controls`: by control key, its `label` (shown in the sidebar, Chinese by default) and `hint` (shown when the pointer rests on the control).
+
+Controls in no Section come first, in the order the code declares them, then each Section. A key the code does not declare is ignored; a key listed in two Sections stays in the first, and a Section without a label is skipped, each with a warning. Empty Sections are not shown. A control with no label shows its key and, in development with the plugin running, warns once.
+
+Edits to `structure` reach the open page like edits to values, at once and without a reload or a hot update, and change neither values nor code: the path of a value is the Subject key and the control key, whichever Section the control is in, and renaming a label keeps its value. The page never changes `structure` itself; when it writes the file it keeps what is on disk.
+
 ### From the command line
 
-`dialstudio list`, `get` and `set` read and change these files, from the project folder or any folder in it (or with `--root <project>`). A control is named `<subject>.<control>`, the Subject key followed by the control's path.
+`dialstudio list`, `get` and `set` read and change these files, from the project folder or any folder in it (or with `--root <project>`). A control is named `<subject>.<control>`, the Subject key followed by the control key.
 
 ```sh
-dialstudio list [<text>]                # every Subject and control; <text> keeps the ones whose label or key contains it
+dialstudio list [<text>]                # every Subject, Section and control; <text> keeps the ones whose label, key or Section contains it
 dialstudio get card.radius              # card.radius = 32 (default 24)
 dialstudio set card.radius 40           # card.radius 32 → 40
 dialstudio set card.radius 40 card.visible false   # several at once, all or none
 ```
 
-`list` prints one line per control, `key "label" = value (default …) type and range`, and `--json` gives the same structured. `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Pads take `x,y` or JSON, transitions JSON; text and image controls take any string. A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
+`list` prints one line per Subject, `key "label"`, then one line per control, `key "label" = value (default …) type and range`, ending with `hint "…"` when it has one; a control without a label shows `(no label)`. Controls come in the order the sidebar shows them, and those in a Section follow a `section "<label>"` line, indented:
+
+```
+card "卡片"
+  visible "显示" = true (default) toggle
+  section "形状"
+    radius "圆角" = 32 (default 24) slider 0..64 step 1 hint "卡片四角的半径"
+```
+
+`--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Pads take `x,y` or JSON, transitions JSON; text and image controls take any string. A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
 
 When the page is running with the Vite plugin or through the dev proxy (Next.js, a site without a bundler), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
 
@@ -464,12 +486,12 @@ Menus return focus to their trigger on selection or Escape. Tab and Shift + Tab 
 
 ### Assigned shortcuts
 
-Shortcut keys use control paths, including nested paths such as `"shadow.blur"`:
+Shortcuts are keyed by control key:
 
 ```ts
 const shortcuts = {
   radius: { key: "r", mode: "fine" },
-  "shadow.blur": { key: "b", modifier: "alt", interaction: "drag" },
+  shadowBlur: { key: "b", modifier: "alt", interaction: "drag" },
   visible: { key: "v" },
 };
 ```

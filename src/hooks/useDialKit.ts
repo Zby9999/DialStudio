@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { DialStore, flattenDialValueUpdates, resolveDialValues } from '../store/DialStore';
+import { DialStore, SubjectDeclarationError, checkSubjectDeclaration, flattenDialValueUpdates, resolveDialValues } from '../store/DialStore';
+import { isDevDefault } from '../env';
 import type {
-  DialConfig,
+  SubjectConfig,
   DialKitValueUpdates,
   DialValue,
   ResolvedValues,
@@ -10,13 +11,14 @@ import type {
 import { useDialStorePanel } from './useDialStorePanel';
 
 export interface UseDialOptions {
-  id?: string;
+  /** The Subject's key: a stable English name, unique in the project, naming its file in dialstudio/. */
+  id: string;
   defaultCollapsed?: boolean;
   onAction?: (action: string) => void;
   shortcuts?: Record<string, ShortcutConfig>;
 }
 
-export interface DialKitController<T extends DialConfig> {
+export interface DialKitController<T extends SubjectConfig> {
   values: ResolvedValues<T>;
   setValue: (path: string, value: DialValue) => void;
   setValues: (values: DialKitValueUpdates<T>) => void;
@@ -26,19 +28,34 @@ export interface DialKitController<T extends DialConfig> {
   getValues: () => ResolvedValues<T>;
 }
 
-export function useDialKit<T extends DialConfig>(
+/**
+ * Declare a Subject and read its values: `useDialKit('主视觉', { size: [40, 0, 100] }, { id: 'hero' }).size`.
+ * `name` is the Subject's label, `id` its key; the controls are flat, and their Sections, labels and hints are
+ * data in `dialstudio/works/default/<id>.json` (docs/adr/0003). In development a missing label or key, or a
+ * nested group of controls, throws here.
+ */
+export function useDialKit<T extends SubjectConfig>(
   name: string,
   config: T,
-  options?: UseDialOptions
+  options: UseDialOptions
 ): ResolvedValues<T> {
   return useDialKitController(name, config, options).values;
 }
 
-export function useDialKitController<T extends DialConfig>(
+export function useDialKitController<T extends SubjectConfig>(
   name: string,
   config: T,
-  options?: UseDialOptions
+  options: UseDialOptions
 ): DialKitController<T> {
+  checkSubjectDeclaration('useDialKit', name, config, options?.id);
+  // A second, different declaration under a key already taken fails here, during render, so the error points at
+  // this call. Once this instance has registered, a change to its own declaration is a hot update, not a clash.
+  const registeredRef = useRef(false);
+  if (isDevDefault && !registeredRef.current && options?.id !== undefined) {
+    const conflict = DialStore.declarationConflict(options.id, name, config);
+    if (conflict) throw new SubjectDeclarationError(conflict);
+  }
+  useEffect(() => { registeredRef.current = true; }, []);
   const { panelId, flatValues, serializedConfig } = useDialStorePanel(name, config, {
     id: options?.id,
     defaultCollapsed: options?.defaultCollapsed,

@@ -106,7 +106,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.vite.json",
     "test": "node scripts/test.mjs",
     "prepack": "npm run build",
-    "prepublishOnly": "npm run typecheck && npm test"
+    "prepublishOnly": "npm run typecheck && npm test",
+    "showcase": "npm run build && vite --config showcase/vite.config.ts --port 5180"
   },
   "peerDependencies": {
     "motion": ">=11.0.0",

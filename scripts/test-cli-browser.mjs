@@ -83,7 +83,8 @@ try {
 
   // The page gave its Subject a file on load; the command line lists it.
   await until(() => readFile('hero').declared, 'the running page wrote the Subject file');
-  assert.equal(dialstudio('list'), 'hero "Hero"\n  size "Size" = 40 (default) slider 0..100 step 1\n  gap "Gap" = 8 (default) slider 0..32 step 1\n');
+  // No structure yet: the controls have no label (the sidebar shows their keys) and no Section.
+  assert.equal(dialstudio('list'), 'hero "Hero"\n  size (no label) = 40 (default) slider 0..100 step 1\n  gap (no label) = 8 (default) slider 0..32 step 1\n');
 
   // set: the open page shows it, without a reload or a hot update, and the file holds it.
   const load = await page.evaluate(() => window.__load);

@@ -5,8 +5,8 @@
     "mode": "b",
     "tint": "#ff0000",
     "title": "你好",
-    "layout.gap": 8,
-    "layout.origin": { "x": 0, "y": 0 },
+    "gap": 8,
+    "origin": { "x": 0, "y": 0 },
     "enter": { "type": "spring", "visualDuration": 0.3, "bounce": 0.2 }
   },
   "defaults": {
@@ -15,21 +15,37 @@
     "mode": "a",
     "tint": "#ff0000",
     "title": "Hello",
-    "layout.gap": 8,
-    "layout.origin": { "x": 0, "y": 0 },
+    "gap": 8,
+    "origin": { "x": 0, "y": 0 },
     "enter": { "type": "spring", "visualDuration": 0.3, "bounce": 0.2 }
   },
-  "declared": {
-    "label": "Hero",
+  "structure": {
+    "sections": [
+      { "label": "布局", "controls": ["gap", "origin"] },
+      { "label": "外观", "controls": ["tint", "visible"] }
+    ],
     "controls": {
-      "size": { "type": "slider", "label": "Size", "min": 0, "max": 100, "step": 0.5 },
-      "visible": { "type": "toggle", "label": "Visible" },
-      "mode": { "type": "select", "label": "Mode", "options": ["a", "b", { "value": "c", "label": "Cee" }] },
-      "tint": { "type": "color", "label": "Tint" },
-      "title": { "type": "text", "label": "Title" },
-      "layout.gap": { "type": "slider", "label": "Gap", "min": 0, "max": 32, "step": 1 },
-      "layout.origin": { "type": "pad", "label": "Origin", "x": [0, -1, 1, 0.1], "y": [0, -1, 1, 0.1] },
-      "enter": { "type": "transition", "label": "Enter" }
+      "size": { "label": "大小", "hint": "主标题的字号" },
+      "visible": { "label": "显示" },
+      "mode": { "label": "模式" },
+      "tint": { "label": "色调" },
+      "title": { "label": "标题" },
+      "gap": { "label": "间距" },
+      "origin": { "label": "原点" },
+      "enter": { "label": "入场" }
+    }
+  },
+  "declared": {
+    "label": "主视觉",
+    "controls": {
+      "size": { "type": "slider", "min": 0, "max": 100, "step": 0.5 },
+      "visible": { "type": "toggle" },
+      "mode": { "type": "select", "options": ["a", "b", { "value": "c", "label": "Cee" }] },
+      "tint": { "type": "color" },
+      "title": { "type": "text" },
+      "gap": { "type": "slider", "min": 0, "max": 32, "step": 1 },
+      "origin": { "type": "pad", "x": [0, -1, 1, 0.1], "y": [0, -1, 1, 0.1] },
+      "enter": { "type": "transition" }
     }
   }
 }

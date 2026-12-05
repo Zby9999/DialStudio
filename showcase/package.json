@@ -1,0 +1,10 @@
+{
+  "name": "dialstudio-showcase",
+  "private": true,
+  "type": "module",
+  "description": "Every Dialstudio control in one page, for tuning the workbench's look. Uses this repo's dist/, not npm.",
+  "scripts": {
+    "dev": "vite --port 5180",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

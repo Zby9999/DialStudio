@@ -42,7 +42,7 @@ async function startServer() {
 }
 
 const readFile = () => JSON.parse(fs.readFileSync(file, 'utf8'));
-const declared = { label: 'Hero', controls: { size: { type: 'slider', label: 'Size', min: 0, max: 100, step: 1 } } };
+const declared = { label: 'Hero', controls: { size: { type: 'slider', min: 0, max: 100, step: 1 } } };
 async function until(check, message, timeout = 5000) {
   const end = Date.now() + timeout;
   for (;;) {
