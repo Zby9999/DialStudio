@@ -1,4 +1,4 @@
-// A fixed aspect for the stage (Ticket #18; GLOSSARY: 舞台). The aspect is the page's, not a Subject's value: the page
+// A fixed aspect for the stage (Ticket #18; GLOSSARY: Stage). The aspect is the page's, not a Subject's value: the page
 // declares it on its own root element (`<html data-dialstudio-aspect="3:4">`), and the workbench's host page sizes the
 // stage to it (src/workbench/host.tsx). The attribute can be written in the HTML; `useStageAspect` (React) and
 // `setStageAspect` (vanilla) write it from code. A page opened directly ignores it.

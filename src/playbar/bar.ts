@@ -1,4 +1,4 @@
-// The play bar's view (GLOSSARY: 播放条), plain DOM so the workbench's host page and a page opened directly draw the
+// The play bar's view (GLOSSARY: Play bar), plain DOM so the workbench's host page and a page opened directly draw the
 // same one. It shows a store's state and drives it; the store may live in another document (the stage's), so it
 // is reached only through its methods.
 import type { PlaybarState, PlaybarStoreType } from './store';

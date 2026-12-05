@@ -1,9 +1,9 @@
-# 从 DialKit 2.3.0 硬分叉，只保留 React 与 vanilla
+# Hard-fork DialKit 2.3.0, keeping only React and vanilla
 
-Dialstudio 从 DialKit 2.3.0（MIT，提交 `a93732b`）硬分叉，不再与上游保持可合并；上游之后的更新只靠阅读差异手动摘取。原因是我们要重写布局、存储和分组这三块上游的核心，软分叉每次同步都会在这些文件上冲突。
+Dialstudio is a hard fork of DialKit 2.3.0 (MIT, commit `a93732b`) and no longer stays mergeable with upstream; later upstream changes are picked up by hand, from reading the diff. The reason is that we are rewriting three parts at the core of upstream, layout, storage and grouping, and a soft fork would conflict in those files on every sync.
 
-同时删除 Solid、Svelte、Vue、Lit 四个适配（约 1.5 万行），只留 React 和 vanilla。vanilla 必须留：用户有 9 个无打包器的原生 JS 站点在用它，而且颜色、图片、pad 等复杂控件本来就是纯 DOM 实现、由各框架挂载。
+The Solid, Svelte, Vue and Lit adapters (about 15,000 lines) are deleted at the same time, leaving only React and vanilla. Vanilla has to stay: the user has 9 bundler-free plain JS sites using it, and the complex controls (colour, image, pad and so on) are already plain DOM, mounted by each framework.
 
 ## Consequences
 
-上游迭代很快，并且在做与我们目标重叠的功能（2.3.0 已有写回源码的保存、inline 模式、版本画廊、时间轴）。硬分叉意味着这些后续改进不会自动到来。
+Upstream moves fast and is building features that overlap with our goals (2.3.0 already has saving back to source, an inline mode, a version gallery and a timeline). Hard-forking means those later improvements will not arrive on their own.

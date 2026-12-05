@@ -34,7 +34,7 @@ export function checkLabel(kind: LabelKind, label: string, where: string, hint?:
   return label;
 }
 
-/** The most controls one Section holds. Calibrated later against the sidebar as drawn (Spec: 分组与容量). */
+/** The most controls one Section holds. Calibrated later against the sidebar as drawn (Spec #2, Sections and capacity; see #34). */
 export const MAX_CONTROLS_PER_SECTION = 12;
 /** The most Sections one Subject holds. */
 export const MAX_SECTIONS_PER_SUBJECT = 8;

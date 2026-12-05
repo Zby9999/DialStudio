@@ -1,4 +1,4 @@
-// Playback belongs in the play bar (GLOSSARY: 播放条), or for replay only the workbench's own title bar button (#58),
+// Playback belongs in the play bar (GLOSSARY: Play bar), or for replay only the workbench's own title bar button (#58),
 // never in a sidebar button a page declares (Ticket #24). Agents kept
 // making "replay" a button; these names are refused when a button is declared in code, labelled in a
 // Subject's file, or added with `dialstudio add`. Shared by the page and the command line, so both agree.
