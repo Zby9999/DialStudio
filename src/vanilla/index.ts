@@ -16,6 +16,7 @@ export { mountSpringControl, mountSpringControl as SpringControl, mountTransitio
 export type { SpringControlProps, TransitionControlProps, SpringVisualizationProps } from './transitions';
 export { mountColorControl, mountColorControl as ColorControl } from '../color-control';
 export type { ColorControlProps } from '../color-control';
+export type { ColorToken } from '../color-tokens';
 export { mountImageControl, mountImageControl as ImageControl } from '../image-control';
 export type { ImageControlProps } from '../image-control';
 export { mountDialPad, mountDialPad as DialPad } from '../dial-pad-control';
