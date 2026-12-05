@@ -5,6 +5,7 @@ import { mountDialPad } from '../dial-pad-control';
 import type { DialPadValue } from '../dial-pad';
 import { mountFolder, mountSlider, mountTextControl, mountToggle } from './controls';
 import { mountSelectControl } from './menus';
+import { mountPairControl } from './pair';
 import { mountTransitionControl, type TransitionControlProps } from './transitions';
 import { subscribeShortcut, type ActiveShortcut } from './shortcuts';
 import { element, svg, type Mounted } from './dom';
@@ -67,12 +68,14 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           wrapper.append(button);
         };
       };
-      function mount<P>(factory: (host: HTMLElement, props: P) => Mounted<P>, getProps: () => P) {
+      /** `follow`, when given, is a subscription that also updates the control (the page's color tokens). */
+      function mount<P>(factory: (host: HTMLElement, props: P) => Mounted<P>, getProps: () => P, follow?: (update: () => void) => () => void) {
         const wrapper = row();
         const instance = factory(wrapper, getProps());
         const syncReset = resetButton(wrapper);
         syncReset();
-        mounted.push({ update() { instance.update(getProps()); syncReset(); }, destroy() { instance.destroy(); wrapper.remove(); } });
+        const stop = follow?.(() => instance.update(getProps()));
+        mounted.push({ update() { instance.update(getProps()); syncReset(); }, destroy() { stop?.(); instance.destroy(); wrapper.remove(); } });
       }
       const defaultNumber = () => {
         const value = DialStore.getDefaults(props.panelId)?.[control.path];
@@ -101,13 +104,17 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           mount(mountSelectControl, () => ({ label: control.label, value: value() as string, options: control.options ?? [], onChange: change }));
           break;
         case 'color':
-          mount(mountColorControl, () => ({ label: control.label, value: value() as string, onChange: change }));
+          // The page's color tokens (Ticket #23), kept current as they change.
+          mount(mountColorControl, () => ({ label: control.label, value: value() as string, tokens: DialStore.getColorTokens(control.tokens), onChange: change }), (update) => DialStore.subscribeColorTokens(update));
           break;
         case 'image':
           mount(mountImageControl, () => ({ label: control.label, value: value() as string, options: control.options, onChange: change }));
           break;
         case 'pad':
           mount(mountDialPad, () => ({ ...control.pad, label: control.label, value: value() as DialPadValue, onChange: change }));
+          break;
+        case 'pair':
+          mount(mountPairControl, () => ({ panelId: props.panelId, control, values: props.values }));
           break;
         case 'transition':
           mount(mountTransitionControl, () => ({ panelId: props.panelId, path: control.path, label: control.label, value: value() as TransitionConfig, durationControl: props.transitionDuration, onChange: change }));

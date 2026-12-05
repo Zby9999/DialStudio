@@ -1,0 +1,20 @@
+{
+  "values": {
+    "tint": "#ff0000",
+    "accent": "#00aa00"
+  },
+  "defaults": {
+    "tint": "#ff0000",
+    "accent": "#00aa00"
+  },
+  "structure": {
+    "controls": {
+      "tint": {
+        "label": "主色"
+      },
+      "accent": {
+        "label": "强调"
+      }
+    }
+  }
+}

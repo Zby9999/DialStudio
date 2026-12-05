@@ -18,6 +18,8 @@ interface SliderProps {
   shortcutActive?: boolean;
   /** The declared default: marked with a dot on the track, and a drag holds there for a moment (the detent). */
   defaultValue?: number;
+  /** The accessible name, when the label alone is not enough (one value of a pair: "内边距 左"). Defaults to the label. */
+  ariaLabel?: string;
 }
 
 const CLICK_THRESHOLD = 3;
@@ -36,6 +38,7 @@ export function Slider({
   shortcut,
   shortcutActive,
   defaultValue,
+  ariaLabel,
 }: SliderProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -353,7 +356,7 @@ export function Slider({
         className={`dialkit-slider ${isActive ? 'dialkit-slider-active' : ''}`}
         role="slider"
         tabIndex={showInput ? -1 : 0}
-        aria-label={label}
+        aria-label={ariaLabel ?? label}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
@@ -415,7 +418,7 @@ export function Slider({
             ref={inputRef}
             type="text"
             className="dialkit-slider-input"
-            aria-label={`${label} value`}
+            aria-label={`${ariaLabel ?? label} value`}
             value={inputValue}
             onChange={handleInputChange}
             onKeyDown={handleInputKeyDown}

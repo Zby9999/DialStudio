@@ -9,7 +9,7 @@
 // because it is drawn 1em wide. The limits are to be calibrated against the sidebar as drawn (Issue #34).
 
 /** What a label names: the limit differs by kind (a button's label is shorter than a control's). */
-export type LabelKind = 'subject' | 'section' | 'control' | 'button' | 'option';
+export type LabelKind = 'subject' | 'section' | 'control' | 'button' | 'option' | 'valueName';
 
 /**
  * The widest each kind of label may be, in CJK characters. Sized on the narrowest place each is drawn (#34, current
@@ -23,9 +23,16 @@ export const LABEL_LIMITS: Readonly<Record<LabelKind, number>> = {
   control: 6,
   button: 4,
   option: 6,
+  // The name of one value of a paired control (#22), drawn inside its own short track beside the other's, with the
+  // value after it: about 70px for both at the sidebar's width, so two CJK characters.
+  valueName: 2,
 };
 
-/** The font family labels are drawn in (theme.css, `.dialkit-root`). */
+/**
+ * The font family labels are measured in: system-ui, as they were drawn before the Slate theme. theme.css now draws
+ * Latin letters in Chakra Petch (400, titles 500), which at 13px is 2–12% narrower than this, so measuring here errs
+ * on the safe side; CJK falls back to system-ui and counts 1 either way. Recalibrating belongs with Issue #34.
+ */
 const FAMILY = "system-ui, -apple-system, 'SF Pro Display', sans-serif";
 
 /** The font each kind is drawn in (theme.css) and its size in px, for measuring it in the page. */
@@ -35,6 +42,7 @@ export const LABEL_FONTS: Readonly<Record<LabelKind, { font: string; size: numbe
   control: { font: `500 13px ${FAMILY}`, size: 13 },
   button: { font: `500 13px ${FAMILY}`, size: 13 },
   option: { font: `500 13px ${FAMILY}`, size: 13 },
+  valueName: { font: `500 13px ${FAMILY}`, size: 13 },
 };
 
 /** The kind of a control's own label: an action's is a button's. */
@@ -81,7 +89,7 @@ export function formatLabelWidth(width: number): string {
   return String(Math.round(width * 10) / 10);
 }
 
-const NAMES: Record<LabelKind, string> = { subject: 'a Subject label', section: 'a Section label', control: 'a control label', button: 'a button label', option: 'an option label' };
+const NAMES: Record<LabelKind, string> = { subject: 'a Subject label', section: 'a Section label', control: 'a control label', button: 'a button label', option: 'an option label', valueName: 'the name of one value of a pair' };
 
 /**
  * The sentence both layers use for a label over its limit, after `<where>: `. `hint` is how to put the explanation

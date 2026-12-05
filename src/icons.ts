@@ -79,3 +79,7 @@ export const ICON_APPLY_SOURCE = [
   'M12 11.5V17',
   'M9.5 14.5L12 17L14.5 14.5',
 ];
+
+/** The paired control's lock (Ticket #22), drawn with a stroke: shackle, then body. Open when unlocked. */
+export const ICON_LOCK_CLOSED = ['M8 11V8a4 4 0 0 1 8 0v3', 'M6.5 11h11v9h-11z'];
+export const ICON_LOCK_OPEN = ['M8 11V8a4 4 0 0 1 7.75-1.4', 'M6.5 11h11v9h-11z'];

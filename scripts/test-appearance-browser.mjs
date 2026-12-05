@@ -137,10 +137,10 @@ try {
     try {
       await choose(page);
       const sidebar = page.locator('[data-dialstudio-sidebar]');
-      for (const section of ['深色色板', '深色文字', '浅色色板', '浅色文字', '尺寸', '圆角', '工作台深色', '工作台浅色']) {
+      for (const section of ['色板', '字体', '字号字重', '尺寸', '圆角', '阴影与遮罩', '工作台深色', '工作台浅色']) {
         await sidebar.getByText(section, { exact: true }).first().waitFor();
       }
-      for (const label of ['侧栏宽', '首字母钮', '播放条高', '行高', '圆角', '四周底色']) {
+      for (const label of ['900', '界面字体', '标签字号', '侧栏宽度', '首字母钮', '播放条高', '行高', '控件圆角', '深色阴影', '四周底色']) {
         await sidebar.getByText(label, { exact: true }).first().waitFor();
       }
       assert.deepEqual(errors, [], 'no errors (a label over its limit is one)');
@@ -159,27 +159,27 @@ try {
       const before = await host(page);
       assert.equal(before.sidebarWidth, 296, 'the sidebar starts at its theme.css width');
       assert.equal(before.subjectHeight, 28);
-      assert.equal(before.rowHeight, '36px');
+      assert.equal(before.rowHeight, '28px');
       await page.evaluate(() => { window.__notReloaded = true; });
 
-      const slider = page.locator('[data-dialstudio-sidebar]').getByRole('slider', { name: '侧栏宽', exact: true });
+      const slider = page.locator('[data-dialstudio-sidebar]').getByRole('slider', { name: '侧栏宽度', exact: true });
       await slider.scrollIntoViewIfNeeded();
       const box = await slider.boundingBox();
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
       for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width / 2 + i * 8, box.y + box.height / 2);
       await page.mouse.up();
-      await until(async () => (await host(page)).sidebarWidth > 296, 'dragging 侧栏宽 widens the sidebar');
+      await until(async () => (await host(page)).sidebarWidth > 296, 'dragging 侧栏宽度 widens the sidebar');
 
-      dialstudio(copy, 'set', 'appearance.subjectSize', '36', 'appearance.rowHeight', '40', 'appearance.darkSurround', '#ff0000', 'appearance.darkSidebarBg', '#0000ff', 'appearance.lightSidebarBg', '#00ff00', 'appearance.playbarHeight', '52', 'appearance.stageBg', '#00ffff');
+      dialstudio(copy, 'set', 'appearance.subjectSize', '36', 'appearance.rowHeight', '40', 'appearance.darkSurround', '#ff0000', 'appearance.slate900', '#0000ff', 'appearance.slate50', '#00ff00', 'appearance.playbarHeight', '52', 'appearance.stageBg', '#00ffff');
       await until(async () => {
         const now = await host(page);
         return now.subjectHeight === 36 && now.rowHeight === '40px' && now.surround === 'rgb(255, 0, 0)' && now.sidebarBg === 'rgb(0, 0, 255)' && now.stageBg === 'rgb(0, 255, 255)';
-      }, 'the initials bar, the rows, the surround, the stage and the sidebar follow the values');
+      }, 'the initials bar, the rows, the surround, the stage and the sidebar (palette 900) follow the values');
       assert.equal(await page.evaluate(() => window.__notReloaded), true, 'without a reload');
 
       await page.emulateMedia({ colorScheme: 'light' });
-      await until(async () => (await host(page)).sidebarBg === 'rgb(0, 255, 0)', 'light takes the light values');
+      await until(async () => (await host(page)).sidebarBg === 'rgb(0, 255, 0)', 'light takes the light values (palette 50)');
       // The showcase's own switch overrides the system, both ways.
       const stage = page.frameLocator('iframe[data-dialstudio-stage]');
       await stage.getByRole('radio', { name: '深色' }).click();
@@ -205,7 +205,7 @@ try {
     let opened = await open(copy);
     try {
       await choose(opened.page);
-      const slider = opened.page.locator('[data-dialstudio-sidebar]').getByRole('slider', { name: '侧栏宽', exact: true });
+      const slider = opened.page.locator('[data-dialstudio-sidebar]').getByRole('slider', { name: '侧栏宽度', exact: true });
       await slider.focus();
       for (let i = 0; i < 4; i++) await opened.page.keyboard.press('ArrowRight');
       await until(async () => (await host(opened.page)).sidebarWidth === 300, 'four steps right');
@@ -250,7 +250,7 @@ try {
   await test('appearance:save puts the values in theme.css, which then gives the same look on its own', async () => {
     const copy = copyShowcase();
     copies.push(copy);
-    dialstudio(copy, 'set', 'appearance.sidebarWidth', '320', 'appearance.radius', '4', 'appearance.darkGlassBg', '#102030', 'appearance.darkSurround', '#203040', 'appearance.darkQuietFill', '12', 'appearance.darkShadow', '0 2px 8px rgba(0, 0, 0, 0.6)');
+    dialstudio(copy, 'set', 'appearance.sidebarWidth', '320', 'appearance.radius', '4', 'appearance.slate800', '#102030', 'appearance.fontSizeLabel', '14', 'appearance.fontWeightTitle', '600', 'appearance.darkSurround', '#203040', 'appearance.darkQuietFill', '12', 'appearance.darkShadow', '0 2px 8px rgba(0, 0, 0, 0.6)');
     let opened = await open(copy);
     let tuned;
     try {

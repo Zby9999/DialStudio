@@ -177,7 +177,7 @@ try {
     fails(['add', 'backdrop.tint', 'toggle', '--label', '色'], 'error: backdrop already has a control "tint" (src/scene.js:3)');
     fails(['add', 'hero.Gap 2', 'toggle', '--label', '间'], 'error: control key "Gap 2" must be letters, digits and "_", starting with a letter');
     fails(['add', 'hero.2x', 'toggle', '--label', '间'], 'error: control key "2x" must be letters, digits and "_", starting with a letter');
-    fails(['add', 'hero.x', 'dial', '--label', '间'], 'error: unknown control type "dial"; use slider, toggle, text, color, select, image, pad, transition or action', 2);
+    fails(['add', 'hero.x', 'dial', '--label', '间'], 'error: unknown control type "dial"; use slider, toggle, text, color, select, image, pad, pair, transition or action', 2);
     fails(['add', 'hero.x', 'slider', '120', '0', '100', '--label', '间'], 'error: hero.x: default 120 is outside 0..100');
     fails(['add', 'hero.x', 'slider', '5', '10', '0', '--label', '间'], 'error: hero.x: min 10 is not below max 0');
     fails(['add', 'hero.x', 'slider', '5', '0', '10', '-1', '--label', '间'], 'error: hero.x: step -1 must be a number above 0');

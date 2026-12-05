@@ -9,7 +9,7 @@ import { useKeptAppearance } from './use-appearance';
 
 function Clock() {
   useKeptAppearance();
-  const v = useDialKit('Orbit', { size: [48, 16, 120, 1], distance: [160, 40, 320, 1], turns: [1, 0.25, 4, 0.25] }, { id: 'orbit' });
+  const v = useDialKit('环绕', { size: [48, 16, 120, 1], distance: [160, 40, 320, 1], turns: [1, 0.25, 4, 0.25] }, { id: 'orbit' });
   const time = usePlaybar({ duration: 3 });
   const angle = (time / 3) * v.turns * Math.PI * 2;
   return (

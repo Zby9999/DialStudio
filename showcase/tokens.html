@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dialstudio 组件展示：颜色 token</title>
+    <link rel="icon" href="data:,">
+    <style>
+      /* The page's own color tokens. The color controls offer every color variable on the root; --space is a length, not offered. */
+      :root {
+        --brand: #2563eb;
+        --accent: oklch(0.72 0.17 55);
+        --ink: #1d2330;
+        --space: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/tokens.tsx"></script>
+  </body>
+</html>

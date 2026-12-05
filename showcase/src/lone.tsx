@@ -10,7 +10,7 @@ import { useKeptAppearance } from './use-appearance';
 
 function Lone() {
   useKeptAppearance();
-  const v = useDialKit('Lone', { size: [96, 24, 240, 1], radius: [12, 0, 48, 1] }, { id: 'lone' });
+  const v = useDialKit('单个', { size: [96, 24, 240, 1], radius: [12, 0, 48, 1] }, { id: 'lone' });
   return (
     <div className="showcase">
       <header className="showcase-bar">

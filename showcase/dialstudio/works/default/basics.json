@@ -1,0 +1,232 @@
+{
+  "values": {
+    "size": 64,
+    "radius": 12,
+    "opacity": 0.9,
+    "rotate": 0,
+    "visible": true,
+    "outline": false,
+    "title": "Compact Slate",
+    "caption": "",
+    "accent": "#7c8aa5",
+    "surface": "oklch(0.32 0.02 255)",
+    "shape": "square",
+    "cover": "/images/dunes.svg",
+    "offset": {
+      "x": 0,
+      "y": 0
+    }
+  },
+  "defaults": {
+    "size": 64,
+    "radius": 12,
+    "opacity": 0.9,
+    "rotate": 0,
+    "visible": true,
+    "outline": false,
+    "title": "Compact Slate",
+    "caption": "",
+    "accent": "#7c8aa5",
+    "surface": "oklch(0.32 0.02 255)",
+    "shape": "square",
+    "cover": "/images/dunes.svg",
+    "offset": {
+      "x": 0,
+      "y": 0
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "尺寸",
+        "controls": [
+          "size",
+          "radius",
+          "rotate",
+          "offset"
+        ]
+      },
+      {
+        "label": "显示",
+        "controls": [
+          "opacity",
+          "visible",
+          "outline"
+        ]
+      },
+      {
+        "label": "文字",
+        "controls": [
+          "title",
+          "caption"
+        ]
+      },
+      {
+        "label": "颜色",
+        "controls": [
+          "accent",
+          "surface"
+        ]
+      },
+      {
+        "label": "样式",
+        "controls": [
+          "shape",
+          "cover"
+        ]
+      }
+    ],
+    "controls": {
+      "size": {
+        "label": "大小",
+        "hint": "卡片宽度，乘 3 后是像素"
+      },
+      "radius": {
+        "label": "圆角"
+      },
+      "rotate": {
+        "label": "旋转"
+      },
+      "offset": {
+        "label": "偏移",
+        "hint": "二维拖拽：X 向右、Y 向上"
+      },
+      "opacity": {
+        "label": "不透明度"
+      },
+      "visible": {
+        "label": "显示"
+      },
+      "outline": {
+        "label": "描边"
+      },
+      "title": {
+        "label": "标题"
+      },
+      "caption": {
+        "label": "说明"
+      },
+      "accent": {
+        "label": "强调色"
+      },
+      "surface": {
+        "label": "底色",
+        "hint": "oklch 写法的颜色"
+      },
+      "shape": {
+        "label": "形状"
+      },
+      "cover": {
+        "label": "封面"
+      }
+    }
+  },
+  "declared": {
+    "label": "基础控件",
+    "controls": {
+      "size": {
+        "type": "slider",
+        "min": 16,
+        "max": 160,
+        "step": 1
+      },
+      "radius": {
+        "type": "slider",
+        "min": 0,
+        "max": 48,
+        "step": 1
+      },
+      "opacity": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.01
+      },
+      "rotate": {
+        "type": "slider",
+        "min": -180,
+        "max": 180,
+        "step": 1
+      },
+      "visible": {
+        "type": "toggle"
+      },
+      "outline": {
+        "type": "toggle"
+      },
+      "title": {
+        "type": "text"
+      },
+      "caption": {
+        "type": "text"
+      },
+      "accent": {
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
+      },
+      "surface": {
+        "type": "color",
+        "tokens": [
+          "--sc-bg",
+          "--sc-fg",
+          "--sc-muted",
+          "--sc-line"
+        ]
+      },
+      "shape": {
+        "type": "select",
+        "options": [
+          {
+            "value": "square",
+            "label": "Square"
+          },
+          {
+            "value": "circle",
+            "label": "Circle"
+          },
+          {
+            "value": "pill",
+            "label": "Pill"
+          }
+        ]
+      },
+      "cover": {
+        "type": "image",
+        "options": [
+          {
+            "value": "/images/dunes.svg",
+            "label": "Dunes"
+          },
+          {
+            "value": "/images/lagoon.svg",
+            "label": "Lagoon"
+          },
+          {
+            "value": "/images/ember.svg",
+            "label": "Ember"
+          }
+        ]
+      },
+      "offset": {
+        "type": "pad",
+        "x": [
+          0,
+          -1,
+          1,
+          0.01
+        ],
+        "y": [
+          0,
+          -1,
+          1,
+          0.01
+        ]
+      }
+    }
+  }
+}

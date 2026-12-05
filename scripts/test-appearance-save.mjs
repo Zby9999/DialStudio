@@ -40,32 +40,33 @@ function test(name, body) {
 try {
   test('the committed values are theme.css as it is: writing them changes nothing', () => {
     const values = JSON.parse(fs.readFileSync(committed, 'utf8')).values;
-    assert.equal(Object.keys(values).length, 68, 'the file has a value for every control');
+    assert.equal(Object.keys(values).length, 69, 'the file has a value for every control');
     assert.equal(write(values), original);
   });
 
   test('each value lands in the blocks for its theme, as CSS', () => {
-    const css = write({ darkSurface: '#010203', lightSurface: '#123456', rowHeight: 30, lightQuietFill: 9, darkShadow: '0 1px 2px red', sidebarWidth: 320, lightSidebarBg: '#abcdef', stageBg: '#fefefe' });
-    assert.match(block(css, '.dialkit-root'), /--dial-surface: #010203;/);
+    const css = write({ slate800: '#010203', rowHeight: 30, darkShadow: '0 1px 2px red', lightQuietFill: 9, fontWeightTitle: 600, sidebarWidth: 320, stageBg: '#fefefe', lightSidebarBorder: '#abcdef' });
+    assert.match(block(css, '.dialstudio-workbench'), /--dial-slate-800: #010203;/, 'the palette, shared by .dialkit-root and the host page');
+    assert.match(block(css, '.dialkit-root'), /--dial-surface: var\(--dial-slate-800\);/, 'roles keep pointing at the palette');
     assert.match(block(css, '.dialkit-root'), /--dial-row-height: 30px;/);
     assert.match(block(css, '.dialkit-root'), /--dial-shadow: 0 1px 2px red;/);
+    assert.match(block(css, '.dialkit-root'), /--dial-font-weight-title: 600;/);
     for (const selector of ['.dialkit-root[data-theme="light"]', '.dialkit-root[data-theme="system"]']) {
-      assert.match(block(css, selector), /--dial-surface: #123456;/, selector);
       assert.match(block(css, selector), /--dial-quiet-fill: 9%;/, selector);
     }
     assert.match(block(css, '.dialstudio-host'), /--dialstudio-sidebar-width: 320px;/);
     assert.match(block(css, '.dialstudio-host'), /--dialstudio-stage-bg: #fefefe;/);
-    assert.match(block(css, '.dialstudio-host'), /--dialstudio-sidebar-bg: #161616;/, 'the dark sidebar keeps its value');
+    assert.match(block(css, '.dialstudio-host'), /--dialstudio-sidebar-border: rgba\(255,255,255,0\.08\);/, 'the dark border keeps its value');
     for (const selector of ['.dialstudio-host[data-theme="light"]', '.dialstudio-host:not([data-theme="dark"])']) {
-      assert.match(block(css, selector), /--dialstudio-sidebar-bg: #abcdef;/, selector);
+      assert.match(block(css, selector), /--dialstudio-sidebar-border: #abcdef;/, selector);
     }
     const changed = css.split('\n').filter((line, i) => line !== original.split('\n')[i]);
     assert.equal(css.split('\n').length, original.split('\n').length, 'no line added or removed');
-    assert.equal(changed.length, 11, `only the lines of those variables change: ${changed.join(' | ')}`);
+    assert.equal(changed.length, 10, `only the lines of those variables change: ${changed.join(' | ')}`);
   });
 
   test('a value of the wrong type is left out', () => {
-    assert.equal(write({ rowHeight: '30px', darkSurface: 5 }), original);
+    assert.equal(write({ rowHeight: '30px', slate50: 5 }), original);
   });
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });

@@ -45,12 +45,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const nonEmpty = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value : undefined);
 
 /**
- * Place the declared keys by the structure. Anything unusable in it (not an object, a Section without a label, a
+ * Place the declared keys by the structure. `named` are keys that have a label and hint but no place of their own:
+ * the two values of a paired control (src/pair.ts), which go wherever their pair goes. Anything unusable in it (not an object, a Section without a label, a
  * Section listed inside a Section) is reported and skipped, never thrown: a hand-edited file must not take the
  * page down.
  */
-export function arrange(declared: readonly string[], structure: unknown): Arrangement {
+export function arrange(declared: readonly string[], structure: unknown, named: readonly string[] = []): Arrangement {
   const known = new Set(declared);
+  const nameable = new Set([...declared, ...named]);
   const words = new Map<string, ControlWords>();
   const problems: string[] = [];
   const sections: SectionData[] = [];
@@ -63,7 +65,7 @@ export function arrange(declared: readonly string[], structure: unknown): Arrang
 
   if (isRecord(data.controls)) {
     for (const [key, entry] of Object.entries(data.controls)) {
-      if (!known.has(key) || !isRecord(entry)) continue;
+      if (!nameable.has(key) || !isRecord(entry)) continue;
       const label = nonEmpty(entry.label);
       const hint = nonEmpty(entry.hint);
       if (label || hint) words.set(key, { ...(label ? { label } : {}), ...(hint ? { hint } : {}) });

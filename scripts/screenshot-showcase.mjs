@@ -4,8 +4,8 @@
 //   node scripts/screenshot-showcase.mjs <out-dir> [--root <checkout>] [--hide-subject <key>]
 //   node scripts/screenshot-showcase.mjs --compare <dir-a> <dir-b>
 //
-// <checkout> (default: this one) must have a built dist/. The showcase is copied to a scratch folder with no
-// current values, so every Subject is at its defaults. Light and dark come from the emulated system scheme and
+// <checkout> (default: this one) must have a built dist/. The showcase is copied to a scratch folder with its
+// committed values, so the page's own writes leave the checkout alone. Light and dark come from the emulated system scheme and
 // from the showcase's own theme switch. `--hide-subject` hides that Subject's initials button, so a page that
 // gained a Subject can be compared with one that did not. Headless; nothing opens on screen.
 import fs from 'node:fs';
@@ -85,8 +85,7 @@ const { createServer } = await import(path.join(here, 'node_modules/vite/dist/no
 // React, Motion and Vite resolve from the checkout's node_modules, as they do for the real showcase.
 fs.mkdirSync(path.join(root, '.test-projects'), { recursive: true });
 const scratch = fs.mkdtempSync(path.join(root, '.test-projects', 'showcase-shots-'));
-fs.cpSync(path.join(root, 'showcase'), path.join(scratch, 'showcase'), { recursive: true, filter: (src) => !src.includes(`${path.sep}dialstudio${path.sep}works`) });
-fs.rmSync(path.join(scratch, 'showcase', 'dialstudio', 'works'), { recursive: true, force: true });
+fs.cpSync(path.join(root, 'showcase'), path.join(scratch, 'showcase'), { recursive: true });
 fs.symlinkSync(path.join(root, 'dist'), path.join(scratch, 'dist'));
 
 const server = await createServer({

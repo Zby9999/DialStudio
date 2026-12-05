@@ -1,0 +1,39 @@
+{
+  "values": {
+    "size": 72,
+    "duration": 0.8
+  },
+  "defaults": {
+    "size": 72,
+    "duration": 0.8
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "size": {
+        "label": "大小"
+      },
+      "duration": {
+        "label": "时长",
+        "hint": "落下动画的秒数"
+      }
+    }
+  },
+  "declared": {
+    "label": "落下",
+    "controls": {
+      "size": {
+        "type": "slider",
+        "min": 24,
+        "max": 160,
+        "step": 1
+      },
+      "duration": {
+        "type": "slider",
+        "min": 0.2,
+        "max": 3,
+        "step": 0.1
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
-// The "工作台外观" Subject (#50): Dialstudio tuning its own look. Every design variable of src/styles/theme.css is a
-// control: the `--dial-*` ones every control reads, and the host page's `--dialstudio-*` ones (sidebar, stage). Their
+// The "工作台外观" Subject (#50): Dialstudio tuning its own look. The design variables of src/styles/theme.css are its
+// controls: the Slate palette, type, sizes, radii and shadows every control reads (`--dial-*`), and the host page's
+// own (`--dialstudio-*`: sidebar, stage). Their
 // defaults are read from theme.css itself, so theme.css stays the one place the look is written down; the current
 // values are laid over it as a stylesheet, in the showcase's page and in the workbench's host page.
 //
@@ -10,8 +11,13 @@
 
 /** Which theme a variable belongs to: one value for both, or one in each. */
 type Scope = 'any' | 'dark' | 'light';
-/** How a value is edited: a colour, a free CSS value (shadows), or a number in px or %. */
-type Kind = 'color' | 'text' | 'px' | 'percent';
+/** Where it is set: the palette (on `.dialkit-root` and the host page's `.dialstudio-workbench`), every `.dialkit-root`,
+ * or the host page's <html> (`.dialstudio-host`). */
+type Place = 'palette' | 'dial' | 'host';
+/** A slider: a number written with a unit (px, %) or none (a font weight). */
+type Slider = { kind: 'px' | 'percent' | 'number'; range: [min: number, max: number, step: number] };
+/** A colour, or a free CSS value (a shadow, a font stack). */
+type Free = { kind: 'color' | 'text' };
 
 export type AppearanceVariable = {
   /** The control's key in the Subject. */
@@ -19,56 +25,79 @@ export type AppearanceVariable = {
   /** The CSS custom property, with its leading `--`. */
   name: string;
   scope: Scope;
-  /** On the host page's <html> (`.dialstudio-host`) rather than every `.dialkit-root`. */
-  host: boolean;
-  kind: Kind;
-  /** A slider's [min, max, step], for px and %. */
-  range?: [number, number, number];
-};
+  place: Place;
+} & (Slider | Free);
 
 export type AppearanceValues = Record<string, string | number>;
 
-const camel = (name: string) => name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
-const themed = (names: readonly string[], host: boolean, kind: (name: string) => Kind): AppearanceVariable[] =>
-  (['dark', 'light'] as const).flatMap((scope) =>
-    names.map((name) => {
-      const prefix = host ? '--dialstudio-' : '--dial-';
-      const key = scope + camel(`-${name}`);
-      const k = kind(name);
-      return { key, name: prefix + name, scope, host, kind: k, ...(k === 'percent' ? { range: [0, 30, 1] as [number, number, number] } : {}) };
-    }),
-  );
+const palette = (step: number): AppearanceVariable => ({ key: `slate${step}`, name: `--dial-slate-${step}`, scope: 'any', place: 'palette', kind: 'color' });
+const dial = (key: string, name: string, type: Slider | Free): AppearanceVariable => ({ key, name: `--dial-${name}`, scope: 'any', place: 'dial', ...type });
+const px = (min: number, max: number, step = 1): Slider => ({ kind: 'px', range: [min, max, step] });
+const TEXT: Free = { kind: 'text' };
+const WEIGHT: Slider = { kind: 'number', range: [100, 900, 100] };
+/** A variable with a value in dark and one in light: two controls, `dark…` and `light…`. */
+const both = (key: string, name: string, place: 'dial' | 'host', type: Slider | Free): AppearanceVariable[] =>
+  (['dark', 'light'] as const).map((scope) => ({ key: scope + key[0].toUpperCase() + key.slice(1), name: (place === 'host' ? '--dialstudio-' : '--dial-') + name, scope, place, ...type }));
+const COLOR: Free = { kind: 'color' };
 
-const PALETTE = ['surface', 'surface-hover', 'surface-active', 'surface-subtle', 'glass-bg', 'dropdown-bg', 'border', 'border-hover', 'focus-ring', 'shadow', 'shadow-collapsed', 'shadow-dropdown'];
-const TEXT = ['text-root', 'text-section', 'text-label', 'text-focus', 'text-primary', 'text-secondary', 'text-tertiary', 'quiet-fill', 'timeline-clip-overlay'];
-const HOST = ['surround', 'sidebar-bg', 'sidebar-border', 'sidebar-text', 'note-text', 'toggle-bg', 'toggle-text', 'toggle-hover-bg', 'toggle-hover-text'];
-
-const size = (key: string, name: string, range: [number, number, number], host = false): AppearanceVariable => ({ key, name, scope: 'any', host, kind: 'px', range });
-
-/** Every variable the Subject covers, in the order its controls are declared. */
+/**
+ * Every variable the Subject covers, in the order its controls are declared. The colour roles (`--dial-surface`,
+ * `--dial-text-label`…) are not here: each is a fixed step of the palette in dark and in light (theme.css), so a
+ * palette step moves every role on it.
+ */
 export const APPEARANCE: readonly AppearanceVariable[] = [
-  ...themed(PALETTE, false, (name) => (name.startsWith('shadow') ? 'text' : 'color')),
-  ...themed(TEXT, false, (name) => (name === 'quiet-fill' ? 'percent' : 'color')),
-  size('rowHeight', '--dial-row-height', [20, 56, 1]),
-  size('rowGap', '--dial-row-gap', [0, 16, 1]),
-  size('backdropBlur', '--dial-backdrop-blur', [0, 40, 1]),
-  size('sidebarWidth', '--dialstudio-sidebar-width', [200, 480, 1], true),
-  size('subjectSize', '--dial-subject-size', [20, 44, 1]),
-  size('playbarHeight', '--dial-playbar-height', [28, 64, 1]),
-  size('radius', '--dial-radius', [0, 20, 1]),
-  { key: 'stageBg', name: '--dialstudio-stage-bg', scope: 'any', host: true, kind: 'color' },
-  ...themed(HOST, true, () => 'color'),
+  ...[50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map(palette),
+  dial('fontUi', 'font-ui', TEXT),
+  dial('fontMono', 'font-mono', TEXT),
+  dial('fontValue', 'font-value', TEXT),
+  dial('fontNumeric', 'font-numeric', TEXT),
+  dial('letterSpacingTitle', 'letter-spacing-title', TEXT),
+  dial('fontSizeTitle', 'font-size-title', px(9, 24, 0.5)),
+  dial('fontSizeLabel', 'font-size-label', px(9, 20, 0.5)),
+  dial('fontSizeSmall', 'font-size-small', px(8, 18, 0.5)),
+  dial('fontSizeCaption', 'font-size-caption', px(8, 16, 0.5)),
+  dial('fontSizeMicro', 'font-size-micro', px(7, 14, 0.5)),
+  dial('fontWeightLabel', 'font-weight-label', WEIGHT),
+  dial('fontWeightValue', 'font-weight-value', WEIGHT),
+  dial('fontWeightTitle', 'font-weight-title', WEIGHT),
+  dial('rowHeight', 'row-height', px(20, 56)),
+  dial('rowGap', 'row-gap', px(0, 16)),
+  dial('panelPaddingX', 'panel-padding-x', px(0, 32)),
+  dial('panelPaddingY', 'panel-padding-y', px(0, 32)),
+  dial('controlPaddingX', 'control-padding-x', px(0, 24)),
+  dial('sliderPaddingLeft', 'slider-padding-left', px(0, 24)),
+  dial('labelGap', 'label-gap', px(0, 24)),
+  dial('inlineGap', 'inline-gap', px(0, 24)),
+  dial('segmentedPadding', 'segmented-padding', px(0, 8)),
+  { key: 'sidebarWidth', name: '--dialstudio-sidebar-width', scope: 'any', place: 'host', ...px(200, 480) },
+  dial('subjectSize', 'subject-size', px(20, 44)),
+  dial('playbarHeight', 'playbar-height', px(28, 64)),
+  dial('radius', 'radius', px(0, 20)),
+  dial('radiusPanel', 'radius-panel', px(0, 32)),
+  dial('radiusMenu', 'radius-menu', px(0, 32)),
+  dial('radiusSegment', 'radius-segment', px(0, 16)),
+  dial('radiusSwatch', 'radius-swatch', px(0, 99)),
+  ...both('shadow', 'shadow', 'dial', TEXT),
+  ...both('shadowCollapsed', 'shadow-collapsed', 'dial', TEXT),
+  ...both('shadowDropdown', 'shadow-dropdown', 'dial', TEXT),
+  ...both('quietFill', 'quiet-fill', 'dial', { kind: 'percent', range: [0, 30, 1] }),
+  ...both('timelineClipOverlay', 'timeline-clip-overlay', 'dial', COLOR),
+  dial('backdropBlur', 'backdrop-blur', px(0, 40)),
+  { key: 'stageBg', name: '--dialstudio-stage-bg', scope: 'any', place: 'host', kind: 'color' },
+  ...['surround', 'sidebar-border', 'sidebar-text', 'note-text', 'toggle-bg', 'toggle-text', 'toggle-hover-bg', 'toggle-hover-text']
+    .flatMap((name) => both(name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()), name, 'host', COLOR)),
 ];
 
-// Where each kind of variable is written in theme.css. A light value is in two blocks, picked by the attribute and
-// by the system setting; both are read and written.
-const BLOCKS: Record<'dial' | 'host', Record<'base' | 'light' | 'system', string>> = {
+// Where each place's variables are written in theme.css. A light value is in two blocks, picked by the attribute and by
+// the system setting; both are read and written. The palette's block is `.dialkit-root, .dialstudio-workbench`.
+const BLOCKS: Record<Place, Record<'base' | 'light' | 'system', string>> = {
+  palette: { base: '.dialstudio-workbench', light: '', system: '' },
   dial: { base: '.dialkit-root', light: '.dialkit-root[data-theme="light"]', system: '.dialkit-root[data-theme="system"]' },
   host: { base: '.dialstudio-host', light: '.dialstudio-host[data-theme="light"]', system: '.dialstudio-host:not([data-theme="dark"])' },
 };
 
 function blocksOf(variable: AppearanceVariable): string[] {
-  const blocks = BLOCKS[variable.host ? 'host' : 'dial'];
+  const blocks = BLOCKS[variable.place];
   return variable.scope === 'light' ? [blocks.light, blocks.system] : [blocks.base];
 }
 
@@ -92,7 +121,7 @@ export function cssValue(variable: AppearanceVariable, value: string | number): 
 }
 
 function fromCss(variable: AppearanceVariable, text: string): string | number {
-  if (variable.kind === 'px' || variable.kind === 'percent') {
+  if ('range' in variable) {
     const n = parseFloat(text);
     if (!Number.isFinite(n)) throw new Error(`${variable.name} in theme.css is not a number: ${text}`);
     return n;
@@ -143,7 +172,7 @@ export function appearanceConfig(defaults: AppearanceValues) {
   const config: Record<string, unknown> = {};
   for (const variable of APPEARANCE) {
     const value = defaults[variable.key];
-    if (variable.kind === 'px' || variable.kind === 'percent') config[variable.key] = [value, ...variable.range!];
+    if ('range' in variable) config[variable.key] = [value, ...variable.range];
     else config[variable.key] = { type: variable.kind, default: value };
   }
   return config;
@@ -154,16 +183,17 @@ export function appearanceConfig(defaults: AppearanceValues) {
  * wherever it is in the document; a light value wins over a dark one exactly as in theme.css.
  */
 export function appearanceCss(values: AppearanceValues): string {
-  const declarations = (host: boolean, scopes: Scope[]) =>
-    APPEARANCE.filter((v) => v.host === host && scopes.includes(v.scope) && v.key in values)
+  const declarations = (place: Place, scopes: Scope[]) =>
+    APPEARANCE.filter((v) => v.place === place && scopes.includes(v.scope) && v.key in values)
       .map((v) => `${v.name}: ${cssValue(v, values[v.key])};`)
       .join(' ');
   return [
-    `html ${BLOCKS.dial.base} { ${declarations(false, ['any', 'dark'])} }`,
-    `html ${BLOCKS.dial.light} { ${declarations(false, ['light'])} }`,
-    `@media (prefers-color-scheme: light) { html ${BLOCKS.dial.system} { ${declarations(false, ['light'])} } }`,
-    `html${BLOCKS.host.base} { ${declarations(true, ['any', 'dark'])} }`,
-    `html${BLOCKS.host.light} { ${declarations(true, ['light'])} }`,
-    `@media (prefers-color-scheme: light) { html${BLOCKS.host.system} { ${declarations(true, ['light'])} } }`,
+    `html .dialkit-root, html .dialstudio-workbench { ${declarations('palette', ['any'])} }`,
+    `html ${BLOCKS.dial.base} { ${declarations('dial', ['any', 'dark'])} }`,
+    `html ${BLOCKS.dial.light} { ${declarations('dial', ['light'])} }`,
+    `@media (prefers-color-scheme: light) { html ${BLOCKS.dial.system} { ${declarations('dial', ['light'])} } }`,
+    `html${BLOCKS.host.base} { ${declarations('host', ['any', 'dark'])} }`,
+    `html${BLOCKS.host.light} { ${declarations('host', ['light'])} }`,
+    `@media (prefers-color-scheme: light) { html${BLOCKS.host.system} { ${declarations('host', ['light'])} } }`,
   ].join('\n');
 }
