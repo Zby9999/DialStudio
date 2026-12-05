@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { checkChangeBeforeConnect } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -178,6 +179,9 @@ try {
   assert.deepEqual(readFile().defaults, { size: 5 });
   fs.writeFileSync(main, code);
   await until(() => JSON.stringify(readFile().defaults) === JSON.stringify({ size: 40 }), 'the original code is back');
+
+  // A change to the file before the page's HMR socket connects (#54).
+  await checkChangeBeforeConnect({ browser, url: server.resolvedUrls.local[0], file, host: 'Vite', kind: 'socket' });
 
   // Nothing went to browser storage.
   assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0], 'no browser storage');

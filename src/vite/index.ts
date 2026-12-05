@@ -20,8 +20,8 @@ import MagicString from 'magic-string';
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 import { createSourceHost, isLoopback, isObj, parseRequest, projectFiles, saveOffLine, saveOffReason, saveOnLine, saveRequest, type Logger, type Reply as SaveReply } from '../host';
 import { APPLY_EVENT, RESULT_EVENT, clientCode } from './client';
-import { createSubjectFiles, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from './subject-files';
-import { DEFAULT_WORK, SUBJECT_CHANGED_EVENT, SUBJECT_WRITE_EVENT } from '../writer/protocol';
+import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from './subject-files';
+import { DEFAULT_WORK, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT } from '../writer/protocol';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { PRODUCTION_VALUES_ENV, productionPayload } from '../production/payload';
 import { WORKBENCH_PATH } from '../workbench/protocol';
@@ -227,6 +227,10 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
               writeSubject(server, subjects, message.data, address, options);
               return;
             }
+            if (message.event === SUBJECT_SYNC_EVENT) {
+              syncSubjects(server, subjects, message.data, address, options, socket);
+              return;
+            }
             if (message.event !== APPLY_EVENT || !saving) return;
             const reply = (payload: Reply) => {
               if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'custom', event: RESULT_EVENT, data: payload }));
@@ -300,6 +304,23 @@ function writeSubject(server: ViteDevServer, files: SubjectFiles, data: unknown,
     // watcher's event for this write (#50).
     invalidateClient(server);
     server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: change });
+  }, (message) => {
+    logger.error(`[dialstudio] ${message}`, { timestamp: true });
+  });
+}
+
+/**
+ * A page's socket connected: send it every Subject file as it is now (issue #54), on that socket only, after the
+ * page's earlier writes and their confirmations. Only to this computer, like the writes.
+ */
+function syncSubjects(server: ViteDevServer, files: SubjectFiles, data: unknown, address: string | undefined, options: DialkitPluginOptions, socket: RawSocket): void {
+  const logger = server.config.logger;
+  if (!options.allowRemote && !isLoopback(address)) {
+    logger.warn(`[dialstudio] refused to send the Subject files to ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
+    return;
+  }
+  answerSubjectSync(files, data, (snapshot) => {
+    if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'custom', event: SUBJECT_SNAPSHOT_EVENT, data: snapshot }));
   }, (message) => {
     logger.error(`[dialstudio] ${message}`, { timestamp: true });
   });

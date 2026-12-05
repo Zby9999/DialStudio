@@ -54,6 +54,19 @@ export const SUBJECT_FILES_KEY = 'dialstudio.subjectFiles';
 export const SUBJECT_WRITE_EVENT = 'dialstudio:subject-write';
 /** Dev server → pages: a Subject's file changed. Data: `{ work, from, subject, text }`: `from` the page that wrote it, null for a change made outside any page; text null when it was deleted. */
 export const SUBJECT_CHANGED_EVENT = 'dialstudio:subject-changed';
+/**
+ * Page → dev server, each time the page's change channel connects: send me every Subject file as it is now. Data:
+ * `{ work, from }`. A change made between the page reading the files and the channel connecting went out to the
+ * pages connected then, not to this one (issue #54); the answer catches it up. Answered after every write the page
+ * sent before asking has landed, so the answer is never older than what the page knows.
+ */
+export const SUBJECT_SYNC_EVENT = 'dialstudio:subject-sync';
+/**
+ * Dev server → the page that asked: `{ work, to, files }`, `to` the asking page's id and `files` every Subject file
+ * of the work by Subject, as `{ text, writtenAt }` (compact text, mtime). A Subject the page knows that is missing
+ * here has no file any more.
+ */
+export const SUBJECT_SNAPSHOT_EVENT = 'dialstudio:subject-snapshot';
 /** The folder at the project root holding every work's Subject files. */
 export const STUDIO_DIR = 'dialstudio';
 /** The one work a project has until Studios arrive. */

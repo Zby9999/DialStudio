@@ -9,6 +9,7 @@ import path from 'node:path';
 import { DEFAULT_WORK, FILE_KEY, MAX_SUBJECT_FILE, STUDIO_DIR } from '../writer/protocol';
 
 export type SubjectTexts = Record<string, string>;
+export type SubjectSnapshot = Record<string, { text: string; writtenAt: number | null }>;
 
 export interface SubjectFiles {
   /** `dialstudio/works/<work>`. */
@@ -22,6 +23,12 @@ export interface SubjectFiles {
    * and the file's text comes back with `external` so every page adopts it and merges its own changes.
    */
   write(subject: string, text: string, base?: string | null): Promise<{ text: string; external: boolean } | null>;
+  /**
+   * Every Subject file of the work as it is now, with its mtime, for a page catching up (SUBJECT_SYNC_EVENT). Read
+   * once the writes queued before the call have landed, so it is never older than what they told their pages.
+   * Leaves alone what this process knows of the files: the watcher must still report a change to the other pages.
+   */
+  snapshot(): Promise<SubjectSnapshot>;
   /** Whether a watcher event's path is one of the work's Subject files. */
   owns(file: string): boolean;
   /**
@@ -114,6 +121,32 @@ export function createSubjectFiles(root: string): SubjectFiles {
       queue = run.then(() => {}, () => {});
       return run;
     },
+    snapshot() {
+      const run = queue.then(() => {
+        const files: SubjectSnapshot = {};
+        let names: string[] = [];
+        try {
+          names = fs.readdirSync(dir);
+        } catch {
+          return files;
+        }
+        for (const name of names.sort()) {
+          const subject = name.endsWith('.json') ? name.slice(0, -5) : '';
+          if (!FILE_KEY.test(subject)) continue;
+          const file = path.join(dir, name);
+          const text = readCompact(file);
+          if (text === null) continue;
+          let writtenAt: number | null = null;
+          try {
+            writtenAt = fs.statSync(file).mtimeMs;
+          } catch {}
+          files[subject] = { text, writtenAt };
+        }
+        return files;
+      });
+      queue = run.then(() => {}, () => {});
+      return run;
+    },
     owns(file) {
       const resolved = path.resolve(file);
       return path.dirname(resolved) === dir && resolved.endsWith('.json') && FILE_KEY.test(path.basename(resolved, '.json'));
@@ -162,6 +195,18 @@ export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broad
     if (written) broadcast({ work: DEFAULT_WORK, from: written.external ? null : write.from, subject: write.subject, text: written.text });
   }, (error) => {
     onError(`couldn't keep the values of "${write.subject}": ${error instanceof Error ? error.message : error}`);
+  });
+}
+
+/**
+ * Answer a page's SUBJECT_SYNC_EVENT: every Subject file as it is now, addressed to that page. `reply` must go out on
+ * the same channel, in order, as the confirmations of the page's writes (`keepSubjectWrite`'s broadcast).
+ */
+export function answerSubjectSync(files: SubjectFiles, data: unknown, reply: (snapshot: { work: string; to: string; files: SubjectSnapshot }) => void, onError: (message: string) => void): void {
+  if (!isRecord(data) || data.work !== DEFAULT_WORK || typeof data.from !== 'string') return;
+  const to = data.from;
+  files.snapshot().then((snapshot) => reply({ work: DEFAULT_WORK, to, files: snapshot }), (error) => {
+    onError(`couldn't read the Subject files for a page: ${error instanceof Error ? error.message : error}`);
   });
 }
 
