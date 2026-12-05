@@ -155,6 +155,8 @@ useDialKit("卡片", { radius: [24, 0, 64] }, { id: "card" });
 
 Reloads and dev server restarts read the file back, and an edit to the file (by you, an agent, or a checkout) shows up in the open page. Agents read and change values with `dialstudio list`, `dialstudio get card.radius` and `dialstudio set card.radius 40`, which checks the value, writes the file and makes the open page follow with a brief highlight on the control. Commit the `dialstudio/` folder to keep values with the code. See [current values](docs/reference.md#current-values).
 
+An agent adds a control with one command, `dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观`: the declaration goes into the source, the label and Section into the Subject's file, and it prints the path to read (`card.shadow`). `dialstudio add footer --label 页脚 --beside card` adds a Subject. See [adding controls](docs/reference.md#adding-controls-and-subjects).
+
 ### Sections, labels and hints
 
 Which Section a control is in, the order, its label and its hint live next to the values, under `structure` in the Subject's file:

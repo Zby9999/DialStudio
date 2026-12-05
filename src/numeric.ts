@@ -16,3 +16,12 @@ export function roundValue(value: number, step: number, min?: number, max?: numb
   const snapped = origin + Math.round((clamped - origin) / step) * step;
   return Math.max(lower, Math.min(upper, Number(snapped.toPrecision(14))));
 }
+
+/** Default slider step for a numeric range (the store's, and the command line's when it declares a slider). */
+export function inferStep(min: number, max: number): number {
+  const range = max - min;
+  if (range <= 1) return 0.01;
+  if (range <= 10) return 0.1;
+  if (range <= 100) return 1;
+  return 10;
+}

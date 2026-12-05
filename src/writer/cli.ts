@@ -1,6 +1,6 @@
 // `dialstudio`: the command line. Two jobs share it:
 //
-//   dialstudio list|get|set ...    Read and change current values in the project's Subject files (src/cli/commands.ts).
+//   dialstudio list|get|set|add ... Read and change current values, and add controls and Subjects (src/cli/commands.ts).
 //   dialstudio serve [<dir>]       Serve a site that has no bundler, with the workbench and its Subject files
 //                                 (the dev proxy, src/proxy), until Ctrl-C.
 //
@@ -99,7 +99,7 @@ async function main() {
     return;
   }
   if ((COMMANDS as readonly string[]).includes(first)) {
-    const result = runCommand(first as (typeof COMMANDS)[number], rest, process.cwd());
+    const result = await runCommand(first as (typeof COMMANDS)[number], rest, process.cwd());
     process.stdout.write(result.out);
     process.stderr.write(result.err);
     process.exitCode = result.code;
