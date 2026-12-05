@@ -182,8 +182,29 @@ try {
   await until(async () => (await values('hero')).tint === '#ff0000', 'a second Cmd+Z takes back the first');
   await until(() => fileValues('hero').tint === '#ff0000', 'kept in the file');
 
+  // 9. An agent's change landing mid-drag is its own step and leaves the drag one step; Cmd+Z mid-drag waits.
+  const startSize = (await values('hero')).size;
+  const box = await size.boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.3, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width * (0.3 + i * 0.01), y);
+  dialstudio('set', 'hero.gap', '5');
+  await until(async () => (await values('hero')).gap === 5, "the agent's value lands mid-drag");
+  await undo();
+  for (let i = 11; i <= 30; i++) await page.mouse.move(box.x + box.width * (0.3 + i * 0.01), y);
+  await page.mouse.up();
+  const midDrag = await values('hero');
+  assert.equal(midDrag.gap, 5, 'Cmd+Z mid-drag undid nothing');
+  assert.notEqual(midDrag.size, startSize, 'the drag went on');
+  await undo();
+  await undo();
+  await until(async () => { const v = await values('hero'); return v.size === startSize && v.gap === 20; }, 'two Cmd+Z take back the drag and the agent\'s change, one step each');
+  await undo();
+  await until(async () => (await values('hero')).tint === '#ff0000' && (await values('hero')).size === startSize, 'a third reaches the step before them');
+
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step — passed');
+  console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored — passed');
 } finally {
   await browser.close();
   await server.close();

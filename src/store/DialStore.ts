@@ -717,7 +717,7 @@ class DialStoreClass {
   /** Controls the user holds right now (pointer down on them), as `panelId\0path` with a count. */
   private heldControls = new Map<string, number>();
   private externalChangeListeners = new Set<(panelId: string, paths: string[]) => void>();
-  private history = new ValueHistory();
+  private history = new ValueHistory(sameDialValue);
 
   registerPanel(id: string, name: string, config: DialConfig, shortcuts?: Record<string, ShortcutConfig>, options: DialStorePanelOptions = {}): void {
     const signature = configSignature(name, config);
@@ -1001,9 +1001,7 @@ class DialStoreClass {
     if (!panel || !defaults) return;
 
     this.writeEditsToVersion(panelId);
-    const before = panel.values;
     panel.values = cloneDialValue(defaults);
-    this.history.record(changesBetween(panelId, before, panel.values));
     this.baseValues.set(panelId, cloneDialValue(defaults));
     this.activePreset.set(panelId, null);
     this.commit(panelId);
@@ -1128,9 +1126,7 @@ class DialStoreClass {
     if (!preset) return;
 
     this.writeEditsToVersion(panelId);
-    const before = panel.values;
     panel.values = cloneDialValue(preset.values);
-    this.history.record(changesBetween(panelId, before, panel.values));
     this.activePreset.set(panelId, presetId);
     this.commit(panelId);
   }
@@ -1461,7 +1457,7 @@ class DialStoreClass {
       } else changed.push(path);
     }
     if (changed.length) {
-      this.history.record(changed.map((path) => ({ panelId: id, path, before: cloneDialValue(panel.values[path]), after: cloneDialValue(values[path]) })), { from: 'file' });
+      this.history.record(changesBetween(id, panel.values, values), { from: 'file' });
       panel.values = values;
       this.snapshots.set(id, { ...values });
       this.notify(id);
@@ -1620,24 +1616,26 @@ class DialStoreClass {
    * is. False when there was nothing to undo.
    */
   undo(): boolean {
-    return this.applyHistory(this.history.undo());
+    return this.stepHistory(() => this.history.undo());
   }
 
   /** Redo the last undone step. False when there was nothing to redo. */
   redo(): boolean {
-    return this.applyHistory(this.history.redo());
+    return this.stepHistory(() => this.history.redo());
   }
 
-  canUndo(): boolean {
-    return this.history.canUndo();
+  /** Take steps until one puts something back; a step whose Subjects have all left the page is passed over. */
+  private stepHistory(take: () => { panelId: string; path: string; value: DialValue }[] | null): boolean {
+    // Mid-drag the history waits: the drag is still one step in the making.
+    if (this.heldControls.size > 0) return false;
+    for (;;) {
+      const values = take();
+      if (!values) return false;
+      if (this.applyHistory(values)) return true;
+    }
   }
 
-  canRedo(): boolean {
-    return this.history.canRedo();
-  }
-
-  private applyHistory(values: { panelId: string; path: string; value: DialValue }[] | null): boolean {
-    if (!values) return false;
+  private applyHistory(values: { panelId: string; path: string; value: DialValue }[]): boolean {
     const touched = new Set<string>();
     for (const { panelId, path, value } of values) {
       const panel = this.panels.get(panelId);
@@ -1646,8 +1644,13 @@ class DialStoreClass {
       panel.values[path] = cloneDialValue(value);
       touched.add(panelId);
     }
-    for (const panelId of touched) this.commit(panelId);
-    return true;
+    for (const panelId of touched) {
+      // A pair locked by something the history did not see (a lock newly declared in code) stays equal.
+      const controls = this.controlsByPanel.get(this.panels.get(panelId)!);
+      if (controls) keepLockedPairsEqual(controls, this.panels.get(panelId)!.values);
+      this.commit(panelId);
+    }
+    return touched.size > 0;
   }
 
   private isHeld(panelId: string, path: string): boolean {

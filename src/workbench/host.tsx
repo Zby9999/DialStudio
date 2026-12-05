@@ -165,10 +165,11 @@ export function mountWorkbench(container: HTMLElement): void {
   stage.src = pagePath(new URLSearchParams(window.location.search).get('page'), base);
 }
 
-/** The stage's store, or null while the page in the stage has none (forward.ts throws then). */
+/** The stage's store, or null while the page in the stage has none yet (the forwarder throws then, forward.ts). */
 function stageStore(): typeof DialStore | null {
   try {
-    return 'undo' in DialStore ? DialStore : null;
+    DialStore.getPanels();
+    return DialStore;
   } catch {
     return null;
   }

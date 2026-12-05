@@ -95,11 +95,16 @@ export function isToggleSidebar(event: KeyboardEvent): boolean {
 // Elements where text is typed: Cmd+Z there is the field's own undo (Ticket #16).
 const TEXT_ENTRY = 'textarea, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"], [role="spinbutton"], input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="email"], input[type="tel"], input[type="password"], input[type="number"]';
 
-/** Whether a key event is aimed at a field where text is typed. Works for events from another document (the stage). */
-export function inTextEntry(event: KeyboardEvent): boolean {
+/** Whether a key event's target is inside `selector`. Works for events from another document (the stage). */
+export function targetWithin(event: KeyboardEvent, selector: string): boolean {
   // Duck-typed: an element of the stage's document is not an `Element` of this one.
   const target = event.target as { closest?: (selector: string) => unknown } | null;
-  return typeof target?.closest === 'function' && Boolean(target.closest(TEXT_ENTRY));
+  return typeof target?.closest === 'function' && Boolean(target.closest(selector));
+}
+
+/** Whether a key event is aimed at a field where text is typed. */
+export function inTextEntry(event: KeyboardEvent): boolean {
+  return targetWithin(event, TEXT_ENTRY);
 }
 
 /** Cmd+Z on macOS, Ctrl+Z elsewhere; not in a text field. */
