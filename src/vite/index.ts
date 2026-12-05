@@ -288,7 +288,12 @@ function writeSubject(server: ViteDevServer, files: SubjectFiles, data: unknown,
   }
   const write = parseSubjectWrite(data);
   if (typeof write === 'string') return;
-  keepSubjectWrite(files, write, (change) => server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: change }), (message) => {
+  keepSubjectWrite(files, write, (change) => {
+    // The next page load must embed the file as written now: a reload right after a drag can come before the
+    // watcher's event for this write (#50).
+    invalidateClient(server);
+    server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: change });
+  }, (message) => {
     logger.error(`[dialstudio] ${message}`, { timestamp: true });
   });
 }

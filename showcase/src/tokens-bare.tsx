@@ -4,8 +4,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DialRoot, useDialKit } from 'dialstudio';
 import 'dialstudio/styles.css';
+import { useKeptAppearance } from './use-appearance';
 
 function Bare() {
+  useKeptAppearance();
   const v = useDialKit('无 token', { fill: { type: 'color', default: '#e11d48' } }, { id: 'tokensBare' });
   return (
     <div style={{ padding: 16 }}>

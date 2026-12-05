@@ -63,6 +63,9 @@
   --dial-radius-swatch: 99px;   /* Colour swatch: round */
   --dial-row-height: 28px;
   --dial-row-gap: 4px;
+  /* The workbench's initials bar buttons (src/workbench/html.ts) and play bar height (below). */
+  --dial-subject-size: 28px;
+  --dial-playbar-height: 40px;
 
   /* Spacing inside the panel and its rows */
   --dial-panel-padding-x: 12px;
@@ -3234,7 +3237,7 @@
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  height: 40px;
+  height: var(--dial-playbar-height);
   padding: 0 10px;
   background: var(--dial-glass-bg);
   border-top: 1px solid var(--dial-border);
@@ -3314,4 +3317,44 @@
   border-radius: calc(var(--dial-radius) + 4px);
   box-shadow: var(--dial-shadow);
   backdrop-filter: blur(var(--dial-backdrop-blur));
+}
+
+/* The workbench's host page (src/workbench/html.ts, <html class="dialstudio-host">): sizes, the stage around the page and
+   the sidebar's own chrome. The sidebar's background is the palette's (html.ts). Dark; light when data-theme on <html>
+   says so, or when the system is light unless data-theme says dark. */
+.dialstudio-host {
+  --dialstudio-sidebar-width: 296px;
+  --dialstudio-stage-bg: #fff;
+  --dialstudio-surround: #111;
+  --dialstudio-sidebar-border: rgba(255,255,255,0.08);
+  --dialstudio-sidebar-text: rgba(255,255,255,0.85);
+  --dialstudio-note-text: rgba(255,255,255,0.6);
+  --dialstudio-toggle-bg: rgba(255,255,255,0.06);
+  --dialstudio-toggle-text: rgba(255,255,255,0.7);
+  --dialstudio-toggle-hover-bg: rgba(255,255,255,0.14);
+  --dialstudio-toggle-hover-text: #fff;
+}
+
+.dialstudio-host[data-theme="light"] {
+  --dialstudio-surround: #eee;
+  --dialstudio-sidebar-border: rgba(0,0,0,0.08);
+  --dialstudio-sidebar-text: rgba(0,0,0,0.8);
+  --dialstudio-note-text: rgba(0,0,0,0.55);
+  --dialstudio-toggle-bg: rgba(0,0,0,0.05);
+  --dialstudio-toggle-text: rgba(0,0,0,0.6);
+  --dialstudio-toggle-hover-bg: rgba(0,0,0,0.1);
+  --dialstudio-toggle-hover-text: #000;
+}
+
+@media (prefers-color-scheme: light) {
+  .dialstudio-host:not([data-theme="dark"]) {
+    --dialstudio-surround: #eee;
+    --dialstudio-sidebar-border: rgba(0,0,0,0.08);
+    --dialstudio-sidebar-text: rgba(0,0,0,0.8);
+    --dialstudio-note-text: rgba(0,0,0,0.55);
+    --dialstudio-toggle-bg: rgba(0,0,0,0.05);
+    --dialstudio-toggle-text: rgba(0,0,0,0.6);
+    --dialstudio-toggle-hover-bg: rgba(0,0,0,0.1);
+    --dialstudio-toggle-hover-text: #000;
+  }
 }
