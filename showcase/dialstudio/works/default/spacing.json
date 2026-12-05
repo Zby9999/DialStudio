@@ -21,7 +21,7 @@
     }
   },
   "declared": {
-    "label": "分隔",
+    "label": "Spacing",
     "controls": {
       "padding": {
         "type": "slider",

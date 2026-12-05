@@ -19,7 +19,7 @@
     }
   },
   "declared": {
-    "label": "单个",
+    "label": "Single",
     "controls": {
       "size": {
         "type": "slider",

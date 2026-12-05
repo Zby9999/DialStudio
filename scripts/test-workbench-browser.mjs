@@ -72,9 +72,9 @@ try {
   const slider = sidebar.getByRole('slider', { name: 'Size', exact: true });
   await slider.waitFor();
 
-  // The 工作台外观 Subject (#50) is the showcase's own: a user's project gets neither it nor its stylesheet.
-  assert.equal(await page.locator('[data-subject="appearance"]').count(), 0, 'no 工作台外观 Subject in a user project');
-  assert.equal(await sidebar.getByText('工作台外观').count(), 0);
+  // The Appearance Subject (#50) is the showcase's own: a user's project gets neither it nor its stylesheet.
+  assert.equal(await page.locator('[data-subject="appearance"]').count(), 0, 'no Appearance Subject in a user project');
+  assert.equal(await sidebar.getByText('Appearance', { exact: true }).count(), 0);
   assert.equal(await page.evaluate(() => document.getElementById('dialstudio-showcase-appearance')), null, 'no appearance stylesheet on the host page');
   assert.equal(await page.evaluate(() => document.documentElement.className), 'dialstudio-host');
   assert.equal(await sidebar.evaluate((el) => el.getBoundingClientRect().width), 296, 'the sidebar is as wide as theme.css says');

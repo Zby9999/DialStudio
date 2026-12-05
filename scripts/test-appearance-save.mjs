@@ -1,4 +1,4 @@
-// `npm run appearance:save` (#50): the 工作台外观 Subject's current values go into theme.css as the design
+// `npm run appearance:save` (#50): the Appearance Subject's current values go into theme.css as the design
 // variables' values, in every block that sets them (a light value is set twice: by data-theme and by the system
 // setting), and nothing else in theme.css changes. Runs on copies; the real theme.css is only read.
 import assert from 'node:assert/strict';

@@ -1,4 +1,4 @@
-// The "工作台外观" Subject in the showcase's pages (src/appearance.ts has the variables). The main page declares it;
+// The "Appearance" Subject in the showcase's pages (src/appearance.ts has the variables). The main page declares it;
 // the other pages take its kept values without showing it, so the play bar's page, say, shows the tuned look too.
 import { useEffect } from 'react';
 import { useDialKit, type SubjectConfig } from 'dialstudio';
@@ -32,7 +32,7 @@ function showAppearance(values: AppearanceValues): void {
 
 /** Declare the Subject and keep the look in step with it. */
 export function useAppearanceSubject(): void {
-  const values = useDialKit('工作台外观', CONFIG, { id: APPEARANCE_SUBJECT }) as unknown as AppearanceValues;
+  const values = useDialKit('Appearance', CONFIG, { id: APPEARANCE_SUBJECT }) as unknown as AppearanceValues;
   const css = appearanceCss(values);
   useEffect(() => showAppearance(values), [css]); // eslint-disable-line react-hooks/exhaustive-deps
 }

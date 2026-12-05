@@ -8,7 +8,7 @@ import './easing-demo.css';
 function Demo() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [target, setTarget] = useState(false);
-  const dial = useDialKitController('曲线编辑', {
+  const dial = useDialKitController('Curve editor', {
     transition: { type: 'easing', duration: 0.8, ease: [0.25, -0.6, 0.6, 1.6] },
   }, { id: 'easing-demo' });
   const transition = dial.values.transition;

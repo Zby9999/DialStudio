@@ -1,4 +1,4 @@
-// The "工作台外观" Subject (#50): Dialstudio tuning its own look. The design variables of src/styles/theme.css are its
+// The "Appearance" Subject (#50): Dialstudio tuning its own look. The design variables of src/styles/theme.css are its
 // controls: the Slate palette, type, sizes, radii and shadows every control reads (`--dial-*`), and the host page's
 // own (`--dialstudio-*`: sidebar, stage). Their
 // defaults are read from theme.css itself, so theme.css stays the one place the look is written down; the current

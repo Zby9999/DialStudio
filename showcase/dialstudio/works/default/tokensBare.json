@@ -14,7 +14,7 @@
     }
   },
   "declared": {
-    "label": "无 token",
+    "label": "No tokens",
     "controls": {
       "fill": {
         "type": "color",

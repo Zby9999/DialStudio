@@ -6,7 +6,7 @@ import 'dialstudio/styles.css';
 import { CONFIG } from './config.js';
 
 function Box() {
-  const v = useDialKit('颜色', CONFIG, { id: 'paint' });
+  const v = useDialKit('Paint', CONFIG, { id: 'paint' });
   return React.createElement(React.Fragment, null,
     React.createElement('div', { id: 'box', style: { width: 40, height: 40, background: v.tint, color: v.accent } }),
     React.createElement('output', { id: 'out' }, JSON.stringify({ tint: v.tint, accent: v.accent })));

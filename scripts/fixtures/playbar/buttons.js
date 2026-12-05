@@ -6,15 +6,15 @@ import { createDialKit } from 'dialstudio/vanilla';
 
 const which = new URLSearchParams(location.search).get('case');
 const react = {
-  key: () => useDialKit('主视觉', { replay: { type: 'action' } }, { id: 'buttons' }),
-  'code-label': () => useDialKit('主视觉', { go: { type: 'action', label: 'Play / Pause' } }, { id: 'buttons' }),
+  key: () => useDialKit('Hero', { replay: { type: 'action' } }, { id: 'buttons' }),
+  'code-label': () => useDialKit('Hero', { go: { type: 'action', label: 'Play / Pause' } }, { id: 'buttons' }),
   // Not playback: a word that only contains one, and a slider named play.
-  fine: () => useDialKit('主视觉', { display: { type: 'action' }, playSpeed: [1, 0, 2] }, { id: 'buttons' }),
+  fine: () => useDialKit('Hero', { display: { type: 'action' }, playSpeed: [1, 0, 2] }, { id: 'buttons' }),
   // The label is data: dialstudio/works/default/labelled.json calls the button 重播.
-  'file-label': () => useDialKit('主视觉', { go: { type: 'action' } }, { id: 'labelled' }),
+  'file-label': () => useDialKit('Hero', { go: { type: 'action' } }, { id: 'labelled' }),
 };
 const vanilla = {
-  'vanilla-key': () => createDialKit('卡片', { pause: { type: 'action' } }, { id: 'buttons' }),
+  'vanilla-key': () => createDialKit('Card', { pause: { type: 'action' } }, { id: 'buttons' }),
 };
 
 function Declare() {

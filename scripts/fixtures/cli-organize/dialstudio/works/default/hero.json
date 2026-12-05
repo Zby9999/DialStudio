@@ -12,7 +12,7 @@
     "visible": true
   },
   "declared": {
-    "label": "主视觉",
+    "label": "Hero",
     "controls": {
       "size": {
         "type": "slider",

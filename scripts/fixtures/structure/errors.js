@@ -6,20 +6,20 @@ import { createDialKit } from 'dialstudio/vanilla';
 
 const which = new URLSearchParams(location.search).get('case');
 const react = {
-  'no-key': () => useDialKit('主视觉', { size: [40, 0, 100] }),
+  'no-key': () => useDialKit('Hero', { size: [40, 0, 100] }),
   'no-label': () => useDialKit('', { size: [40, 0, 100] }, { id: 'broken' }),
-  nested: () => useDialKit('主视觉', { size: [40, 0, 100], layout: { gap: [8, 0, 32] } }, { id: 'broken' }),
-  dot: () => useDialKit('主视觉', { 'layout.gap': [8, 0, 32] }, { id: 'broken' }),
+  nested: () => useDialKit('Hero', { size: [40, 0, 100], layout: { gap: [8, 0, 32] } }, { id: 'broken' }),
+  dot: () => useDialKit('Hero', { 'layout.gap': [8, 0, 32] }, { id: 'broken' }),
   // The XY pad was removed (#56): the old way of writing a position.
-  pad: () => useDialKit('主视觉', { offset: { type: 'pad', x: [0.5, 0, 1, 0.1] } }, { id: 'broken' }),
+  pad: () => useDialKit('Hero', { offset: { type: 'pad', x: [0.5, 0, 1, 0.1] } }, { id: 'broken' }),
 };
 const vanilla = {
-  'vanilla-pad': () => createDialKit('卡片', { anchor: { type: 'pad' } }, { id: 'brokenCard' }),
-  'vanilla-no-key': () => createDialKit('卡片', { radius: [12, 0, 48] }),
-  'vanilla-nested': () => createDialKit('卡片', { radius: [12, 0, 48], shadow: { _collapsed: true, blur: [4, 0, 20] } }, { id: 'brokenCard' }),
+  'vanilla-pad': () => createDialKit('Card', { anchor: { type: 'pad' } }, { id: 'brokenCard' }),
+  'vanilla-no-key': () => createDialKit('Card', { radius: [12, 0, 48] }),
+  'vanilla-nested': () => createDialKit('Card', { radius: [12, 0, 48], shadow: { _collapsed: true, blur: [4, 0, 20] } }, { id: 'brokenCard' }),
   'vanilla-duplicate': () => {
-    createDialKit('卡片', { radius: [12, 0, 48] }, { id: 'brokenCard' });
-    createDialKit('另一张卡片', { opacity: [1, 0, 1] }, { id: 'brokenCard' });
+    createDialKit('Card', { radius: [12, 0, 48] }, { id: 'brokenCard' });
+    createDialKit('Card two', { opacity: [1, 0, 1] }, { id: 'brokenCard' });
   },
 };
 
@@ -28,12 +28,12 @@ function Broken() {
   return null;
 }
 function First() {
-  useDialKit('主视觉', { size: [40, 0, 100] }, { id: 'broken' });
+  useDialKit('Hero', { size: [40, 0, 100] }, { id: 'broken' });
   return null;
 }
 function Second() {
   // Another Subject under a key already taken.
-  useDialKit('背景', { blur: [4, 0, 20] }, { id: 'broken' });
+  useDialKit('Backdrop', { blur: [4, 0, 20] }, { id: 'broken' });
   return null;
 }
 

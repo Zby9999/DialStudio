@@ -124,7 +124,7 @@
     }
   },
   "declared": {
-    "label": "基础控件",
+    "label": "Basics",
     "controls": {
       "size": {
         "type": "slider",

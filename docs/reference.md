@@ -170,7 +170,7 @@ On a page with replay only (`usePlaybarReplay` / `createPlaybarReplay`, see [Pla
 ### Actions
 
 ```tsx
-const values = useDialKit("卡片", {
+const values = useDialKit("Card", {
   shuffle: { type: "action" },
   shadowBlur: [12, 0, 40],
   resetShadow: { type: "action" },
@@ -239,7 +239,7 @@ While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (N
     "controls": { "radius": { "label": "圆角", "hint": "卡片四角的半径" } }
   },
   "declared": {
-    "label": "卡片",
+    "label": "Card",
     "controls": { "radius": { "type": "slider", "min": 0, "max": 64, "step": 1 } }
   }
 }
@@ -279,10 +279,17 @@ Controls in no Section come first, in the order the code declares them, then eac
 
 #### Label limits
 
+A Subject's label is in English: printable ASCII only (letters, digits, spaces, `-`, `_`, `&` and the other punctuation on the keyboard), so the initials bar can show its first letter. The labels of controls, Sections, options and the values of a pair are Chinese by default and may use any character.
+
 A label is kept short and natural: an explanation goes in the hint, not the label. Each kind has a limit on how wide it is drawn, counted in CJK characters (one CJK character or full-width punctuation mark is 1; a Latin letter is about 0.6, a space about 0.3; the second of two full-width punctuation marks in a row is 0.5): a control, a Section, a Subject and a select option 6, an action's button 4, the name of one value of a pair 3 (it shares a short track with the value, and the pair's own label is not drawn beside it). The limits are `LABEL_LIMITS` in `src/label-limits.ts`, exported from `dialstudio/store` with `estimateLabelWidth`.
 
-- Every command that writes a label (`add`, `label`, `move --section`, `section --rename`, `copy`, a new Subject, a select's option labels) refuses one over its limit with the limit, the label's width and, for a control or button, the `--hint` (or `dialstudio hint`) to put the explanation in. The command line estimates the width from the characters, since it has no browser.
-- In development, the page measures every label it shows in the font it is drawn in and lists the ones over their limit above the Subject's controls and in the console, naming the Subject and the control: a label written into the file by hand, a Subject label or an option label in the code. Production builds check nothing.
+- Every command that writes a label (`add`, `label`, `move --section`, `section --rename`, `copy`, a new Subject, a select's option labels) refuses one over its limit with the limit, the label's width and, for a control or button, the `--hint` (or `dialstudio hint`) to put the explanation in. The command line estimates the width from the characters, since it has no browser. A Subject label that is not English (a new Subject, `copy --label`, `label <subject>`) is refused with one line and an English example made from the key, and nothing is written:
+
+  ```
+  error: footer: the label "页脚" is not English, and a Subject label is English only (letters, digits, spaces and ASCII punctuation); write it in English, for example "Footer"
+  ```
+
+- In development, the page measures every label it shows in the font it is drawn in and lists the ones over their limit, and a Subject label that is not English, above the Subject's controls and in the console, naming the Subject and the control: a label written into the file by hand, a Subject label (in the code, mirrored into its file) or an option label in the code. Production builds check nothing.
 - Labels are never cut off with an ellipsis; one over its limit is drawn whole.
 
 Edits to `structure` reach the open page like edits to values, at once and without a reload or a hot update, and change neither values nor code: the path of a value is the Subject key and the control key, whichever Section the control is in, and renaming a label keeps its value. The page never changes `structure` itself; when it writes the file it keeps what is on disk.
@@ -301,7 +308,7 @@ dialstudio set card.radius 40 card.visible false   # several at once, all or non
 `list` prints one line per Subject, `key "label"`, then one line per control, `key "label" = value (default …) type and range`, ending with `hint "…"` when it has one; a control without a label shows `(no label)`. Controls come in the order the sidebar shows them, and those in a Section follow a `section "<label>"` line, indented:
 
 ```
-card "卡片"
+card "Card"
   visible "显示" = true (default) toggle
   section "形状"
     radius "圆角" = 32 (default 24) slider 0..64 step 1 hint "卡片四角的半径"
@@ -344,8 +351,8 @@ A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTR
 A new Subject goes beside an existing one, in the same component or scope, or after the imports of a vanilla module that imports `dialstudio/vanilla`:
 
 ```sh
-dialstudio add footer --label 页脚 --beside hero      # const footer = useDialKit('页脚', {}, { id: 'footer' }); after hero's
-dialstudio add panel --label 面板 --file src/scene.js # in a file with one Subject, or a vanilla module
+dialstudio add footer --label Footer --beside hero    # const footer = useDialKit('Footer', {}, { id: 'footer' }); after hero's
+dialstudio add panel --label Panel --file src/scene.js # in a file with one Subject, or a vanilla module
 ```
 
 A React file with no Subject yet is refused with the line to put in the component, since a hook must go inside one. The variable is the key, or the key with `Params` after it when the file already uses that name.
@@ -367,15 +374,15 @@ dialstudio section card 外观 --rename 样式                   # card section 
 dialstudio section card 外观 --before 形状 --collapsed       # reorder; start collapsed (--expanded: start open)
 ```
 
-Controls in no Section keep the order the code declares them in, so only controls in a Section can be ordered. A Section is made by putting a control in it and goes away with its last control. A Subject's own label is declared in the source with its key, so `label` takes controls only. `--json` gives each result as an object.
+Controls in no Section keep the order the code declares them in, so only controls in a Section can be ordered. A Section is made by putting a control in it and goes away with its last control. A Subject's own label is declared in the source with its key, so `label` takes controls only: given a Subject, it checks the label (English, within its width) and says where to write it. `--json` gives each result as an object.
 
 Every change is checked against the limits: one that would leave a Section with more than 12 controls or a Subject with more than 8 Sections is refused with one line saying why, and nothing is written. A file already past a limit by hand can still be emptied out. `list` marks what is at a limit or past it, on the Subject line (`(8 Sections: full)`, `(9 Sections: over the limit of 8)`) and the Section line (`(12 controls: full)`), and shows `collapsed` after a Section that starts collapsed; `--json` has `capacity` (`"full"`, `"over"` or null) on each Subject and Section.
 
 `dialstudio copy` makes a Subject with the same controls:
 
 ```sh
-dialstudio copy hero heroHover --label 主视觉悬停
-# copied hero to heroHover "主视觉悬停" (src/App.tsx:14)
+dialstudio copy hero heroHover --label "Hero hover"
+# copied hero to heroHover "Hero hover" (src/App.tsx:14)
 # in code: heroHover
 ```
 
@@ -386,12 +393,12 @@ It declares the new key right after the original's declaration, in the same comp
 An archived Subject's values apply as always, but the workbench's sidebar leaves it out: it has no button in the initials bar and its controls are not shown. It is `"archived": true` under `structure` in its file, so it is kept with the values in git, and nothing else changes: restoring puts it back where it was, with the values it has.
 
 ```sh
-dialstudio archive card            # card "卡片" archived
-dialstudio restore card            # card "卡片" restored
+dialstudio archive card            # card "Card" archived
+dialstudio restore card            # card "Card" restored
 dialstudio archive card hero       # several at once; --json reports each
 ```
 
-`list` still lists an archived Subject, with `archived` after its label (`card "卡片" archived`; `--json` has `archived` on each Subject), and `get` and `set` work on it as on any other; a running page follows at once.
+`list` still lists an archived Subject, with `archived` after its label (`card "Card" archived`; `--json` has `archived` on each Subject), and `get` and `set` work on it as on any other; a running page follows at once.
 
 In the workbench, the title bar's archive button archives the Subject shown, and the sidebar moves to the first one left. While anything is archived, the initials bar ends with an archived entry: clicking it lists the archived Subjects below it, and clicking one restores and shows it. The bar stays while anything is archived, even with one Subject left (otherwise a lone Subject has no bar); with every Subject archived the sidebar says so. Archiving and restoring are structure, so undo (Cmd+Z) does not take them back. The floating panel of a page opened directly shows every Subject, archived or not.
 

@@ -16,7 +16,7 @@
     "archived": true
   },
   "declared": {
-    "label": "已归档",
+    "label": "Archived",
     "controls": {
       "tilt": {
         "type": "slider",

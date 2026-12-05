@@ -9,7 +9,7 @@ const HERO = { size: [40, 0, 100, 1], gap: [8, 0, 32, 1], tint: { type: 'color',
 
 function Readout({ id }) {
   // The same Subject declared the same way in a second place shares its values.
-  const hero = useDialKit('主视觉', HERO, { id: 'hero' });
+  const hero = useDialKit('Hero', HERO, { id: 'hero' });
   return React.createElement('output', { id }, `${hero.size} ${hero.gap} ${hero.tint} ${hero.radius}`);
 }
 

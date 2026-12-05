@@ -1,9 +1,10 @@
 // Run after npm run build. The initials bar (Ticket #12): in the workbench, a column of buttons on the
 // sidebar's left, one per Subject, picks which Subject the sidebar shows. A Vite + React page
-// (scripts/fixtures/subject-bar) with three Subjects, two of whose labels share their first character,
-// opened at /__dialstudio and driven headlessly. Checks the initials and the conflict rule, the full
-// label on hover, switching, the choice kept across a reload, Subjects coming and going while the page
-// runs (with a fallback when the chosen one leaves), and no bar for a lone Subject.
+// (scripts/fixtures/subject-bar) with three Subjects, two of whose labels share their first letter,
+// opened at /__dialstudio and driven headlessly. Checks the initials (an English label's first letter, in
+// capitals, Ticket #64) and the conflict rule (more letters until they differ), the full label on hover,
+// switching, the choice kept across a reload, Subjects coming and going while the page runs (with a fallback
+// when the chosen one leaves), and no bar for a lone Subject.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -76,13 +77,13 @@ try {
   // Which Subjects' controls the sidebar has.
   const sliders = async () => (await sidebar.getByRole('slider').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).sort();
 
-  // 1. Three Subjects: a bar of three, in the page's order. "标题文字" and "标签" share 标, so both show two
-  // characters; "粒子" keeps one. Hovering shows the full label (the button's title). The first is chosen.
+  // 1. Three Subjects: a bar of three, in the page's order. "Title" and "Tag" share T, so both show two
+  // letters; "particles" keeps one, a capital. Hovering shows the full label (the button's title). The first is chosen.
   await until(async () => (await buttons.count()) === 3, 'the bar has a button per Subject');
   assert.deepEqual(await shown(), [
-    { key: 'title', text: '标题', label: '标题文字', pressed: 'true' },
-    { key: 'tag', text: '标签', label: '标签', pressed: 'false' },
-    { key: 'particles', text: '粒', label: '粒子', pressed: 'false' },
+    { key: 'title', text: 'Ti', label: 'Title', pressed: 'true' },
+    { key: 'tag', text: 'Ta', label: 'Tag', pressed: 'false' },
+    { key: 'particles', text: 'P', label: 'particles', pressed: 'false' },
   ]);
   for (const key of ['title', 'tag', 'particles']) {
     assert.equal(await button(key).getAttribute('aria-label'), await button(key).getAttribute('title'), `${key}: the full label is its accessible name`);
@@ -94,13 +95,13 @@ try {
 
   // 2. Clicking a button switches the Subject; its controls drive the page as before.
   await button('particles').click();
-  await until(async () => (await sliders()).join() === '数量', 'clicking 粒 shows the particles Subject');
+  await until(async () => (await sliders()).join() === '数量', 'clicking P shows the particles Subject');
   assert.deepEqual((await shown()).map((b) => b.pressed), ['false', 'false', 'true']);
   await slider('数量').focus();
   await page.keyboard.press('ArrowRight');
   await until(async () => (await stage.locator('#count').innerText()) === '51', 'the shown Subject\'s controls drive the page');
   await button('tag').click();
-  await until(async () => (await sliders()).join() === '间距', 'clicking 标签 shows the tag Subject');
+  await until(async () => (await sliders()).join() === '间距', 'clicking Ta shows the tag Subject');
   // A Subject collapsed earlier opens with the click that picks it.
   await frame().evaluate(() => globalThis[Symbol.for('dialkit.v2.DialStore')].setPanelOpen('particles', false));
   await button('particles').click();
@@ -119,8 +120,8 @@ try {
   await frame().evaluate(() => window.__show(['title', 'tag']));
   await until(async () => (await buttons.count()) === 2, 'the bar follows a Subject leaving');
   assert.deepEqual(await shown(), [
-    { key: 'title', text: '标题', label: '标题文字', pressed: 'true' },
-    { key: 'tag', text: '标签', label: '标签', pressed: 'false' },
+    { key: 'title', text: 'Ti', label: 'Title', pressed: 'true' },
+    { key: 'tag', text: 'Ta', label: 'Tag', pressed: 'false' },
   ], 'the chosen Subject left: the first one is shown');
   assert.deepEqual(await sliders(), ['字号']);
   await frame().evaluate(() => window.__show(['title', 'tag', 'particles']));
@@ -128,10 +129,14 @@ try {
   assert.equal(await button('particles').getAttribute('aria-pressed'), 'true', 'the chosen Subject is shown again when it returns');
   assert.deepEqual(await sliders(), ['数量']);
 
-  // 5. Without a conflict every button has one character.
+  // 5. Without a conflict every button has one letter.
   await frame().evaluate(() => window.__show(['title', 'particles']));
   await until(async () => (await buttons.count()) === 2, 'two Subjects left');
-  assert.deepEqual((await shown()).map((b) => b.text), ['标', '粒'], 'no shared first character: one character each');
+  assert.deepEqual((await shown()).map((b) => b.text), ['T', 'P'], 'no shared first letter: one letter each');
+  // Two letters are not always enough: "Title" and "Tiles" show three, "Tag" still two.
+  await frame().evaluate(() => window.__show(['title', 'tag', 'tiles']));
+  await until(async () => (await buttons.count()) === 3, 'three Subjects again');
+  assert.deepEqual((await shown()).map((b) => [b.text, b.label]), [['Tit', 'Title'], ['Ta', 'Tag'], ['Til', 'Tiles']], 'letters are added until the initials differ');
 
   // 6. A lone Subject: no bar, and the sidebar shows that Subject.
   await frame().evaluate(() => window.__show(['tag']));
@@ -143,7 +148,7 @@ try {
   assert.deepEqual(await sliders(), ['数量']);
 
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('Initials bar: initials and conflicts, full label on hover, switching, kept across reload, Subjects coming and going, hidden for one Subject passed');
+  console.log('Initials bar: initials (capitals) and conflicts (more letters until they differ), full label on hover, switching, kept across reload, Subjects coming and going, hidden for one Subject passed');
 } finally {
   await browser.close();
   await server.close();

@@ -1,0 +1,16 @@
+{
+  "values": {
+    "height": 80
+  },
+  "defaults": {
+    "height": 80
+  },
+  "structure": {
+    "sections": [],
+    "controls": {
+      "height": {
+        "label": "高度"
+      }
+    }
+  }
+}

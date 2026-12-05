@@ -63,7 +63,7 @@ try {
 
   test('get and list: the reference is the value; list names the tokens a color offers', () => {
     assert.equal(ok(['get', 'hero.tint']), 'hero.tint = "var(--ink)" (default "#ff0000")\n');
-    assert.equal(ok(['list', '色调']), 'hero "主视觉"\n  section "外观"\n    tint "色调" = "var(--ink)" (default "#ff0000") color tokens --brand|--ink\n');
+    assert.equal(ok(['list', '色调']), 'hero "Hero"\n  section "外观"\n    tint "色调" = "var(--ink)" (default "#ff0000") color tokens --brand|--ink\n');
   });
 
   test('set: a color of its own still works as before', () => {
