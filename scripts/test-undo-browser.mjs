@@ -204,7 +204,7 @@ try {
   await until(async () => (await values('hero')).tint === '#ff0000' && (await values('hero')).size === startSize, 'a third reaches the step before them');
 
   // 10. One `dialstudio set` that changes two Subjects is one step: one Cmd+Z takes both back, one Cmd+Shift+Z redoes both.
-  // Two commands run apart are two steps.
+  // Two commands run straight after each other (as with `&&`) are two steps.
   await page.waitForTimeout(300);
   const heroBefore = (await values('hero')).gap;
   dialstudio('set', 'hero.gap', '12', 'box.padLeft', '30');
@@ -214,12 +214,16 @@ try {
   await until(() => fileValues('hero').gap === heroBefore && fileValues('box').padLeft === 16, 'both kept in their files');
   await redo();
   await until(async () => (await values('hero')).gap === 12 && (await values('box')).padLeft === 30, 'one Cmd+Shift+Z redoes both');
-  await page.waitForTimeout(1500);
+  await until(() => fileValues('hero').gap === 12 && fileValues('box').padLeft === 30, 'the redo kept in both files');
+  await page.waitForTimeout(300);
   dialstudio('set', 'hero.gap', '3');
-  await until(async () => (await values('hero')).gap === 3, 'a second command lands');
+  dialstudio('set', 'box.padLeft', '40');
+  await until(async () => (await values('hero')).gap === 3 && (await values('box')).padLeft === 40, 'two commands in a row land');
   await undo();
-  await until(async () => (await values('hero')).gap === 12, 'Cmd+Z takes back only the later command');
-  assert.equal((await values('box')).padLeft, 30, 'the earlier command is a step of its own');
+  await until(async () => (await values('box')).padLeft === 30, 'Cmd+Z takes back the later command');
+  assert.equal((await values('hero')).gap, 3, 'and only the later one: the earlier command is a step of its own');
+  await undo();
+  await until(async () => (await values('hero')).gap === 12, 'the next Cmd+Z takes back the earlier command');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');
