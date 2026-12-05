@@ -325,7 +325,7 @@ Edits to `structure` reach the open page like edits to values, at once and witho
 
 ### From the command line
 
-`dialstudio list`, `get` and `set` read and change these files, from the project folder or any folder in it (or with `--root <project>`). A control is named `<subject>.<control>`, the Subject key followed by the control key.
+`dialstudio list`, `get` and `set` read and change these files, from the project folder or any folder in it (or with `--root <project>`). A control is named `<subject>.<control>`, the Subject key followed by the control key. None of them changes the code; [`dialstudio save`](#saving) is the one command that writes current values into it as defaults.
 
 ```sh
 dialstudio list [<text>]                # every Subject, Section and control; <text> keeps the ones whose label, key or Section contains it
@@ -431,9 +431,34 @@ dialstudio archive card hero       # several at once; --json reports each
 
 Archiving and restoring are these commands only, like every other structure change ([ADR 0003](adr/0003-structure-is-data-not-code.md)): the sidebar has no archive or restore button. The initials bar counts only Subjects that are not archived, so with one left it is hidden as for a lone Subject; with every Subject archived the sidebar is empty, as for a page with no Subjects. Undo (Cmd+Z) does not take an archive back. The floating panel of a page opened directly shows every Subject, archived or not.
 
+### Saving
+
+Saving makes a Subject's current values the new defaults in your code. It is the one thing that changes a default in the source, and it happens only when you ask: dragging, `set`, a reset, undo and every other command change values and the Subject's file, never the code. There are two ways in, the same writer behind both: `dialstudio save`, and the sidebar's [Save changes](#save-changes) button.
+
+```sh
+dialstudio save card               # the values of card that differ from their defaults
+dialstudio save card hero          # several Subjects
+dialstudio save --all              # every Subject with a file; --json reports each
+```
+
+```
+card "Card": saved 3 of 4 values (src/Card.tsx)
+  card.size 40 → 70
+  card.accent "#ff0000" → "var(--brand)" (a color token reference is a color only in the explicit form, so it became { type: 'color' })
+  card.padLeft 16 → 30
+  not saved: card.shadow "#000000" → "#444444": the value comes from SHADOW, which is exported; not changed
+error: 1 value was not saved; its default stays as it was (see "not saved" above)
+```
+
+Each value that differs from its default is written where the Subject's code declares it (found by the Subject key, the declaring call's `id`), with the rules of [What is written](#what-is-written): only the default's literal changes and the rest of the file stays as it was. Every control type is saved: a pair's two values go into its `of` and its lock's state into `lock` (`'locked'` or `'unlocked'`), written together or not at all, so a pair never starts locked with two different defaults; a color token reference becomes `{ type: 'color', default: 'var(--brand)' }`, since as a bare string it would be text; a Transition is rewritten in place or, when its mode changed, as a whole. Then the Subject file's `defaults` take the written values (and `declared` a pair's new starting lock state), so the file says what the source declares; its `values` do not change.
+
+A value whose declaration can't be written is never skipped silently: it gets a `not saved:` line saying why, its default stays as it was in the source and in the file, and the command exits 1 after writing the rest (see [What is not written](#what-is-not-written)). The usual reasons are a config built by a function, a value read from a name other code also reads, one known only when the code runs (a parameter), an uploaded image, and a default the code changed since the page last wrote the file (open the page once, then save again). `--json` gives each Subject as `{ subject, label, files, saved, notSaved }`, every entry with its `path`, `from` and `to`, and a `reason` for what was not saved.
+
+A running page follows: the source change arrives as a hot update (React) or a reload (a module that accepts no hot update, a site served by `dialstudio serve`), and finds its values already at their new defaults, so each slider's default dot moves to its value and the reset buttons go, with no value changing on the way. When the page is not running, the next load reads the same. Saving is not a step of undo.
+
 ## Save changes
 
-**Save changes** writes the values you tuned into the source file that declares the panel or timeline. A web page is not allowed to change files on your computer, so saving needs a small helper that runs alongside your dev server. You add one line to your project once; after that the helper starts and stops with your dev server, and the button is there whenever Dialstudio is.
+**Save changes** writes the values you tuned into the source file that declares the panel or timeline. It is the sidebar's entry to [saving](#saving), in the workbench and in the floating panel alike, and saves the Subject shown, as `dialstudio save <subject>` does: the same writer, the same rules, every control type. A web page is not allowed to change files on your computer, so the button needs a small helper that runs alongside your dev server. You add one line to your project once; after that the helper starts and stops with your dev server, and the button is there whenever Dialstudio is. (`dialstudio save` writes the files itself and needs no helper.)
 
 Saving is on by default. Without the helper, or with saving turned off, the panel offers **Copy prompt**, which copies the values with an instruction for an AI agent to apply. When no helper is connected, the copied prompt ends with a short paragraph asking the agent to add the helper line for your setup, unless saving was turned off on purpose.
 
@@ -580,12 +605,14 @@ Save changes writes only the values that differ from your code. Each one is chan
 | Any other expression, such as a ternary or a template string | Replaces it with a literal, unless that would remove a name other code reads; then the value goes to Copy prompt |
 | A value supplied by a spread | Edits the spread object when only this config reads it; otherwise adds an explicit key after the spread |
 | A key the source leaves out | Adds it, such as a select's `default` or a step's `transition` in a timeline. The key stays even if you later set the value back |
+| A [pair](#pairs) | Each value in its `of` (the number, or a tuple's first element) and the lock's state in `lock`, `'locked'` or `'unlocked'`. A pair's lock and values are written together or not at all: one that can't be written keeps the others back, each saying why |
+| A color set to a [token](#color-tokens), declared as a bare string | Becomes `{ type: 'color', default: 'var(--brand)' }`: a bare `'var(--brand)'` would be a text control |
 
 A config object used by several declarations is edited once, which changes all of them. Bare numbers stay bare, such as `scale: 1.2`, so after a save their inferred slider range centres on the saved value.
 
 ### What is not written
 
-These always go to Copy prompt instead:
+These always go to Copy prompt instead (and `dialstudio save` lists each with why):
 
 - Uploaded images (`data:` URLs).
 - Configs built by code rather than written as an object, such as one returned by a function, passed in as a parameter, or imported from a package.
@@ -598,7 +625,7 @@ These always go to Copy prompt instead:
 
 ### After saving
 
-Saved values become the defaults in your code and are written into the selected version, so it shows no unsaved edits. Other versions keep their values: select one and save again to switch to it. `resetValues()` returns to what the file now says.
+Saved values become the defaults in your code and are written into the selected version, so it shows no unsaved edits. Other versions keep their values: select one and save again to switch to it. `resetValues()` returns to what the file now says. The Subject file's `defaults` take the saved values too, so the default dots move to them and the reset buttons go.
 
 React applies the edit as a hot update and keeps the panel's values. Plain JavaScript pages reload instead. The saved values come back from the source file; other panels' values come back from their Subject files when the Vite plugin or the dev proxy serves the page, and are lost otherwise.
 

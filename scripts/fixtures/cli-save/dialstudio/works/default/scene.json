@@ -1,0 +1,61 @@
+{
+  "values": {
+    "blur": 12,
+    "tint": "#112233",
+    "fade": {
+      "type": "easing",
+      "duration": 0.6,
+      "ease": [
+        0.25,
+        0.1,
+        0.25,
+        1
+      ]
+    }
+  },
+  "defaults": {
+    "blur": 4,
+    "tint": "#336699",
+    "fade": {
+      "type": "easing",
+      "duration": 0.3,
+      "ease": [
+        0.25,
+        0.1,
+        0.25,
+        1
+      ]
+    }
+  },
+  "structure": {
+    "controls": {
+      "blur": {
+        "label": "模糊"
+      },
+      "tint": {
+        "label": "色调"
+      },
+      "fade": {
+        "label": "淡入"
+      }
+    }
+  },
+  "declared": {
+    "label": "Scene",
+    "controls": {
+      "blur": {
+        "type": "slider",
+        "min": 0,
+        "max": 20,
+        "step": 1
+      },
+      "tint": {
+        "type": "color",
+        "tokens": []
+      },
+      "fade": {
+        "type": "transition"
+      }
+    }
+  }
+}

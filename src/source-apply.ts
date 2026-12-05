@@ -62,18 +62,23 @@ export function countSourceEdits(panelId: string): number {
   return sourceEditPaths(panelId).length;
 }
 
-function controlsByPath(controls: ControlMeta[], into = new Map<string, ControlMeta>()): Map<string, ControlMeta> {
+/** A control, and for one value of a pair the pair's key: its `of` declares the value. */
+type ControlAt = { control: ControlMeta; pair?: string };
+
+/** Every control by path; a pair's two values (its children) also name the pair. */
+function controlsByPath(controls: ControlMeta[], into = new Map<string, ControlAt>()): Map<string, ControlAt> {
   for (const control of controls) {
-    into.set(control.path, control);
-    if (control.children) controlsByPath(control.children, into);
+    into.set(control.path, { control });
+    if (control.type === 'pair') for (const member of control.children ?? []) into.set(member.path, { control: member, pair: control.path });
+    else if (control.children) controlsByPath(control.children, into);
   }
   return into;
 }
 
-function wireControl(control: ControlMeta | undefined): WireControl {
-  if (!control) return { type: 'unknown' };
-  const { type, min, max, step, options, placeholder } = control;
-  return { type, min, max, step, options, placeholder };
+function wireControl(entry: ControlAt | undefined): WireControl {
+  if (!entry) return { type: 'unknown' };
+  const { type, min, max, step, options, placeholder } = entry.control;
+  return { type, min, max, step, options, placeholder, ...(entry.pair === undefined ? {} : { pair: entry.pair }) };
 }
 
 /** Sends the values as they are now. Save ignores clicks while a request is out (see createSourceApplyControl). */

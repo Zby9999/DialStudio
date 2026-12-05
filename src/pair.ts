@@ -32,6 +32,11 @@ export type PairConfig = {
   lock?: PairLock;
 };
 
+/** How a lock's state (the pair's own value, true while locked) is declared: its starting state. */
+export function lockState(locked: unknown): PairLock {
+  return locked === true ? 'locked' : 'unlocked';
+}
+
 /** A paired control's two value keys, in order, and its lock, if declared. */
 export type PairMeta = { keys: [string, string]; lock?: PairLock };
 

@@ -1,4 +1,5 @@
-// `dialstudio list|get|set`: read and change current values (Ticket #7); `dialstudio add` (src/cli/add.ts, Ticket #9). Output is short, one line per
+// `dialstudio list|get|set`: read and change current values (Ticket #7); `dialstudio add` (src/cli/add.ts, Ticket #9);
+// `dialstudio save` (src/cli/save.ts, Ticket #15) makes current values the code's defaults. Output is short, one line per
 // control, so an agent reads a whole answer in one go; `--json` gives the same structured.
 //
 // `set` writes the Subject's file. When the page is running, its dev server sees the file change and pushes
@@ -8,10 +9,11 @@
 import { ADD_USAGE, COPY_USAGE, add, copy } from './add';
 import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
 import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize, type OrganizeCommand } from './organize';
+import { SAVE_USAGE, notSavedError, save } from './save';
 import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT, capacity } from './rules';
 import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
 
-export const COMMANDS = ['list', 'get', 'set', 'add', ...ORGANIZE_COMMANDS, 'copy', ...ARCHIVE_COMMANDS] as const;
+export const COMMANDS = ['list', 'get', 'set', 'add', ...ORGANIZE_COMMANDS, 'copy', ...ARCHIVE_COMMANDS, 'save'] as const;
 
 export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]                 every Subject, Section and control: key "label" = value (default) type and range;
                                                     <text> keeps the ones whose label, key or Section contains it
@@ -21,6 +23,7 @@ ${ADD_USAGE}
 ${ORGANIZE_USAGE}
 ${COPY_USAGE}
 ${ARCHIVE_USAGE}
+${SAVE_USAGE}
   options: --root <project> (default: the nearest folder with dialstudio/works)`;
 
 export type CommandResult = { code: number; out: string; err: string };
@@ -31,6 +34,11 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
     const { args, json, root } = parseOptions(argv);
     const project = findProject(cwd, root);
     const subjects = readSubjects(project);
+    if (command === 'save') {
+      // Saving can partly succeed: the report says what was saved and what was not, and exits 1 when anything was not.
+      const { out, notSaved } = await save(project, subjects, args, json);
+      return { code: notSaved ? 1 : 0, out, err: notSaved ? notSavedError(notSaved) : '' };
+    }
     const out = command === 'list' ? list(subjects, args, json)
       : command === 'get' ? get(subjects, args, json)
       : command === 'set' ? set(subjects, args, json)
