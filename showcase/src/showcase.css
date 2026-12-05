@@ -77,3 +77,5 @@ body { font: 13px/1.5 system-ui, -apple-system, sans-serif; }
   .showcase-stage { grid-template-columns: minmax(0, 1fr); }
   .showcase-standalone { grid-column: 1; grid-row: auto; }
 }
+
+.showcase-defaults { display: flex; gap: 8px; }

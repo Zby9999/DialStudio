@@ -12,6 +12,8 @@ import { ImageControl } from './ImageControl';
 import { DialPad } from './DialPad';
 import type { DialPadValue } from '../dial-pad';
 import { controlAttributes } from '../control-presence';
+import { RESETTABLE_ROW_CLASS, RESET_BUTTON_CLASS, resetButtonLabel, resetTarget } from '../default-marker';
+import { ICON_RESET } from '../icons';
 
 interface ControlRendererProps {
   panelId: string;
@@ -31,13 +33,37 @@ interface ControlRendererProps {
 // Shared by the panel and the timeline clip popover.
 export function ControlRenderer({ panelId, controls, values, transitionDuration }: ControlRendererProps) {
   const shortcutCtx = useContext(ShortcutContext);
+  // Read on every render: a change of defaults (a save) commits the panel, which re-renders this.
+  const defaults = DialStore.getDefaults(panelId);
 
   // Every control but a folder sits in a `display: contents` row carrying its panel and path, for the
-  // highlight and the hold in control-presence.ts, and its hint, which the browser shows on hover.
+  // highlight and the hold in control-presence.ts, and its hint, which the browser shows on hover. A control
+  // without a track that is off its default also gets a reset button in that row (default-marker.ts).
   const renderControl = (control: ControlMeta) => {
     const inner = renderInner(control);
     if (control.type === 'folder' || !inner) return inner;
-    return <div key={control.path} className="dialkit-control" title={control.hint} {...controlAttributes(panelId, control.path)}>{inner}</div>;
+    const target = resetTarget(control, values[control.path], defaults);
+    return (
+      <div
+        key={control.path}
+        className={target === undefined ? 'dialkit-control' : `dialkit-control ${RESETTABLE_ROW_CLASS}`}
+        title={control.hint}
+        {...controlAttributes(panelId, control.path)}
+      >
+        {inner}
+        {target !== undefined && (
+          <button
+            type="button"
+            className={RESET_BUTTON_CLASS}
+            aria-label={resetButtonLabel(control.label)}
+            title={resetButtonLabel(control.label)}
+            onClick={() => DialStore.updateValue(panelId, control.path, target)}
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={ICON_RESET} /></svg>
+          </button>
+        )}
+      </div>
+    );
   };
 
   const renderInner = (control: ControlMeta) => {
@@ -56,6 +82,7 @@ export function ControlRenderer({ panelId, controls, values, transitionDuration 
             step={control.step}
             shortcut={control.shortcut}
             shortcutActive={shortcutCtx.activePanelId === panelId && shortcutCtx.activePath === control.path}
+            defaultValue={typeof defaults?.[control.path] === 'number' ? defaults[control.path] as number : undefined}
           />
         );
 

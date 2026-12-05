@@ -5,6 +5,7 @@ import type { ShortcutConfig } from '../store/DialStore';
 import { decimalsForStep, roundValue, snapToDecile, formatSliderShortcut } from '../shortcut-utils';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
 import { syncTruncatedTitle } from '../truncated-title';
+import { defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
 
 interface SliderProps {
   label: string;
@@ -16,6 +17,8 @@ interface SliderProps {
   unit?: string;
   shortcut?: ShortcutConfig;
   shortcutActive?: boolean;
+  /** The declared default: marked with a dot on the track, and a drag holds there for a moment (the detent). */
+  defaultValue?: number;
 }
 
 const CLICK_THRESHOLD = 3;
@@ -33,6 +36,7 @@ export function Slider({
   unit,
   shortcut,
   shortcutActive,
+  defaultValue,
 }: SliderProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -55,8 +59,8 @@ export function Slider({
   const wrapperRectRef = useRef<DOMRect | null>(null);
   const scaleRef = useRef(1);
   // A gesture's handlers outlive the render that started them.
-  const latest = useRef({ onChange, min, max, step });
-  latest.current = { onChange, min, max, step };
+  const latest = useRef({ onChange, min, max, step, defaultValue });
+  latest.current = { onChange, min, max, step, defaultValue };
 
   const percentFromValue = (v: number) => {
     const range = latest.current.max - latest.current.min;
@@ -107,6 +111,16 @@ export function Slider({
     return Math.max(min, Math.min(max, min + percent * (max - min)));
   };
 
+  // A drag's value, with the detent at the default. Only drags have it: clicks, keys and typed values don't.
+  const dragValue = (clientX: number) => {
+    const { min, max, step, defaultValue } = latest.current;
+    const rect = wrapperRectRef.current;
+    if (!rect) return { value, committed: value };
+    const nativeWidth = wrapperRef.current?.offsetWidth || 1;
+    const drag = detentValue((clientX - rect.left) / scaleRef.current, nativeWidth, min, max, defaultValue);
+    return { value: drag.value, committed: drag.held ? drag.value : roundValue(drag.value, step, min, max) };
+  };
+
   const computeRubberStretch = (clientX: number, sign: number) => {
     const rect = wrapperRectRef.current;
     if (!rect) return 0;
@@ -143,11 +157,10 @@ export function Slider({
           else if (next.clientX > rect.right) rubberStretchPx.jump(computeRubberStretch(next.clientX, 1));
           else rubberStretchPx.jump(0);
         }
-        const { min, max, step, onChange } = latest.current;
-        const newValue = positionToValue(next.clientX);
+        const drag = dragValue(next.clientX);
         stopSpring();
-        fillPercent.jump(percentFromValue(newValue));
-        onChange(roundValue(newValue, step, min, max));
+        fillPercent.jump(percentFromValue(drag.value));
+        latest.current.onChange(drag.committed);
       },
       end(cancelled, last) {
         gestureRef.current = null;
@@ -332,6 +345,8 @@ export function Slider({
         );
       });
 
+  const defaultAt = defaultFraction(defaultValue, min, max);
+
   return (
     <div ref={wrapperRef} className="dialkit-slider-wrapper">
       <motion.div
@@ -364,6 +379,10 @@ export function Slider({
             width: fillWidth,
           }}
         />
+
+        {defaultAt !== null && (
+          <div className="dialkit-slider-default" aria-hidden="true" style={{ left: defaultDotLeft(defaultAt) }} />
+        )}
 
         <motion.div
           className="dialkit-slider-handle"

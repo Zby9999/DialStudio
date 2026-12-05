@@ -32,6 +32,12 @@ When a tuple omits its step, Dialstudio uses `0.01` for ranges up to 1, `0.1` up
 
 Click or drag to adjust a slider. Focus it and press Enter to type a value, or hover over its number briefly and click. Values are clamped to the range.
 
+A dot on the track marks the slider's default. A drag that crosses it holds there for 12 pixels of pointer travel (`DEFAULT_DETENT_PX`) before carrying on, so you can go back to the default without aiming; let go inside that stretch and the value is the default exactly. The rest of the track stretches to make room, so both ends stay reachable. Clicks, keys and typed values have no detent.
+
+### Back to the default
+
+Controls without a track (checkboxes, text, selects, colors, images, XY pads, transitions) show a reset button beside them while their value differs from the default, and none when it equals it. Clicking it sets the default as an ordinary change: it is kept in the Subject file like any other.
+
 ### Text and selects
 
 ```ts

@@ -17,6 +17,7 @@ npm run showcase          # 在仓库根目录：先构建，再在 5180 端口�
 | Sections | 布局、阴影等控件；Section 是数据，写在 `dialstudio/works/default/sections.json` 的 `structure` 里（ADR 0003），代码里不能嵌套 |
 | Actions | 单个按钮，和连续的按钮（按钮组） |
 | Spacing | 两根滑杆；与 Sections 首字母相同，用来演示首字母栏的冲突规则（按钮显示 Se、Sp） |
+| Defaults | 默认值（#14）：滑杆轨道上的点和拖过默认值时的停顿；颜色、下拉、checkbox、文本、图片、二维拖拽、过渡编辑器偏离默认值时出现 reset 按钮。舞台右侧的"偏离默认"和"回到默认"把整个 Subject 切到两种状态 |
 
 工作台侧栏左侧的首字母栏每个 Subject 一个按钮，点击切换侧栏显示的 Subject，悬停显示完整标签，选中的 Subject 刷新后保持（存在宿主页的 `localStorage`，键名 `dialstudio.workbench.subject`）。顶栏的"只有一个 Subject 的页面"打开 `lone.html`，那里只有一个 Subject，首字母栏不出现；从那里返回，首字母栏随页面切换回来。
 

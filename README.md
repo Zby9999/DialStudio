@@ -291,7 +291,7 @@ Saving is on by default. To turn it off for everyone, pass `save: false`, as in 
 
 Each adapter exports its config and value types, and values are inferred from your config. Use `satisfies DialConfig` for a config defined separately.
 
-Individual controls and `DialStore` are exported for building your own layout. In vanilla, `mountSlider(host, props)` and its siblings each return `update(props)` and `destroy()`. See [custom layouts](docs/reference.md#custom-layouts).
+Individual controls and `DialStore` are exported for building your own layout. A slider given `defaultValue` marks it with a dot and holds a drag there for `DEFAULT_DETENT_PX` pixels (also exported). In vanilla, `mountSlider(host, props)` and its siblings each return `update(props)` and `destroy()`. See [custom layouts](docs/reference.md#custom-layouts).
 
 ## Contributing
 
