@@ -193,7 +193,7 @@ try {
     fails(['add', 'hero.x', 'transition', 'fast', '--label', '间'], 'error: hero.x: a transition is JSON, e.g. {"type":"spring","visualDuration":0.3,"bounce":0.2}');
     fails(['add', 'hero.x', 'action', 'go', '--label', '间'], 'error: hero.x: action takes no value, got go');
     // Playback is the play bar's (Ticket #24): a button named for it is refused by its key or by its label.
-    const playbar = 'belongs in the play bar at the bottom of the stage, not in the sidebar: use usePlaybar / createPlaybar (or usePlaybarReplay / createPlaybarReplay for a page that can only start over)';
+    const playbar = 'belongs in the play bar at the bottom of the stage, not in the sidebar: use usePlaybar / createPlaybar (or usePlaybarReplay / createPlaybarReplay for a page that can only start over, which puts replay in the title bar)';
     fails(['add', 'hero.replay', 'action', '--label', '再来'], `error: hero.replay: a play, pause or replay button ${playbar}`);
     fails(['add', 'hero.PlayPause', 'action', '--label', '切换'], `error: hero.PlayPause: a play, pause or replay button ${playbar}`);
     fails(['add', 'hero.go', 'action', '--label', '重 播'], `error: hero.go: a play, pause or replay button ${playbar}`);

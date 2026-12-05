@@ -11,6 +11,7 @@ import { mountShortcutListener } from './shortcuts';
 import { button, element, svg } from './dom';
 import { mountSourceActions } from '../source-actions';
 import { isInStage } from '../workbench/stage';
+import { mountTitleBarReplay } from '../playbar/replay';
 export type DialPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
 export type DialMode = 'popover' | 'inline';
 export type DialTheme = 'light' | 'dark' | 'system';
@@ -124,7 +125,10 @@ export function createDialRoot(options: DialRootOptions = {}) {
     shellFolder?.update({ title: 'DialKit', open, isRoot: true, inline, onOpenChange: setShellOpen });
     settleOpen();
   }
-  function timelineToggle(host: HTMLElement) {
+  function titleBarTools(host: HTMLElement) {
+    // Replay for a page with replay only (#58) sits in the same title bar.
+    const stopReplay = mountTitleBarReplay(host);
+    children.push({ destroy: stopReplay });
     if (!timelineCount)
       return;
     const toggle = button('Toggle timeline', [], () => TimelineUiStore.toggle());
@@ -151,7 +155,7 @@ export function createDialRoot(options: DialRootOptions = {}) {
     const toolbar = folder.toolbar;
     const toolbarView = mountPanelToolbar(toolbar, panel.id, 'createDialKit');
     if (isRoot)
-      timelineToggle(toolbar);
+      titleBarTools(toolbar);
     const rendererProps = () => ({ panelId: panel.id, controls: DialStore.getPanel(panel.id)?.controls ?? [], values: DialStore.getValues(panel.id) });
     const renderer = mountControlRenderer(folder.body, rendererProps());
     // In development, the Subject's labels over their limits (Ticket #11), above its controls.
@@ -207,7 +211,7 @@ export function createDialRoot(options: DialRootOptions = {}) {
         else {
           shellFolder = mountFolder(wrapper, { title: 'DialKit', open: shellOpen, isRoot: true, inline, onOpenChange: setShellOpen });
           children.push(shellFolder);
-          timelineToggle(shellFolder.toolbar);
+          titleBarTools(shellFolder.toolbar);
           panels.forEach(panel => panelView(panel, shellFolder!.body, false));
           if (!panels.length)
             shellFolder.body.append(element('div', 'dialkit-timeline-toolkit-only', 'Timeline'));

@@ -1,4 +1,5 @@
-// Playback belongs in the play bar (GLOSSARY: 播放条), never in a sidebar button (Ticket #24). Agents kept
+// Playback belongs in the play bar (GLOSSARY: 播放条), or for replay only the workbench's own title bar button (#58),
+// never in a sidebar button a page declares (Ticket #24). Agents kept
 // making "replay" a button; these names are refused when a button is declared in code, labelled in a
 // Subject's file, or added with `dialstudio add`. Shared by the page and the command line, so both agree.
 
@@ -27,4 +28,4 @@ export function isPlaybackName(name: string): boolean {
 }
 
 /** What to do instead, the end of every refusal. */
-export const PLAYBACK_BUTTON_REFUSAL = 'a play, pause or replay button belongs in the play bar at the bottom of the stage, not in the sidebar: use usePlaybar / createPlaybar (or usePlaybarReplay / createPlaybarReplay for a page that can only start over)';
+export const PLAYBACK_BUTTON_REFUSAL = 'a play, pause or replay button belongs in the play bar at the bottom of the stage, not in the sidebar: use usePlaybar / createPlaybar (or usePlaybarReplay / createPlaybarReplay for a page that can only start over, which puts replay in the title bar)';

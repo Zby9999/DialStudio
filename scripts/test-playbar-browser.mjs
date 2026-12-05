@@ -3,8 +3,9 @@
 // JavaScript, opened at /__dialstudio and driven headlessly. Checks where the bar sits (below the stage, beside
 // the sidebar, the page's viewport shrunk to match), play, pause and replay, scrubbing that the page follows in
 // every frame with no lag, clicking to jump, Space and the arrow keys from the stage and from the sidebar, the
-// time shown while dragging, a hit area of at least 24px, a replay-only bar for a page that can't render by
-// time, the bar on a page opened directly, and playback buttons refused in development.
+// time shown while dragging, a hit area of at least 24px, the bar on a page opened directly, and playback buttons
+// refused in development. A page that can't render by time (replay only, #58) gets no bar: a replay button in the
+// sidebar's (or the floating panel's) title bar, and one replay by itself after each change in a Transition control.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -251,28 +252,153 @@ try {
     await page.close();
   }
 
-  /** A page that can only replay: the bar has a replay button and nothing that would claim a time. */
+  // ---- Replay only (#58): no bar below the stage; the replay button is in the sidebar's title bar, and a change in
+  // a Transition control replays once by itself. React and vanilla pages, same sidebar.
+  const mod = /Mac/.test(await (async () => { const p = await browser.newPage(); const v = await p.evaluate(() => navigator.platform); await p.close(); return v; })()) ? 'Meta' : 'Control';
+  const titleBarReplay = (scope) => scope.locator('.dialkit-panel-header [data-dialstudio-replay]');
+
+  /** A page that can only replay, in the workbench. */
   async function replayOnly(pagePath, adapter) {
     const { page, frame } = await workbench(pagePath);
-    const bar = page.locator('[data-dialstudio-playbar]');
-    await bar.waitFor();
-    assert.equal(await bar.getAttribute('data-mode'), 'replay');
-    assert.equal(await bar.locator('[data-playbar="track"]').isVisible(), false, `${adapter}: no progress for a page that can't render at a time`);
-    assert.equal(await bar.locator('[data-playbar="toggle"]').isVisible(), false, `${adapter}: no play or pause either`);
-    assert.equal(await bar.locator('[data-playbar="time"]').isVisible(), false, `${adapter}: and no time`);
-    const replay = bar.locator('[data-playbar="replay"]');
-    assert.equal(await replay.isVisible(), true);
-    await replay.click();
-    await replay.click();
-    await until(async () => (await frame().locator('#runs').innerText()) === '2', `${adapter}: replay calls the page's callback`);
-    const barBox = await bar.boundingBox();
+    const sidebar = page.locator('[data-dialstudio-sidebar]');
+    const replay = titleBarReplay(sidebar);
+    await replay.waitFor();
+    const runs = async () => Number(await frame().locator('#runs').innerText());
+
+    // 1. No play bar row below the stage: the stage fills the stage area.
+    assert.equal(await page.locator('[data-dialstudio-playbar]').isVisible(), false, `${adapter}: no play bar below the stage`);
+    const stageArea = await page.locator('.dialstudio-stage-area').boundingBox();
     const stage = await page.locator('iframe[data-dialstudio-stage]').boundingBox();
-    near(stage.y + stage.height, barBox.y, 0.5, `${adapter}: the replay-only bar also sits below the stage`);
+    near(stage.y + stage.height, stageArea.y + stageArea.height, 0.5, `${adapter}: the stage takes the whole height`);
+    near(await frame().evaluate(() => innerHeight), stageArea.height, 0.5, `${adapter}: and so does the page's viewport`);
+
+    // 2. The title bar's button replays, and stays put when another Subject is chosen.
+    await replay.click();
+    await replay.click();
+    await until(async () => (await runs()) === 2, `${adapter}: the title bar's replay calls the page's callback`);
+    const where = await replay.boundingBox();
+    await sidebar.locator('[data-subject="card"]').click();
+    await until(async () => (await sidebar.locator('.dialkit-panel-header').innerText()).includes('Card'), `${adapter}: Card is shown`);
+    const there = await replay.boundingBox();
+    near(there.x, where.x, 0.5, `${adapter}: the replay button keeps its place across Subjects (x)`);
+    near(there.y, where.y, 0.5, `${adapter}: the replay button keeps its place across Subjects (y)`);
+    await replay.click();
+    await until(async () => (await runs()) === 3, `${adapter}: and still replays`);
+    await sidebar.locator('[data-subject="hero"]').click();
+
+    // 5. A change in the Transition control replays once, when it is done: not while dragging.
+    const motion = sidebar.locator('[data-dial-path="motion"]');
+    // The pages share Subject files: an earlier run may have left the spring as an easing.
+    await motion.getByRole('radio', { name: 'Time' }).click();
+    await page.waitForTimeout(100);
+    const bounce = motion.getByRole('slider', { name: 'Bounce' });
+    await bounce.waitFor();
+    let before = await runs();
+    const box = await bounce.boundingBox();
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width * 0.2, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width * (0.2 + i * 0.05), y);
+    await page.waitForTimeout(100);
+    assert.equal(await runs(), before, `${adapter}: no replay while dragging`);
+    await page.mouse.up();
+    await until(async () => (await runs()) === before + 1, `${adapter}: one replay when the drag lets go`);
+    await page.waitForTimeout(100);
+    assert.equal(await runs(), before + 1, `${adapter}: exactly one`);
+
+    before = await runs();
+    await motion.getByRole('radio', { name: 'Easing' }).click();
+    await until(async () => (await runs()) === before + 1, `${adapter}: switching spring to easing replays once`);
+
+    before = await runs();
+    const ease = motion.getByRole('textbox', { name: 'Bézier coordinates' });
+    await ease.click();
+    // A curve this run has not used (the Subject files carry the last run's).
+    await ease.fill(adapter === 'React' ? '0.2, 0, 0.2, 1' : '0.3, 0, 0.3, 1');
+    await page.waitForTimeout(100);
+    assert.equal(await runs(), before, `${adapter}: no replay while typing the curve`);
+    await ease.press('Enter');
+    await until(async () => (await runs()) === before + 1, `${adapter}: entering an easing curve replays once`);
+
+    // Undo and redo that change a Transition value replay too: that is a change to see.
+    before = await runs();
+    await page.locator('.dialstudio-stage-area').click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await page.keyboard.press(`${mod}+z`);
+    await until(async () => (await runs()) === before + 1, `${adapter}: undoing a Transition change replays`);
+    await page.keyboard.press(`${mod}+Shift+z`);
+    await until(async () => (await runs()) === before + 2, `${adapter}: redoing one too`);
+
+    // An arrow key held on a Transition slider repeats: one replay once the keys stop, not one per repeat.
+    await motion.getByRole('radio', { name: 'Time' }).click();
+    await bounce.waitFor();
+    await page.waitForTimeout(300);
+    before = await runs();
+    await bounce.focus();
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.down('ArrowLeft');
+      await page.waitForTimeout(30);
+    }
+    assert.equal(await runs(), before, `${adapter}: no replay while the key repeats`);
+    await page.keyboard.up('ArrowLeft');
+    await until(async () => (await runs()) === before + 1, `${adapter}: one replay after held keys`);
+    await page.waitForTimeout(300);
+    assert.equal(await runs(), before + 1, `${adapter}: exactly one after held keys`);
+
+    // Another control does not replay by itself.
+    before = await runs();
+    const size = sidebar.locator('[data-dial-path="size"]').getByRole('slider');
+    const sizeBox = await size.boundingBox();
+    await page.mouse.click(sizeBox.x + sizeBox.width * 0.8, sizeBox.y + sizeBox.height / 2);
+    await page.waitForTimeout(200);
+    assert.equal(await runs(), before, `${adapter}: a change outside a Transition control does not replay`);
     await page.close();
   }
   await replayOnly('/replay.html', 'React');
   await replayOnly('/vanilla.html?replay', 'vanilla');
-  console.log('  ✓ replay only: a replay button, no progress (React and vanilla)');
+  console.log('  ✓ replay only: no bar below the stage; replay in the title bar, in place across Subjects; a Transition change replays once (React and vanilla)');
+
+  // 3. No title bar button when the page has no replay, or has a clock (replay stays on the bar); no replay by itself then.
+  {
+    const { page, frame } = await workbench('/replay.html?none');
+    const sidebar = page.locator('[data-dialstudio-sidebar]');
+    await sidebar.locator('[data-dial-path="motion"]').waitFor();
+    assert.equal(await titleBarReplay(sidebar).count(), 0, 'no replay: no title bar button');
+    await sidebar.locator('[data-dial-path="motion"]').getByRole('radio', { name: 'Easing' }).click();
+    await page.waitForTimeout(200);
+    assert.equal(await frame().locator('#runs').innerText(), '0', 'no replay: nothing replays');
+    await page.close();
+  }
+  {
+    const { page, frame } = await workbench('');
+    const sidebar = page.locator('[data-dialstudio-sidebar]');
+    await sidebar.locator('[data-dial-path="motion"]').waitFor();
+    assert.equal(await titleBarReplay(sidebar).count(), 0, 'a clock: no title bar button');
+    assert.equal(await page.locator('[data-dialstudio-playbar] [data-playbar="replay"]').isVisible(), true, 'a clock: replay stays on the bar');
+    await sidebar.locator('[data-dial-path="motion"]').getByRole('radio', { name: 'Easing' }).click();
+    await page.waitForTimeout(200);
+    assert.equal(await frame().evaluate(() => window.__replays), 0, 'a clock: a Transition change does not replay');
+    await page.close();
+  }
+  console.log('  ✓ no title bar button and no replay by itself without replay or with a clock');
+
+  // 4. Opened directly: the floating panel's title bar has the same button, and there is no replay-only floating bar.
+  for (const [pagePath, adapter] of [['/replay.html', 'React'], ['/vanilla.html?replay', 'vanilla']]) {
+    const page = await open(`${origin}${pagePath}`);
+    const replay = titleBarReplay(page.locator('.dialkit-panel'));
+    await replay.waitFor();
+    assert.equal(await page.locator('[data-dialstudio-playbar]').isVisible(), false, `${adapter}, opened directly: no replay-only floating bar`);
+    await replay.click();
+    await until(async () => (await page.locator('#runs').innerText()) === '1', `${adapter}, opened directly: the panel's replay calls the page's callback`);
+    await page.close();
+  }
+  {
+    // Two Subjects in a floating panel, no replay and no timeline: the shell's title bar has no empty toolbar row.
+    const page = await open(`${origin}/replay.html?none`);
+    await page.locator('.dialkit-panel [data-dial-path="motion"]').waitFor();
+    assert.equal(await page.locator('.dialkit-panel-header .dialkit-panel-toolbar').count(), 0, 'no empty toolbar row in the shell');
+    await page.close();
+  }
+  console.log('  ✓ opened directly: replay in the floating panel\'s title bar, no floating bar (React and vanilla)');
 
   // ---- The clock in plain JavaScript ----
   {
