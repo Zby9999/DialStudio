@@ -26,7 +26,7 @@ export function createPlaybarView(doc: Document): PlaybarView {
   element.setAttribute('data-theme', 'system');
   element.setAttribute('data-dialstudio-playbar', '');
   element.setAttribute('role', 'toolbar');
-  element.setAttribute('aria-label', '播放条');
+  element.setAttribute('aria-label', 'Play bar');
   element.hidden = true;
 
   const button = (name: string, label: string, glyph: string) => {
@@ -39,8 +39,8 @@ export function createPlaybarView(doc: Document): PlaybarView {
     el.textContent = glyph;
     return el;
   };
-  const toggle = button('toggle', '播放', PLAY);
-  const replay = button('replay', '重播', REPLAY);
+  const toggle = button('toggle', 'Play', PLAY);
+  const replay = button('replay', 'Replay', REPLAY);
 
   const track = doc.createElement('div');
   track.className = 'dialstudio-playbar-track';
@@ -72,9 +72,9 @@ export function createPlaybarView(doc: Document): PlaybarView {
     track.hidden = !clock;
     readout.hidden = !clock;
     if (!clock) return;
-    const label = state.playing ? '暂停' : '播放';
+    const label = state.playing ? 'Pause' : 'Play';
     toggle.setAttribute('aria-label', label);
-    toggle.title = `${label}（空格）`;
+    toggle.title = `${label} (Space)`;
     toggle.textContent = state.playing ? PAUSE : PLAY;
     const fraction = state.duration > 0 ? state.time / state.duration : 0;
     const percent = `${fraction * 100}%`;

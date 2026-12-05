@@ -31,23 +31,23 @@ import { REMOVED_PAD_AXIS } from '../pair';
 import { comesBackAs, parseRetired } from '../store/retired';
 import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
 
-export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>] [--json]
+export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>] [--json]
                                                     add a control: declared in the source, labelled and placed in the
                                                     Subject file; prints the path to read it by. Types and values:
                                                       slider <default> <min> <max> [<step>]   toggle [true|false]
                                                       text [<default>]   color [<default>]   transition [<json>]   action
-                                                      select <option>... [--default <option>]  (option: value or value=标签)
+                                                      select <option>... [--default <option>]  (option: value or value=label)
                                                       image [<url>...] [--default <url>]
                                                       pair <key>=<default> <key>=<default> <min> <max> [<step>]
                                                         or pair <key>=<default>,<min>,<max>[,<step>] (twice: a range each)
-                                                        --names <名字>,<名字> [--lock | --locked]
+                                                        --names <name>,<name> [--lock | --locked]
                                                         (two values read by their own keys; --lock adds the lock button)
                                                     --no-code: only record it, for a config written by hand
   dialstudio add <subject> --label <English label> (--beside <subject> | --file <file>)
                                                     add a Subject next to another, or in a vanilla module;
                                                     a Subject's label is English`;
 
-const CONTROL_USAGE = 'dialstudio add <subject.control> <type> [<value>...] --label <标签> [--section <Section>] [--hint <提示>]';
+const CONTROL_USAGE = 'dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>]';
 const TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pair', 'transition', 'action'] as const;
 type ControlType = (typeof TYPES)[number];
 const CONTROL_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -113,16 +113,16 @@ async function addControl(project: string, target: string, type: string | undefi
   // The XY pad was removed (#56); the pair that takes its place, with the pad's default axes.
   if (type === 'pad') {
     const axis = REMOVED_PAD_AXIS.join(',');
-    throw new CommandError(`the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add ${target} pair ${key}X=${axis} ${key}Y=${axis} --names 水平,垂直 --label <标签>`, 2);
+    throw new CommandError(`the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add ${target} pair ${key}X=${axis} ${key}Y=${axis} --names 水平,垂直 --label <label>`, 2);
   }
   if (!(TYPES as readonly string[]).includes(type)) throw new CommandError(`unknown control type ${JSON.stringify(type)}; use ${TYPES.slice(0, -1).join(', ')} or ${TYPES[TYPES.length - 1]}`, 2);
-  if (options.label === undefined) throw new CommandError(`${target} needs --label <标签>: the name people see in the sidebar`, 2);
+  if (options.label === undefined) throw new CommandError(`${target} needs --label <label>: the name people see in the sidebar`, 2);
   const spec = parseSpec(target, type as ControlType, values, options);
   // A playback button is refused before its label is measured: shortening the label would not make it belong.
   if (type === 'action') checkButton(key, options.label, target);
-  if (type === 'pair' && options.names === undefined) throw new CommandError(`${target} needs --names <名字>,<名字>: the name shown on each of its two values`, 2);
+  if (type === 'pair' && options.names === undefined) throw new CommandError(`${target} needs --names <name>,<name>: the name shown on each of its two values`, 2);
   if (type !== 'pair' && (options.names !== undefined || options.lock !== undefined)) throw new CommandError(`--names, --lock and --locked are for a pair`, 2);
-  const label = checkLabel(labelKindOf(type), options.label, target, (said) => `--label <短标签> --hint ${JSON.stringify(said)}`);
+  const label = checkLabel(labelKindOf(type), options.label, target, (said) => `--label <short label> --hint ${JSON.stringify(said)}`);
   // Each value of a pair shows a name of its own, in its short track.
   const names = spec.members ? valueNames(target, subjectKey, spec.members, options.names!) : [];
   const section = options.section === undefined ? null : checkLabel('section', options.section, target);
@@ -349,7 +349,7 @@ function parseSpec(name: string, type: ControlType, values: string[], options: O
       };
     }
     case 'select': {
-      if (!values.length) fail('select needs at least one option: select <option> [<option>...], each value or value=标签');
+      if (!values.length) fail('select needs at least one option: select <option> [<option>...], each value or value=label');
       const options_ = values.map((text): string | { value: string; label: string } => {
         const eq = text.indexOf('=');
         if (eq < 0) return text;
@@ -535,7 +535,7 @@ async function addSubject(project: string, cwd: string, key: string, extra: stri
   writeFiles([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }]);
 
   if (json) return JSON.stringify({ subject: key, label, code: name, file: where, line }) + '\n';
-  return `added Subject ${key} ${JSON.stringify(label)} (${where}:${line})\nadd controls: dialstudio add ${key}.<control> <type> ... --label <标签>\n`;
+  return `added Subject ${key} ${JSON.stringify(label)} (${where}:${line})\nadd controls: dialstudio add ${key}.<control> <type> ... --label <label>\n`;
 }
 
 /** Put `statement` on its own line after the statement declaring `beside`, indented like it; where it went. */

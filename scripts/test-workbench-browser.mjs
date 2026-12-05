@@ -71,6 +71,9 @@ try {
   const sidebar = page.locator('[data-dialstudio-sidebar]');
   const slider = sidebar.getByRole('slider', { name: 'Size', exact: true });
   await slider.waitFor();
+  // The workbench's own text is English (#87); the labels in the sidebar are data and keep their language.
+  assert.equal(await stageElement.getAttribute('title'), 'Stage');
+  assert.equal(await sidebar.getAttribute('aria-label'), 'Sidebar');
 
   // The Appearance Subject (#50) is the showcase's own: a user's project gets neither it nor its stylesheet.
   assert.equal(await page.locator('[data-subject="appearance"]').count(), 0, 'no Appearance Subject in a user project');
@@ -152,11 +155,11 @@ try {
   assert.equal(await stage.locator('#size').innerText(), '23');
 
   // 3. Collapsing the sidebar gives the stage the whole window; expanding brings it back.
-  await page.getByRole('button', { name: '收起侧栏' }).click();
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
   await until(async () => Math.round((await box(stageElement)).width) === WIDTH, 'the stage fills the window once the sidebar is collapsed');
   assert.equal(await sidebar.isVisible(), false, 'the collapsed sidebar is gone');
   await assertStageIsViewport(WIDTH, 'sidebar collapsed');
-  await page.getByRole('button', { name: '展开侧栏' }).click();
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
   await until(async () => Math.round((await box(stageElement)).width) === WIDTH - sidebarWidth, 'expanding brings the sidebar back');
   await assertStageIsViewport(WIDTH - sidebarWidth, 'sidebar expanded again');
   assert.equal(await sidebar.getByRole('slider', { name: 'Size', exact: true }).getAttribute('aria-valuenow'), '23', 'the sidebar comes back as it was');

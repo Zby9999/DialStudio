@@ -174,10 +174,10 @@ try {
     await fitted(bench, 3 / 4, 'window back to its size');
 
     // The sidebar collapsed and back.
-    await page.getByRole('button', { name: '收起侧栏' }).click();
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
     await until(async () => Math.round((await page.locator('.dialstudio-stage-area').boundingBox()).width) === WIDTH, 'the stage area takes the window');
     await fitted(bench, 3 / 4, 'sidebar collapsed');
-    await page.getByRole('button', { name: '展开侧栏' }).click();
+    await page.getByRole('button', { name: 'Expand sidebar' }).click();
     await fitted(bench, 3 / 4, 'sidebar expanded');
 
     // A wider sidebar (the 侧栏宽度 variable, #50), with the window narrow enough that the width limits the stage.
@@ -216,10 +216,10 @@ try {
     await frame().locator('#size').waitFor();
     const assertFills = (label) => assertFillsArea(bench, label);
     await assertFills('no aspect');
-    await page.getByRole('button', { name: '收起侧栏' }).click();
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
     await until(async () => Math.round((await page.locator('iframe[data-dialstudio-stage]').boundingBox()).width) === WIDTH, 'the stage takes the window');
     await assertFills('no aspect, sidebar collapsed');
-    await page.getByRole('button', { name: '展开侧栏' }).click();
+    await page.getByRole('button', { name: 'Expand sidebar' }).click();
 
     // To a page with an aspect and back, in the same stage.
     await frame().evaluate(() => { location.href = '/'; });

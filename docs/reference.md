@@ -401,9 +401,9 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 | `toggle` | `[true\|false]` (false) | `true` |
 | `text` | `[<default>]` | `'Hello'` |
 | `color` | `[<default>]` (`#000000`) | `'#223344'` |
-| `select` | `<option>...`, each `value` or `value=标签`; `--default <value>` (the first) | `{ type: 'select', options: [...] }` |
+| `select` | `<option>...`, each `value` or `value=label`; `--default <value>` (the first) | `{ type: 'select', options: [...] }` |
 | `image` | `[<url>...]`; `--default <url>` | `{ type: 'image', options: [...] }` |
-| `pair` | `<key>=<default> <key>=<default> <min> <max> [<step>]`, or `<key>=<default>,<min>,<max>[,<step>]` twice; `--names <名字>,<名字>` (required); `--lock` or `--locked` | `{ type: 'pair', of: { padLeft: 16, padRight: 16 }, range: [0, 64], lock: 'unlocked' }` |
+| `pair` | `<key>=<default> <key>=<default> <min> <max> [<step>]`, or `<key>=<default>,<min>,<max>[,<step>]` twice; `--names <name>,<name>` (required); `--lock` or `--locked` | `{ type: 'pair', of: { padLeft: 16, padRight: 16 }, range: [0, 64], lock: 'unlocked' }` |
 | `transition` | `[<json>]` (a spring, 0.3 s, bounce 0.2) | `{ type: 'spring', visualDuration: 0.3, bounce: 0.2 }` |
 | `action` | none | `{ type: 'action' }` |
 
@@ -605,7 +605,7 @@ When you remove Dialstudio, remove the helper too: delete `dialkit()` or `withDi
 
 ### Toolbar
 
-With the helper, the panel toolbar shows a wide **Save changes** button and an icon-only **Copy prompt** button. On a page with replay only, the title bar also has a **↺ 重播** button, in the workbench's sidebar and in the floating panel alike; it calls the page's replay callback, whichever Subject is shown. The timeline dock keeps its version menu and shows both as icons. Without the helper, the panel shows a single **Copy prompt** button.
+With the helper, the panel toolbar shows a wide **Save changes** button and an icon-only **Copy prompt** button. On a page with replay only, the title bar also has a **↺ Replay** button, in the workbench's sidebar and in the floating panel alike; it calls the page's replay callback, whichever Subject is shown. The timeline dock keeps its version menu and shows both as icons. Without the helper, the panel shows a single **Copy prompt** button.
 
 | Save reads | Meaning |
 | --- | --- |
