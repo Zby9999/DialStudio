@@ -7,11 +7,13 @@ import { createRoot } from 'react-dom/client';
 import {
   ButtonGroup,
   DialRoot,
+  DialStore,
   DialTimeline,
   useDialKit,
   useDialTimeline,
   type SubjectConfig,
   type DialTheme,
+  type DialValue,
   type TimelineConfig,
 } from 'dialstudio';
 import 'dialstudio/styles.css';
@@ -86,6 +88,33 @@ const spacing = {
   inset: [0, 0, 32, 1],
 } satisfies SubjectConfig;
 
+// Subject 6: the default value made visible (Ticket #14). The slider has a dot at its default and holds a drag
+// there for a moment; every control without a track shows a reset button while it is off its default. The stage's
+// "偏离默认" and "回到默认" buttons put the whole Subject in either state.
+const defaultsConfig = {
+  level: [50, 0, 100, 1],
+  fine: [0.25, 0, 1],
+  enabled: true,
+  name: 'Default',
+  tint: '#7c8aa5',
+  mode: { type: 'select', options: ['auto', 'manual', 'off'], default: 'auto' },
+  picture: { type: 'image', options: IMAGES },
+  anchor: { type: 'pad', x: [0, -1, 1, 0.01], y: [0, -1, 1, 0.01] },
+  ease: { type: 'spring', visualDuration: 0.3, bounce: 0.2 },
+} satisfies SubjectConfig;
+
+const OFF_DEFAULTS: Record<string, DialValue> = {
+  level: 80,
+  fine: 0.7,
+  enabled: false,
+  name: 'Changed',
+  tint: '#d9534f',
+  mode: 'manual',
+  picture: IMAGES[1].value,
+  anchor: { x: 0.5, y: -0.4 },
+  ease: { type: 'spring', visualDuration: 0.6, bounce: 0.5 },
+};
+
 const timelineConfig = {
   card: {
     at: 0.2,
@@ -120,6 +149,7 @@ function Showcase() {
   const s = useDialKit('Sections', sections, { id: 'sections' });
   useDialKit('Actions', actions, { id: 'actions', onAction: (path) => setLog(path) });
   const sp = useDialKit('Spacing', spacing, { id: 'spacing' });
+  useDialKit('Defaults', defaultsConfig, { id: 'defaults' });
   const t = useDialTimeline('Intro', timelineConfig, { id: 'intro', loop: true });
 
   const card = t.card.current;
@@ -188,6 +218,12 @@ function Showcase() {
                 ]}
               />
             </div>
+          </div>
+          <h2>默认值</h2>
+          <p>Subject <code>Defaults</code>：滑杆上的点标出默认值，拖过它时停顿一下；其余控件偏离默认值时出现 reset 按钮。</p>
+          <div className="showcase-defaults">
+            <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('defaults', OFF_DEFAULTS)}>偏离默认</button>
+            <button type="button" className="showcase-theme" onClick={() => DialStore.updateValues('defaults', { ...DialStore.getDefaults('defaults') })}>回到默认</button>
           </div>
         </aside>
       </main>

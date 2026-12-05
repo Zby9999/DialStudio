@@ -5,6 +5,7 @@ import { createPanelSectionTransition, observePanelHeader } from '../panel-size'
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
 import { syncTruncatedTitle } from '../truncated-title';
+import { defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
 import { ICON_CHECK, ICON_CLOSE, ICON_CHEVRON, ICON_PANEL } from '../icons';
 import type { ShortcutConfig } from '../store/DialStore';
 import { element, icon, svg, type Mounted } from './dom';
@@ -260,6 +261,8 @@ export interface SliderProps {
   unit?: string;
   shortcut?: ShortcutConfig;
   shortcutActive?: boolean;
+  /** The declared default: marked with a dot on the track, and a drag holds there for a moment (the detent). */
+  defaultValue?: number;
 }
 export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<SliderProps> {
   let props = initial;
@@ -270,6 +273,8 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
   const hashes = element('div', 'dialkit-slider-hashmarks');
   const fill = element('div', 'dialkit-slider-fill');
   const handle = element('div', 'dialkit-slider-handle');
+  const dot = element('div', 'dialkit-slider-default');
+  dot.setAttribute('aria-hidden', 'true');
   const label = element('span', 'dialkit-slider-label');
   const labelText = element('span', 'dialkit-slider-label-text');
   labelText.addEventListener('mouseenter', () => syncTruncatedTitle(labelText, props.label));
@@ -278,7 +283,7 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
   input.type = 'text';
   input.inputMode = 'decimal';
   input.style.display = 'none';
-  track.append(hashes, fill, handle, label, display, input);
+  track.append(hashes, fill, dot, handle, label, display, input);
   wrapper.append(track);
   host.append(wrapper);
   let editing = false, hovered = false, editable = false;
@@ -351,6 +356,14 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     const percent = Math.max(0, Math.min(1, (clientX - wrapperRect.left) / scale / (wrapper.offsetWidth || 1)));
     return min + percent * (max - min);
   };
+  // A drag's value, with the detent at the default. Only drags have it: clicks, keys and typed values don't.
+  const dragValue = (clientX: number) => {
+    const { min, max, step } = range();
+    if (!wrapperRect)
+      return { value: props.value, committed: props.value };
+    const drag = detentValue((clientX - wrapperRect.left) / scale, wrapper.offsetWidth || 1, min, max, props.defaultValue);
+    return { value: drag.value, committed: drag.held ? drag.value : roundValue(drag.value, step, min, max) };
+  };
   function render() {
     const { min, max, step } = range();
     const pct = percentFromValue(props.value);
@@ -379,6 +392,10 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     appendShortcut(label, props.shortcut, props.shortcutActive);
     display.textContent = formatted();
     input.setAttribute('aria-label', `${props.label} value`);
+    const defaultAt = defaultFraction(props.defaultValue, min, max);
+    dot.style.display = defaultAt === null ? 'none' : '';
+    if (defaultAt !== null)
+      dot.style.left = defaultDotLeft(defaultAt);
     const signature = `${min}:${max}:${step}`;
     if (signature !== hashSignature) {
       hashSignature = signature;
@@ -442,11 +459,10 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
         if (isClick)
           return;
         setStretch(rubberStretch(next.clientX));
-        const { min, max, step } = range();
-        const value = positionToValue(next.clientX);
+        const drag = dragValue(next.clientX);
         stopSpring();
-        setFill(percentFromValue(value));
-        commit(roundValue(value, step, min, max));
+        setFill(percentFromValue(drag.value));
+        commit(drag.committed);
       },
       end(cancelled, last) {
         stopGesture = null;

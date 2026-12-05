@@ -1,0 +1,215 @@
+// Run after npm run build. The default value, visible and easy to go back to (Ticket #14). A Vite page
+// (scripts/fixtures/default-marker) declares one Subject with a slider and one of every control without a track,
+// its file starting them off their defaults. Driven headlessly with a real pointer, twice: the React sidebar in
+// the workbench (/__dialstudio), and the vanilla floating panel on vanilla.html. Checks the dot at the
+// slider's default; the detent (a drag crossing the default holds there for a stretch of pointer travel, then
+// carries on and still reaches the end; releasing inside it leaves the default exactly); no detent for keys or
+// typed values; a reset button on each control without a track only while it is off its default; and a reset
+// is kept in the Subject file like any other change.
+// DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createServer } from 'vite';
+
+const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
+const root = path.resolve(import.meta.dirname, '..');
+const { dialkit } = await import(path.join(root, 'dist/vite/index.js'));
+const { DEFAULT_DETENT_PX } = await import(path.join(root, 'dist/index.js'));
+assert.equal(typeof DEFAULT_DETENT_PX, 'number', 'the detent span is exported');
+
+const scratch = path.join(root, '.test-projects');
+fs.mkdirSync(scratch, { recursive: true });
+const project = fs.mkdtempSync(path.join(scratch, 'default-marker-'));
+fs.cpSync(path.join(root, 'scripts/fixtures/default-marker'), project, { recursive: true });
+const subjectFile = (key) => JSON.parse(fs.readFileSync(path.join(project, `dialstudio/works/default/${key}.json`), 'utf8'));
+
+const dist = (entry) => path.join(root, 'dist', entry);
+const server = await createServer({
+  root: project,
+  configFile: false,
+  logLevel: 'warn',
+  clearScreen: false,
+  server: { host: '127.0.0.1', port: 0, strictPort: false },
+  plugins: [dialkit()],
+  resolve: {
+    alias: [
+      { find: /^dialstudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
+      { find: /^dialstudio\/vanilla$/, replacement: dist('vanilla/index.js') },
+      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^dialstudio$/, replacement: dist('index.js') },
+    ],
+  },
+});
+await server.listen();
+const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
+
+async function until(check, message, timeout = 5000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try {
+      if (await check()) return;
+    } catch {}
+    if (Date.now() > end) assert.fail(message);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+const DEFAULTS = {
+  size: 40,
+  accent: '#ff0000',
+  shape: 'square',
+  visible: true,
+  outline: false,
+  title: 'Hello',
+  offset: { x: 0, y: 0 },
+  enter: { type: 'spring', visualDuration: 0.4, bounce: 0.2 },
+};
+// Controls without a track, by label; the file starts all but Outline off their default.
+const RESETTABLE = { Accent: 'accent', Shape: 'shape', Visible: 'visible', Title: 'title', Offset: 'offset', Enter: 'enter', Cover: 'cover' };
+
+/**
+ * One renderer's run. `panel` is where the controls are, `store()` evaluates in the document that holds the store.
+ */
+async function check({ name, page, panel, store, subject }) {
+  const values = () => store((id) => globalThis[Symbol.for('dialkit.v2.DialStore')].getValues(id), subject);
+  const setValue = (path, value) => store(([id, p, v]) => globalThis[Symbol.for('dialkit.v2.DialStore')].updateValue(id, p, v), [subject, path, value]);
+  const slider = panel.getByRole('slider', { name: 'Size', exact: true });
+  const reset = (label) => panel.getByRole('button', { name: `Reset ${label} to default`, exact: true });
+  await slider.waitFor();
+
+  // 1. A dot on the track at the default, where the handle sits for that value; it stays put as the value moves.
+  const track = await slider.boundingBox();
+  const dot = slider.locator('.dialkit-slider-default');
+  assert.equal(await dot.count(), 1, `${name}: the slider has one default dot`);
+  const dotBox = await dot.boundingBox();
+  assert.ok(dotBox.width > 0 && dotBox.height > 0, `${name}: the dot is visible`);
+  const expected = track.x + Math.max(5, 0.4 * track.width - 9) + 1.5;
+  assert.ok(Math.abs(dotBox.x + dotBox.width / 2 - expected) < 1.5, `${name}: the dot sits at the default (40 of 0–100): ${dotBox.x + dotBox.width / 2} vs ${expected}`);
+  assert.equal((await values()).size, 70, `${name}: the slider starts off its default`);
+  assert.equal(await reset('Size').count(), 0, `${name}: a slider has no reset button`);
+
+  // 2. The detent: drag right across the default one pixel at a time with a real pointer. The value climbs, holds
+  // at exactly 40 for about DEFAULT_DETENT_PX pixels of travel, then carries on without a jump and reaches 100.
+  const y = track.y + track.height / 2;
+  const at = (fraction) => track.x + fraction * track.width;
+  await page.mouse.move(at(0.2), y);
+  await page.mouse.down();
+  // Past the 3px that still count as a click, so every reading below is a drag.
+  await page.mouse.move(at(0.2) + 4, y);
+  const readings = [];
+  for (let x = Math.round(at(0.2)) + 5; x <= Math.round(at(0.6)); x++) {
+    await page.mouse.move(x, y);
+    readings.push((await values()).size);
+  }
+  const first = readings.indexOf(40);
+  const last = readings.lastIndexOf(40);
+  assert.ok(first > 0, `${name}: the drag reaches the default`);
+  assert.ok(readings.slice(first, last + 1).every((v) => v === 40), `${name}: the hold is one unbroken stretch`);
+  // The detent's span, plus up to one step's width of pixels on either side that round to 40 anyway.
+  const held = last - first + 1;
+  const stepPx = Math.ceil(track.width / 100);
+  assert.ok(held >= DEFAULT_DETENT_PX - 1 && held <= DEFAULT_DETENT_PX + 2 * stepPx + 1, `${name}: the value holds at the default for ~${DEFAULT_DETENT_PX}px of travel, held ${held}`);
+  assert.ok(readings.slice(0, first).every((v, i, a) => v < 40 && (i === 0 || v >= a[i - 1])), `${name}: below the default the value climbs`);
+  const after = readings.slice(last + 1);
+  assert.ok(after.length > 10 && after.every((v, i, a) => v > 40 && (i === 0 || v >= a[i - 1])), `${name}: past the detent the drag carries on`);
+  assert.ok(after[0] - 40 <= 2, `${name}: and leaves the default without a jump (first value past it: ${after[0]})`);
+  assert.ok(Math.abs(readings.at(-1) - 60) <= 3, `${name}: the track still follows the pointer (at 60% the value is ${readings.at(-1)})`);
+  await page.mouse.move(at(1) + 4, y, { steps: 8 });
+  assert.equal((await values()).size, 100, `${name}: the detent never keeps a drag from the end of the track`);
+  // Back down across it from the other side: the same hold, then all the way to the start.
+  const back = [];
+  for (let x = Math.round(at(0.5)); x >= Math.round(at(0.3)); x--) {
+    await page.mouse.move(x, y);
+    back.push((await values()).size);
+  }
+  const heldBack = back.filter((v) => v === 40).length;
+  assert.ok(heldBack >= DEFAULT_DETENT_PX - 1 && heldBack <= DEFAULT_DETENT_PX + 2 * stepPx + 1, `${name}: the detent holds from above too, held ${heldBack}`);
+  await page.mouse.move(at(0) - 4, y, { steps: 8 });
+  assert.equal((await values()).size, 0, `${name}: and the start of the track is reachable`);
+
+  // 3. Releasing inside the detent leaves the default exactly, and it is kept in the file.
+  await page.mouse.move(at(0.4) + 2, y, { steps: 12 });
+  await page.mouse.up();
+  assert.equal((await values()).size, 40, `${name}: released inside the detent, the value is the default`);
+  await until(() => subjectFile(subject).values.size === 40, `${name}: the default reached by a drag is kept in the file`);
+
+  // 4. Keys and typed values have no detent: they step straight through the default.
+  await setValue('size', 38);
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  assert.equal((await values()).size, 41, `${name}: arrow keys step through the default without stopping`);
+  await page.keyboard.press('Enter');
+  const input = panel.getByRole('textbox', { name: 'Size value', exact: true });
+  await input.fill('39');
+  await input.press('Enter');
+  assert.equal((await values()).size, 39, `${name}: a typed value next to the default is kept as typed`);
+
+  // 5. Reset buttons: one on every control without a track that is off its default, none on one at its default.
+  for (const label of Object.keys(RESETTABLE)) {
+    assert.equal(await reset(label).count(), 1, `${name}: ${label} is off its default and has a reset button`);
+  }
+  assert.equal(await reset('Outline').count(), 0, `${name}: Outline is at its default and has no reset button`);
+  // Going off the default brings the button; coming back takes it away.
+  await panel.getByText('Outline', { exact: true }).click();
+  assert.equal((await values()).outline, true);
+  await until(async () => (await reset('Outline').count()) === 1, `${name}: changing Outline brings its reset button`);
+  await panel.getByText('Outline', { exact: true }).click();
+  await until(async () => (await reset('Outline').count()) === 0, `${name}: back at its default by hand, the button goes`);
+
+  // 6. Clicking reset sets the default, through the ordinary change path, and the button goes.
+  for (const [label, key] of Object.entries(RESETTABLE)) {
+    await reset(label).click();
+    await until(async () => (await reset(label).count()) === 0, `${name}: ${label}'s reset button goes once it is at its default`);
+    const now = (await values())[key];
+    if (key in DEFAULTS) assert.deepEqual(now, DEFAULTS[key], `${name}: reset puts ${label} back to its default`);
+  }
+  const cover = (await values()).cover;
+  assert.match(cover, /%23888/, `${name}: an image control resets to its first option, its default`);
+  await until(() => {
+    const file = subjectFile(subject).values;
+    return Object.entries(DEFAULTS).every(([key, value]) => JSON.stringify(file[key]) === JSON.stringify(key === 'size' ? 39 : value)) && file.cover === cover;
+  }, `${name}: the reset values are kept in the Subject file`);
+}
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+
+  // React, in the workbench sidebar.
+  await page.goto(`${origin}/__dialstudio`);
+  const stage = page.frameLocator('iframe[data-dialstudio-stage]');
+  await stage.locator('#size').waitFor();
+  const frame = () => page.frames().find((f) => f !== page.mainFrame());
+  await check({
+    name: 'React',
+    page,
+    panel: page.locator('[data-dialstudio-sidebar]'),
+    store: (fn, arg) => frame().evaluate(fn, arg),
+    subject: 'card',
+  });
+
+  // Vanilla, its own floating panel on the page.
+  await page.goto(`${origin}/vanilla.html`);
+  await page.locator('.dialkit-root').getByRole('slider', { name: 'Size', exact: true }).waitFor();
+  await check({
+    name: 'vanilla',
+    page,
+    panel: page.locator('.dialkit-root'),
+    store: (fn, arg) => page.evaluate(fn, arg),
+    subject: 'vcard',
+  });
+
+  assert.deepEqual(errors, [], 'no page errors');
+  console.log('Default marker: dot at the default, detent on drag (held, crossed, ends reachable, exact on release), none for keys or typing, reset buttons shown off default only, resets kept in the file — React and vanilla passed');
+} finally {
+  await browser.close();
+  await server.close();
+  fs.rmSync(project, { recursive: true, force: true });
+}
