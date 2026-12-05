@@ -7,6 +7,7 @@ import { labelErrors } from './label-check';
 import { arrange } from './structure';
 import { isDevDefault } from '../env';
 import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
+import { ValueHistory, type HistoryChange } from './history';
 import { FILE_KEY, SUBJECT_FILES_KEY, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 export type { SubjectStructure, SectionData, ControlWords } from './structure';
 export type { DialPadAxis, DialPadConfig, DialPadValue } from '../dial-pad';
@@ -655,6 +656,15 @@ function checkPairDeclaration(subject: string, control: string, value: PairConfi
   }
 }
 
+/** Each value that differs between two sets of one panel's values, for the undo history. */
+function changesBetween(panelId: string, before: Record<string, DialValue>, after: Record<string, DialValue>): HistoryChange[] {
+  const changes: HistoryChange[] = [];
+  for (const path of Object.keys(after)) {
+    if (!sameDialValue(before[path], after[path])) changes.push({ panelId, path, before: cloneDialValue(before[path]), after: cloneDialValue(after[path]) });
+  }
+  return changes;
+}
+
 function getFirstOptionValue(options: (string | { value: string; label: string })[]): string {
   const first = options[0];
   if (first === undefined) return '';
@@ -707,6 +717,7 @@ class DialStoreClass {
   /** Controls the user holds right now (pointer down on them), as `panelId\0path` with a count. */
   private heldControls = new Map<string, number>();
   private externalChangeListeners = new Set<(panelId: string, paths: string[]) => void>();
+  private history = new ValueHistory(sameDialValue);
 
   registerPanel(id: string, name: string, config: DialConfig, shortcuts?: Record<string, ShortcutConfig>, options: DialStorePanelOptions = {}): void {
     const signature = configSignature(name, config);
@@ -952,6 +963,7 @@ class DialStoreClass {
     if (!panel) return;
 
     const controls = this.controlsByPanel.get(panel);
+    const before = { ...panel.values };
     let changed = false;
     const touched = new Set<string>();
 
@@ -975,7 +987,12 @@ class DialStoreClass {
 
     // A locked pair keeps its two values equal: the one just set carries the other.
     if (changed && controls) enforcePairLocks(lockedPairs(controls), panel.values, touched);
-    if (changed) this.commit(panelId);
+    if (!changed) return;
+    // Typing in one text field is one step until something else happens (history.ts).
+    const [only] = touched;
+    const typing = touched.size === 1 && controls?.get(only)?.type === 'text' ? `${panelId}\0${only}` : undefined;
+    this.history.record(changesBetween(panelId, before, panel.values), { from: 'page', typing });
+    this.commit(panelId);
   }
 
   resetValues(panelId: string): void {
@@ -1440,6 +1457,7 @@ class DialStoreClass {
       } else changed.push(path);
     }
     if (changed.length) {
+      this.history.record(changesBetween(id, panel.values, values), { from: 'file' });
       panel.values = values;
       this.snapshots.set(id, { ...values });
       this.notify(id);
@@ -1579,6 +1597,7 @@ class DialStoreClass {
    */
   holdControl(panelId: string, path: string): () => void {
     const key = `${panelId}\0${path}`;
+    if (this.heldControls.size === 0) this.history.hold();
     this.heldControls.set(key, (this.heldControls.get(key) ?? 0) + 1);
     let released = false;
     return () => {
@@ -1587,7 +1606,51 @@ class DialStoreClass {
       const left = (this.heldControls.get(key) ?? 1) - 1;
       if (left > 0) this.heldControls.set(key, left);
       else this.heldControls.delete(key);
+      if (this.heldControls.size === 0) this.history.release();
     };
+  }
+
+  /**
+   * Undo the last step of value changes on this page (Ticket #16): the user's drags and clicks and an agent's
+   * `dialstudio set` alike, across every Subject. The values put back are kept in the Subject files as any change
+   * is. False when there was nothing to undo.
+   */
+  undo(): boolean {
+    return this.stepHistory(() => this.history.undo());
+  }
+
+  /** Redo the last undone step. False when there was nothing to redo. */
+  redo(): boolean {
+    return this.stepHistory(() => this.history.redo());
+  }
+
+  /** Take steps until one puts something back; a step whose Subjects have all left the page is passed over. */
+  private stepHistory(take: () => { panelId: string; path: string; value: DialValue }[] | null): boolean {
+    // Mid-drag the history waits: the drag is still one step in the making.
+    if (this.heldControls.size > 0) return false;
+    for (;;) {
+      const values = take();
+      if (!values) return false;
+      if (this.applyHistory(values)) return true;
+    }
+  }
+
+  private applyHistory(values: { panelId: string; path: string; value: DialValue }[]): boolean {
+    const touched = new Set<string>();
+    for (const { panelId, path, value } of values) {
+      const panel = this.panels.get(panelId);
+      // A Subject no longer on the page, or a control no longer declared: nothing to put back there.
+      if (!panel || !Object.prototype.hasOwnProperty.call(panel.values, path)) continue;
+      panel.values[path] = cloneDialValue(value);
+      touched.add(panelId);
+    }
+    for (const panelId of touched) {
+      // A pair locked by something the history did not see (a lock newly declared in code) stays equal.
+      const controls = this.controlsByPanel.get(this.panels.get(panelId)!);
+      if (controls) keepLockedPairsEqual(controls, this.panels.get(panelId)!.values);
+      this.commit(panelId);
+    }
+    return touched.size > 0;
   }
 
   private isHeld(panelId: string, path: string): boolean {

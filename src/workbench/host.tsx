@@ -7,7 +7,8 @@ import { bindStage } from './forward';
 import { createRoot, type Root } from 'react-dom/client';
 import { listenForShortcuts } from '../shortcut-utils';
 import { SOURCE_WRITER_EVENT } from '../writer/protocol';
-import { createWorkbenchKeys, isToggleSidebar } from './keys';
+import { createWorkbenchKeys, isRedo, isToggleSidebar, isUndo } from './keys';
+import { DialStore } from '../store/DialStore';
 import { PLAYBAR_STORE_KEY, STAGE_ATTRIBUTE } from './protocol';
 import { createPlaybarView } from '../playbar/bar';
 import { playbarShortcuts } from '../playbar/keys';
@@ -83,6 +84,10 @@ export function mountWorkbench(container: HTMLElement): void {
   const keys = createWorkbenchKeys([
     { match: isToggleSidebar, run: () => setOpen(container.dataset.sidebar !== 'open') },
     ...playbarShortcuts(() => playbarStore),
+    // Undo and redo of values (Ticket #16), with focus in the sidebar or the stage; a text field keeps its own.
+    // Repeats while held, as undo does elsewhere. DialStore here forwards to the stage's store (forward.ts).
+    { match: (event) => isUndo(event, isMac), run: () => stageStore()?.undo(), repeat: true },
+    { match: (event) => isRedo(event, isMac), run: () => stageStore()?.redo(), repeat: true },
   ]);
 
   // The sidebar's components and the controls' own shortcuts, bound to the document now in the stage.
@@ -158,6 +163,16 @@ export function mountWorkbench(container: HTMLElement): void {
   };
 
   stage.src = pagePath(new URLSearchParams(window.location.search).get('page'), base);
+}
+
+/** The stage's store, or null while the page in the stage has none yet (the forwarder throws then, forward.ts). */
+function stageStore(): typeof DialStore | null {
+  try {
+    DialStore.getPanels();
+    return DialStore;
+  } catch {
+    return null;
+  }
 }
 
 /** Put the stage's page in the address (`?page=`), so a reload of the workbench comes back to it. */

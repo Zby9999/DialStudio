@@ -1,0 +1,212 @@
+// Run after npm run build. Undo and redo (Ticket #16). A Vite page (scripts/fixtures/undo) in the workbench declares two
+// Subjects: hero (two sliders, a text field, a toggle) and box (a locked pair). Driven headlessly with a real pointer and
+// real keys. Checks: after a drag, Cmd+Z takes the value back to where it was before the drag in one press, and the
+// value is kept in the Subject file; Cmd+Shift+Z brings it back; a value an agent set with `dialstudio set` is undone
+// too; a drag on a locked pair, which moves both values, is one step; the reset button and a color token choice are one step each; the keys work with
+// focus in the sidebar and in the stage, and a text field keeps its own undo.
+// DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createServer } from 'vite';
+
+const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
+const root = path.resolve(import.meta.dirname, '..');
+const { dialkit } = await import(path.join(root, 'dist/vite/index.js'));
+const cli = path.join(root, 'dist/writer/cli.js');
+
+const scratch = path.join(root, '.test-projects');
+fs.mkdirSync(scratch, { recursive: true });
+const project = fs.mkdtempSync(path.join(scratch, 'undo-'));
+fs.cpSync(path.join(root, 'scripts/fixtures/undo'), project, { recursive: true });
+const fileValues = (key) => JSON.parse(fs.readFileSync(path.join(project, `dialstudio/works/default/${key}.json`), 'utf8')).values;
+
+const dist = (entry) => path.join(root, 'dist', entry);
+const server = await createServer({
+  root: project,
+  configFile: false,
+  logLevel: 'warn',
+  clearScreen: false,
+  server: { host: '127.0.0.1', port: 0, strictPort: false },
+  plugins: [dialkit()],
+  resolve: {
+    alias: [
+      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^dialstudio$/, replacement: dist('index.js') },
+    ],
+  },
+});
+await server.listen();
+const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
+
+function dialstudio(...args) {
+  const result = spawnSync(process.execPath, [cli, ...args], { cwd: project, encoding: 'utf8' });
+  assert.equal(result.status, 0, `dialstudio ${args.join(' ')} succeeds (${result.stderr})`);
+}
+async function until(check, message, timeout = 5000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try {
+      if (await check()) return;
+    } catch {}
+    if (Date.now() > end) assert.fail(message);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/** Drag a slider's handle from one fraction of its track to another, a pixel at a time. */
+async function drag(page, slider, from, to) {
+  const box = await slider.boundingBox();
+  const y = box.y + box.height / 2;
+  const at = (fraction) => Math.round(box.x + fraction * box.width);
+  await page.mouse.move(at(from), y);
+  await page.mouse.down();
+  const step = at(to) > at(from) ? 1 : -1;
+  for (let x = at(from) + step; step > 0 ? x <= at(to) : x >= at(to); x += 2 * step) await page.mouse.move(x, y);
+  await page.mouse.up();
+}
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+
+  await page.goto(`${origin}/__dialstudio`);
+  const stage = () => page.frameLocator('iframe[data-dialstudio-stage]');
+  await stage().locator('#out').waitFor();
+  const frame = () => page.frames().find((f) => f !== page.mainFrame());
+  const values = (id) => frame().evaluate((id) => globalThis[Symbol.for('dialkit.v2.DialStore')].getValues(id), id);
+  const shown = async () => JSON.parse(await stage().locator('#out').textContent());
+  const sidebar = page.locator('[data-dialstudio-sidebar]');
+  const mod = /Mac/.test(await page.evaluate(() => navigator.platform)) ? 'Meta' : 'Control';
+  const undo = () => page.keyboard.press(`${mod}+z`);
+  const redo = () => page.keyboard.press(`${mod}+Shift+z`);
+  const size = sidebar.getByRole('slider', { name: '大小', exact: true });
+  await size.waitFor();
+
+  // 1. A drag, then Cmd+Z: the value goes back to where it was before the drag, in one press, and is kept.
+  await drag(page, size, 0.4, 0.8);
+  const dragged = (await values('hero')).size;
+  assert.ok(dragged > 60, `the drag moved the value (${dragged})`);
+  await until(() => fileValues('hero').size === dragged, 'the drag is kept in the file');
+  await undo();
+  await until(async () => (await values('hero')).size === 40, 'one Cmd+Z takes the whole drag back');
+  await until(async () => (await shown()).size === 40, 'the page sees the value from before the drag');
+  await until(() => fileValues('hero').size === 40, 'the undone value is kept in the file');
+
+  // 2. Cmd+Shift+Z redoes it.
+  await redo();
+  await until(async () => (await values('hero')).size === dragged, 'Cmd+Shift+Z brings the drag back');
+  await until(() => fileValues('hero').size === dragged, 'the redone value is kept in the file');
+
+  // 3. A value an agent set from the command line is undone too, here with focus in the stage.
+  await page.waitForTimeout(300);
+  dialstudio('set', 'hero.gap', '20');
+  await until(async () => (await values('hero')).gap === 20, "the agent's value reaches the page");
+  await stage().locator('#out').click();
+  await undo();
+  await until(async () => (await values('hero')).gap === 8, "Cmd+Z in the stage undoes the agent's change");
+  await until(() => fileValues('hero').gap === 8, 'and the undone value is kept in the file');
+  assert.equal((await values('hero')).size, dragged, 'one step: the drag before it stays');
+  await redo();
+  await until(async () => (await values('hero')).gap === 20, "Cmd+Shift+Z redoes the agent's change");
+
+  // 4. A drag on a locked pair moves both values, and is one step.
+  const subject = (key) => sidebar.locator(`[data-dialstudio-subjects] [data-subject="${key}"]`).click();
+  await subject('box');
+  const left = sidebar.getByRole('slider', { name: '内边距 左', exact: true });
+  await drag(page, left, 0.25, 0.75);
+  const moved = await values('box');
+  assert.ok(moved.padLeft > 30 && moved.padRight === moved.padLeft, `the locked drag moved both (${moved.padLeft}, ${moved.padRight})`);
+  await undo();
+  await until(async () => { const v = await values('box'); return v.padLeft === 16 && v.padRight === 16; }, 'one Cmd+Z takes both values of the locked pair back');
+  await until(() => { const v = fileValues('box'); return v.padLeft === 16 && v.padRight === 16; }, 'both kept in the file');
+  assert.equal((await values('hero')).gap, 20, 'the one stack spans Subjects: only the pair drag was undone');
+
+  // 5. The reset button is one step.
+  await subject('hero');
+  await page.waitForTimeout(300);
+  dialstudio('set', 'hero.visible', 'false');
+  await until(async () => (await values('hero')).visible === false, "the agent's toggle reaches the page");
+  await sidebar.getByRole('button', { name: 'Reset 显示 to default', exact: true }).click();
+  await until(async () => (await values('hero')).visible === true, 'the reset button puts the default back');
+  await undo();
+  await until(async () => (await values('hero')).visible === false, 'Cmd+Z undoes the reset');
+  await undo();
+  await until(async () => (await values('hero')).visible === true, "a second Cmd+Z undoes the agent's change before it");
+
+  // 6. A new change after an undo drops what could be redone.
+  await drag(page, size, 0.8, 0.2);
+  const fresh = (await values('hero')).size;
+  await redo();
+  await page.waitForTimeout(200);
+  assert.equal((await values('hero')).visible, true, 'nothing to redo after a new change');
+  assert.equal((await values('hero')).size, fresh, 'the new change stands');
+
+  // 7. In a text field, Cmd+Z is the field's own: the workbench's stack is left alone.
+  const text = sidebar.getByRole('textbox', { name: '文字', exact: true });
+  await text.click();
+  await text.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+  await page.keyboard.type('!');
+  await until(async () => (await values('hero')).title === 'Hello!', `typing reaches the store (${JSON.stringify(await values('hero'))}, ${await text.inputValue()})`);
+  await undo();
+  await until(async () => (await text.inputValue()) === 'Hello', "the field's own undo takes the typing back");
+  assert.equal((await values('hero')).size, fresh, 'Cmd+Z in a text field does not undo the last drag');
+  // Typing in one field is one step; typing taken back in the field leaves no step behind.
+  await page.keyboard.type('ab');
+  await until(async () => (await values('hero')).title === 'Helloab', 'more typing reaches the store');
+  await stage().locator('#out').click();
+  await undo();
+  await until(async () => (await values('hero')).title === 'Hello', 'one Cmd+Z outside the field takes back all the typing');
+  await undo();
+  await until(async () => (await values('hero')).size === dragged, 'the next Cmd+Z reaches the drag before the typing');
+
+  // 8. Choosing a color token is one step each.
+  const swatch = sidebar.locator('.dialkit-control[data-dial-path="tint"] .dialkit-color-swatch');
+  const picker = page.getByRole('dialog', { name: '颜色 color picker' });
+  const token = (name) => picker.getByRole('group', { name: '颜色 color tokens' }).getByRole('button', { name, exact: true });
+  await swatch.click();
+  await picker.waitFor();
+  await token('--brand').click();
+  await token('--ink').click();
+  await until(async () => (await values('hero')).tint === 'var(--ink)', 'two tokens chosen in turn');
+  await page.keyboard.press('Escape');
+  await picker.waitFor({ state: 'detached' });
+  await undo();
+  await until(async () => (await values('hero')).tint === 'var(--brand)', 'Cmd+Z takes back the second token only');
+  await undo();
+  await until(async () => (await values('hero')).tint === '#ff0000', 'a second Cmd+Z takes back the first');
+  await until(() => fileValues('hero').tint === '#ff0000', 'kept in the file');
+
+  // 9. An agent's change landing mid-drag is its own step and leaves the drag one step; Cmd+Z mid-drag waits.
+  const startSize = (await values('hero')).size;
+  const box = await size.boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.3, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width * (0.3 + i * 0.01), y);
+  dialstudio('set', 'hero.gap', '5');
+  await until(async () => (await values('hero')).gap === 5, "the agent's value lands mid-drag");
+  await undo();
+  for (let i = 11; i <= 30; i++) await page.mouse.move(box.x + box.width * (0.3 + i * 0.01), y);
+  await page.mouse.up();
+  const midDrag = await values('hero');
+  assert.equal(midDrag.gap, 5, 'Cmd+Z mid-drag undid nothing');
+  assert.notEqual(midDrag.size, startSize, 'the drag went on');
+  await undo();
+  await undo();
+  await until(async () => { const v = await values('hero'); return v.size === startSize && v.gap === 20; }, 'two Cmd+Z take back the drag and the agent\'s change, one step each');
+  await undo();
+  await until(async () => (await values('hero')).tint === '#ff0000' && (await values('hero')).size === startSize, 'a third reaches the step before them');
+
+  assert.deepEqual(errors, [], 'no page errors');
+  console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored — passed');
+} finally {
+  await browser.close();
+  await server.close();
+  fs.rmSync(project, { recursive: true, force: true });
+}
