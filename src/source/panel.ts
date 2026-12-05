@@ -3,6 +3,7 @@ import { Plan, Skip, skip, fmtNumber, fmtString, fmtLiteral, fmtKey, quoteOf, ob
 import { derefNode, evalStatic, findKey, hasUnknown, keyName, unwrap, UNKNOWN, children, lookupBinding, refIndex, isTopLevel, enclosingBindings, keyPathTo, memberPathOf, lineOf, type Binding, type CallSite, type Loader, type Mod, type N, type Ref, type Static } from './module';
 import { isNum, isObj } from './guards';
 import { referencedToken } from '../color-reference';
+import { lockState } from '../pair';
 import type { ApplyEdit, Strategy, WireControl } from './types';
 
 export interface Outcome { strategy: Strategy; note?: string }
@@ -795,14 +796,12 @@ export function writePair(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], pairKey
   return out;
 }
 
-const lockText = (locked: unknown) => (locked === true ? 'locked' : 'unlocked');
-
 function writeLock(ctx: Ctx, plan: Plan, decl: { ref: Ref; chain: Ref[] }, pairKey: string, edit: ApplyEdit): Outcome {
   const { pos, refs } = certainKey(ctx, decl.ref, 'lock', `the lock of "${pairKey}"`);
   const now = evalStatic(ctx.loader, pos.mod, pos.node);
   if (now === UNKNOWN) return skip(`the lock's starting state of "${pairKey}" cannot be read without running the code; not changed`);
-  if (now !== lockText(edit.expected)) return skip(CHANGED);
-  const want = lockText(edit.value);
+  if (now !== lockState(edit.expected)) return skip(CHANGED);
+  const want = lockState(edit.value);
   const q = objectQuote(decl.ref.node, ctx.quote);
   return writeScalar(ctx, plan, pos, want, [...decl.chain, ...refs], (_raw, quote) => fmtString(want, quote ?? q));
 }

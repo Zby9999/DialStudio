@@ -14,6 +14,9 @@
 // skipped silently. Its default stays what it was, in the source and in the file.
 import path from 'node:path';
 import { applyToSource, type ApplyEdit, type ApplyResultEntry, type WireControl } from '../source';
+import { DECLARING, Loader, findCallSites, lineOf } from '../source/module';
+import { CHANGED } from '../source/panel';
+import { lockState } from '../pair';
 import { createFsHost } from '../writer/host';
 import { CommandError, checkUnchanged, findSubject, isRecord, sameJson, writeFiles, type Control, type Json, type Subject } from './subjects';
 
@@ -47,6 +50,12 @@ export async function save(project: string, subjects: Subject[], args: string[],
   return { out: reports.map(reportText).join(''), notSaved };
 }
 
+/** The closing line when some values were not saved: `error: 2 values were not saved; …`. */
+export function notSavedError(count: number): string {
+  const one = count === 1;
+  return `error: ${count} value${one ? ' was' : 's were'} not saved; ${one ? 'its default stays as it was' : 'their defaults stay as they were'} (see "not saved" above)\n`;
+}
+
 async function saveSubject(project: string, subject: Subject): Promise<Report> {
   const report: Report = { subject: subject.key, label: subject.label, files: [], saved: [], notSaved: [] };
   const values = subject.file.values;
@@ -68,7 +77,7 @@ async function saveSubject(project: string, subject: Subject): Promise<Report> {
       notSaved(control, 'the Subject file has no default for it; open the page with the dev server once so it records the defaults, then save again');
       continue;
     }
-    edits.push({ path: control.key, value: values[control.key], expected: defaults[control.key], control: wireControl(control) });
+    edits.push({ path: control.key, value: values[control.key], expected: defaults[control.key], control: wireControlFromFile(control) });
     controls.set(control.key, control);
   }
   if (!edits.length) return report;
@@ -78,6 +87,13 @@ async function saveSubject(project: string, subject: Subject): Promise<Report> {
   const result = await applyToSource({ kind: 'panel', name: subject.label, id: subject.key, defaults: { ...defaults }, edits }, host);
   const where = (file: string) => relative(project, realRoot, file);
   let entries: ApplyResultEntry[] = result.results;
+  // A timeline with an id has a Subject file too, but its dock's Save changes is what saves it.
+  const timeline = result.site ? null : await timelineSite(host, subject.key);
+  if (timeline) {
+    const why = `a timeline (useDialTimeline or createDialTimeline, ${where(timeline.file)}:${timeline.line}): save it with Save changes in the timeline dock; dialstudio save writes Subjects declared with useDialKit or createDialKit`;
+    entries = entries.map((entry) => ({ path: entry.path, status: 'skipped', reason: why }));
+    result.site = timeline;
+  }
   // Every file is checked before any is written, and the Subject file with them: all of it is written, or none.
   const refused = result.files.map(({ file }) => ({ file, why: host.writable(file) })).filter(({ why }) => why);
   if (refused.length) {
@@ -91,7 +107,7 @@ async function saveSubject(project: string, subject: Subject): Promise<Report> {
   const declared = structuredClone(subject.file.declared);
   for (const entry of written) {
     const mirrored = isRecord(declared) && isRecord(declared.controls) ? declared.controls[entry.path] : undefined;
-    if (controls.get(entry.path)?.type === 'pair' && isRecord(mirrored) && mirrored.lock !== undefined) mirrored.lock = values[entry.path] === true ? 'locked' : 'unlocked';
+    if (controls.get(entry.path)?.type === 'pair' && isRecord(mirrored) && mirrored.lock !== undefined) mirrored.lock = lockState(values[entry.path]);
   }
   if (written.length) {
     try {
@@ -118,6 +134,19 @@ async function saveSubject(project: string, subject: Subject): Promise<Report> {
   return report;
 }
 
+/** Where a timeline with this `id` is declared, if one is. */
+async function timelineSite(host: ReturnType<typeof createFsHost>, key: string): Promise<{ file: string; line: number } | null> {
+  const loader = new Loader(host);
+  for (const file of await host.candidates()) {
+    const text = host.read(file) as string | null;
+    if (text === null || !DECLARING.test(text)) continue;
+    const mod = await loader.preload(file);
+    const site = mod && findCallSites(loader, mod).find((candidate) => candidate.kind === 'timeline' && candidate.id === key);
+    if (site) return { file, line: lineOf(mod.text, site.node.start) };
+  }
+  return null;
+}
+
 /** A Subject's controls in the order its code declares them, each pair's own control (its lock) before its values. */
 function declarationOrder(subject: Subject): Control[] {
   const byKey = new Map(subject.controls.map((control) => [control.key, control]));
@@ -132,7 +161,7 @@ function declarationOrder(subject: Subject): Control[] {
 }
 
 /** What the writer needs of a control, from the declaration the page mirrored into the Subject file. */
-function wireControl(control: Control): WireControl {
+function wireControlFromFile(control: Control): WireControl {
   const declared = control.declared;
   if (control.pair !== null) return { type: 'slider', min: declared?.min, max: declared?.max, step: declared?.step, pair: control.pair };
   if (!declared) return { type: 'unknown' };
@@ -149,7 +178,7 @@ function wireControl(control: Control): WireControl {
 
 /** The writer speaks of "the page"; on the command line the page is the Subject file it last wrote. */
 function cliReason(subject: Subject, reason: string): string {
-  if (reason.startsWith('source changed since the page loaded')) {
+  if (reason.startsWith(CHANGED)) {
     return `the source no longer declares the default the Subject file has (the code changed since the page last ran); open the page with the dev server once so it records the code's defaults, then save again`;
   }
   if (/^no panel named ".*" was found/.test(reason)) {
@@ -175,7 +204,7 @@ function reportText(report: Report): string {
 
 /** A value as the output shows it: JSON, a pair's lock as locked or unlocked, a long one cut short. */
 function show(entry: Saved | NotSaved, value: Json): string {
-  if (entry.lock) return value === true ? 'locked' : 'unlocked';
+  if (entry.lock) return lockState(value);
   const text = JSON.stringify(value);
   return text.length > 60 ? `${text.slice(0, 57)}…` : text;
 }

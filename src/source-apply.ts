@@ -62,8 +62,11 @@ export function countSourceEdits(panelId: string): number {
   return sourceEditPaths(panelId).length;
 }
 
-/** Every control by path; a pair's two values (its children) also name the pair, whose `of` declares them. */
-function controlsByPath(controls: ControlMeta[], into = new Map<string, { control: ControlMeta; pair?: string }>()): Map<string, { control: ControlMeta; pair?: string }> {
+/** A control, and for one value of a pair the pair's key: its `of` declares the value. */
+type ControlAt = { control: ControlMeta; pair?: string };
+
+/** Every control by path; a pair's two values (its children) also name the pair. */
+function controlsByPath(controls: ControlMeta[], into = new Map<string, ControlAt>()): Map<string, ControlAt> {
   for (const control of controls) {
     into.set(control.path, { control });
     if (control.type === 'pair') for (const member of control.children ?? []) into.set(member.path, { control: member, pair: control.path });
@@ -72,7 +75,7 @@ function controlsByPath(controls: ControlMeta[], into = new Map<string, { contro
   return into;
 }
 
-function wireControl(entry: { control: ControlMeta; pair?: string } | undefined): WireControl {
+function wireControl(entry: ControlAt | undefined): WireControl {
   if (!entry) return { type: 'unknown' };
   const { type, min, max, step, options, placeholder } = entry.control;
   return { type, min, max, step, options, placeholder, ...(entry.pair === undefined ? {} : { pair: entry.pair }) };

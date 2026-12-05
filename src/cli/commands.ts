@@ -9,7 +9,7 @@
 import { ADD_USAGE, COPY_USAGE, add, copy } from './add';
 import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
 import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize, type OrganizeCommand } from './organize';
-import { SAVE_USAGE, save } from './save';
+import { SAVE_USAGE, notSavedError, save } from './save';
 import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT, capacity } from './rules';
 import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
 
@@ -37,8 +37,7 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
     if (command === 'save') {
       // Saving can partly succeed: the report says what was saved and what was not, and exits 1 when anything was not.
       const { out, notSaved } = await save(project, subjects, args, json);
-      const err = notSaved ? `error: ${notSaved} value${notSaved === 1 ? ' was' : 's were'} not saved; ${notSaved === 1 ? 'its default stays' : 'their defaults stay'} as ${notSaved === 1 ? 'it was' : 'they were'} (see "not saved" above)\n` : '';
-      return { code: notSaved ? 1 : 0, out, err };
+      return { code: notSaved ? 1 : 0, out, err: notSaved ? notSavedError(notSaved) : '' };
     }
     const out = command === 'list' ? list(subjects, args, json)
       : command === 'get' ? get(subjects, args, json)

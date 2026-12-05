@@ -187,6 +187,20 @@ try {
     assert.deepEqual(snapshot(), before, 'neither the lock nor the other value was written: the pair would start locked with two different defaults');
   });
 
+  await test("save: a timeline's file is reported as the dock's to save, value by value", () => {
+    const before = snapshot();
+    const result = run(['save', 'intro']);
+    assert.equal(result.code, 1);
+    const why = 'a timeline (useDialTimeline or createDialTimeline, src/Intro.tsx:5): save it with Save changes in the timeline dock; dialstudio save writes Subjects declared with useDialKit or createDialKit';
+    assert.equal(result.out, [
+      'intro "Intro": saved 0 of 2 values (src/Intro.tsx)',
+      `  not saved: intro.title.at 0.4 → 0.6: ${why}`,
+      `  not saved: intro.title.from.opacity 0 → 0.2: ${why}`,
+      '',
+    ].join('\n'));
+    assert.deepEqual(snapshot(), before, 'nothing was written');
+  });
+
   await test('save: a default the code changed since the page last ran is not overwritten', () => {
     // The code says 45 now; the file still has the 40 the page last saw, so 70 was tuned against another default.
     fs.writeFileSync(path.join(project, 'src/Card.tsx'), original('Card.tsx').replace('size: [40, 0, 100]', 'size: [45, 0, 100]'));
@@ -202,7 +216,7 @@ try {
     const result = run(['save', '--all', '--json']);
     assert.equal(result.code, 1, 'some values were not saved');
     const reports = JSON.parse(result.out);
-    assert.deepEqual(reports.map((report) => report.subject), ['built', 'card', 'dynamic', 'hero', 'paired', 'scene']);
+    assert.deepEqual(reports.map((report) => report.subject), ['built', 'card', 'dynamic', 'hero', 'intro', 'paired', 'scene']);
     const card = reports.find((report) => report.subject === 'card');
     assert.equal(card.saved.length, 14);
     assert.deepEqual(card.saved[0], { path: 'card.size', from: 40, to: 70, file: 'src/Card.tsx', line: 5 });
