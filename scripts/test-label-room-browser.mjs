@@ -5,7 +5,7 @@
 // again: run scripts/measure-sidebar.mjs, then update src/label-limits.ts, src/capacity.ts and docs/label-limits.md.
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { measureSidebar, VIEWPORTS } from './lib/sidebar-room.mjs';
+import { capacityHeight, measureSidebar, VIEWPORTS } from './lib/sidebar-room.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const { LABEL_LIMITS, MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT } = await import(path.join(root, 'dist/store/index.js'));
@@ -34,6 +34,7 @@ const where = (place) => `${rooms[place].subject} "${rooms[place].label}", ${roo
 
 test('a control label: as wide as the narrowest control leaves room for (a select aside, which shares with its option)', () => {
   const places = Object.keys(rooms).filter((place) => place.startsWith('control/') && !place.startsWith('control/select@'));
+  assert.ok(places.length, 'the showcase draws no control label to measure');
   const narrowest = places.reduce((a, b) => (rooms[b].fits < rooms[a].fits ? b : a));
   assert.equal(LABEL_LIMITS.control, room(narrowest), `narrowest: ${narrowest}, ${where(narrowest)}`);
 });
@@ -63,8 +64,8 @@ test('a Subject label: the title row of a panel outside the workbench', () => {
 });
 
 test(`capacity: a full Subject, with one full Section open and the rest closed, fits the panel at ${smallest.width}×${smallest.height}, and one more of either does not`, () => {
-  const usable = geometry.visible - geometry.bottomPadding;
-  const height = (sections, controls) => sections * geometry.sectionBase + controls * geometry.pitch;
+  const { usable } = capacityHeight(geometry, 0, 0);
+  const height = (sections, controls) => capacityHeight(geometry, sections, controls).height;
   const facts = `a Section ${geometry.sectionBase}px + ${geometry.pitch}px a control, ${usable}px shown`;
   assert.ok(height(MAX_SECTIONS_PER_SUBJECT, MAX_CONTROLS_PER_SECTION) <= usable, `${height(MAX_SECTIONS_PER_SUBJECT, MAX_CONTROLS_PER_SECTION)}px: ${facts}`);
   assert.ok(height(MAX_SECTIONS_PER_SUBJECT + 1, MAX_CONTROLS_PER_SECTION) > usable, `one more Section still fits: ${facts}`);

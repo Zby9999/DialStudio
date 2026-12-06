@@ -44,6 +44,7 @@ export async function measureSidebar({ viewports = VIEWPORTS, optionWidths = [4]
       await page.waitForTimeout(800);
       const buttons = page.locator('button.dialstudio-subject');
       const count = await buttons.count();
+      if (!count) throw new Error('the showcase shows no Subject to measure');
       const rooms = {};
       const sections = [];
       let geometry;
@@ -88,6 +89,17 @@ export async function measureSidebar({ viewports = VIEWPORTS, optionWidths = [4]
     fs.rmSync(copy.scratch, { recursive: true, force: true });
   }
   return out;
+}
+
+/**
+ * How high a Subject of `sections` Sections, one of them open with `controls` plain rows and the rest closed, is in
+ * the panel, and how much the panel shows below its header: from a viewport's measured geometry.
+ */
+export function capacityHeight(geometry, sections, controls) {
+  for (const name of ['sectionBase', 'pitch', 'visible', 'bottomPadding']) {
+    if (typeof geometry[name] !== 'number') throw new Error(`the sidebar's ${name} was not measured`);
+  }
+  return { height: sections * geometry.sectionBase + controls * geometry.pitch, usable: geometry.visible - geometry.bottomPadding };
 }
 
 function narrowest(rooms, place, label) {
@@ -202,6 +214,7 @@ function measure(optionWidths) {
     const right = row.querySelector('.dialkit-select-right');
     const value = row.querySelector('.dialkit-select-value');
     const trigger = row.querySelector('.dialkit-select-trigger');
+    if (!label || !right || !value || !trigger || box(row).width === 0) continue;
     const was = value.textContent;
     for (const width of optionWidths) {
       value.textContent = CJK.repeat(width);
@@ -281,6 +294,7 @@ function measureOption() {
     n = k;
   }
   item.textContent = was;
+  list.style.transform = '';
   return { fits: n, note: `dropdown ${Math.round(listWidth * 10) / 10}px, item "${was}"` };
 }
 

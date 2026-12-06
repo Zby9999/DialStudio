@@ -86,3 +86,11 @@ and has to fit the 667px the panel shows at 1280×720, the smallest size (677px 
 So the capacity stays 12 controls a Section and 8 Sections a Subject, now measured rather than provisional. Neither can grow by one without the other giving way. At 1440×810 and 1920×990 there is 100px and 280px to spare.
 
 The count assumes plain rows. A control drawn taller than one row (a transition's curve editor is about 300px, a spring's about as much) takes more than its share, and the count does not weigh it.
+
+## Not covered
+
+- **The timeline's label column** (86px) shows each clip's key in words, not a label anyone writes, so it sets no limit.
+- **A text field's value** has no width of its own: it fills what its label leaves. The 63px it keeps beside a 9-wide label is what was measured, not something the CSS enforces.
+- **Controls in no Section** sit above the Sections and are not counted by the capacity. A Subject with 8 full Sections and loose controls scrolls.
+- **The margin at 1280×720 is 3px.** A viewport lower than 720 (a Dock that is always shown, a bookmarks bar) scrolls a full Subject by a row or so.
+- **The option limit gives way to the control limit.** The dropdown holds 23, but a select draws its option beside its label, and 10 is the widest that still leaves room for a 9-wide label.
