@@ -25,9 +25,11 @@ Values outside the range, of the wrong type, or unknown options are refused.
 ## Add
 
 ```sh
-dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint 投影的模糊半径
+dialstudio add card.shadow slider 12 0 40 1 --label 阴影 --section 外观 --hint 投影的模糊半径
 dialstudio add card.visible toggle true --label 显示 --section 内容
 dialstudio add card.tint color "#223344" --label 底色 --section 颜色
+dialstudio add card.border color 'var(--brand)' --label 边框色 --section 颜色   # on the page's --brand token
+dialstudio add card.cover image /a.jpg /b.jpg --label 封面 --section 内容
 dialstudio add card.layout select stack=堆叠 grid=网格 --label 排列 --section 布局
 dialstudio add card.motion transition --label 弹性 --section 动效
 dialstudio add card.padding pair padLeft=16 padRight=16 0 64 --names 左边距,右边距 --label 边距 --section 布局 --lock

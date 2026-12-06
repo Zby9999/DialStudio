@@ -1,6 +1,6 @@
 ---
 name: dialstudio
-description: Add, change, organize or save the tuning controls of a project that uses Dialstudio (a `dialstudio/` folder, `useDialKit`, `createDialKit`, the `dialstudio` command). Use when the user asks for a parameter, slider, colour, toggle, pair or play bar to tune something on the page, asks where something is tuned, asks to tidy the sidebar, or says 保存 / save.
+description: Add, change, organize or save the tuning controls of a project that uses Dialstudio (a `dialstudio/` folder, `useDialKit`, `createDialKit`, the `dialstudio` command). Use when the user asks for a parameter, slider, colour, toggle, pair or play bar to tune something on the page, asks where something is tuned, asks to tidy the sidebar, asks to set Dialstudio up (装上 Dialstudio), or says 保存 / save.
 ---
 
 # Dialstudio
@@ -24,14 +24,15 @@ Do these in order for every control you add.
 | --- | --- | --- |
 | Play, pause, replay, scrub an animation | Play bar | `usePlaybar({ duration })` (React) / `createPlaybar({ duration, onTime })` (vanilla) and render at the time it gives. A page that can only restart: `usePlaybarReplay(cb)` / `createPlaybarReplay(cb)`, which puts ↺ in the title bar. Playback is never a sidebar button: `add` refuses play, pause and replay buttons. |
 | Two numbers that go together: left and right spacing, top and bottom, width and height | Pair | `add s.padding pair padLeft=16 padRight=16 0 64 --names 左边距,右边距 --label 边距`; `--lock` when they are often equal |
-| A position, an offset (X and Y) | Pair, a range each: Dialstudio's 2D drag (the old pad is gone) | `add s.offset pair offsetX=0,-100,100 offsetY=0,-50,50 --names 水平,垂直 --label 偏移` |
+| A position, an offset (X and Y) | Pair, a range each (it replaces the removed 2D pad) | `add s.offset pair offsetX=0,-100,100 offsetY=0,-50,50 --names 水平,垂直 --label 偏移` |
 | On or off, show or hide | Checkbox | `toggle [true\|false]` |
-| A colour the page already has (brand, ink, background) | Colour, set to a token | `add s.tint color` then `dialstudio set s.tint --brand` (the token's name). Tokens are listed after the page has opened once; `list` shows them as `color tokens …`. |
+| A colour the page already has (brand, ink, background) | Colour on a token | `add s.border color 'var(--brand)'`: the value is a reference that follows the token. The page's tokens are its `:root` CSS variables (read its stylesheets); `list` shows the ones it has listed as `color tokens …`. To put an existing colour control on a token: `set s.tint --brand`. |
 | A new colour | Colour | `color <hex>` |
-| One number with a range | Slider | `slider <default> <min> <max> [<step>]` |
+| One number with a range | Slider | `slider <default> <min> <max> <step>`; give the step (1 for pixels) |
 | Pick one of a few | Select | `select a=甲 b=乙 [--default a]` |
 | Timing of a motion | Transition | `transition [<json>]` |
 | Words shown on the page | Text | `text [<default>]` |
+| Which picture is shown | Image | `image <url>... [--default <url>]` |
 | A one-off action that is not playback (shuffle, regenerate) | Action | `action`, wired through `onAction` |
 
 ## Grouping
@@ -62,12 +63,13 @@ Before every add, look at the Subject through `list` and fix what you find. Move
 - A Section that would pass 12, or mixes two directions → split it by direction with `move … --section`.
 - Two Sections for one direction → `move` the controls into one.
 - A label too long or with an explanation in it → `label` shorter, the explanation into `hint`.
+- A control that tunes another thing on screen, or another state of this one (悬停, 按下) → it belongs in its own Subject: propose the move as a question (below).
 
-Some fixes remove something. Ask the user first, with the exact items, and wait for a yes:
+Some fixes remove something. Ask the user first, with the exact items, and wait for a yes before doing any of it:
 
-- taking a control out of the code (its tuned value is retired, not lost, but the control leaves the sidebar);
+- taking a control out of the code: delete its key from the config by hand (its tuned value is retired, not lost, but the control leaves the sidebar);
 - `dialstudio discard` (a retired value cannot come back);
-- moving a control to another Subject (it is removed from one Subject's code and added to the other's);
+- moving a control to another Subject: `dialstudio add` it to the other Subject (`copy` for a new state), wire the new path, then delete the old key from the first Subject's config in the code by hand;
 - removing a Subject, or archiving one the user has not called done.
 
 ## Naming

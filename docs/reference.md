@@ -400,7 +400,7 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 | `slider` | `<default> <min> <max> [<step>]` | `[12, 0, 40]` |
 | `toggle` | `[true\|false]` (false) | `true` |
 | `text` | `[<default>]` | `'Hello'` |
-| `color` | `[<default>]` (`#000000`) | `'#223344'` |
+| `color` | `[<default>]` (`#000000`), a color or a color token as `var(--brand)` | `'#223344'`; a token `{ type: 'color', default: 'var(--brand)' }` |
 | `select` | `<option>...`, each `value` or `value=label`; `--default <value>` (the first) | `{ type: 'select', options: [...] }` |
 | `image` | `[<url>...]`; `--default <url>` | `{ type: 'image', options: [...] }` |
 | `pair` | `<key>=<default> <key>=<default> <min> <max> [<step>]`, or `<key>=<default>,<min>,<max>[,<step>]` twice; `--names <value name>,<value name>` (required); `--lock` or `--locked` | `{ type: 'pair', of: { padLeft: 16, padRight: 16 }, range: [0, 64], lock: 'unlocked' }` |

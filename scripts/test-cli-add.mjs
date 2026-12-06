@@ -182,7 +182,7 @@ try {
     fails(['add', 'hero.x', 'slider', 'big', '0', '10', '--label', '间'], 'error: hero.x: slider takes <default> <min> <max> [<step>], numbers; got big 0 10');
     fails(['add', 'hero.x', 'slider', '5', '--label', '间'], 'error: hero.x: slider takes <default> <min> <max> [<step>], numbers; got 5');
     fails(['add', 'hero.x', 'toggle', 'maybe', '--label', '间'], 'error: hero.x: toggle takes true or false, got "maybe"');
-    fails(['add', 'hero.x', 'color', 'bluish', '--label', '间'], 'error: hero.x: "bluish" is not a color (use #rrggbb, rgb(), hsl() or oklch())');
+    fails(['add', 'hero.x', 'color', 'bluish', '--label', '间'], 'error: hero.x: "bluish" is not a color (use #rrggbb, rgb(), hsl() or oklch(), or a color token as var(--name))');
     fails(['add', 'hero.x', 'select', '--label', '间'], 'error: hero.x: select needs at least one option: select <option> [<option>...], each value or value=label');
     fails(['add', 'hero.x', 'select', 'a', 'a', '--label', '间'], 'error: hero.x: option "a" is listed twice');
     fails(['add', 'hero.x', 'select', 'a', 'b', '--default', 'c', '--label', '间'], 'error: hero.x: default "c" is not an option (a, b)');
@@ -258,6 +258,18 @@ try {
     fails(['add', 'banner', '--label', 'Banner'], 'error: say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
     fails(['add', 'banner', '--label', 'Banner', '--file', 'src/extra.js', '--beside', 'hero'], 'error: say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
     fails(['add', 'banner', '--label', 'Banner', '--file', 'src/nope.js'], 'error: no file src/nope.js');
+  });
+
+  test('add: a color whose default is one of the page\'s color tokens, before the page has listed them (#25)', () => {
+    const out = ok(['add', 'backdrop.edge', 'color', 'var(--brand)', '--label', '描边']);
+    assert.equal(out, 'added backdrop.edge color "var(--brand)" "描边" (src/scene.js:3)\nin code: backdrop.values.edge\n');
+    // A bare 'var(--brand)' would be a text control, so the reference is declared in the explicit form.
+    assert.ok(source('scene.js').includes("edge: { type: 'color', default: 'var(--brand)' }"), source('scene.js'));
+    const backdrop = file('backdrop');
+    assert.equal(backdrop.values.edge, 'var(--brand)');
+    assert.equal(backdrop.defaults.edge, 'var(--brand)');
+    assert.deepEqual(backdrop.declared.controls.edge, { type: 'color' });
+    fails(['add', 'backdrop.rim', 'color', 'var(brand)', '--label', '边'], 'error: backdrop.rim: "var(brand)" is not a color (use #rrggbb, rgb(), hsl() or oklch(), or a color token as var(--name))');
   });
 
   console.log(`✓ ${passed} add tests passed`);
