@@ -88,7 +88,7 @@ export type Scan = {
   /** Copies of DialKit's build kept in the project: a folder named dialkit, or a file named dialkit…. */
   copies: string[];
   /** Symbolic links to files or folders outside the project that use DialKit: not read, not changed. */
-  links: { file: string; target: string }[];
+  links: { file: string; target: string; text: string }[];
 };
 
 /** Every source file of the project (not node_modules, build output, dot-folders or symbolic links). */
@@ -169,7 +169,8 @@ export function scan(root: string): Scan {
 
 /**
  * The links among `files` whose target is outside `root` and uses DialKit (a file that mentions it, or a folder with
- * one). Following them would read, and --write change, another project's files, so the command does neither.
+ * one). Following them would read, and --write change, another project's files, so the command does neither; it
+ * keeps only the text of the target's files that use DialKit, to tell which exported panels they declare.
  */
 function outsideLinks(root: string, files: string[]): Scan['links'] {
   const inside = (target: string) => !path.relative(fs.realpathSync(root), target).startsWith('..');
@@ -184,8 +185,8 @@ function outsideLinks(root: string, files: string[]): Scan['links'] {
     }
     if (inside(target)) continue;
     const stat = fs.statSync(target);
-    const uses = stat.isDirectory() ? sourceFiles(target).some(mentions) || /(^|[\\/])dialkit$/i.test(target) : stat.isFile() && mentions(target);
-    if (uses) out.push({ file, target });
+    const using = stat.isDirectory() ? sourceFiles(target).filter(mentions) : stat.isFile() && mentions(target) ? [target] : [];
+    if (using.length || (stat.isDirectory() && /(^|[\\/])dialkit$/i.test(target))) out.push({ file, target, text: using.map((f) => fs.readFileSync(f, 'utf8')).join('\n') });
   }
   return out;
 }

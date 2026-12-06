@@ -84,12 +84,21 @@ try {
     fs.mkdirSync(path.join(project, 'public'));
     fs.symlinkSync(path.join(outside, 'bench.html'), path.join(project, 'public/bench.html'));
     fs.symlinkSync(path.join(outside, 'notes.html'), path.join(project, 'public/notes.html'));
-    run(['dialkit-export.json']);
+    // The panel the linked page declares was exported too: it is left to its own project, with nothing to decide here.
+    const bench = { id: 'bench', name: '台', kind: 'panel', controls: [{ type: 'slider', path: '亮', label: '亮', min: 0, max: 1, step: 0.1 }], values: { 亮: 1 }, defaults: { 亮: 1 } };
+    fs.writeFileSync(path.join(project, 'bench-export.json'), JSON.stringify({ format: 'dialkit-export', version: 1, url: 'http://localhost:5173/bench.html', exportedAt: '2026-12-06T00:00:00.000Z', storage: {}, panels: [bench] }));
+    run(['dialkit-export.json', 'bench-export.json']);
     setKeys('intro', { 速度: 'speed', 重新入场: 'restart' });
     setKeys('state-a', { 透明度: 'opacity' });
     setKeys('state-b', { 透明度: 'opacity' });
-    const result = run(['dialkit-export.json', '--write']);
+    const result = run(['dialkit-export.json', 'bench-export.json', '--write']);
     assert.equal(result.code, 0, result.err);
+    assert.ok(result.out.includes(
+      `bench: declared in public/bench.html, a link to ${path.join(outside, 'bench.html')}, outside the project, so it is not migrated here: migrate it in the project it belongs to`,
+    ), result.out);
+    assert.ok(!plan().panels.bench, 'no plan for a panel of another project');
+    assert.ok(!/no useDialKit or createDialKit call with this id/.test(result.out), result.out);
+    assert.ok(!fs.existsSync(path.join(project, 'dialstudio/works/default/bench.json')));
     assert.ok(result.out.includes(
       `public/bench.html: a link to ${path.join(outside, 'bench.html')}, outside the project, so it was not read or changed; it uses DialKit: migrate it in the project it belongs to`,
     ), result.out);

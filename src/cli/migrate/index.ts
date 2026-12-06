@@ -66,6 +66,15 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     families.set(site, [...(families.get(site) ?? []), panel]);
     familyOf.set(panel.id, site);
   }
+  // A panel declared only in a linked file of another project is that project's to migrate: no plan, no Subject.
+  for (const panel of [...panels]) {
+    if (siteOf.has(panel.id) || familyOf.has(panel.id)) continue;
+    const link = found.links.find(({ text }) => ['"', "'", '`'].some((q) => text.includes(`${q}${panel.id}${q}`)));
+    if (!link) continue;
+    panels.splice(panels.indexOf(panel), 1);
+    manual.push(`${panel.id}: declared in ${rel(link.file)}, a link to ${link.target}, outside the project, so it is not migrated here: migrate it in the project it belongs to`);
+  }
+  if (!panels.length) throw new CommandError(`every panel in ${files.map(rel).join(', ')} is declared outside the project: migrate them in the project they belong to`);
   const suggested = new Map<string, Map<string, string>>();
   const hints = new Map<string, Hints>();
   for (const [id, site] of siteOf) {
@@ -110,7 +119,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
   const valuesOf = (panel: ExportedPanel): Record<string, Json> => ({ ...panel.values, ...(exported.storage[`dialkit:${panel.id}`]?.values ?? {}) });
   for (const key of Object.keys(exported.storage)) {
     const id = key.slice('dialkit:'.length);
-    if (!panels.some((p) => p.id === id)) manual.push(`${id}: this browser kept values for it, but its panel was not on the exported page; export from the page that shows it to migrate them`);
+    if (!exported.panels.some((p) => p.id === id)) manual.push(`${id}: this browser kept values for it, but its panel was not on the exported page; export from the page that shows it to migrate them`);
   }
   if (!Object.keys(exported.storage).length) notes.push('no values were kept in the browser the export came from: every Subject starts at its defaults');
 
