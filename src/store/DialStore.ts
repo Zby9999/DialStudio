@@ -701,6 +701,11 @@ class DialStoreClass {
   private retired = new Map<string, Retired>();
   /** Per Subject, the control each value key belonged to when it last registered: what `retired` records for a key that leaves. */
   private owners = new Map<string, Map<string, ValueOwner>>();
+  /**
+   * Per Subject, the retired entries this page last took back from a file change and wrote back as values (#94). The
+   * same retirement again means a page with other code is still open and retiring them: that page keeps the file.
+   */
+  private answeredRetirements = new Map<string, string>();
   private mirroredTokenNames = '';
   private controlsByPanel = new WeakMap<PanelConfig, Map<string, ControlMeta>>();
   /** Each Subject's controls as the code declares them, flat and in order, before its structure arranges them. */
@@ -1560,6 +1565,7 @@ class DialStoreClass {
       this.baseValues.delete(id);
       this.structures.delete(id);
       this.retired.delete(id);
+      this.answeredRetirements.delete(id);
       return;
     }
     // A value of a control this page does not declare (an agent's `set` on the file as it was before this page retired
@@ -1572,6 +1578,13 @@ class DialStoreClass {
       controls,
     );
     const retiredNow = Object.keys(file?.values ?? {}).some((path) => path in moved.retired && !(path in defaults));
+    // A retired value of a control this page declares is taken back and written back as a value: the retirement may
+    // come from a page that ran the old code and wrote after this page registered (#94). Once per retirement, so two
+    // pages with different code open at once do not take turns forever.
+    const retirement = retirementTakenBack(moved.restored, file?.retired);
+    const writeBack = retirement !== null && this.answeredRetirements.get(id) !== retirement;
+    if (retirement === null) this.answeredRetirements.delete(id);
+    else this.answeredRetirements.set(id, retirement);
     this.retired.set(id, moved.retired);
     // Untouched values in the file follow this page's own defaults.
     const values = this.reconcileValues(defaults, moved.values, controls, moved.defaults);
@@ -1614,8 +1627,7 @@ class DialStoreClass {
       this.notify(id);
       this.notifyGlobal();
     }
-    // Only retiring writes: a page restoring a value another page with other code retired leaves the file to that page.
-    if (kept || retiredNow) this.writeSubjectFile(id);
+    if (kept || retiredNow || writeBack) this.writeSubjectFile(id);
   }
 
   /**
@@ -1927,6 +1939,11 @@ class DialStoreClass {
     }
     return coerceControlValue(existingValue, control) ?? defaultValue;
   }
+}
+
+/** The retired entries a file change gave back (`restored` of them), as one comparable key; null when none came back. */
+function retirementTakenBack(restored: string[], retired: Retired | undefined): string | null {
+  return restored.length ? JSON.stringify(restored.map((path) => [path, retired?.[path]])) : null;
 }
 
 /** retireAndRestore against a Subject's parsed declaration. */
