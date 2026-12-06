@@ -1,8 +1,8 @@
 // Dark tooltips in place of the browser's own `title` tooltips, for every titled element inside Dialkit's and
 // Dialstudio's UI. Controls keep using plain `title` (so screen readers still get it as a description); while the
 // pointer or keyboard focus is on one, its title moves to `data-dial-title` so the browser's tooltip never shows (a
-// title the control sets meanwhile moves too, and updates ours), and ours is drawn next to it: the initials rail's to
-// the left, the timeline's above, everything else below. One listener per document, installed by whatever mounts
+// title the control sets meanwhile moves too, and updates ours), and ours is drawn next to it: the timeline's above,
+// everything else below. One listener per document, installed by whatever mounts
 // Dialkit UI there; shared by the React and vanilla renderers.
 
 const SCOPE = '.dialkit-root, .dialstudio-workbench, [data-dialstudio-sidebar]';
@@ -17,7 +17,6 @@ type Side = 'top' | 'bottom' | 'left';
 const installed = new WeakSet<Document>();
 
 function sideFor(target: Element): Side {
-  if (target.closest('.dialstudio-subjects')) return 'left';
   if (target.closest('.dialkit-timeline')) return 'top';
   return 'bottom';
 }
@@ -128,8 +127,7 @@ export function installTooltips(doc: Document | undefined = typeof document === 
     next.removeAttribute('title');
     watcher.observe(next, { attributes: true, attributeFilter: ['title'] });
     const warm = view.performance.now() - hiddenAt < WARM_MS;
-    // The initials rail names its Subjects only in tooltips, so they show at once.
-    if (immediate || warm || next.closest('.dialstudio-subjects')) show();
+    if (immediate || warm) show();
     else timer = view.setTimeout(show, SHOW_DELAY_MS);
   };
 

@@ -62,7 +62,7 @@ try {
 
   await test('the initials bar has one Subject per thing on the stage; two share a first letter', async () => {
     await until(async () => (await bar.locator('[data-subject]').count()) === SUBJECTS.length, 'every Subject is in the bar');
-    const shown = await bar.locator('[data-subject]').evaluateAll((buttons) => buttons.map((b) => [b.dataset.subject, b.textContent.trim()]));
+    const shown = await bar.locator('[data-subject]').evaluateAll((buttons) => buttons.map((b) => [b.dataset.subject, b.querySelector('.dialstudio-subject-initials').textContent.trim()]));
     assert.deepEqual(shown, SUBJECTS);
   });
 

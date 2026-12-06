@@ -49,11 +49,24 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
    8px sides), and the initials, when there are any, widen the sidebar by their own width and the gap. */
 .dialstudio-sidebar-panel { flex: 0 0 auto; width: calc(var(--dialstudio-sidebar-width) - 17px); min-width: 0; }
 /* The initials stay in view while the Sections scroll, above the title bar's backdrop that reaches into the gutter. */
-.dialstudio-subjects { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding-top: 8px; position: sticky; top: 0; z-index: 4; }
-.dialstudio-subject { min-width: var(--dial-subject-size); height: var(--dial-subject-size); padding: 0 4px; border: 1px solid var(--dial-border); border-radius: var(--dial-radius); background: var(--dial-surface); color: var(--dial-text-secondary); font: var(--dial-font-size-small) var(--dial-font-ui); line-height: calc(var(--dial-subject-size) - 2px); white-space: nowrap; cursor: pointer; }
+.dialstudio-subjects { flex: 0 0 auto; position: sticky; top: 0; z-index: 4; }
+.dialstudio-subjects-list, .dialstudio-subjects-sizer { display: grid; gap: 4px; padding-top: 8px; }
+.dialstudio-subjects-sizer { visibility: hidden; }
+.dialstudio-subjects-list { position: absolute; top: 0; right: 0; }
+.dialstudio-subject { box-sizing: border-box; min-width: var(--dial-subject-size); height: var(--dial-subject-size); padding: 0 4px; border: 1px solid var(--dial-border); border-radius: var(--dial-radius); background: var(--dial-surface); color: var(--dial-text-secondary); font: var(--dial-font-size-small) var(--dial-font-ui); line-height: calc(var(--dial-subject-size) - 2px); white-space: nowrap; cursor: pointer; }
 .dialstudio-subject:hover { background: var(--dial-surface-hover); color: var(--dial-text-primary); }
 .dialstudio-subject[aria-pressed="true"] { background: var(--dial-surface-active); border-color: var(--dial-border-hover); color: var(--dial-text-focus); }
 .dialstudio-subject:focus-visible { outline: 1px solid var(--dial-focus-ring); outline-offset: 1px; }
+/* Hovering the column opens its buttons to the left, over the stage, to their full names, every button as wide as the
+   longest (a grid), their right edges on the initials'. The list is fixed meanwhile, so the sidebar's overflow does not
+   cut it (Sidebar.tsx places it), and the unseen initials keep the column's width, so the panel stays put. */
+.dialstudio-subject-name { display: none; }
+.dialstudio-subjects:hover > .dialstudio-subjects-list { position: fixed; top: var(--dialstudio-names-top, 0); right: var(--dialstudio-names-right, 0); animation: dialstudio-names-open 0.18s cubic-bezier(0.25, 1, 0.5, 1); }
+.dialstudio-subjects:hover > .dialstudio-subjects-list > .dialstudio-subject { padding: 0 10px; text-align: left; box-shadow: var(--dial-shadow-dropdown); }
+.dialstudio-subjects:hover .dialstudio-subject-initials { display: none; }
+.dialstudio-subjects:hover .dialstudio-subject-name { display: inline; }
+@keyframes dialstudio-names-open { from { clip-path: inset(0 0 0 calc(100% - var(--dialstudio-names-from, 100%))); } to { clip-path: inset(0 -16px -16px -16px); } }
+@media (prefers-reduced-motion: reduce) { .dialstudio-subjects:hover > .dialstudio-subjects-list { animation: none; } }
 .dialstudio-sidebar-note { margin: 8px 4px; color: var(--dialstudio-note-text); }
 .dialstudio-sidebar-toggle, .dialstudio-sidebar-expand { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; cursor: pointer; }
 .dialstudio-sidebar-toggle { flex: none; box-sizing: border-box; width: var(--dial-row-height, 24px); height: var(--dial-row-height, 24px); border-radius: var(--dial-radius, 6px); }
