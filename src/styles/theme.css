@@ -3374,7 +3374,7 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
 /* The workbench's host page (src/workbench/html.ts, <html class="dialstudio-host">): sizes, the stage around the page and
    the sidebar's own chrome. The sidebar's background is the palette's (html.ts). */
 .dialstudio-host {
-  --dialstudio-sidebar-width: 320px;
+  --dialstudio-sidebar-width: 300px;
   --dialstudio-stage-bg: #fff;
   /* Compact (Slate): the host page has no palette vars, so these are slate steps: surround 950, border 800, text 100,
      note 400. */
