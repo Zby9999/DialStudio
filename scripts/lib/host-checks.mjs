@@ -218,9 +218,9 @@ export async function checkRetired({ browser, url, project, cli, code, withoutSi
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  const open = async (timeout) => {
-    await page.goto(url, { timeout });
-    await page.locator('#size').waitFor({ timeout });
+  const open = async () => {
+    await page.goto(url);
+    await page.locator('#size').waitFor();
   };
   const shown = () => page.locator('#size').innerText();
   const slider = page.getByRole('slider', { name: 'Size', exact: true });
@@ -229,8 +229,12 @@ export async function checkRetired({ browser, url, project, cli, code, withoutSi
     dialstudio(cli, project, 'set', 'hero.size', '70');
     await until(async () => (await shown()) === '70', `${host}: the page follows the set`);
 
+    // The dev server reloads every open page as the code changes. Wait for this page to run the new code before
+    // opening it again: the file alone does not say so, since another page left open (a workbench) may run the new
+    // code and write the file first, and a goto made while this page's own reload is still to come is cut short by it.
     fs.writeFileSync(code, withoutSize(original));
     if (other) dialstudio(cli, project, 'set', `hero.${other.key}`, String(other.value));
+    await until(async () => (await shown()) === 'undefined', `${host}: the dev server reloads the page with the new code`, 15_000);
     await until(() => !('size' in read().values), `${host}: the page running the new code takes size out of the values`, 15_000);
     await open();
     await until(async () => (await shown()) === 'undefined', `${host}: the page no longer has a size`);
@@ -240,12 +244,10 @@ export async function checkRetired({ browser, url, project, cli, code, withoutSi
     assert.match(dialstudio(cli, project, 'list', 'hero'), /\n  retired size( "[^"]*")? = 70 \(default 40\) slider 0\.\.100 step 1\n/, `${host}: list shows it`);
 
     fs.writeFileSync(code, narrowed(original));
-    // The dev server may reload the page itself as the code changes; open it again until it runs the new code. A
-    // navigation that races the dev server's own reload can hang until its timeout, so each try gets a short one.
-    await until(async () => {
-      await open(5000);
-      return (await shown()) === '60';
-    }, `${host}: declared again, size comes back clamped to the new range`, 30_000);
+    // As above: wait for the dev server's reload of this page, then open it again.
+    await until(async () => (await shown()) === '60', `${host}: the dev server reloads the page with size declared again`, 15_000);
+    await open();
+    await until(async () => (await shown()) === '60', `${host}: declared again, size comes back clamped to the new range`);
     assert.equal(await slider.getAttribute('aria-valuenow'), '60', `${host}: the panel shows it`);
     await until(() => read().values.size === 60 && !('retired' in read()), `${host}: the file has it as a value again, and nothing retired`);
     assert.deepEqual(errors, [], `${host}: no page errors`);
