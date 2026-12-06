@@ -231,6 +231,28 @@ try {
     assert.equal(result.err, 'error: init stopped at workbench: the dev server exited (3) before printing a Workbench address:\n  Error: port taken\n');
   });
 
+  await test('script tags go before a script already in the head; a site loading the browser build another way is left alone', async () => {
+    const dir = project({ 'index.html': '<html>\n<head>\n  <script src="early.js"></script>\n</head>\n<body></body>\n</html>\n' });
+    await ok(dir, ['--no-start']);
+    assert.equal(read(dir, 'index.html'), '<html>\n<head>\n  <link rel="stylesheet" href="vendor/dialstudio/styles.css">\n  <script src="vendor/dialstudio/browser.global.js"></script>\n  <script src="early.js"></script>\n</head>\n<body></body>\n</html>\n');
+    const cdn = '<html><head><script src="https://cdn.example/dialstudio/dist/vanilla/browser.global.js"></script></head></html>\n';
+    const other = project({ 'index.html': cdn });
+    const out = await ok(other, ['--no-start', '--package', '/x/dialstudio.tgz']);
+    assert.equal(read(other, 'index.html'), cdn);
+    assert.match(out, /- wire      index.html already loads Dialstudio\n/);
+    assert.match(out, /done: start it with `npx --package \/x\/dialstudio.tgz dialstudio serve`/, 'serve from the same package init used');
+  });
+
+  await test('a CommonJS config keeps its use strict first; a project on another bundler is refused', async () => {
+    const dir = project({ 'package.json': JSON.stringify({ devDependencies: { vite: '8', dialstudio: '0' } }), 'vite.config.cjs': `'use strict';\n// import nothing here\nmodule.exports = { plugins: [] };\n` });
+    await ok(dir, ['--no-start']);
+    assert.equal(read(dir, 'vite.config.cjs'), `'use strict';\nconst { dialkit } = require('dialstudio/vite');\n// import nothing here\nmodule.exports = { plugins: [dialkit()] };\n`);
+    const webpack = project({ 'package.json': JSON.stringify({ devDependencies: { webpack: '5' } }), 'index.html': '<html><head></head></html>' });
+    const result = await run(webpack, []);
+    assert.equal(result.err, 'error: init stopped at detect: this project builds with webpack; init sets up Vite, Next.js and sites without a bundler: add the plugin by hand (README, Quick start)\n');
+    assert.equal(read(webpack, 'index.html'), '<html><head></head></html>', 'nothing written');
+  });
+
   await test('the Skill sends 装上 Dialstudio to install.md, whose steps are the ones init reports', async () => {
     const skill = read(root, 'skills/dialstudio/SKILL.md');
     assert.match(skill, /装上 Dialstudio[^\n]*\[install\.md\]\(install\.md\)/);

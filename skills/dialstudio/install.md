@@ -21,6 +21,6 @@ For "装上 Dialstudio" (set Dialstudio up) in a project. Do these in order.
    | `wire` | A config init cannot read | Make the edit the message gives by hand, then run init again |
    | `workbench` | Dependencies not installed, or the dev server failed (its last output is shown) | Install the dependencies, fix the dev server's own error |
 
-3. **Open it for the user.** Start the dev server with the command on init's `done:` line and give the user the `Workbench:` address it prints. Done when the user has the address and the server is running.
+3. **Open it for the user.** Start the dev server with the command on init's `done:` line (in the background: it runs until stopped) and give the user the `Workbench:` address it prints. Done when the user has the address and the server is running.
 
 The page has no Subjects yet: the sidebar says so until the first one is added. Continue with [Adding a control](SKILL.md#adding-a-control) when the user asks for one.

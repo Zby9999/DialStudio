@@ -14,7 +14,6 @@ import path from 'node:path';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
-const cli = path.join(root, 'dist/writer/cli.js');
 const modules = path.join(root, 'node_modules');
 const scratch = path.join(root, '.test-projects');
 fs.mkdirSync(scratch, { recursive: true });
@@ -25,6 +24,15 @@ const offline = { ...process.env, npm_config_offline: 'true', npm_config_audit: 
 const pack = spawnSync('npm', ['pack', '--ignore-scripts', '--pack-destination', work, '--json'], { cwd: root, encoding: 'utf8' });
 assert.equal(pack.status, 0, pack.stderr);
 const tarball = path.join(work, JSON.parse(pack.stdout)[0].filename);
+
+// The command itself from the tarball too (as `npx --package <tgz> dialstudio` would run it), installed into a folder
+// of its own; the plain site's vendored build and its `serve` come from there.
+const tool = path.join(work, 'tool');
+fs.mkdirSync(tool);
+fs.writeFileSync(path.join(tool, 'package.json'), '{"private":true}');
+const toolInstall = spawnSync('npm', ['install', '--loglevel=error', tarball], { cwd: tool, encoding: 'utf8', env: offline });
+assert.equal(toolInstall.status, 0, toolInstall.stderr);
+const cli = path.join(tool, 'node_modules/dialstudio/dist/writer/cli.js');
 
 const nextPins = JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/next-host/package.json'), 'utf8')).dependencies;
 
@@ -157,11 +165,12 @@ try {
       'app.js': '',
     });
     const out = init(dir);
-    assert.match(out, /^project: a site without a bundler\n✓ install   copied the browser build into vendor\/dialstudio\/\n✓ wire      index\.html loads .*\n✓ folder    .*\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npx dialstudio serve`/);
+    assert.match(out, /^project: a site without a bundler\n✓ install   copied the browser build into vendor\/dialstudio\/\n✓ wire      index\.html loads .*\n✓ folder    .*\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npx --package \S+\.tgz dialstudio serve`/);
     assert.ok(!fs.existsSync(path.join(dir, 'package.json')), 'no package.json is made');
+    assert.equal(fs.readFileSync(path.join(dir, 'vendor/dialstudio/browser.global.js'), 'utf8'), fs.readFileSync(path.join(tool, 'node_modules/dialstudio/dist/vanilla/browser.global.js'), 'utf8'), 'the packed browser build');
     assert.match(init(dir), /already set up: nothing changed/);
     write(dir, { 'app.js': `const kit = DialKit.createDialKit('Card', { radius: [24, 0, 64] }, { id: 'card' });\nDialKit.createDialRoot();\nkit.subscribe((v) => { document.getElementById('out').textContent = 'Hello from HTML ' + v.radius; });\n` });
-    // `npx dialstudio serve` once the package is published; here the same CLI from this checkout.
+    // What init's last line says, `npx --package <tgz> dialstudio serve`: the packed CLI.
     const server = await start(dir, `"${process.execPath}" "${cli}" serve`);
     try {
       await checkWorkbench(browser, dir, server.url, 'Hello from HTML 24');

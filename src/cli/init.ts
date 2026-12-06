@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from '@babel/parser';
 import MagicString from 'magic-string';
 import { STUDIO_DIR, DEFAULT_WORK } from '../writer/protocol';
+import { CommandError } from './subjects';
 import { WORKBENCH_SCRIPT } from '../workbench/html';
 
 export const INIT_USAGE = `  dialstudio init [<dir>] [--package <spec>] [--no-start]
@@ -47,11 +48,14 @@ const VENDOR_DIR = 'vendor/dialstudio';
 const VENDOR_FILES = [['vanilla/browser.global.js', 'browser.global.js'], ['vanilla/styles.css', 'styles.css']] as const;
 const START_TIMEOUT_MS = 120_000;
 
-class StepError extends Error {
-  constructor(readonly step: string, message: string, readonly code = 1) {
-    super(message);
+class StepError extends CommandError {
+  constructor(readonly step: string, message: string, code = 1) {
+    super(message, code);
   }
 }
+
+const ANSI = /\x1b\[[0-9;]*m/g;
+const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** Run init in `cwd`, printing each step through `log` as it finishes. Never throws. */
 export async function init(args: string[], cwd: string, log: (line: string) => void): Promise<InitResult> {
@@ -80,12 +84,12 @@ export async function init(args: string[], cwd: string, log: (line: string) => v
       const url = await checkWorkbench(project);
       log(`✓ workbench ${url} opens`);
     }
-    log(`done: start it with \`${devCommand(project)}\` and open the Workbench address it prints`);
+    log(`done: start it with \`${devCommand(project, options.spec)}\` and open the Workbench address it prints`);
     return { code: 0, err: '' };
   } catch (error) {
     const at = error instanceof StepError ? error.step : step;
     const code = error instanceof StepError ? error.code : 1;
-    return { code, err: `error: init stopped at ${at}: ${error instanceof Error ? error.message : String(error)}\n` };
+    return { code, err: `error: init stopped at ${at}: ${message(error)}\n` };
   }
 }
 
@@ -101,7 +105,7 @@ function parseArgs(args: string[], cwd: string) {
       if (!value) throw new StepError('detect', '--package needs a value', 2);
       spec = /^[./~]|^[A-Za-z]:[\\/]/.test(value) && fs.existsSync(path.resolve(cwd, value)) ? path.resolve(cwd, value) : value;
     } else if (!arg.startsWith('-') && dir === undefined) dir = arg;
-    else throw new StepError('detect', `unknown argument ${arg}\nusage:\n${INIT_USAGE}`, 2);
+    else throw new StepError('detect', `unknown argument ${arg} (dialstudio --help lists init's options)`, 2);
   }
   const resolved = path.resolve(cwd, dir ?? '.');
   if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) throw new StepError('detect', `no folder ${resolved}`);
@@ -120,6 +124,9 @@ function findFile(dir: string, base: string, extensions: string[]): string | nul
   return null;
 }
 
+/** Bundlers init does not set up: a project with one of them and an index.html is not a site without a bundler. */
+const OTHER_BUNDLERS = ['webpack', '@rspack/core', 'parcel', 'react-scripts', 'astro', '@sveltejs/kit', 'nuxt', '@remix-run/dev', 'esbuild', 'rollup'];
+
 const VITE_CONFIG_EXTENSIONS = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'];
 const NEXT_CONFIG_EXTENSIONS = ['ts', 'mts', 'js', 'mjs', 'cjs'];
 
@@ -130,11 +137,15 @@ function detect(dir: string): Project {
     try {
       pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'));
     } catch (error) {
-      throw new StepError('detect', `package.json is not valid JSON: ${error instanceof Error ? error.message : error}`);
+      throw new StepError('detect', `package.json is not valid JSON: ${message(error)}`);
     }
   }
   const deps = dependencies(pkg);
   if (deps.dialkit) throw new StepError('detect', 'this project uses DialKit: move it with `dialstudio migrate` instead');
+  const other = OTHER_BUNDLERS.find((name) => deps[name]);
+  if (!deps.next && !deps.vite && other) {
+    throw new StepError('detect', `this project builds with ${other}; init sets up Vite, Next.js and sites without a bundler: add the plugin by hand (README, Quick start)`);
+  }
   const kind: Kind | null = deps.next ? 'next'
     : deps.vite || findFile(dir, 'vite.config', VITE_CONFIG_EXTENSIONS) ? 'vite'
     : fs.existsSync(path.join(dir, 'index.html')) ? 'plain'
@@ -186,10 +197,14 @@ function vendor(project: Project): StepResult {
 function wirePlain(project: Project): StepResult {
   const file = path.join(project.dir, 'index.html');
   const html = fs.readFileSync(file, 'utf8');
-  if (html.includes(`${VENDOR_DIR}/browser.global.js`)) return { done: false, text: 'index.html already loads Dialstudio' };
-  const head = /([ \t]*)<\/head>/i.exec(html);
-  if (!head) throw new StepError('wire', 'index.html has no </head> to put the script tags before');
-  const indent = `${head[1]}  `;
+  // Any copy of the browser build (vendored here, from node_modules, from a CDN) counts: a second one would be a duplicate.
+  if (/browser\.global\.js/.test(html)) return { done: false, text: 'index.html already loads Dialstudio' };
+  const end = /<\/head>/i.exec(html);
+  if (!end) throw new StepError('wire', 'index.html has no </head> to put the script tags in');
+  // Before the head's first script, so a script that uses the DialKit global finds it; else at the end of the head.
+  const script = /([ \t]*)<script\b/i.exec(html.slice(0, end.index));
+  const head = script ?? /([ \t]*)<\/head>/i.exec(html)!;
+  const indent = script ? head[1] : `${head[1]}  `;
   const tags = `${indent}<link rel="stylesheet" href="${VENDOR_DIR}/styles.css">\n${indent}<script src="${VENDOR_DIR}/browser.global.js"></script>\n`;
   fs.writeFileSync(file, html.slice(0, head.index) + tags + html.slice(head.index));
   return { done: true, text: 'index.html loads the browser build (in <head>, before the page\'s scripts)' };
@@ -203,7 +218,7 @@ function parseConfig(file: string, text: string, step: string): N {
   try {
     return (parse(text, { sourceType: 'unambiguous', plugins }) as unknown as { program: N }).program;
   } catch (error) {
-    throw new StepError(step, `could not read ${path.basename(file)}: ${error instanceof Error ? error.message : error}`);
+    throw new StepError(step, `could not read ${path.basename(file)}: ${message(error)}`);
   }
 }
 
@@ -222,16 +237,17 @@ function exported(program: N): { node: N; esm: boolean } | null {
 }
 
 /** Where an import (or require) line goes: after the last import or require at the top, else at the start. */
-function importLine(program: N, text: string, line: string, s: MagicString) {
+function importLine(program: N, line: string, s: MagicString) {
   let after = -1;
   for (const statement of program.body as N[]) {
     const isRequire = statement.type === 'VariableDeclaration' && statement.declarations.some((d: N) => d.init?.type === 'CallExpression' && d.init.callee.name === 'require');
     if (statement.type === 'ImportDeclaration' || isRequire) after = statement.end;
   }
-  if (after === -1) {
-    // After a leading 'use strict' or comment-free start.
-    s.prepend(`${line}\n${text.startsWith('\n') ? '' : '\n'}`);
-  } else s.appendLeft(after, `\n${line}`);
+  // Babel keeps a leading 'use strict' in directives, not body: the line goes after it.
+  const directives = program.directives as N[] | undefined;
+  if (after === -1 && directives?.length) after = directives[directives.length - 1].end;
+  if (after === -1) s.prepend(`${line}\n\n`);
+  else s.appendLeft(after, `\n${line}`);
 }
 
 /** The variable a name refers to at the top level: `const config = {…}` gives its object. */
@@ -263,7 +279,9 @@ function wireVite(project: Project): StepResult {
   const file = findFile(project.dir, 'vite.config', VITE_CONFIG_EXTENSIONS);
   if (!file) {
     const created = path.join(project.dir, project.pkg?.type === 'module' ? 'vite.config.js' : 'vite.config.mjs');
-    fs.writeFileSync(created, `import { defineConfig } from 'vite';\nimport { dialkit } from 'dialstudio/vite';\n\nexport default defineConfig({\n  plugins: [dialkit()],\n});\n`);
+    // A React project keeps Fast Refresh when it has the React plugin installed.
+    const react = Boolean(dependencies(project.pkg)['@vitejs/plugin-react']);
+    fs.writeFileSync(created, `import { defineConfig } from 'vite';\n${react ? `import react from '@vitejs/plugin-react';\n` : ''}import { dialkit } from 'dialstudio/vite';\n\nexport default defineConfig({\n  plugins: [${react ? 'react(), ' : ''}dialkit()],\n});\n`);
     return { done: true, text: `created ${path.basename(created)} with dialkit()` };
   }
   const name = path.basename(file);
@@ -291,7 +309,8 @@ function wireVite(project: Project): StepResult {
       s.appendLeft(first.start, sameLine ? 'plugins: [dialkit()], ' : `plugins: [dialkit()],\n${indent}`);
     } else s.appendLeft(object.start + 1, ' plugins: [dialkit()] ');
   }
-  importLine(program, text, target.esm || /\bimport\s/.test(text) ? `import { dialkit } from 'dialstudio/vite';` : `const { dialkit } = require('dialstudio/vite');`, s);
+  const esm = target.esm || (program.body as N[]).some((statement) => statement.type === 'ImportDeclaration');
+  importLine(program, esm ? `import { dialkit } from 'dialstudio/vite';` : `const { dialkit } = require('dialstudio/vite');`, s);
   fs.writeFileSync(file, s.toString());
   return { done: true, text: `added dialkit() to the plugins in ${name}` };
 }
@@ -316,7 +335,7 @@ function wireNext(project: Project): StepResult {
   s.appendRight(target.node.end, ')');
   // A default-exported function declaration becomes an expression; it needs a semicolon after the call.
   if (target.node.type === 'FunctionDeclaration') s.appendRight(target.node.end, ';');
-  importLine(program, text, target.esm ? `import { withDialKit } from 'dialstudio/next';` : `const { withDialKit } = require('dialstudio/next');`, s);
+  importLine(program, target.esm ? `import { withDialKit } from 'dialstudio/next';` : `const { withDialKit } = require('dialstudio/next');`, s);
   fs.writeFileSync(file, s.toString());
   return { done: true, text: `wrapped the config in ${name} in withDialKit(…)` };
 }
@@ -330,8 +349,9 @@ function makeFolder(project: Project): StepResult {
   return { done: true, text: `created ${STUDIO_DIR}/works/${DEFAULT_WORK}/ for the Subject files` };
 }
 
-function devCommand(project: Project): string {
-  if (project.kind === 'plain') return 'npx dialstudio serve';
+function devCommand(project: Project, spec: string): string {
+  // Before the package is on npm, npx needs the same spec init installed from.
+  if (project.kind === 'plain') return spec === 'dialstudio' ? 'npx dialstudio serve' : `npx --package ${spec} dialstudio serve`;
   const run = project.manager === 'npm' ? 'npm run' : project.manager;
   if (project.pkg?.scripts?.dev) return `${run} dev`;
   return project.kind === 'vite' ? 'npx vite' : 'npx next dev';
@@ -350,7 +370,7 @@ function freePort(): Promise<number> {
 }
 
 function tail(text: string, lines = 12): string {
-  return text.replace(/\x1b\[[0-9;]*m/g, '').trimEnd().split('\n').slice(-lines).map((line) => `  ${line}`).join('\n');
+  return text.replace(ANSI, '').trimEnd().split('\n').slice(-lines).map((line) => `  ${line}`).join('\n');
 }
 
 /** The dev server command for the check, on a port of its own. */
@@ -370,7 +390,7 @@ async function fetchText(url: string, what: string, timeout: number): Promise<st
   try {
     response = await fetch(url, { signal: AbortSignal.timeout(timeout), headers: { accept: 'text/html,*/*' } });
   } catch (error) {
-    throw new StepError('workbench', `${what} (${url}) did not answer: ${error instanceof Error ? error.message : error}`);
+    throw new StepError('workbench', `${what} (${url}) did not answer: ${message(error)}`);
   }
   const body = await response.text();
   if (!response.ok) throw new StepError('workbench', `${what} (${url}) answered ${response.status}`);
@@ -378,7 +398,8 @@ async function fetchText(url: string, what: string, timeout: number): Promise<st
 }
 
 function stop(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  // No pid: the server never started (spawn failed), so there is nothing to stop and no exit event will come.
+  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
   return new Promise((resolve) => {
     const kill = (signal: NodeJS.Signals) => {
       try {
@@ -410,12 +431,24 @@ async function checkWorkbench(project: Project): Promise<string> {
     env: { ...process.env, BROWSER: 'none', NEXT_TELEMETRY_DISABLED: '1' },
   });
   let output = '';
+  // The server is in a process group of its own: Ctrl-C on init must stop it too.
+  const interrupt = (signal: NodeJS.Signals) => {
+    void stop(child).then(() => process.kill(process.pid, signal));
+  };
+  const handlers = (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).map((signal) => {
+    const handler = () => {
+      for (const [name, fn] of handlers) process.off(name, fn);
+      interrupt(signal);
+    };
+    process.once(signal, handler);
+    return [signal, handler] as const;
+  });
   try {
     const url = await new Promise<string>((resolve, reject) => {
       const timer = setTimeout(() => reject(new StepError('workbench', `the dev server printed no Workbench address within ${START_TIMEOUT_MS / 1000} s:\n${tail(output)}`)), START_TIMEOUT_MS);
       const read = (chunk: Buffer) => {
         output += chunk;
-        const match = /Workbench:\s+(https?:\/\/\S+)/.exec(output.replace(/\x1b\[[0-9;]*m/g, ''));
+        const match = /Workbench:\s+(https?:\/\/\S+)/.exec(output.replace(ANSI, ''));
         if (match) {
           clearTimeout(timer);
           resolve(match[1]);
@@ -440,6 +473,7 @@ async function checkWorkbench(project: Project): Promise<string> {
     await fetchText(new URL('./', url).href, 'the page', START_TIMEOUT_MS);
     return url;
   } finally {
+    for (const [name, fn] of handlers) process.off(name, fn);
     await stop(child);
   }
 }
