@@ -706,6 +706,24 @@ node scripts/check-reach.mjs "http://localhost:3001/__dialstudio?page=/" --viewp
 
 It reports any control that takes more than two clicks (picking the Subject, then opening a collapsed Section) and any Section taller than the sidebar.
 
+## Agent Skill
+
+The package ships a Skill for coding agents in `skills/dialstudio/` (issue #25). It is two files, both Markdown:
+
+- `SKILL.md`: the frontmatter (`name`, and the `description` an agent matches requests against), then the steps for adding a control (look, tidy, choose, name, add, wire), the table of which control serves which need, the grouping rules with the recommended Section words, the tidy check (what to reorganize without asking, what to ask about first), the naming rules, and when to save.
+- `commands.md`: the command line cheat sheet, which `SKILL.md` points to.
+
+The label limits and Section capacities it quotes are `LABEL_LIMITS` (`src/label-limits.ts`) and `MAX_CONTROLS_PER_SECTION` / `MAX_SECTIONS_PER_SUBJECT` (`src/cli/rules.ts`); `scripts/test-cli-skill.mjs` fails when they drift apart. Later work (setting a project up, the evaluation set) adds files beside these two and a line in `SKILL.md` pointing to each.
+
+```sh
+npx dialstudio install-skill
+# installed the Dialstudio skill for Claude Code in /Users/me/.claude/skills/dialstudio
+# wrote the entry note for Codex in /Users/me/.codex/AGENTS.md
+# skipped pi: no /Users/me/.pi/agent
+```
+
+It copies the folder to Claude Code's user-level skills (`~/.claude/skills/dialstudio`, or under `CLAUDE_CONFIG_DIR`), replacing an earlier copy, so a new session can use it. Codex (`~/.codex`, or `CODEX_HOME`) and pi (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`) read one global `AGENTS.md` instead: each gets a short note there, between `<!-- dialstudio:begin -->` and `<!-- dialstudio:end -->`, telling the agent to read the installed `SKILL.md` when a project uses Dialstudio. The rest of the file is kept, and running the command again rewrites the note in place. An agent that is not set up on the computer is skipped. A `skills/dialstudio` folder holding another skill is refused, and nothing is written.
+
 ## Panel state
 
 `defaultOpen` on the root supplies the initial state. A panel's `defaultCollapsed` overrides it when specified. Use `setOpen` for later changes.

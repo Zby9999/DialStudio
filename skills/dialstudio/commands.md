@@ -1,0 +1,68 @@
+# Dialstudio commands
+
+Run from the project or any folder in it (`npx dialstudio …`, or `--root <project>`). A control is `<subject>.<control>`. Output is one line per item; `--json` gives the same structured. A failed command prints one `error:` line saying why and writes nothing. `dialstudio --help` lists every option.
+
+## Read
+
+```sh
+dialstudio list                     # every Subject, Section and control: key "label" = value (default …) type
+dialstudio list 圆角                 # only what matches a label, key or Section: finds the key behind a Chinese label
+dialstudio get card.radius          # card.radius = 32 (default 24)
+```
+
+`list` marks `(12 controls: full)` on a Section and `(8 Sections: full)` on a Subject at a limit, `archived` on an archived Subject, and `retired` lines for tuned values whose control left the code.
+
+## Change values
+
+```sh
+dialstudio set card.radius 40                       # card.radius 32 → 40; the running page follows
+dialstudio set card.radius 40 card.visible false    # several, all or none
+dialstudio set card.tint --brand                    # a colour token by name, kept as var(--brand)
+```
+
+Values outside the range, of the wrong type, or unknown options are refused.
+
+## Add
+
+```sh
+dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint 投影的模糊半径
+dialstudio add card.visible toggle true --label 显示 --section 内容
+dialstudio add card.tint color "#223344" --label 底色 --section 颜色
+dialstudio add card.layout select stack=堆叠 grid=网格 --label 排列 --section 布局
+dialstudio add card.motion transition --label 弹性 --section 动效
+dialstudio add card.padding pair padLeft=16 padRight=16 0 64 --names 左边距,右边距 --label 边距 --section 布局 --lock
+dialstudio add card.offset pair offsetX=0,-100,100 offsetY=0,-50,50 --names 水平,垂直 --label 偏移 --section 布局
+dialstudio add card.shuffle action --label 打乱
+dialstudio add footer --label Footer --beside hero  # a new Subject, next to hero's declaration
+dialstudio add panel --label Panel --file src/scene.js
+dialstudio copy hero heroHover --label "Hero hover" # another state: same controls, its own values
+```
+
+`add` prints `in code: <path>`, the name to read the value by. A config built by a function is refused with the line to write by hand; then add `--no-code` to record the label, Section and value only.
+
+## Organize (data only: no code, no value changes)
+
+```sh
+dialstudio move card.shadow card.tint --section 外观          # a new Section label makes the Section
+dialstudio move card.shadow --section 外观 --before card.tint # or --after
+dialstudio move card.visible --no-section
+dialstudio label card.radius 圆角
+dialstudio hint card.radius 卡片四角的半径                      # no text removes the hint
+dialstudio section card 外观 --rename 样式
+dialstudio section card 外观 --before 布局 --collapsed          # --expanded: start open
+dialstudio archive card                                       # out of the sidebar, values still apply; when the user is done with it
+dialstudio restore card
+```
+
+## Ask the user first
+
+```sh
+dialstudio discard card.size        # deletes a retired value for good
+```
+
+## Only when the user says save
+
+```sh
+dialstudio save card                # current values become the defaults in the code
+dialstudio save --all
+```
