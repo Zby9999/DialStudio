@@ -55,9 +55,9 @@ try {
     for (const key of ['ballX', 'ballHeight', 'ballBounce']) assert.ok(at[key].startsWith('stageBall/'), `${key}: ${at[key]}`);
     for (const key of ['ballFill', 'ballRim']) assert.equal(at[key], 'stageBall/球颜色');
     assert.equal(at.bgColor, 'stage/背景', 'a Section with nothing in common with another stays in the panel\'s Subject');
-    assert.match(panel.groups.stageRobot, /机器人位置, 机器人颜色, 机器人动作/);
-    assert.match(panel.groups.stageRobot, /<Robot>/);
-    assert.match(panel.groups.stageBall, /ball/);
+    assert.match(panel.reasons.stageRobot, /机器人位置, 机器人颜色, 机器人动作/);
+    assert.match(panel.reasons.stageRobot, /<Robot>/);
+    assert.match(panel.reasons.stageBall, /ball/);
   });
 
   test('with nothing in the code to go by, Sections whose names start alike go together, named by their keys when they share one', () => {
@@ -69,9 +69,9 @@ try {
     assert.equal(at.steelColor, 'handsTech/机械手 · 材质');
     for (const key of ['humanX', 'skinSun', 'filmWarm']) assert.ok(at[key].startsWith('hands2/'), `${key}: ${at[key]}`);
     for (const key of ['cameraFov', 'exposure', 'background', 'fogNear']) assert.ok(at[key].startsWith('hands/'), `${key}: ${at[key]}`);
-    assert.equal(panel.groups.handsTech, 'Sections 机械手位置, 机械手 · 材质: their names start with 机械手');
-    assert.equal(panel.groups.hands2, 'Sections 真手位置, 真手光照, 真手 · 调色: their names start with 真手');
-    assert.equal(panel.groups.hands, "Sections 镜头, 曝光, 背景色, 雾: nothing shared with another Section; they stay in the panel's Subject");
+    assert.equal(panel.reasons.handsTech, 'Sections 机械手位置, 机械手 · 材质: the ones whose names start with 机械手');
+    assert.equal(panel.reasons.hands2, 'Sections 真手位置, 真手光照, 真手 · 调色: the ones whose names start with 真手');
+    assert.equal(panel.reasons.hands, "Sections 镜头, 曝光, 背景色, 雾: they share nothing with another Section and stay in the panel's Subject");
     assert.ok(result.err.includes('hands: Subject hands2 needs an English label'), 'a group with no English name is left to name: ' + result.err);
   });
 
@@ -83,9 +83,9 @@ try {
       assert.equal(at[`top${i}`], 'stageLights/顶灯');
       assert.equal(at[`floor${i}`], 'stageLights/地灯');
     }
-    assert.match(panel.groups['stageLights/顶灯'], /灯光 had 14 controls.*labels start with 顶灯/);
-    assert.match(panel.groups.stageLights, /<Lights>/);
-    assert.ok(result.out.includes('stage 灯光: 14 controls split by meaning into "顶灯" (7), "地灯" (7)'), result.out);
+    assert.match(panel.reasons['stageLights/顶灯'], /^灯光 had 14 controls, more than 12; these 7 are the ones whose labels start with 顶灯$/);
+    assert.match(panel.reasons.stageLights, /<Lights>/);
+    assert.ok(result.out.includes('stage 灯光: 14 controls split by meaning into "顶灯" (7), "地灯" (7); the reasons are under "reasons" in the plan'), result.out);
   });
 
   test('controls nothing tells apart are undecided in the plan, listed in the report, and --write refuses', () => {
@@ -136,6 +136,32 @@ try {
     assert.deepEqual(subject('stage').structure.sections, [{ label: '背景', controls: ['bgColor'] }]);
     assert.equal(stage().controls['球颜色.ballRim'].subject, 'stageRobot', 'the edit stays in the plan');
     assert.equal(subject('hands2').declared.label, 'Human hand');
+  });
+
+  test('two Sections split by the same label start do not end up in one Section over capacity', () => {
+    // A panel of its own, with no code: 灯光A and 灯光B each hold a 顶灯 group.
+    const lamp = (folder, head, n) => Array.from({ length: n }, (_, i) => ({ type: 'slider', path: `${folder}.${head}${i}`, label: `${head} ${i}`, min: 0, max: 1, step: 0.1 }));
+    const folders = { 灯光A: [...lamp('灯光A', '顶灯', 7), ...lamp('灯光A', '底灯', 6)], 灯光B: [...lamp('灯光B', '顶灯', 7), ...lamp('灯光B', '侧灯', 6)] };
+    const controls = Object.entries(folders).map(([f, children]) => ({ type: 'folder', path: f, label: f, children }));
+    const values = Object.fromEntries(Object.values(folders).flat().map((c) => [c.path, 0]));
+    fs.writeFileSync(path.join(project, 'lamps.json'), JSON.stringify({ format: 'dialkit-export', version: 1, panels: [{ id: 'lamps', name: 'Lamps', kind: 'panel', controls, values, defaults: values }], storage: {} }));
+    run(['lamps.json']);
+    const counts = {};
+    for (const c of Object.values(JSON.parse(read(planFile)).panels.lamps.controls)) counts[c.section] = (counts[c.section] ?? 0) + 1;
+    assert.deepEqual(counts, { 顶灯: 7, 底灯: 6, '灯光B 2': 7, 侧灯: 6 });
+  });
+
+  test('a control new to a plan edited by hand, whose proposed Subject the edit removed, is undecided', () => {
+    run(['dialkit-export.json']);
+    const panel = stage();
+    // Fold the robot into the stage by hand, and forget one of its controls.
+    delete panel.subjects.stageRobot;
+    for (const c of Object.values(panel.controls)) if (c.subject === 'stageRobot') c.subject = 'stage';
+    delete panel.controls['机器人位置.robotX'];
+    writeStage(panel);
+    const result = run(['dialkit-export.json']);
+    assert.equal(stage().controls['机器人位置.robotX'].subject, '?');
+    assert.match(result.err, /stage: undecided \("\?"\): which Subject \(stage, stageBall, stageLights, or a new one\) this goes in; set "subject" \(and "section" where it is "\?"\) for each in the plan: 机器人位置\.robotX/);
   });
 
   console.log(`${passed} migrate split tests passed`);

@@ -85,7 +85,7 @@ try {
     assert.ok(Object.values(scene.controls).every((c) => c.subject === '?'), 'nine Sections nothing groups: their Subject is undecided');
     assert.ok(result.out.includes('scene 光: 14 controls, more than the 12 a Section holds, and nothing in their labels, keys or code tells them apart'), result.out);
     assert.ok(result.out.includes('scene: 9 Sections, more than the 8 a Subject holds, and nothing in their names, keys or code tells which go together'), result.out);
-    assert.ok(result.err.includes('scene: undecided ("?"): which Subject (scene, or a new one) these 30 go in; set "subject" for each in the plan: 光.强度1, 光.强度2'), result.err);
+    assert.ok(result.err.includes('scene: undecided ("?"): which Subject (scene, or a new one) these 30 go in; set "subject" (and "section" where it is "?") for each in the plan: 光.强度1, 光.强度2'), result.err);
   });
 
   test('with the keys decided: says it is ready, and writes nothing without --write', () => {

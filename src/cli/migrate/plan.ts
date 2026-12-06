@@ -30,10 +30,10 @@ export type PlannedPanel = {
   /** The Subjects it becomes, key to English label. */
   subjects: Record<string, string>;
   /**
-   * Why the command grouped controls as it did where the panel was over capacity, by Subject key or
+   * Why the command put controls together as it did where the panel was over capacity, by Subject key or
    * `<subject>/<Section>`. For the person reading the plan; nothing reads it back.
    */
-  groups?: Record<string, string>;
+  reasons?: Record<string, string>;
   /** By DialKit path. */
   controls: Record<string, PlannedControl>;
 };
@@ -61,13 +61,17 @@ export function makePlan(panels: ExportedPanel[], previous: unknown, suggested: 
   for (const panel of panels) {
     const old = before[panel.id];
     if (old && isRecord(old.controls) && isRecord(old.subjects)) {
-      const fresh = proposePanel(panel, Object.keys(old.subjects)[0] ?? '', suggested.get(panel.id), hints.get(panel.id), []);
-      for (const [p, entry] of Object.entries(fresh.controls)) if (!(p in old.controls)) old.controls[p] = entry;
+      const fresh = proposePanel(panel, Object.keys(old.subjects)[0] ?? '', suggested.get(panel.id), hints.get(panel.id), new Set(), []);
+      // A control new to the plan goes where the fresh proposal puts it, unless the plan has no such Subject now.
+      for (const [p, entry] of Object.entries(fresh.controls)) {
+        if (p in old.controls) continue;
+        old.controls[p] = placed(entry) && !(entry.subject in old.subjects) ? { ...entry, subject: UNDECIDED } : entry;
+      }
       plan.panels[panel.id] = old;
       continue;
     }
     const key = uniqueKey(subjectKey(panel.id), taken);
-    plan.panels[panel.id] = proposePanel(panel, key, suggested.get(panel.id), hints.get(panel.id), notes);
+    plan.panels[panel.id] = proposePanel(panel, key, suggested.get(panel.id), hints.get(panel.id), taken, notes);
     for (const k of Object.keys(plan.panels[panel.id].subjects)) taken.add(k);
   }
   return plan;
@@ -110,7 +114,7 @@ export function fitLabel(label: string, kind: LabelKind): { label: string; hint?
   return { label, hint: label };
 }
 
-function proposePanel(panel: ExportedPanel, key: string, suggested: Map<string, string> | undefined, hints: Hints | undefined, notes: Notes): PlannedPanel {
+function proposePanel(panel: ExportedPanel, key: string, suggested: Map<string, string> | undefined, hints: Hints | undefined, taken: Set<string>, notes: Notes): PlannedPanel {
   const entries: [string, PlannedControl][] = [];
   const used = new Set<string>();
   const all = leaves(panel.controls);
@@ -143,14 +147,11 @@ function proposePanel(panel: ExportedPanel, key: string, suggested: Map<string, 
   }
   const subjects: Record<string, string> = { [key]: subjectLabel(panel.name, key) };
   const items = entries.flatMap(([path, entry]) => (placed(entry) ? [{ path, ...entry }] : []));
-  const split = splitByMeaning(panel.id, key, subjects, items, hints ?? {});
+  const split = splitByMeaning(panel.id, key, subjects, items, hints ?? {}, taken);
   notes.push(...split.notes);
-  for (const item of items) {
-    const entry = entries.find(([p]) => p === item.path)![1] as Placed;
-    entry.subject = item.subject;
-    entry.section = item.section;
-  }
-  return { name: panel.name, subjects, ...(Object.keys(split.groups).length ? { groups: split.groups } : {}), controls: Object.fromEntries(entries) };
+  const controls = Object.fromEntries(entries);
+  for (const { path, subject, section } of items) Object.assign(controls[path], { subject, section });
+  return { name: panel.name, subjects, ...(Object.keys(split.reasons).length ? { reasons: split.reasons } : {}), controls };
 }
 
 type Placed = Extract<PlannedControl, { subject: string }>;
@@ -213,7 +214,8 @@ export function checkPlan(plan: Plan, panels: ExportedPanel[]): string[] {
     }
     for (const [subject, paths] of undecided) {
       const which = subject ? `Section of ${subject}` : `Subject (${[...subjectKeys, 'or a new one'].join(', ')})`;
-      problems.push(`${id}: undecided (${JSON.stringify(UNDECIDED)}): which ${which} ${paths.length === 1 ? 'this goes' : `these ${paths.length} go`} in; set "${subject ? 'section' : 'subject'}" for each in the plan: ${paths.join(', ')}`);
+      const set = subject ? '"section"' : '"subject" (and "section" where it is "?")';
+      problems.push(`${id}: undecided (${JSON.stringify(UNDECIDED)}): which ${which} ${paths.length === 1 ? 'this goes' : `these ${paths.length} go`} in; set ${set} for each in the plan: ${paths.join(', ')}`);
     }
     for (const [subject, bySection] of sections) {
       if (bySection.size > MAX_SECTIONS_PER_SUBJECT) problems.push(`${id}: ${subject} has ${bySection.size} Sections, more than the ${MAX_SECTIONS_PER_SUBJECT} a Subject holds; move some to another Subject`);

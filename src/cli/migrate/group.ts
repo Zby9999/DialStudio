@@ -10,7 +10,7 @@
 //
 // The code's target is used whenever it groups anything; otherwise whichever of the others groups the most (in a
 // Section, it has to account for at least half the controls: two labels starting alike among fourteen say little).
-// Its reason goes into the plan. What it cannot place is marked UNDECIDED ("?") in the plan and listed, and the plan is not written until a
+// What is left over and still too much is tried with the signals not yet used. The reasons go into the plan. What it cannot place is marked UNDECIDED ("?") in the plan and listed, and the plan is not written until a
 // person or an agent decides it.
 import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT } from '../../capacity';
 import { estimateLabelWidth, isOverLimit } from '../../label-limits';
@@ -28,14 +28,32 @@ export type Hints = { targets?: Map<string, Target> };
 type Signal<T> = { kind: 'target' | 'label' | 'key'; of: (unit: T) => string | null };
 type Group<T> = { thing: string; kind: Signal<T>['kind']; units: T[] };
 
+type Found<T> = { groups: Group<T>[]; loose: T[] };
+
 /**
  * Units grouped by the signal that tells them apart best: a thing shared by two units or more is a group; a unit
  * whose thing no other unit shares is left over. The code's target is taken whenever it groups anything; otherwise
  * the signal that groups the most units. A signal that puts every unit in one group tells nothing, and one that
- * groups fewer than `share` of the units is not taken. Null when no signal is taken.
+ * groups fewer than `share` of the units is not taken. While more than `room` are left over, the signals not yet
+ * taken are tried on them. Null when no signal is taken.
  */
-function partition<T>(units: T[], signals: Signal<T>[], share = 0): { groups: Group<T>[]; loose: T[] } | null {
-  let best: { groups: Group<T>[]; loose: T[] } | null = null;
+function partition<T>(units: T[], signals: Signal<T>[], room: number, share = 0): Found<T> | null {
+  const first = pick(units, signals, share);
+  if (!first) return null;
+  const found = { groups: [...first.groups], loose: first.loose };
+  let rest = signals.filter((s) => s.kind !== first.groups[0].kind);
+  while (found.loose.length > room && rest.length) {
+    const next = pick(found.loose, rest, 0);
+    if (!next) break;
+    found.groups.push(...next.groups);
+    found.loose = next.loose;
+    rest = rest.filter((s) => s.kind !== next.groups[0].kind);
+  }
+  return found;
+}
+
+function pick<T>(units: T[], signals: Signal<T>[], share: number): Found<T> | null {
+  let best: Found<T> | null = null;
   for (const signal of signals) {
     const by = new Map<string, T[]>();
     for (const unit of units) {
@@ -53,9 +71,12 @@ function partition<T>(units: T[], signals: Signal<T>[], share = 0): { groups: Gr
   return best;
 }
 
+/** What separates a name's head from the rest: `顶灯 · 亮度`, `Key: intensity`. */
+const SEPARATORS = '·|・|:|：|\\/|—|-';
+
 /** `顶灯 亮度` → `顶灯`; `颗粒1` → `颗粒` (the first two characters of a label in Chinese with no space in it). */
 function labelHead(label: string): string | null {
-  const m = /^(.+?)\s*(?:\s|·|・|:|：|\/|—|-)\s*\S/.exec(label);
+  const m = new RegExp(`^(.+?)\\s*(?:\\s|${SEPARATORS})\\s*\\S`).exec(label);
   if (m) return m[1].trim();
   const cjk = /^[\p{Script=Han}]{2}/u.exec(label);
   return cjk && label.length > 2 ? cjk[0] : null;
@@ -63,7 +84,7 @@ function labelHead(label: string): string | null {
 
 /** The first word of a camelCase key after the words all `keys` start with: `topPower` → `top`. */
 function keyHeads(keys: string[]): (key: string) => string | null {
-  const words = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(' ').map((w) => w.toLowerCase());
+  const words = (key: string) => spaced(key).split(' ');
   const all = keys.filter(Boolean).map(words);
   let shared = 0;
   while (all.length > 1 && all.every((w) => w.length > shared + 1 && w[shared] === all[0][shared])) shared++;
@@ -85,20 +106,29 @@ function majority<T>(items: T[], of: (item: T) => string | null): string | null 
   return best && best[1] * 2 > items.length ? best[0] : null;
 }
 
-const fitsSection = (label: string) => !!label && !isOverLimit('section', estimateLabelWidth(label));
-const fitsSubject = (label: string) => !!label && !isOverLimit('subject', estimateLabelWidth(label));
+const fits = (kind: 'section' | 'subject', label: string) => !!label && !isOverLimit(kind, estimateLabelWidth(label));
+/** `techHand` → `tech hand`. */
+const spaced = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+
+/** Why a group goes together, after "the ones": `whose labels start with 顶灯`, `the code applies to <Lights>`. */
+function because(group: Group<unknown>, shown: Map<string, string>, of: 'controls' | 'Sections'): string {
+  const thing = group.kind === 'target' ? shown.get(group.thing) ?? group.thing : group.thing;
+  if (group.kind === 'target') return of === 'controls' ? `the code applies to ${thing}` : `whose values the code applies to ${thing}`;
+  return `whose ${group.kind === 'key' ? 'keys' : of === 'controls' ? 'labels' : 'names'} start with ${thing}`;
+}
 const upper = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 const list = (items: string[]) => items.join(', ');
 
-/** What a panel's split did: reasons by group (`<subject>` or `<subject>/<Section>`), and lines to check. */
-export type Split = { groups: Record<string, string>; notes: string[] };
+/** What a panel's split did: the reason for each new Subject or Section (`<subject>` or `<subject>/<Section>`), and lines to check. */
+export type Split = { reasons: Record<string, string>; notes: string[] };
 
 /**
  * Split `items` (one panel's controls, all in Subject `key`) where a Section or the Subject is over capacity.
- * `subjects` gets the new Subjects; items get their Subject and Section, or UNDECIDED.
+ * `subjects` gets the new Subjects, none of them a key in `taken` (other panels'); items get their Subject and
+ * Section, or UNDECIDED.
  */
-export function splitByMeaning(id: string, key: string, subjects: Record<string, string>, items: Item[], hints: Hints): Split {
-  const split: Split = { groups: {}, notes: [] };
+export function splitByMeaning(id: string, key: string, subjects: Record<string, string>, items: Item[], hints: Hints, taken: Set<string>): Split {
+  const split: Split = { reasons: {}, notes: [] };
   const target = (item: Item) => hints.targets?.get(item.path) ?? null;
   const shown = new Map<string, string>();
   for (const t of hints.targets?.values() ?? []) if (!shown.has(t.name)) shown.set(t.name, t.shown);
@@ -108,6 +138,8 @@ export function splitByMeaning(id: string, key: string, subjects: Record<string,
 
   // Sections over capacity.
   const sectionNames = [...new Set(items.map((i) => i.section).filter((s): s is string => s !== null))];
+  /** Every Section label in the Subject, the ones splits make included. */
+  const named = new Set(sectionNames);
   for (const section of sectionNames) {
     const mine = items.filter((i) => i.section === section);
     if (mine.length <= MAX_CONTROLS_PER_SECTION) continue;
@@ -116,7 +148,7 @@ export function splitByMeaning(id: string, key: string, subjects: Record<string,
       { kind: 'target', of: (i) => target(i)?.name ?? null },
       { kind: 'label', of: (i) => labelHead(i.label) },
       { kind: 'key', of: (i) => head(i.key) },
-    ], 0.5);
+    ], MAX_CONTROLS_PER_SECTION, 0.5);
     const undecide = (what: Item[]) => {
       for (const i of what) {
         home.set(i, section);
@@ -128,60 +160,43 @@ export function splitByMeaning(id: string, key: string, subjects: Record<string,
       split.notes.push(`${id} ${section}: ${mine.length} controls, more than the ${MAX_CONTROLS_PER_SECTION} a Section holds, and nothing in their labels, keys or code tells them apart: they are undecided ("${UNDECIDED}") in the plan`);
       continue;
     }
-    const taken = new Set(sectionNames.filter((s) => s !== section));
+    named.delete(section);
     const name = (wanted: string | null) => {
-      if (wanted && fitsSection(wanted) && !taken.has(wanted)) return wanted;
+      if (wanted && fits('section', wanted) && !named.has(wanted)) return wanted;
       let n = 2;
-      while (taken.has(`${section} ${n}`)) n++;
+      while (named.has(`${section} ${n}`)) n++;
       return `${section} ${n}`;
     };
-    // Blocks no Section may cut: each group (a group over capacity cut in order), and what is left, together. They
-    // are packed into as few Sections as hold them, largest first, so the split adds as few Sections to the Subject
-    // as it can.
-    type Block = { units: Item[]; why: string; label: string | null };
-    const blocks: Block[] = [];
-    for (const group of found.groups) {
-      const why = group.kind === 'target' ? `the code applies to ${shown.get(group.thing) ?? group.thing}`
-        : group.kind === 'label' ? `whose labels start with ${group.thing}`
-        : `whose keys start with ${group.thing}`;
-      const chunks = chunk(group.units, MAX_CONTROLS_PER_SECTION);
-      for (const units of chunks) blocks.push({ units, why: `${why}${chunks.length > 1 ? `, cut in order to fit ${MAX_CONTROLS_PER_SECTION}` : ''}`, label: majority(units, (i) => labelHead(i.label)) });
-    }
+    // One Section for each group, named by its labels' shared start when they have one; what is left keeps the old
+    // name. A group still over capacity is one thing with more controls than a Section holds: undecided, not cut.
     const made: string[] = [];
-    let rest: Block | null = null;
-    if (found.loose.length > MAX_CONTROLS_PER_SECTION) {
-      undecide(found.loose);
-      made.push(`${found.loose.length} undecided ("${UNDECIDED}")`);
-    } else if (found.loose.length) {
-      rest = { units: found.loose, why: 'that share nothing with the others', label: null };
-      blocks.push(rest);
+    const left = found.loose.length <= MAX_CONTROLS_PER_SECTION ? found.loose : [];
+    if (left.length) named.add(section);
+    const over = [...found.groups.filter((g) => g.units.length > MAX_CONTROLS_PER_SECTION).flatMap((g) => g.units), ...(left.length ? [] : found.loose)];
+    for (const group of found.groups) {
+      if (group.units.length > MAX_CONTROLS_PER_SECTION) continue;
+      const sectionName = name(majority(group.units, (i) => labelHead(i.label)));
+      named.add(sectionName);
+      for (const i of group.units) i.section = sectionName;
+      sectionReasons.set(sectionName, `${section} had ${mine.length} controls, more than ${MAX_CONTROLS_PER_SECTION}; these ${group.units.length} are the ones ${because(group, shown, 'controls')}`);
+      made.push(`"${sectionName}" (${group.units.length})`);
     }
-    const bins: Block[][] = [];
-    for (const block of [...blocks].sort((a, b) => b.units.length - a.units.length)) {
-      const bin = bins.find((b) => b.reduce((n, x) => n + x.units.length, 0) + block.units.length <= MAX_CONTROLS_PER_SECTION);
-      if (bin) bin.push(block);
-      else bins.push([block]);
+    if (left.length) {
+      sectionReasons.set(section, `${section} had ${mine.length} controls, more than ${MAX_CONTROLS_PER_SECTION}; these ${left.length} share nothing with the others and stay`);
+      made.push(`"${section}" (${left.length}, what is left)`);
     }
-    // In the order the controls came; a Section of one group is named by its labels' shared start, the one holding
-    // what is left keeps the old name, any other is numbered.
-    bins.sort((a, b) => Math.min(...a.flatMap((x) => x.units.map((i) => mine.indexOf(i)))) - Math.min(...b.flatMap((x) => x.units.map((i) => mine.indexOf(i)))));
-    const restBin = bins.find((b) => rest && b.includes(rest));
-    if (restBin) taken.add(section);
-    for (const bin of bins) {
-      const sectionName = bin === restBin ? section : name(bin.length === 1 ? bin[0].label : null);
-      taken.add(sectionName);
-      const units = bin.flatMap((x) => x.units);
-      for (const i of units) i.section = sectionName;
-      sectionReasons.set(sectionName, `${section} had ${mine.length} controls, more than ${MAX_CONTROLS_PER_SECTION}; ${bin.map((x) => `${x.units.length} controls ${x.why}`).join('; ')}`);
-      made.push(`"${sectionName}" (${units.length})`);
+    if (over.length) {
+      undecide(over);
+      made.push(`${over.length} undecided ("${UNDECIDED}")`);
     }
-    split.notes.push(`${id} ${section}: ${mine.length} controls split by meaning into ${made.join(', ')}; the reasons are under "groups" in the plan`);
+    split.notes.push(`${id} ${section}: ${mine.length} controls split by meaning into ${made.join(', ')}; the reasons are under "reasons" in the plan`);
   }
 
   // The Subject over capacity: its Sections (counting undecided controls in the Section they came from).
   const sectionOf = (i: Item) => (i.section === UNDECIDED ? home.get(i)! : i.section);
   const sections = [...new Set(items.map(sectionOf).filter((s): s is string => s !== null))];
-  if (sections.length > MAX_SECTIONS_PER_SUBJECT) {
+  // A panel with no Subject key yet is left whole: its key is decided first (checkPlan reports both).
+  if (sections.length > MAX_SECTIONS_PER_SUBJECT && key) {
     const controlsOf = (section: string) => items.filter((i) => sectionOf(i) === section);
     const head = keyHeads(items.map((i) => i.key));
     const stem = (section: string) => section.replace(/\s+\d+$/, '');
@@ -192,18 +207,20 @@ export function splitByMeaning(id: string, key: string, subjects: Record<string,
       const start = [...stem(s).replace(/\s/g, '')].slice(0, 2).join('');
       if ([...start].length === 2) byStart.set(start, [...(byStart.get(start) ?? []), stem(s)]);
     }
+    // Two names alike count too: `光` and `光 2`, the halves of a Section split before, stay together.
     for (const names of byStart.values()) {
-      if (new Set(names).size < 2) continue;
-      let p = names[0];
-      for (const n of names) while (!n.startsWith(p)) p = p.slice(0, -1);
-      p = p.replace(/[\s·・:：\-—(（]+$/, '');
-      for (const n of names) prefixes.set(n, p);
+      if (names.length < 2) continue;
+      let p = [...names[0]];
+      for (const n of names) while (!n.startsWith(p.join(''))) p.pop();
+      const prefix = p.join('').replace(new RegExp(`(\\s|${SEPARATORS}|\\(|（)+$`), '');
+      if (!prefix) continue;
+      for (const n of names) prefixes.set(n, prefix);
     }
     const found = partition(sections, [
       { kind: 'target', of: (s) => majority(controlsOf(s), (i) => target(i)?.name ?? null) },
       { kind: 'label', of: (s) => prefixes.get(stem(s)) ?? null },
       { kind: 'key', of: (s) => majority(controlsOf(s), (i) => head(i.key)) },
-    ]);
+    ], MAX_SECTIONS_PER_SUBJECT);
     const before = sections.length;
     const subjectLabel = subjects[key];
     delete subjects[key];
@@ -218,45 +235,40 @@ export function splitByMeaning(id: string, key: string, subjects: Record<string,
     // The panel's Subject stays for what is left in it, and as a choice for what is undecided.
     if (!looseFits || loose.length || items.some((i) => i.section === null)) subjects[key] = subjectLabel;
     if (looseFits && (loose.length || items.some((i) => i.section === null))) {
-      if (loose.length) split.groups[key] = `Sections ${list(loose)}: nothing shared with another Section; they stay in the panel's Subject`;
+      if (loose.length) split.reasons[key] = `Sections ${list(loose)}: they share nothing with another Section and stay in the panel's Subject`;
       made.push(`${key} (${loose.length} Sections)`);
     }
     let n = 2;
     for (const group of groups) {
       // An English thing names the Subject; a Chinese one is named by its controls' shared key, else numbered.
       const english = group.kind === 'label' ? majority(group.units.flatMap(controlsOf), (i) => head(i.key)) : group.thing;
-      const why = group.kind === 'target' ? `the code applies their values to ${shown.get(group.thing) ?? group.thing}`
-        : group.kind === 'label' ? `their names start with ${group.thing}`
-        : `their keys start with ${group.thing}`;
-      const chunks = chunk(group.units, MAX_SECTIONS_PER_SUBJECT);
-      for (const [c, units] of chunks.entries()) {
-        let subject = english ? `${key}${upper(english)}${c ? c + 1 : ''}` : '';
-        while (!subject || subject in subjects) subject = `${key}${n++}`;
-        const words = english ? `${upper(english.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase())}${c ? ` ${c + 1}` : ''}` : '';
-        subjects[subject] = fitsSubject(words) ? words : '';
-        for (const s of units) place(s, subject);
-        split.groups[subject] = `Sections ${list(units)}: ${why}${chunks.length > 1 ? `; cut in order to fit ${MAX_SECTIONS_PER_SUBJECT}` : ''}`;
-        made.push(`${subject} (${units.length} Section${units.length === 1 ? '' : 's'})`);
+      const why = because(group, shown, 'Sections');
+      // One thing with more Sections than a Subject holds is not cut in order: it is left to decide.
+      if (group.units.length > MAX_SECTIONS_PER_SUBJECT) {
+        for (const s of group.units) place(s, UNDECIDED);
+        made.push(`${group.units.length} Sections ${why}, more than a Subject holds, undecided ("${UNDECIDED}")`);
+        continue;
       }
+      let subject = english ? `${key}${upper(english)}` : '';
+      while (!subject || subject in subjects || taken.has(subject)) subject = `${key}${n++}`;
+      const words = english ? upper(spaced(english)) : '';
+      subjects[subject] = fits('subject', words) ? words : '';
+      for (const s of group.units) place(s, subject);
+      split.reasons[subject] = `Sections ${list(group.units)}: the ones ${why}`;
+      made.push(`${subject} (${group.units.length} Section${group.units.length === 1 ? '' : 's'})`);
     }
     if (!looseFits) {
       for (const s of loose) place(s, UNDECIDED);
       made.push(`${loose.length} Sections undecided ("${UNDECIDED}")`);
     }
     split.notes.push(found
-      ? `${id}: ${before} Sections, more than the ${MAX_SECTIONS_PER_SUBJECT} a Subject holds, split by meaning into ${made.join(', ')}; the reasons are under "groups" in the plan`
+      ? `${id}: ${before} Sections, more than the ${MAX_SECTIONS_PER_SUBJECT} a Subject holds, split by meaning into ${made.join(', ')}; the reasons are under "reasons" in the plan`
       : `${id}: ${before} Sections, more than the ${MAX_SECTIONS_PER_SUBJECT} a Subject holds, and nothing in their names, keys or code tells which go together: their Subject is undecided ("${UNDECIDED}") in the plan`);
   }
 
   for (const [section, reason] of sectionReasons) {
     const subject = items.find((i) => i.section === section)?.subject;
-    if (subject) split.groups[`${subject}/${section}`] = reason;
+    if (subject && subject !== UNDECIDED) split.reasons[`${subject}/${section}`] = reason;
   }
   return split;
-}
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-  return out;
 }
