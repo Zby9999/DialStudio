@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_WORK, STUDIO_DIR, type DeclaredControl } from '../../writer/protocol';
+import { fileURLToPath } from 'node:url';
 import { lineOf } from '../../source/module';
 import { estimateLabelWidth, isOverLimit, LABEL_LIMITS } from '../../label-limits';
 import { CommandError, writeFiles, type Json } from '../subjects';
@@ -186,9 +187,44 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     }
     editsByMod.get(site.mod)!.set(site, { key: subjectKeys[0], label: planned.subjects[subjectKeys[0]], controls: ordered, replay, shape });
   }
+  // Pages loading a DialKit build kept in the project load Dialstudio's in its place, once every panel they declare
+  // is migrated: Dialstudio's build has the same global, but takes only flat configs.
+  const migrated = new Set([...editsByMod.values()].flatMap((edits) => [...edits.keys()]));
+  const tagEdits = new Map<string, { start: number; end: number; text: string }[]>();
+  const stillLoaded = new Set<string>();
+  const build = (name: string) => path.join(distDir(), 'vanilla', name);
+  for (const page of found.pages) {
+    const left = found.sites.filter((site) => (site.mod.file === page.file || page.scripts.includes(site.mod.file)) && !migrated.has(site));
+    const script = page.tags.find((t) => t.kind === 'script') ?? page.tags[0];
+    const dirs = [...new Set(page.tags.map((t) => t.dir))];
+    if (left.length) {
+      for (const dir of dirs) stillLoaded.add(dir);
+      const where = left.map((site) => `${site.id ?? site.name ?? site.callee} (${site.mod.file === page.file ? `line ${site.line}` : `${rel(site.mod.file)}:${site.line}`})`).join(', ');
+      const others = page.tags.filter((t) => t !== script).map((t) => `line ${t.line}`);
+      const into = dirs.map((dir) => rel(path.join(path.dirname(dir), 'dialstudio'))).join(', ');
+      manual.push(`${rel(page.file)}:${script.line}: loads the DialKit build kept in ${dirs.map(rel).join(', ')}; it stays while ${where} ${left.length === 1 ? 'is' : 'are'} left to do by hand. Then copy browser.global.js and styles.css from node_modules/dialstudio/dist/vanilla to ${into}, and load them here${others.length ? ` and at ${others.join(', ')}` : ''} in its place`);
+      continue;
+    }
+    tagEdits.set(page.file, page.tags.map((t) => ({ start: t.start, end: t.end, text: t.next })));
+    for (const tag of page.tags) {
+      const target = path.join(path.dirname(tag.dir), 'dialstudio', tag.kind === 'script' ? 'browser.global.js' : 'styles.css');
+      if (!writes.some((w) => w.file === target)) writes.push({ file: target, text: fs.readFileSync(build(path.basename(target)), 'utf8') });
+    }
+  }
   for (const [mod, edits] of editsByMod) {
-    const text = rewriteModule(mod, edits, (line, message) => manual.push(`${rel(mod.file)}:${line}: ${message}`));
+    const text = rewriteModule(mod, edits, (line, message) => manual.push(`${rel(mod.file)}:${line}: ${message}`), tagEdits.get(mod.file));
+    tagEdits.delete(mod.file);
     if (text !== mod.text) writes.push({ file: mod.file, text });
+  }
+  for (const [file, edits] of tagEdits) {
+    let text = fs.readFileSync(file, 'utf8');
+    for (const edit of [...edits].sort((a, b) => b.start - a.start)) text = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
+    writes.push({ file, text });
+  }
+  for (const dir of found.copies) {
+    const loaded = found.pages.some((page) => page.tags.some((t) => t.dir === dir));
+    if (stillLoaded.has(dir)) continue;
+    manual.push(`${rel(dir)}: a copy of DialKit kept in the project, which ${loaded ? 'no page loads now: delete it' : 'no page here loads: delete it once nothing else does (load node_modules/dialstudio/dist/vanilla/browser.global.js in its place)'}`);
   }
   const changedFiles = writes.filter((w) => !w.file.startsWith(path.join(root, STUDIO_DIR))).map((w) => rel(w.file));
   const exportedSites = new Set(siteOf.values());
@@ -279,6 +315,10 @@ function storageFix(root: string, file: string, key: string, panels: ExportedPan
   const keyList = `${keys.slice(0, 4).join(', ')}${keys.length > 4 ? `, … ${keys.length} in all, in ${PLAN_FILE}` : ''}`;
   return `reads ${JSON.stringify(key)}, where DialKit kept ${panel.id}'s values in the browser; Dialstudio keeps them in ${files.map((f) => f.shown).join(', ')}, by new keys (${keyList}): import it (${files.map((f) => `import ${f.subject} from '${f.spec}'`).join('; ')}) and read ${files.map((f) => `${f.subject}.values`).join(', ')}, or read useDialKit(…, { id: ${files.map((f) => `'${f.subject}'`).join(' / ')} }) on a page that declares it`;
 }
+
+declare const __dirname: string | undefined;
+/** This package's dist/, in either module format (this file is built into dist/writer/). */
+const distDir = () => path.resolve(typeof __dirname === 'string' ? __dirname : path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** `1 control`, `5 controls`. */
 function count(n: number, thing: string): string {

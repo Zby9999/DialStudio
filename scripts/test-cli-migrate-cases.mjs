@@ -94,6 +94,36 @@ try {
       "src/Lens.tsx:6: lens's values are handed on whole (line 7: dials={v}), so lensShape(…) gives them the shape they had: the code that takes them reads them as before. To read the new keys there (外形.圆角 → radius, 透明 → clear), change it and drop lensShape",
     ), result.out);
   });
+
+  test('--write: a page loading a DialKit build kept in the project loads Dialstudio\'s in its place, its panel migrated', () => {
+    planned();
+    const dry = run(['dialkit-export.json']);
+    assert.ok(dry.out.includes('changes bench/index.html') && dry.out.includes('changes bench/vendor/dialstudio/browser.global.js'), dry.out);
+    const result = run(['dialkit-export.json', '--write']);
+    assert.equal(result.code, 0, result.err);
+    const html = read('bench/index.html');
+    assert.ok(html.includes('<link rel="stylesheet" href="./vendor/dialstudio/styles.css" />'), html);
+    assert.ok(html.includes('<script src="./vendor/dialstudio/browser.global.js"></script>'), html);
+    assert.ok(html.includes("const kit = DialKit.createDialKit('Desk', { brightness: [1, 0, 2, 0.1], color: '#ffd8a8' }, { id: 'desk' });"), html);
+    assert.ok(html.includes('lamp.style.opacity = String(kit.values.brightness / 2);') && html.includes('lamp.style.background = kit.values.color;'), html);
+    assert.equal(read('bench/vendor/dialstudio/browser.global.js'), fs.readFileSync(path.join(root, 'dist/vanilla/browser.global.js'), 'utf8'));
+    assert.equal(read('bench/vendor/dialstudio/styles.css'), fs.readFileSync(path.join(root, 'dist/vanilla/styles.css'), 'utf8'));
+    assert.ok(result.out.includes('bench/vendor/dialkit: a copy of DialKit kept in the project, which no page loads now: delete it'), result.out);
+  });
+
+  test('a page whose panel is left to do by hand keeps its DialKit build, and the report says how to swap it', () => {
+    fresh();
+    const page = read('bench/index.html').replace("{ 光: { 亮度: [1, 0, 2, 0.1], 颜色: '#ffd8a8' } }", 'window.DESK_CONFIG');
+    fs.writeFileSync(path.join(project, 'bench/index.html'), page);
+    planned();
+    const result = run(['dialkit-export.json', '--write']);
+    assert.equal(result.code, 0, result.err);
+    assert.equal(read('bench/index.html'), page, 'the page is left as it was');
+    assert.equal(exists('bench/vendor/dialstudio'), false);
+    assert.ok(result.out.includes(
+      'bench/index.html:10: loads the DialKit build kept in bench/vendor/dialkit; it stays while desk (line 13) is left to do by hand. Then copy browser.global.js and styles.css from node_modules/dialstudio/dist/vanilla to bench/vendor/dialstudio, and load them here and at line 6 in its place',
+    ), result.out);
+  });
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }

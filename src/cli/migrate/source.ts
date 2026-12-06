@@ -18,7 +18,7 @@ import { children, keyName, lineOf, lookupBinding, memberPathOf, parseModule, re
 /** The entries Dialstudio has under the same name. */
 const ENTRIES = new Set(['', '/styles.css', '/vanilla', '/vanilla/styles.css', '/store', '/timeline']);
 const DECLARE = new Set(['useDialKit', 'useDialKitController', 'createDialKit', 'createDialKitController']);
-const SOURCE_FILE = /\.(m|c)?(j|t)sx?$/;
+const SOURCE_FILE = /\.((m|c)?(j|t)sx?|html?)$/;
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'dialstudio', 'storybook-static']);
 
 /** One place the code declares a panel. */
@@ -37,6 +37,31 @@ export type Site = {
   /** The variable holding the result (`const v = useDialKit(...)`), when there is one. */
   result: Binding | null;
   line: number;
+  /** Called on the browser build's global (`DialKit.createDialKit(...)`), not on an import. */
+  global: boolean;
+};
+
+/** A `<script src>` or stylesheet `<link href>` of a page that loads a DialKit build kept in the project. */
+export type BuildTag = {
+  kind: 'script' | 'style';
+  line: number;
+  /** The attribute value's offsets in the page. */
+  start: number;
+  end: number;
+  url: string;
+  /** The folder of the copy (`…/vendor/dialkit`). */
+  dir: string;
+  /** The same URL into the folder that gets Dialstudio's build (`…/vendor/dialstudio/browser.global.js`). */
+  next: string;
+};
+
+/** An HTML page that loads a DialKit build kept in the project. */
+export type Page = {
+  file: string;
+  text: string;
+  tags: BuildTag[];
+  /** The page's own scripts (`<script src>` of files in the project), which declare panels for it too. */
+  scripts: string[];
 };
 
 /** A read of a value off a site's result: `v.外形.圆角` is `{ path: '外形.圆角', node }`, `node` the outer member. */
@@ -52,6 +77,9 @@ export type Scan = {
   mentions: { file: string; line: number; text: string }[];
   /** Strings that name a `dialkit:` localStorage key: code reading the values DialKit kept in the browser. */
   storage: { file: string; line: number; key: string }[];
+  pages: Page[];
+  /** Folders holding a copy of DialKit (a folder named dialkit). */
+  copies: string[];
 };
 
 /** Every source file of the project (not node_modules, build output, dot-folders or symbolic links). */
@@ -81,12 +109,19 @@ export function scan(root: string): Scan {
   const sites: Site[] = [];
   const mentions: Scan['mentions'] = [];
   const storage: Scan['storage'] = [];
+  const pages: Page[] = [];
+  const copies = new Set<string>();
   for (const file of sourceFiles(root)) {
     const text = fs.readFileSync(file, 'utf8');
     if (!/dialkit/i.test(text)) continue;
-    if (/[\\/]dialkit[\\/]/i.test(path.relative(root, file))) {
-      mentions.push({ file, line: 0, text: 'is a copy of DialKit kept in the project: a page that loads it loads DialKit, not Dialstudio; load dialstudio/vanilla/browser.js in its place' });
+    const copy = /^(.*?[\\/])?dialkit(?=[\\/])/i.exec(path.relative(root, file));
+    if (copy) {
+      copies.add(path.join(root, copy[0]));
       continue;
+    }
+    if (/\.html?$/i.test(file)) {
+      const page = buildTags(root, file, text);
+      if (page.tags.length) pages.push(page);
     }
     let mod: Mod;
     try {
@@ -100,11 +135,38 @@ export function scan(root: string): Scan {
       else mentions.push(found);
     }
     const imports = dialkitImports(mod);
-    if (!imports.size && !hasDialkitSource(mod)) continue;
+    const found = findSites(mod, imports);
+    if (!imports.size && !hasDialkitSource(mod) && !found.length) continue;
     mods.push(mod);
-    sites.push(...findSites(mod, imports));
+    sites.push(...found);
   }
-  return { mods, sites, mentions, storage };
+  return { mods, sites, mentions, storage, pages, copies: [...copies].sort() };
+}
+
+/** The tags of an HTML page that load a file from a folder named dialkit, and the page's other local scripts. */
+function buildTags(root: string, file: string, text: string): Page {
+  const tags: BuildTag[] = [];
+  const scripts: string[] = [];
+  const tagRe = /<(script|link)\b[^>]*>/gi;
+  for (let m; (m = tagRe.exec(text)); ) {
+    const attr = /\s(src|href)\s*=\s*(["'])([^"']*)\2/i.exec(m[0]);
+    if (!attr) continue;
+    const url = attr[3];
+    if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(url)) continue;
+    const plain = url.replace(/[?#].*$/, '');
+    const local = plain.startsWith('/') ? path.join(root, plain) : path.resolve(path.dirname(file), plain);
+    const start = m.index + attr.index + attr[0].length - 1 - url.length;
+    const kind = m[1].toLowerCase() === 'script' ? 'script' : /\.css$/i.test(plain) ? 'style' : null;
+    const dir = /^(.*?\/)?dialkit(?=\/)/i.exec(plain);
+    if (kind && dir) {
+      tags.push({
+        kind, line: lineOf(text, m.index), start, end: start + url.length, url,
+        dir: plain.startsWith('/') ? path.join(root, dir[0]) : path.resolve(path.dirname(file), dir[0]),
+        next: `${dir[1] ?? ''}dialstudio/${kind === 'script' ? 'browser.global.js' : 'styles.css'}`,
+      });
+    } else if (kind === 'script' && fs.existsSync(local)) scripts.push(local);
+  }
+  return { file, text, tags, scripts };
 }
 
 /** Strings in the code that name DialKit, other than the module names the command rewrites. */
@@ -159,8 +221,10 @@ function sourceNodes(mod: Mod): N[] {
 function findSites(mod: Mod, imports: Map<string, string>): Site[] {
   const sites: Site[] = [];
   const visit = (n: N) => {
-    if (n.type === 'CallExpression' && n.callee.type === 'Identifier') {
-      const callee = imports.get(n.callee.name);
+    const member = n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && !n.callee.computed && n.callee.object.type === 'Identifier'
+      && n.callee.object.name === 'DialKit' && !lookupBinding(mod, n.callee.object) ? n.callee.property.name as string : null;
+    if (n.type === 'CallExpression' && (n.callee.type === 'Identifier' || member)) {
+      const callee = member ?? imports.get(n.callee.name);
       if (callee && DECLARE.has(callee)) {
         const [nameArg, configArg, optionsArg] = n.arguments as N[];
         const options = unwrap(optionsArg);
@@ -179,6 +243,7 @@ function findSites(mod: Mod, imports: Map<string, string>): Site[] {
           options: options?.type === 'ObjectExpression' ? options : null,
           result,
           line: lineOf(mod.text, n.start),
+          global: member !== null,
         });
       }
     }
@@ -462,8 +527,9 @@ function topStatement(mod: Mod, node: N): N {
 }
 
 /** Edits to one module: imports, and each site given an edit. Returns the new text and what it could not do. */
-export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (line: number, text: string) => void): string {
+export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (line: number, text: string) => void, also: { start: number; end: number; text: string }[] = []): string {
   const s = new MagicString(mod.text);
+  for (const edit of also) s.overwrite(edit.start, edit.end, edit.text);
   const str = quoter(mod);
   for (const node of sourceNodes(mod)) {
     const sub = dialkitSource(node.value)!;
@@ -493,8 +559,8 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
       const onAction = props.find((p) => keyName(p) === 'onAction');
       if (edit.replay.length) {
         const vanilla = site.callee.startsWith('create');
-        const replayCall = vanilla ? 'createPlaybarReplay' : 'usePlaybarReplay';
-        needsReplay = replayCall;
+        const replayCall = site.global ? 'DialKit.createPlaybarReplay' : vanilla ? 'createPlaybarReplay' : 'usePlaybarReplay';
+        if (!site.global) needsReplay = replayCall;
         const statement = enclosingStatement(mod, site.call);
         const stillActions = edit.controls.some(([from]) => unwrap(configValue(site.config!, from))?.type === 'ObjectExpression' && (unwrap(configValue(site.config!, from))!.properties as N[]).some((p: N) => keyName(p) === 'type' && unwrap(p.value)?.value === 'action'));
         const stIndent = lineIndent(mod.text, statement.start);
@@ -557,7 +623,17 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
 /** Strings written the way the module writes its imports: in single quotes when it does. */
 export function quoter(mod: Mod): (text: string) => string {
   const first = (mod.ast.program.body as N[]).find((st) => st.type === 'ImportDeclaration');
-  const single = first ? mod.text[first.source.start] === "'" : false;
+  // Without an import, the module's first string says.
+  const firstString = (n: N): N | null => {
+    if (n.type === 'StringLiteral') return n;
+    for (const c of children(n)) {
+      const found = firstString(c);
+      if (found) return found;
+    }
+    return null;
+  };
+  const sample = first ? first.source : firstString(mod.ast.program);
+  const single = sample ? mod.text[sample.start] === "'" : false;
   return (text) => (single ? `'${JSON.stringify(text).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'")}'` : JSON.stringify(text));
 }
 
