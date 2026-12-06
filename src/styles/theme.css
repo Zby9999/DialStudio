@@ -381,10 +381,6 @@
   z-index: 1;
 }
 
-.dialkit-folder-content {
-  will-change: transform;
-}
-
 /* Clip layout overflow as well as paint while a folder folds. A clip-path alone
    leaves its full contents in the outer scroll range until they unmount. */
 .dialkit-folder:not(.dialkit-folder-root) > .dialkit-folder-content {
@@ -1656,14 +1652,18 @@
 
 
 .dialkit-preset-dropdown {
+  /* Drawn as the select's menu (.dialkit-select-dropdown): same surface, corners and rows. */
   margin: 0;
   inset: auto;
+  box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dial-border-hover) transparent;
   width: max-content;
-  background: var(--dial-dropdown-bg);
+  background: var(--dial-glass-bg);
   border: 1px solid var(--dial-border);
-  border-radius: var(--dial-radius-menu);
+  border-radius: calc(var(--dial-radius-segment) + 5px);
   padding: 4px;
   z-index: 10000;
   box-shadow: var(--dial-shadow-dropdown);
@@ -1680,19 +1680,20 @@
 
 .dialkit-preset-item {
   box-sizing: border-box;
-  height: 32px;
+  min-height: var(--dial-row-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 10px;
+  padding: 0 4px 0 8px;
   gap: 8px;
-  border-radius: var(--dial-radius);
+  border-radius: var(--dial-radius-segment);
   cursor: pointer;
   transition: background 0.15s;
 }
 
-.dialkit-preset-item + .dialkit-preset-item {
-  margin-top: 2px;
+/* As in the select's menu, the chosen version is marked by its fill, not a check. */
+.dialkit-preset-item .dialkit-preset-check {
+  display: none;
 }
 
 .dialkit-preset-item:hover {
@@ -2828,18 +2829,20 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
 .dialkit-preset-divider {
   height: 1px;
   margin: 4px 0;
-  background: var(--dial-surface-subtle);
+  background: var(--dial-border);
 }
 
 .dialkit-preset-create {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  box-sizing: border-box;
   width: 100%;
-  height: 32px;
-  padding: 0 10px;
+  min-height: var(--dial-row-height);
+  padding: 0 8px;
   border: 0;
-  border-radius: var(--dial-radius);
+  border-radius: var(--dial-radius-segment);
+  white-space: nowrap;
   background: transparent;
   color: var(--dial-text-label);
   font: inherit;

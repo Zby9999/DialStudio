@@ -19,7 +19,7 @@ async function timelineMenu(page, label) {
   };
   const create = async () => {
     await open();
-    await item("New version").press("Enter");
+    await item("New").press("Enter");
   };
   const current = async () => (await trigger.innerText()).trim();
 
@@ -31,12 +31,12 @@ async function timelineMenu(page, label) {
   assert.equal(await current(), "V3", `${label}: V3 created`);
   await open();
   await item("Delete V2").press("Enter");
-  await item("New version").press("Enter");
+  await item("New").press("Enter");
   assert.equal(await current(), "V4", `${label}: numbering continues after a delete`);
   await open();
   for (const name of ["V3", "V4"]) await item(`Delete ${name}`).press("Enter");
   assert.equal(await trigger.isEnabled(), true);
-  await item("New version").press("Enter");
+  await item("New").press("Enter");
   assert.equal(await current(), "V2", `${label}: numbering restarts when only V1 is left`);
   await open();
   await page.getByRole("menuitemradio", { name: "V2", exact: true }).press("Escape");
