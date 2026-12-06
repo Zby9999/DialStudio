@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { committedSubject } from './lib/committed-subject.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const tsx = path.join(root, 'node_modules/tsx/dist/cli.mjs');
@@ -39,7 +40,7 @@ function test(name, body) {
 
 try {
   test('the committed values are theme.css as it is: writing them changes nothing', () => {
-    const values = JSON.parse(fs.readFileSync(committed, 'utf8')).values;
+    const values = committedSubject(committed, root).values; // as committed, not as tuned since (#93)
     assert.equal(Object.keys(values).length, 69, 'the file has a value for every control');
     assert.equal(write(values), original);
   });
