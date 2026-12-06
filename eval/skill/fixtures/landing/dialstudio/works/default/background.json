@@ -1,0 +1,66 @@
+{
+  "values": {
+    "glowSize": 480,
+    "glow": "var(--accent)",
+    "grainOpacity": 0.08
+  },
+  "defaults": {
+    "glowSize": 480,
+    "glow": "var(--accent)",
+    "grainOpacity": 0.08
+  },
+  "declared": {
+    "label": "Background",
+    "controls": {
+      "glowSize": {
+        "type": "slider",
+        "min": 200,
+        "max": 900,
+        "step": 10
+      },
+      "glow": {
+        "type": "color",
+        "tokens": [
+          "--brand",
+          "--ink",
+          "--paper",
+          "--accent"
+        ]
+      },
+      "grainOpacity": {
+        "type": "slider",
+        "min": 0,
+        "max": 0.3,
+        "step": 0.01
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "外观",
+        "controls": [
+          "glowSize",
+          "grainOpacity"
+        ]
+      },
+      {
+        "label": "颜色",
+        "controls": [
+          "glow"
+        ]
+      }
+    ],
+    "controls": {
+      "glowSize": {
+        "label": "光斑大小"
+      },
+      "glow": {
+        "label": "光斑色"
+      },
+      "grainOpacity": {
+        "label": "颗粒强度"
+      }
+    }
+  }
+}

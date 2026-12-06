@@ -738,6 +738,10 @@ npx dialstudio install-skill
 
 It copies the folder to Claude Code's user-level skills (`~/.claude/skills/dialstudio`, or under `CLAUDE_CONFIG_DIR`), replacing an earlier copy, so a new session can use it. Codex (`~/.codex`, or `CODEX_HOME`) and pi (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`) read one global `AGENTS.md` instead: each gets a short note there, between `<!-- dialstudio:begin -->` and `<!-- dialstudio:end -->`, telling the agent to read the installed `SKILL.md` when a project uses Dialstudio. The rest of the file is kept, and running the command again rewrites the note in place. An agent that is not set up on the computer is skipped. A `skills/dialstudio` folder holding another skill is refused, and nothing is written.
 
+### Evaluating the Skill
+
+`eval/skill/` holds about 30 rewritten requests (issue #28), each with a synthetic fixture and a drafted answer: the control type, its Subject and its Section. `npm run eval:skill` gives each case to a fresh agent that has only the Skill, installed by `install-skill` into a temporary HOME, and checks what the agent added against the answer. It prints a result per case, then a summary with the cost. The agent signs in with `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The checker itself runs in `npm test` without an agent (`scripts/test-skill-eval-check.mjs`). See `eval/skill/README.md` for the case format and how the agent runs.
+
 ## Panel state
 
 `defaultOpen` on the root supplies the initial state. A panel's `defaultCollapsed` overrides it when specified. Use `setOpen` for later changes.

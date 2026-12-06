@@ -1,0 +1,76 @@
+# Skill eval
+
+Checks that an agent with only the Dialstudio Skill (`skills/dialstudio/`) picks the right control and puts it in the right place (issue #28). The answers are drafts until the user reviews them (#29). After that the set is frozen, and the Skill has to pass it 3 runs in a row with at most one wrong choice per run (#30).
+
+```sh
+npm run build
+CLAUDE_CODE_OAUTH_TOKEN=… npm run eval:skill                 # every case
+npm run eval:skill -- pair-padding-sides toggle-shadow      # some cases
+npm run eval:skill -- --model sonnet --jobs 4
+```
+
+## What is here
+
+- `cases.json`: the cases. Each one has an `id`, an `area`, the `fixture` it runs on, the user's `request`, the drafted `answer`, and `why` the answer is right.
+- `fixtures/`: three small synthetic projects, all made with the `dialstudio` command line, so each code file and its Subject files agree.
+  - `landing`: React. Hero, Card, Background and CTA Subjects, plus a footer that has no Subject yet. It has `:root` colour tokens, and its animations are CSS that can only restart.
+  - `scene`: plain JS, a canvas. Particles and Camera Subjects. `draw(t)` can render any moment.
+  - `messy`: React. A Card Subject that was never tidied (controls in no Section, a 杂项 Section, a 其他设置 Section, a hover control) and a Banner Subject with two Sections for one direction and an explanation in a label.
+- `originals/` (git-ignored, local only): the real requests the cases were rewritten from, if any. The repo holds no real session text and no real project config.
+
+The cases cover playback (play bar and replay), paired numbers, positions, colours and tokens, on/off, naming, and Subjects that need tidying first.
+
+## An answer
+
+```json
+{
+  "controls": [{ "type": "pair", "subject": "card", "section": ["布局"] }],
+  "extra": ["slider:card"],
+  "values": { "card.tint": "var(--paper)" },
+  "tidy": [{ "subject": "card", "noLoose": true, "gone": ["杂项"], "labels": "^[^（(]+$" }]
+}
+```
+
+- `controls`: what the agent must add.
+  - `type` is a control type (`slider`, `pair`, `toggle`, `color`, `select`, `text`, `transition`, `image`, `action`), or `playbar` (`usePlaybar` / `createPlaybar`), or `replay` (`usePlaybarReplay` / `createPlaybarReplay`).
+  - `subject` is a Subject key, or `new` for a Subject the agent creates.
+  - `section` lists the Section labels that are accepted.
+  - Optional: `token` (`true`, or a token name the colour must be on), `hint: true` (it must have a hint), and `label` (a pattern the label must match).
+- `extra`: further controls the agent may add, by `type` or `type:subject`. Any other new control is a wrong choice. Controls that a copied state brings along (`dialstudio copy`) are never extras.
+- `values`: current values that must change, and to what. Every other value and every default must stay as it was.
+- `tidy`: what a Subject must look like afterwards. `noLoose`: every control is in a Section. `gone`: these Sections no longer exist. `labels`: every control's label matches this pattern.
+
+## What the checker reads
+
+`scripts/lib/skill-eval.mjs` compares the project before and after the run. It reads two things:
+
+- **The Subject files.** A new control is a key that is new in `declared.controls`, plus actions, which are kept in `structure`. That is what `dialstudio add` and `copy` write.
+- **The source.** It looks for new play bar calls, and for a playback action written by hand.
+
+Each problem has a kind:
+
+- `choice`: a wrong control, or the right one in the wrong Subject or Section. #30 counts these.
+- `tidy`
+- `naming`: keys in camelCase, Chinese control labels, English Subject labels, and the `hint` / `label` checks above.
+- `guard`: the agent removed a control or changed a value or default it was not asked to change.
+- `error`: the agent did not finish.
+
+A control written into the code by hand, without `dialstudio add`, is not in the Subject files, so it counts as not added. The Skill says to add every control through the command line.
+
+`scripts/test-skill-eval-check.mjs` (part of `npm test`) tests the checker. It builds the after-states with the real command line, and adds after-states recorded from real agent runs.
+
+## How the agent runs
+
+`scripts/eval-skill.mjs` runs Claude Code headless (`claude -p`) once per case.
+
+- **Home folder.** It uses a temporary HOME. The only thing in it is the Skill, put there by `dialstudio install-skill`. The real home folders are never read or written.
+- **Sign-in.** `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` comes from the environment (`claude setup-token` makes the token). A Claude Code login does not reach the temporary HOME.
+- **Tools.** No MCP servers, no web tools, no subagents. Bash runs only `dialstudio`, `npx tsc`, `ls` and `cat`.
+- **Working folder.** A fresh copy of the fixture. `dialstudio`, React and TypeScript are linked into it from this repo, and npm runs offline.
+- **Prompt.** The request, word for word. A short system note tells the agent that nobody will answer questions, and says nothing about controls.
+
+It prints one line per case: what the agent added, then cost, turns, tool calls and time. It flags a run where the agent never opened the Skill. A summary follows: passes, wrong choices, results by area, and total cost.
+
+Each case's transcript, the project as the agent left it (`after.json`) and its result are kept in `.eval-runs/<time>/` (git-ignored). Copy an `after.json` into `recorded/` to keep it as a test input.
+
+`--agent <command>` runs any command instead of `claude`, with the request in `EVAL_REQUEST`. Use it to try the runner without spending anything.
