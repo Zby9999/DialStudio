@@ -1,9 +1,12 @@
-// The Subject both pages of the default-marker fixture declare: a slider (dot and detent) and one of every
-// control without a track (reset button). Its file starts every control but `outline` off its default.
+// The Subject both pages of the default-marker fixture declare: a slider (dot and detent), two sliders whose default
+// falls under their label (one off it, one on it), and one of every control without a track (reset button). Its file
+// starts every control but `outline` and `scale` off its default.
 const swatch = (color) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="${color}"/></svg>`)}`;
 
 export const CONFIG = {
   size: [40, 0, 100, 1],
+  tilt: [3, 0, 20, 1],
+  scale: [1.15, 1, 2, 0.05],
   accent: '#ff0000',
   shape: { type: 'select', options: ['square', 'circle', 'pill'], default: 'square' },
   visible: true,

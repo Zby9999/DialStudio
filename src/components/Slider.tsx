@@ -363,6 +363,9 @@ export function Slider({
       });
 
   const defaultAt = defaultFraction(defaultValue, min, max);
+  // Where the handle would dim on the label or value, the dot would hide behind the text: it drops to the row's
+  // bottom edge instead (theme.css).
+  const dotUnderText = defaultAt !== null && (defaultAt * 100 < leftThreshold || defaultAt * 100 > rightThreshold);
 
   return (
     <div ref={wrapperRef} className="dialkit-slider-wrapper">
@@ -398,7 +401,12 @@ export function Slider({
         />
 
         {defaultAt !== null && (
-          <div className="dialkit-slider-default" aria-hidden="true" style={{ left: defaultDotLeft(defaultAt) }} />
+          <div
+            className="dialkit-slider-default"
+            aria-hidden="true"
+            data-under-text={dotUnderText || undefined}
+            style={{ left: defaultDotLeft(defaultAt) }}
+          />
         )}
 
         <motion.div

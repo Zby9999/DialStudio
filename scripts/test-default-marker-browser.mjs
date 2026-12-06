@@ -90,6 +90,28 @@ async function check({ name, page, panel, store, subject }) {
   assert.equal((await values()).size, 70, `${name}: the slider starts off its default`);
   assert.equal(await slider.locator('.dialkit-slider-handle[data-at-default]').count(), 0, `${name}: off its default, the handle keeps its usual colour`);
   assert.equal(await reset('Size').count(), 0, `${name}: a slider has no reset button`);
+  // Clear of the text, the dot is centred on the row's height.
+  assert.ok(Math.abs(dotBox.y + dotBox.height / 2 - (track.y + track.height / 2)) < 1, `${name}: clear of the text, the dot sits on the row's middle`);
+
+  // 1b. A default under the label would hide behind the text (the handle dims there for the same reason), so the dot
+  // drops to the row's bottom edge, at the same x, clear of the text: off the default (跟随转动, 3 of 0–20) and on it
+  // (渲染倍数, 1.15 of 1–2), where the dimmed handle no longer stands in for it. Both defaults are at 15%.
+  for (const [label, onDefault] of [['跟随转动', false], ['渲染倍数', true]]) {
+    const row = panel.getByRole('slider', { name: label, exact: true });
+    const rowBox = await row.boundingBox();
+    const text = await row.locator('.dialkit-slider-label').boundingBox();
+    const mark = row.locator('.dialkit-slider-default');
+    const box = await mark.boundingBox();
+    const centre = box.x + box.width / 2;
+    const at = rowBox.x + Math.min(Math.max(2, 0.15 * rowBox.width), rowBox.width - 2);
+    assert.equal(await row.locator('.dialkit-slider-handle[data-at-default]').count(), onDefault ? 1 : 0, `${name}: ${label} is ${onDefault ? 'on' : 'off'} its default`);
+    assert.ok(centre > text.x && centre < text.x + text.width, `${name}: ${label}'s default lies within its label (${centre} in ${text.x}–${text.x + text.width})`);
+    assert.equal(await mark.evaluate((el) => getComputedStyle(el).visibility), 'visible', `${name}: ${label}'s dot is shown`);
+    assert.ok(box.width > 0 && box.height > 0, `${name}: ${label}'s dot has a size`);
+    assert.ok(Math.abs(centre - at) < 1.5, `${name}: ${label}'s dot stays at the default: ${centre} vs ${at}`);
+    assert.ok(box.y >= text.y + text.height, `${name}: ${label}'s dot sits below the label text (${box.y} vs ${text.y + text.height})`);
+    assert.ok(box.y + box.height <= rowBox.y + rowBox.height + 0.5, `${name}: ${label}'s dot stays inside the row`);
+  }
 
   // 2. The detent: drag right across the default one pixel at a time with a real pointer. The value climbs, holds
   // at exactly 40 for about DEFAULT_DETENT_PX pixels of travel, then carries on without a jump and reaches 100.

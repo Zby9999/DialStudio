@@ -64,7 +64,10 @@ export function defaultDotLeft(fraction: number): string {
   return `clamp(2px, ${fraction * 100}%, calc(100% - 2px))`;
 }
 
-/** Whether a slider sits exactly on its default: its handle then covers the dot and turns darker (theme.css). */
+/**
+ * Whether a slider sits exactly on its default: its handle then covers the dot and turns darker (theme.css), except
+ * where the default falls under the label or value, which dims the handle; the dot then stays, at the row's bottom edge.
+ */
 export function atDefault(value: number, defaultValue: number | undefined): boolean {
   return typeof defaultValue === 'number' && value === defaultValue;
 }

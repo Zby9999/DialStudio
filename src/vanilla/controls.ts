@@ -357,7 +357,9 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     }
     const active = hovered || interacting;
     const width = wrapper.offsetWidth;
-    const dodge = width > 0 && (pct < (18 + label.offsetWidth) / width * 100 || pct > (width - 20 - display.offsetWidth) / width * 100);
+    // Where the handle sits on the label or value it dims; a default dot there drops to the row's bottom edge.
+    const underText = (at: number) => width > 0 && (at < (18 + label.offsetWidth) / width * 100 || at > (width - 20 - display.offsetWidth) / width * 100);
+    const dodge = underText(pct);
     handle.style.opacity = String(dodge ? 0.15 : dragging ? 1 : active ? 0.8 : 0.6);
     handle.style.transform = `translateY(-50%) scale(1, ${active && dodge ? 0.75 : 1})`;
     handle.style.transition = 'opacity 150ms, transform 200ms';
@@ -376,6 +378,7 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     dot.style.display = defaultAt === null ? 'none' : '';
     if (defaultAt !== null)
       dot.style.left = defaultDotLeft(defaultAt);
+    dot.toggleAttribute('data-under-text', defaultAt !== null && underText(defaultAt * 100));
     handle.toggleAttribute('data-at-default', atDefault(props.value, props.defaultValue));
     const signature = `${min}:${max}:${step}`;
     if (signature !== hashSignature) {
