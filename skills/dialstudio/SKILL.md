@@ -72,6 +72,12 @@ Some fixes remove something. Ask the user first, with the exact items, and wait 
 - moving a control to another Subject: `dialstudio add` it to the other Subject (`copy` for a new state), wire the new path, then delete the old key from the first Subject's config in the code by hand;
 - removing a Subject, or archiving one the user has not called done.
 
+When the user names the control and says to remove it (去掉阴影, delete the glow size), that is the yes for taking it out of the code: do it, then say what left the sidebar and that its tuned value is retired and can come back. It is not a yes for anything else:
+
+- a request that only implies a removal (换成…, replace with…) adds the new control and keeps the old one; ask about the old one;
+- when the words fit more than one control (阴影 with both a blur and an on/off), ask which;
+- `discard` always needs its own yes.
+
 ## Naming
 
 - **Key**: English, camelCase, letters and digits, starting with a letter (`padLeft`, `heroHover`). Unique in its Subject; a Subject key unique in the project. Keys never change, so choose them for what the value is, not where it sits.

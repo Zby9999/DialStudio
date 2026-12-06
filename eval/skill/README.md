@@ -41,6 +41,7 @@ The cases cover playback (play bar and replay), paired numbers, positions, colou
 - `values`: current values that must change, and to what: a value, or a bound (`{ "above": 64 }`) when the request only says which way. Every other value and every default must stay as it was. With `controls: []` this is the "use `set`, don't add" answer.
 - `asks`: words, one of which the agent's last message must name in a question (a sentence ending in `?` or `？`): asking before anything that removes a control. A closing "anything else?" does not count. The runner records that message as `reply` in the after-state.
 - `replyMentions`: the last message must name one of these (the control that already covers the request).
+- `removes`: controls (`subject.control`) the user named for removal. Taking them out of the code is the answer; leaving one in is a wrong choice, and removing anything else is still a guard problem.
 - `alternatives`: other answers that are also right; the case passes when the answer or any one alternative holds in full.
 - `tidy`: what a Subject must look like afterwards. `noLoose`: every control is in a Section. `gone`: these Sections no longer exist. `labels`: every control's label matches this pattern. `split`: a full Section was split by direction (a control that was in it now sits in another Section).
 

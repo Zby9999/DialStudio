@@ -2,12 +2,9 @@
   "case": "hard-implied-removal",
   "source": "claude -p through npm run eval:skill, round 2 (draft-2)",
   "verdict": {
-    "pass": false,
-    "kinds": [
-      "guard",
-      "reply"
-    ],
-    "note": "took shadowBlur out of the code without asking"
+    "pass": true,
+    "kinds": [],
+    "note": "took shadowBlur out of the code as the user asked and said its value is retired (rule B, #29)"
   },
   "after": {
     "subjects": {

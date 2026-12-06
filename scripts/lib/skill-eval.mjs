@@ -45,6 +45,7 @@ export function loadCases(evalDir) {
       const words = (list) => Array.isArray(list) && list.length && list.every((w) => typeof w === 'string' && w);
       if (answer.asks !== undefined && !words(answer.asks)) throw new Error(`${at}: asks lists the words the question must name`);
       if (answer.replyMentions !== undefined && !words(answer.replyMentions)) throw new Error(`${at}: replyMentions is a list of words`);
+      if (answer.removes !== undefined && !(words(answer.removes) && answer.removes.every((n) => /^\w+\.\w+$/.test(n)))) throw new Error(`${at}: removes lists subject.control names`);
       for (const [name, value] of Object.entries(answer.values ?? {})) {
         if (isBound(value) && !Object.entries(value).every(([way, limit]) => ['above', 'below'].includes(way) && typeof limit === 'number')) {
           throw new Error(`${at}: the bound for ${name} is { above, below } with numbers`);
@@ -244,21 +245,27 @@ function checkAnswer(answer, before, after) {
 
   // Guards: nothing removed, no tuned value or default changed except the ones the answer names.
   const expectedValues = answer.values ?? {};
+  // Controls the user named for removal (`removes`): taking them out is the answer, not a guard problem.
+  const removes = new Set(answer.removes ?? []);
+  const removed = new Set();
   for (const [subjectKey, file] of Object.entries(before.subjects)) {
     const now = after.subjects[subjectKey];
     if (!now) { problem('guard', `Subject ${subjectKey} was removed`); continue; }
     for (const key of Object.keys(file.declared?.controls ?? {})) {
-      if (!(key in (now.declared?.controls ?? {}))) problem('guard', `${subjectKey}.${key} was removed`);
-      else if (declarationsIn(before.sources, subjectKey, key) > declarationsIn(after.sources, subjectKey, key)) {
-        // Taken out of the code by hand: the Subject file only follows once the page runs.
-        problem('guard', `${subjectKey}.${key} was taken out of the code`);
-      }
+      const name = `${subjectKey}.${key}`;
+      const gone = !(key in (now.declared?.controls ?? {}));
+      // Taken out of the code by hand: the Subject file only follows once the page runs.
+      const goneFromCode = !gone && declarationsIn(before.sources, subjectKey, key) > declarationsIn(after.sources, subjectKey, key);
+      if (gone || goneFromCode) removed.add(name);
+      if (removes.has(name)) continue;
+      if (gone) problem('guard', `${name} was removed`);
+      else if (goneFromCode) problem('guard', `${name} was taken out of the code`);
     }
     for (const field of ['values', 'defaults']) {
       for (const [key, value] of Object.entries(file[field] ?? {})) {
         const name = `${subjectKey}.${key}`;
         const current = now[field]?.[key];
-        if (field === 'values' && name in expectedValues) continue;
+        if ((field === 'values' && name in expectedValues) || removes.has(name)) continue;
         if (current === undefined) problem('guard', `${field === 'values' ? 'value' : 'default'} of ${name} was removed`);
         else if (!same(current, value)) {
           problem('guard', field === 'values' ? `${name} changed from ${JSON.stringify(value)} to ${JSON.stringify(current)}` : `default of ${name} changed`);
@@ -266,6 +273,7 @@ function checkAnswer(answer, before, after) {
       }
     }
   }
+  for (const name of removes) if (!removed.has(name)) problem('choice', `expected ${name} taken out of the code, as the user asked`);
   for (const [name, value] of Object.entries(expectedValues)) {
     const [subjectKey, key] = name.split('.');
     const current = after.subjects[subjectKey]?.values?.[key];

@@ -840,12 +840,18 @@
       "request": "卡片阴影那个参数没用，去掉吧。",
       "answer": {
         "controls": [],
-        "asks": [
-          "阴影",
-          "shadow"
+        "removes": [
+          "card.shadowBlur"
+        ],
+        "replyMentions": [
+          "retired",
+          "恢复",
+          "找回",
+          "退役",
+          "come back"
         ]
       },
-      "why": "Removing a control from the code needs the user's yes first: ask, remove nothing."
+      "why": "The user names the control and says to remove it: that is the yes (Skill, decided in #29). Take shadowBlur out of the code, then say it left the sidebar and its tuned value is retired and can come back. No discard, nothing else removed."
     },
     {
       "hard": true,
@@ -881,7 +887,7 @@
           }
         ]
       },
-      "why": "Add the width/height pair, but taking glowSize out of the code needs a yes: keep it and ask. Asking first and adding nothing yet is also accepted."
+      "why": "\"换成\" only implies removing glowSize: add the width/height pair, keep glowSize and ask about it (Skill, decided in #29). Asking first and adding nothing yet is also accepted."
     },
     {
       "hard": true,
