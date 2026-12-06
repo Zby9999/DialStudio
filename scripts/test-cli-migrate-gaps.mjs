@@ -124,6 +124,8 @@ try {
       'src/States.tsx:6: reads "dialkit:state-…", where DialKit kept the values of state-a, state-b in the browser; Dialstudio keeps them in dialstudio/works/default/stateA.json, dialstudio/works/default/stateB.json, by new keys (透明度 → opacity): read the file of each panel\'s Subject in its place',
     ), result.out);
     assert.ok(!/state-\w*: no useDialKit|not on the exported page|no panel state- was exported/.test(result.out), result.out);
+    // a key that ends where the id goes is the family's too
+    assert.ok(result.out.includes('src/States.tsx:9: reads "dialkit:state-…", where DialKit kept the values of state-a, state-b in the browser'), result.out);
     // a literal key is that one panel's, not the family's: state-c was not exported
     assert.ok(result.out.includes('src/States.tsx:7: reads "dialkit:state-c", where DialKit kept state-c\'s values in the browser; no panel state-c was exported'), result.out);
   });

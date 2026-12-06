@@ -84,7 +84,7 @@ export type Scan = {
    */
   mentions: { file: string; line: number; text: string }[];
   /** Strings that name a `dialkit:` localStorage key: code reading the values DialKit kept in the browser. */
-  /** `open`: the key's start in a template, its end built at run time (`dialkit:state-${id}`). */
+  /** `open`: the start of keys, their end built at run time (`dialkit:state-${id}`) or matched (`'dialkit:state-'`). */
   storage: { file: string; line: number; key: string; op: 'reads' | 'writes' | 'removes'; open?: boolean }[];
   pages: Page[];
   /** Copies of DialKit's build kept in the project: a folder named dialkit, or a file named dialkit…. */
@@ -281,7 +281,7 @@ function stringMentions(mod: Mod): (Scan['mentions'][number] | Scan['storage'][n
     // A name or a key (no spaces) that says dialkit; prose that mentions it is not code that uses it.
     if (typeof value === 'string' && /dialkit/.test(value) && !/\s/.test(value) && !sources.has(n)) {
       const line = lineOf(mod.text, n.start);
-      if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value, op: storageOp(mod, n), ...(n.type === 'TemplateElement' && !n.tail ? { open: true } : {}) });
+      if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value, op: storageOp(mod, n), ...((n.type === 'TemplateElement' && !n.tail) || /[-_:./]$/.test(value) ? { open: true } : {}) });
       else out.push({ file: mod.file, line, text: `mentions ${JSON.stringify(value.length > 60 ? `${value.slice(0, 57)}...` : value)}; check it by hand` });
     }
     for (const c of children(n)) visit(c);
