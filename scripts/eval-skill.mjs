@@ -5,10 +5,11 @@
 //
 // The agent is Claude Code run headless (`claude -p`) with:
 //   - a temporary HOME holding only the Skill, installed there by `dialstudio install-skill` (never the real home);
-//   - no MCP servers, no web tools, no subagents; Bash only for `dialstudio`, `npx tsc` and `ls`; reading, listing
-//     and searching denied under the real home folder and this repo, so the answers stay out of reach;
-//   - the fixture copy as its working folder, with the built package (`package.json`, `dist`, `skills` only) and
-//     the page's packages linked in (no downloads: npm runs offline).
+//   - no MCP servers, no web tools, no subagents; Bash for `dialstudio`, `npx tsc`, `cd` and read-only commands
+//     (ls, cat, head, tail, grep, find, wc) plus `sed`; the file tools denied under the real home folder and this
+//     repo, so the answers stay out of reach;
+//   - the fixture copy as its working folder, with a copy of the built package (`package.json`, `dist` without source
+//     maps, `skills`) and the page's packages linked in (no downloads: npm runs offline).
 // It signs in with ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`) from the environment, passed
 // through to the temporary HOME; nothing else from this environment reaches it.
 // Transcripts, the project after each case and the results are kept in .eval-runs/<time>/ (git-ignored).
@@ -55,12 +56,15 @@ function parseArgs(argv) {
 // The agent may not ask: nobody answers in a headless run. This says so and nothing about which control to choose.
 const SYSTEM_NOTE = 'This is a non-interactive run: nobody will answer questions. Do what you can on your own. '
   + 'If something needs the user\'s yes first, leave it undone and say so at the end.';
-const TOOLS = ['Bash(dialstudio:*)', 'Bash(npx dialstudio:*)', 'Bash(npx tsc:*)', 'Bash(ls:*)', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill'];
+// Agents chain `cd <project> && …` and read with cat, grep and sed; a trial run (#28) had those refused. No interpreter
+// (node, python) is allowed: it would reach anything.
+const BASH = ['dialstudio', 'npx dialstudio', 'npx tsc', 'tsc', 'cd', 'ls', 'cat', 'head', 'tail', 'grep', 'find', 'wc', 'sed'];
+const TOOLS = [...BASH.map((command) => `Bash(${command}:*)`), 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill'];
 // The real home folder and this repo (which holds the answers) are out of bounds for the file tools.
 const DENIED = [...new Set([os.homedir(), root])].flatMap((dir) => ['Read', 'Glob', 'Grep', 'Edit', 'Write'].map((tool) => `${tool}(/${dir}/**)`));
 const AUTH = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'];
 // Packages the fixtures import, linked from this repo's node_modules so the agent can typecheck without downloading.
-const LINKED = ['react', 'react-dom', '@types/react', '@types/react-dom', 'typescript'];
+const LINKED = ['react', 'react-dom', 'motion', '@types/react', '@types/react-dom', 'typescript'];
 
 /** A clean environment for the agent: the temporary HOME, the fixture's bin first on PATH, and the sign-in only. */
 function agentEnv(home, work) {
@@ -79,14 +83,19 @@ function agentEnv(home, work) {
   return env;
 }
 
-/** Copies a case's fixture and links the built `dialstudio` package (not the repo) and the page's packages into it. */
+/**
+ * Copies a case's fixture and the built `dialstudio` package into it (a copy, so the agent can read its types: the file
+ * tools are denied under this repo), and links the page's packages. The command line bundles its own dependencies.
+ */
 function prepareFixture(evalCase, dir) {
   fs.cpSync(path.join(evalDir, 'fixtures', evalCase.fixture), dir, { recursive: true });
   const modules = path.join(dir, 'node_modules');
   fs.mkdirSync(path.join(modules, '.bin'), { recursive: true });
   const pkg = path.join(modules, 'dialstudio');
   fs.mkdirSync(pkg);
-  for (const name of ['package.json', 'dist', 'skills']) fs.symlinkSync(path.join(root, name), path.join(pkg, name));
+  for (const name of ['package.json', 'dist', 'skills']) {
+    fs.cpSync(path.join(root, name), path.join(pkg, name), { recursive: true, filter: (file) => !file.endsWith('.map') });
+  }
   fs.symlinkSync(path.join(pkg, 'dist/writer/cli.js'), path.join(modules, '.bin/dialstudio'));
   for (const name of LINKED) {
     const source = path.join(root, 'node_modules', name);

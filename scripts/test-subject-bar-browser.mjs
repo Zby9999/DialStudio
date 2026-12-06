@@ -70,15 +70,15 @@ try {
   // What the bar shows: each button's key, text, full label, and whether it is the one chosen.
   const shown = () => buttons.evaluateAll((els) => els.map((el) => ({
     key: el.dataset.subject,
-    text: el.textContent,
-    label: el.title,
+    text: el.querySelector('.dialstudio-subject-initials').textContent,
+    label: el.getAttribute('aria-label'),
     pressed: el.getAttribute('aria-pressed'),
   })));
   // Which Subjects' controls the sidebar has.
   const sliders = async () => (await sidebar.getByRole('slider').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).sort();
 
   // 1. Three Subjects: a bar of three, in the page's order. "Title" and "Tag" share T, so both show two
-  // letters; "particles" keeps one, a capital. Hovering shows the full label (the button's title). The first is chosen.
+  // letters; "particles" keeps one, a capital. Hovering the bar opens every button to its full label. The first is chosen.
   await until(async () => (await buttons.count()) === 3, 'the bar has a button per Subject');
   assert.deepEqual(await shown(), [
     { key: 'title', text: 'Ti', label: 'Title', pressed: 'true' },
@@ -86,8 +86,29 @@ try {
     { key: 'particles', text: 'P', label: 'particles', pressed: 'false' },
   ]);
   for (const key of ['title', 'tag', 'particles']) {
-    assert.equal(await button(key).getAttribute('aria-label'), await button(key).getAttribute('title'), `${key}: the full label is its accessible name`);
+    assert.equal(await button(key).getAttribute('title'), null, `${key}: no tooltip, the column opens instead`);
   }
+  // Hovering the bar opens it to the left, over the stage: the full labels, every button as wide as the longest, the
+  // right edges on the bar's. Nothing beside the bar moves.
+  const panelX = () => sidebar.locator('.dialstudio-sidebar-panel').evaluate((el) => el.getBoundingClientRect().x);
+  const opened = () => buttons.evaluateAll((els) => els.map((el) => {
+    const box = el.getBoundingClientRect();
+    return { text: el.innerText, width: Math.round(box.width), right: Math.round(box.right) };
+  }));
+  const barRight = Math.round((await bar.boundingBox()).x + (await bar.boundingBox()).width);
+  const panelBefore = await panelX();
+  assert.deepEqual((await opened()).map((b) => b.text), ['Ti', 'Ta', 'P'], 'at rest only the initials show');
+  await button('particles').hover();
+  await until(async () => (await opened())[2].text === 'particles', 'hovering the bar opens it');
+  const open = await opened();
+  assert.deepEqual(open.map((b) => b.text), ['Title', 'Tag', 'particles'], 'the full labels, in order');
+  assert.equal(new Set(open.map((b) => b.width)).size, 1, `every button as wide as the longest (${open.map((b) => b.width)})`);
+  assert.ok(open.every((b) => b.right === barRight), 'opened to the left, from the bar\'s right edge');
+  assert.equal(await panelX(), panelBefore, 'the panel beside the bar does not move');
+  await button('tag').click();
+  await until(async () => (await shown())[1].pressed === 'true', 'an opened button chooses its Subject');
+  await button('title').click();
+  await page.mouse.move(0, 0);
   assert.deepEqual(await sliders(), ['字号'], 'the sidebar shows only the chosen Subject');
   const barBox = await bar.boundingBox();
   const panelBox = await sidebar.locator('.dialkit-panel').boundingBox();

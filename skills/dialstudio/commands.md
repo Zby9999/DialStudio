@@ -2,6 +2,12 @@
 
 Run from the project or any folder in it (`npx dialstudio …`, or `--root <project>`). A control is `<subject>.<control>`. Output is one line per item; `--json` gives the same structured. A failed command prints one `error:` line saying why and writes nothing. `dialstudio --help` lists every option.
 
+## Set up
+
+```sh
+dialstudio init                     # Vite, Next.js or no bundler: install, wire, make dialstudio/, check the workbench (install.md)
+```
+
 ## Read
 
 ```sh
