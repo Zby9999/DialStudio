@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef, useCallback, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { DialStore, PanelConfig } from '../store/DialStore';
 import { TimelineStore } from '../store/TimelineStore';
@@ -18,17 +18,19 @@ import { useIsomorphicLayoutEffect } from '../hooks/useIsomorphicLayoutEffect';
 
 export type DialPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
 export type DialMode = 'popover' | 'inline';
-export type DialTheme = 'light' | 'dark' | 'system';
 
 interface DialRootProps {
   position?: DialPosition;
   defaultOpen?: boolean;
   mode?: DialMode;
-  theme?: DialTheme;
   productionEnabled?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** Show only the Subject with this key (the workbench's initials bar picks it). Omit to show every Subject. */
   subject?: string;
+  /** The title bar shows only its square tool buttons, without the title (the workbench sidebar). */
+  toolsOnly?: boolean;
+  /** Last in the title bar's tools, at its right end (the workbench's collapse button). */
+  toolbarEnd?: ReactNode;
 }
 
 // The production gate is a hook-free wrapper, so flipping the prop can never
@@ -39,7 +41,7 @@ export function DialRoot({ productionEnabled = isDevDefault, ...props }: DialRoo
   return <DialRootContent {...props} />;
 }
 
-function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'popover', theme = 'system', onOpenChange, subject }: Omit<DialRootProps, 'productionEnabled'>) {
+function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'popover', onOpenChange, subject, toolsOnly = false, toolbarEnd }: Omit<DialRootProps, 'productionEnabled'>) {
   const [allPanels, setPanels] = useState<PanelConfig[]>([]);
   const panels = useMemo(
     () => (subject === undefined ? allPanels : allPanels.filter((panel) => panel.id === subject)),
@@ -48,6 +50,10 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
   const [timelineCount, setTimelineCount] = useState(0);
   // Replay in the title bar, for a page with replay only (#58).
   const replayStore = useTitleBarReplay();
+  // With no toggle to bring it back, a dock hidden earlier is shown again.
+  useEffect(() => {
+    if (toolsOnly && timelineCount > 0) TimelineUiStore.requestVisible(true);
+  }, [toolsOnly, timelineCount]);
   const [mounted, setMounted] = useState(false);
   const inline = mode === 'inline';
   const [shellOpen, setShellOpen] = useState(inline || defaultOpen);
@@ -223,13 +229,16 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
   const hasMultiplePanels = panels.length > 1;
   // The title bar's tools: replay for a page with replay only (#58), and the timeline's toggle.
   // Null when there is neither, so the title bar draws no empty toolbar row.
-  const titleBarTools = replayStore || timelineCount > 0
-    ? <>{replayStore ? <ReplayButton store={replayStore} /> : null}{timelineCount > 0 ? <TimelineToggleButton /> : null}</>
+  // The workbench sidebar (toolsOnly) has no timeline toggle: the dock stays on the page and its own button folds it
+  // into a bar along the bottom.
+  const timelineToggle = timelineCount > 0 && !toolsOnly;
+  const titleBarTools = replayStore || timelineToggle || toolbarEnd
+    ? <>{replayStore ? <ReplayButton store={replayStore} /> : null}{timelineToggle ? <TimelineToggleButton /> : null}{toolbarEnd}</>
     : null;
 
   const content = (
   <ShortcutListener>
-    <div className="dialkit-root" data-mode={mode} data-theme={theme}>
+    <div className="dialkit-root" data-mode={mode}>
       <div
         ref={panelRef}
         className="dialkit-panel"
@@ -250,6 +259,7 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
               isRoot={true}
               inline={inline}
               onOpenChange={setShellOpen}
+              hideTitle={toolsOnly}
               toolbar={titleBarTools}
             >
               <div className="dialkit-timeline-toolkit-only">Timeline</div>
@@ -264,6 +274,7 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
               isRoot={true}
               inline={inline}
               onOpenChange={setShellOpen}
+              hideTitle={toolsOnly}
               toolbar={titleBarTools}
             >
               {panels.map((panel) => (
@@ -272,7 +283,6 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
                   panel={panel}
                   defaultOpen={true}
                   variant="section"
-                  theme={theme}
                 />
               ))}
             </Folder>
@@ -285,7 +295,7 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
               defaultOpen={inline || defaultOpen}
               inline={inline}
               toolbarExtra={titleBarTools}
-              theme={theme}
+              toolsOnly={toolsOnly}
             />
           ))
         )}

@@ -2,7 +2,8 @@
 // context: the page's own by default, the stage's in the workbench's sidebar.
 import { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
 import type { PlaybarStoreType } from '../playbar/store';
-import { pagePlaybar, REPLAY_CLASS, REPLAY_GLYPH, REPLAY_LABEL, titleBarReplay, watchTitleBarReplay, type PlaybarSource } from '../playbar/replay';
+import { pagePlaybar, REPLAY_CLASS, REPLAY_LABEL, titleBarReplay, watchTitleBarReplay, type PlaybarSource } from '../playbar/replay';
+import { DialIcon } from './DialIcon';
 
 export const PlaybarSourceContext = createContext<PlaybarSource>(pagePlaybar);
 
@@ -24,7 +25,7 @@ export function ReplayButton({ store }: { store: PlaybarStoreType }) {
       title={REPLAY_LABEL}
       onClick={() => store.replay()}
     >
-      {REPLAY_GLYPH}
+      <DialIcon name="replay" />
     </button>
   );
 }

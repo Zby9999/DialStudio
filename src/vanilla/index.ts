@@ -1,7 +1,7 @@
 export { createDialKit, createDialKitController } from './createDialKit';
 export type { CreateDialOptions, DialKitController, DialKitUpdateOptions } from './createDialKit';
 export { createDialRoot, DialRoot } from './DialRoot';
-export type { DialRootOptions, DialPosition, DialMode, DialTheme } from './DialRoot';
+export type { DialRootOptions, DialPosition, DialMode } from './DialRoot';
 export { createPlaybar, createPlaybarReplay } from './createPlaybar';
 export type { CreatePlaybarOptions, PlaybarController } from './createPlaybar';
 export { setStageAspect } from './setStageAspect';

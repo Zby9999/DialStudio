@@ -15,7 +15,7 @@ function Card() {
 }
 
 const root = createRoot(document.getElementById('app'));
-const render = () => root.render(React.createElement(React.Fragment, null, React.createElement(Card), React.createElement(DialRoot, { defaultOpen: true, theme: 'light' })));
+const render = () => root.render(React.createElement(React.Fragment, null, React.createElement(Card), React.createElement(DialRoot, { defaultOpen: true })));
 render();
 
 // Which page load this is, and every hot update or reload the dev server asked for since.

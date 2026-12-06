@@ -4,7 +4,7 @@ export type { DialKitController, UseDialOptions } from './hooks/useDialKit';
 
 // Root component (user mounts once)
 export { DialRoot } from './components/DialRoot';
-export type { DialPosition, DialMode, DialTheme } from './components/DialRoot';
+export type { DialPosition, DialMode } from './components/DialRoot';
 
 // Play bar (Ticket #24): the page renders at its time, or only replays
 export { usePlaybar, usePlaybarReplay } from './hooks/usePlaybar';

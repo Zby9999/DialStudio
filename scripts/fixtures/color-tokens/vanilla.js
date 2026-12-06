@@ -10,4 +10,4 @@ paint.subscribe((v) => {
   box.style.color = v.accent;
   document.getElementById('out').textContent = JSON.stringify({ tint: v.tint, accent: v.accent });
 }, true);
-createDialRoot({ defaultOpen: true, theme: 'light' });
+createDialRoot({ defaultOpen: true });

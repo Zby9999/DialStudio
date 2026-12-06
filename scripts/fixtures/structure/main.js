@@ -19,7 +19,7 @@ function App() {
     null,
     React.createElement(Readout, { id: 'first' }),
     React.createElement(Readout, { id: 'second' }),
-    React.createElement(DialRoot, { defaultOpen: true, theme: 'light' }),
+    React.createElement(DialRoot, { defaultOpen: true }),
   );
 }
 

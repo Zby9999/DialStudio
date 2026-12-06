@@ -4,8 +4,8 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { getDialKitPortalRoot, getDropdownPosition, observeDropdownPosition, type DropdownPosition } from '../dropdown-position';
-import { ICON_CHEVRON } from '../icons';
 import { eventWithin } from '../dom-root';
+import { iconClass, iconMarkup } from '../dial-icon';
 
 type SelectOption = string | { value: string; label: string };
 
@@ -87,19 +87,7 @@ export function SelectControl({ label, value, options, onChange }: SelectControl
         <span className="dialkit-select-label">{label}</span>
         <div className="dialkit-select-right">
           <span className="dialkit-select-value">{selectedOption?.label ?? value}</span>
-          <motion.svg
-            className="dialkit-select-chevron"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            animate={{ rotate: isOpen ? 180 : 0 }}
-            transition={{ type: 'spring', visualDuration: 0.2, bounce: 0.15 }}
-          >
-            <path d={ICON_CHEVRON} />
-          </motion.svg>
+          <motion.svg className={iconClass('dialkit-select-chevron')} viewBox="0 0 16 16" aria-hidden="true" animate={{ rotate: isOpen ? 180 : 0 }} transition={{ type: 'spring', visualDuration: 0.2, bounce: 0.15 }} dangerouslySetInnerHTML={{ __html: iconMarkup('chevron') }} />
         </div>
       </button>
 

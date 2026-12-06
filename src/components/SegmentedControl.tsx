@@ -37,6 +37,16 @@ export function SegmentedControl<T extends string>({
     measure();
   }, [value, options.length, measure]);
 
+  // The buttons change size without a new value too (the interface font loading, the panel resizing): measure again.
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(container);
+    for (const button of Array.from(container.querySelectorAll('.dialkit-segmented-button'))) observer.observe(button);
+    return () => observer.disconnect();
+  }, [options.length, measure]);
+
   // Enable transition after first render
   const shouldAnimate = hasAnimated.current;
   hasAnimated.current = true;

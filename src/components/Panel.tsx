@@ -12,10 +12,11 @@ interface PanelProps {
   onOpenChange?: (open: boolean) => void;
   variant?: 'root' | 'section';
   toolbarExtra?: ReactNode;
-  theme?: 'light' | 'dark' | 'system';
+  /** No title, and Save changes and Copy prompt as square icon buttons (the workbench sidebar). */
+  toolsOnly?: boolean;
 }
 
-export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange, variant = 'root', toolbarExtra, theme }: PanelProps) {
+export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange, variant = 'root', toolbarExtra, toolsOnly = false }: PanelProps) {
   const subscribe = useCallback(
     (callback: () => void) => DialStore.subscribe(panel.id, callback),
     [panel.id]
@@ -59,7 +60,7 @@ export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange,
   // Save changes (while dialstudio/vite is connected) and Copy prompt.
   const toolbar = (
     <>
-      <SourceActions panelId={panel.id} hookName="useDialKit" />
+      <SourceActions panelId={panel.id} hookName="useDialKit" layout={toolsOnly ? 'dock' : 'toolbar'} />
       {toolbarExtra}
     </>
   );
@@ -74,7 +75,7 @@ export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange,
 
   return (
     <div className="dialkit-panel-wrapper">
-      <Folder title={panel.name} open={isOpen} isRoot={true} inline={inline} onOpenChange={handleOpenChange} toolbar={toolbar}>
+      <Folder title={panel.name} open={isOpen} isRoot={true} inline={inline} hideTitle={toolsOnly} onOpenChange={handleOpenChange} toolbar={toolbar}>
         {renderControls()}
       </Folder>
     </div>

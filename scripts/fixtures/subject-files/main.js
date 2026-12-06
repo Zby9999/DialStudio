@@ -10,7 +10,7 @@ function App() {
     React.Fragment,
     null,
     React.createElement('output', { id: 'size' }, String(hero.size)),
-    React.createElement(DialRoot, { defaultOpen: true, theme: 'light' }),
+    React.createElement(DialRoot, { defaultOpen: true }),
   );
 }
 

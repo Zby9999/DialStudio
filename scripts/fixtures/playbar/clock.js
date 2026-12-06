@@ -20,7 +20,7 @@ function App() {
     React.createElement('output', { id: 'size' }, String(hero.size)),
     React.createElement('div', { id: 'ball', style: { transform: `translateX(${time * 100}px)` } }),
     React.createElement('button', { id: 'own' }, 'a button of the page'),
-    React.createElement(DialRoot, { defaultOpen: true, theme: 'light' }),
+    React.createElement(DialRoot, { defaultOpen: true }),
   );
 }
 createRoot(document.getElementById('app')).render(React.createElement(App));

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { eventWithin, getPopupContainer } from '../dom-root';
 import { motion, AnimatePresence } from 'motion/react';
 import { DialStore, ShortcutConfig } from '../store/DialStore';
+import { DialIcon } from './DialIcon';
 
 interface ShortcutsMenuProps {
   panelId: string;
@@ -109,14 +110,7 @@ export function ShortcutsMenu({ panelId }: ShortcutsMenuProps) {
         whileTap={{ scale: 0.9 }}
         transition={{ type: 'spring', visualDuration: 0.15, bounce: 0.3 }}
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="6" width="20" height="12" rx="2" />
-          <path d="M6 10H6.01" />
-          <path d="M10 10H10.01" />
-          <path d="M14 10H14.01" />
-          <path d="M18 10H18.01" />
-          <path d="M8 14H16" />
-        </svg>
+        <DialIcon name="keyboard" />
       </motion.button>
 
       {createPortal(

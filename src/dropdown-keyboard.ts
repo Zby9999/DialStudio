@@ -102,12 +102,11 @@ export function observeDropdownKeyboard(trigger: HTMLElement, getPopup: () => HT
     popup.addEventListener('keydown', keydown);
     popup.addEventListener('click', click, true);
 
-    // Older preset/help portals live under body; inherit the owner's theme and position.
+    // Older preset/help portals live under body; inherit the owner's variables and position.
     let stopPosition: (() => void) | undefined;
     if (kind !== 'select') {
       const root = getDialKitPortalRoot(trigger);
       if (root) {
-        popup.dataset.theme = root.dataset.theme ?? 'dark';
         const styles = getComputedStyle(root);
         for (const property of Array.from(styles)) {
           if (property.startsWith('--dial-')) popup.style.setProperty(property, styles.getPropertyValue(property));

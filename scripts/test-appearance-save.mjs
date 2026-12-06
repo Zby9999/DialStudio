@@ -1,6 +1,5 @@
 // `npm run appearance:save` (#50): the Appearance Subject's current values go into theme.css as the design
-// variables' values, in every block that sets them (a light value is set twice: by data-theme and by the system
-// setting), and nothing else in theme.css changes. Runs on copies; the real theme.css is only read.
+// variables' values, in the block that sets them, and nothing else in theme.css changes. Runs on copies; the real theme.css is only read.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -40,12 +39,12 @@ function test(name, body) {
 try {
   test('the committed values are theme.css as it is: writing them changes nothing', () => {
     const values = JSON.parse(fs.readFileSync(committed, 'utf8')).values;
-    assert.equal(Object.keys(values).length, 69, 'the file has a value for every control');
+    assert.equal(Object.keys(values).length, 59, 'the file has a value for every control');
     assert.equal(write(values), original);
   });
 
-  test('each value lands in the blocks for its theme, as CSS', () => {
-    const css = write({ slate800: '#010203', rowHeight: 30, darkShadow: '0 1px 2px red', lightQuietFill: 9, fontWeightTitle: 700, fontNumeric: false, fontUi: 'system', sidebarWidth: 340, stageBg: '#fefefe', lightSidebarBorder: '#abcdef' });
+  test('each value lands in its block, as CSS', () => {
+    const css = write({ slate800: '#010203', rowHeight: 30, darkShadow: '0 1px 2px red', darkQuietFill: 9, fontWeightTitle: 700, fontNumeric: false, fontUi: 'system', sidebarWidth: 340, stageBg: '#fefefe', darkSidebarBorder: '#abcdef' });
     assert.match(block(css, '.dialstudio-workbench'), /--dial-slate-800: #010203;/, 'the palette, shared by .dialkit-root and the host page');
     assert.match(block(css, '.dialkit-root'), /--dial-surface: var\(--dial-slate-800\);/, 'roles keep pointing at the palette');
     assert.match(block(css, '.dialkit-root'), /--dial-row-height: 30px;/);
@@ -53,18 +52,13 @@ try {
     assert.match(block(css, '.dialkit-root'), /--dial-font-weight-title: 700;/);
     assert.match(block(css, '.dialkit-root'), /--dial-font-numeric: normal;/, 'the tabular-figures switch off');
     assert.match(block(css, '.dialkit-root'), /--dial-font-ui: system-ui, -apple-system, 'SF Pro Display', sans-serif;/, 'the System font choice');
-    for (const selector of ['.dialkit-root[data-theme="light"]', '.dialkit-root[data-theme="system"]']) {
-      assert.match(block(css, selector), /--dial-quiet-fill: 9%;/, selector);
-    }
+    assert.match(block(css, '.dialkit-root'), /--dial-quiet-fill: 9%;/);
     assert.match(block(css, '.dialstudio-host'), /--dialstudio-sidebar-width: 340px;/);
     assert.match(block(css, '.dialstudio-host'), /--dialstudio-stage-bg: #fefefe;/);
-    assert.match(block(css, '.dialstudio-host'), /--dialstudio-sidebar-border: #242932;/, 'the dark border keeps its value');
-    for (const selector of ['.dialstudio-host[data-theme="light"]', '.dialstudio-host:not([data-theme="dark"])']) {
-      assert.match(block(css, selector), /--dialstudio-sidebar-border: #abcdef;/, selector);
-    }
+    assert.match(block(css, '.dialstudio-host'), /--dialstudio-sidebar-border: #abcdef;/);
     const changed = css.split('\n').filter((line, i) => line !== original.split('\n')[i]);
     assert.equal(css.split('\n').length, original.split('\n').length, 'no line added or removed');
-    assert.equal(changed.length, 12, `only the lines of those variables change: ${changed.join(' | ')}`);
+    assert.equal(changed.length, 10, `only the lines of those variables change: ${changed.join(' | ')}`);
   });
 
   test('a value of the wrong type is left out', () => {

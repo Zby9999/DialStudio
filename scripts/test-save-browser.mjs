@@ -161,7 +161,8 @@ try {
   await until(async () => (await values('card')).padRight === 20, 'the values reach the page');
   assert.deepEqual(await resets(), ['强调色', '显示', '阴影'].sort());
   await saveButton.click();
-  await until(async () => (await saveButton.textContent()).includes('Saved 4 of 5'), async () => `Save reads "Saved 4 of 5": ${await saveButton.textContent()} (${await saveButton.getAttribute('title')})`);
+  // The sidebar's Save is a square icon button: its tooltip says what was saved.
+  await until(async () => (await saveButton.getAttribute('data-state')) === 'partial' && (await saveButton.getAttribute('title')).startsWith('Saved 4 of 5'), async () => `Save says "Saved 4 of 5": ${await saveButton.getAttribute('data-state')} (${await saveButton.getAttribute('title')})`);
   assert.match(await saveButton.getAttribute('title'), /\nshadow: the value comes from SHADOW, which is exported; not changed$/, 'it says which value was not saved and why');
   await until(async () => (await dot('大小')) === 55, async () => `the dot moves to the saved value (at ${await dot('大小')})`);
   assert.equal(await dot('内边距 右边距'), 31.25, "the pair value's dot moves too (20 of 0–64)");

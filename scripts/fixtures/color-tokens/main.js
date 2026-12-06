@@ -13,5 +13,5 @@ function Box() {
 }
 
 createRoot(document.getElementById('app')).render(
-  React.createElement(React.Fragment, null, React.createElement(Box), React.createElement(DialRoot, { defaultOpen: true, theme: 'light' })),
+  React.createElement(React.Fragment, null, React.createElement(Box), React.createElement(DialRoot, { defaultOpen: true })),
 );

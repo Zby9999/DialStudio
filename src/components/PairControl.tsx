@@ -2,8 +2,8 @@ import type { ControlMeta } from '../store/DialStore';
 import { DialStore } from '../store/DialStore';
 import { Slider } from './Slider';
 import { controlAttributes } from '../control-presence';
-import { ICON_LOCK_CLOSED, ICON_LOCK_OPEN } from '../icons';
 import { lockButtonLabel, pairValueLabel } from '../pair';
+import { iconClass, iconMarkup } from '../dial-icon';
 
 interface PairControlProps {
   panelId: string;
@@ -48,9 +48,7 @@ export function PairControl({ panelId, control, values, defaults }: PairControlP
           aria-pressed={locked}
           onClick={() => DialStore.updateValue(panelId, control.path, !locked)}
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            {(locked ? ICON_LOCK_CLOSED : ICON_LOCK_OPEN).map((d) => <path key={d} d={d} />)}
-          </svg>
+          <svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup(locked ? 'lock' : 'unlock') }} />
         </button>
       )}
     </div>

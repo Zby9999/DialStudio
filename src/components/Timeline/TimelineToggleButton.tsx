@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { motion } from 'motion/react';
-import { ICON_TIMELINE } from '../../icons';
 import { TimelineUiStore } from '../../store/TimelineUiStore';
+import { iconClass, iconMarkup } from '../../dial-icon';
 
 export function TimelineToggleButton() {
   const subscribe = useCallback(
@@ -23,9 +23,7 @@ export function TimelineToggleButton() {
       whileTap={{ scale: 0.9 }}
       transition={{ type: 'spring', visualDuration: 0.15, bounce: 0.3 }}
     >
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        {ICON_TIMELINE.map((d, i) => <path key={i} d={d} fill="currentColor" />)}
-      </svg>
+      <svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('timeline') }} />
     </motion.button>
   );
 }

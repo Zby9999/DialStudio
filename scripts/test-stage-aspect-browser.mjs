@@ -197,14 +197,6 @@ try {
     const bar = await page.locator('.dialstudio-stage-area > [data-dialstudio-playbar]').boundingBox();
     assert.ok(stage.y + stage.height <= bar.y + 0.5, 'the play bar covers none of the stage');
     near(stage.height, bar.y - (await page.locator('.dialstudio-stage-area').boundingBox()).y, 1, 'with a play bar: the stage is as tall as the room above it');
-
-    // Light: the surround colour is the light theme's (theme.css), the same variable.
-    await page.emulateMedia({ colorScheme: 'light' });
-    const light = await hostColor(page, '--dialstudio-surround');
-    assert.notDeepEqual(light, surround, 'the light theme has its own surround colour');
-    stage = await fitted(bench, 3 / 4, 'light');
-    area = await available(page);
-    assert.deepEqual(await pixel(page, area.x + (stage.x - area.x) / 2, area.y + area.height / 2), light, 'light: the surround colour beside the stage');
     await page.close();
     console.log('  ✓ the surround colour around it; the aspect holds through window, sidebar and play bar changes');
   }

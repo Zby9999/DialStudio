@@ -3,7 +3,7 @@ import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { createPanelSectionTransition, measurePanelHeight, observePanelHeader } from '../panel-size';
 import { useState, useRef, useEffect, useLayoutEffect, ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ICON_CLOSE, ICON_PANEL, ICON_CHEVRON } from '../icons';
+import { iconClass, iconMarkup } from '../dial-icon';
 
 interface FolderProps {
   title: string;
@@ -15,9 +15,11 @@ interface FolderProps {
   onOpenChange?: (isOpen: boolean) => void;
   toolbar?: ReactNode;
   panelHeightOffset?: number;
+  /** An inline root with no title row: its header is the toolbar alone. */
+  hideTitle?: boolean;
 }
 
-export function Folder({ title, children, open, defaultOpen = true, isRoot = false, inline = false, onOpenChange, toolbar, panelHeightOffset = 0 }: FolderProps) {
+export function Folder({ title, children, open, defaultOpen = true, isRoot = false, inline = false, onOpenChange, toolbar, panelHeightOffset = 0, hideTitle = false }: FolderProps) {
   const [localOpen, setIsOpen] = useState(defaultOpen);
   // A new default takes over at once; until it changes again, opening and closing is the person's. (A Section whose
   // `collapsed` changes in its Subject file, even one arriving just after the page loaded the file as it was.)
@@ -76,11 +78,14 @@ export function Folder({ title, children, open, defaultOpen = true, isRoot = fal
   const folderContent = (
     <div
       ref={isRoot ? contentRef : isSection ? sectionRef : undefined}
+      // With no title row, the panel still carries its Subject's name for assistive tech (and tests).
+      role={isRoot && inline && hideTitle ? 'region' : undefined}
+      aria-label={isRoot && inline && hideTitle ? title : undefined}
       className={`dialkit-folder ${isRoot ? 'dialkit-folder-root' : toolbar ? 'dialkit-folder-section' : ''}`}
       data-open={String(isOpen)}
     >
       <div className={`dialkit-folder-header ${isRoot ? 'dialkit-panel-header' : ''}`} onClick={handleToggle}>
-        <div className="dialkit-folder-header-top" role={inline && isRoot ? undefined : "button"} tabIndex={inline && isRoot ? undefined : 0} aria-label={title} aria-expanded={isOpen} onKeyDown={(e) => activateOnKey(e, handleToggle)}>
+        {!(isRoot && inline && hideTitle) && <div className="dialkit-folder-header-top" role={inline && isRoot ? undefined : "button"} tabIndex={inline && isRoot ? undefined : 0} aria-label={title} aria-expanded={isOpen} onKeyDown={(e) => activateOnKey(e, handleToggle)}>
           {isRoot ? (
             isOpen && (
               <div className="dialkit-folder-title-row">
@@ -97,36 +102,12 @@ export function Folder({ title, children, open, defaultOpen = true, isRoot = fal
             </div>
           )}
           {isRoot && !inline && (
-            <svg
-              className="dialkit-panel-icon"
-              viewBox={isOpen ? "0 0 24 24" : "0 0 16 16"}
-              fill="none"
-            >
-              {isOpen ? <path d={ICON_CLOSE} stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> : <>
-              <path opacity="0.5" d={ICON_PANEL.path} fill="currentColor"/>
-              {ICON_PANEL.circles.map((c, i) => (
-                <circle key={i} cx={c.cx} cy={c.cy} r={c.r} fill="currentColor" stroke="currentColor" strokeWidth="1.25"/>
-              ))}
-              </>}
-            </svg>
+            <svg className={iconClass('dialkit-panel-icon')} viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup(isOpen ? 'close' : 'panel') }} />
           )}
           {!isRoot && (
-            <motion.svg
-              className="dialkit-folder-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              initial={false}
-              animate={{ rotate: isOpen ? 180 : 0 }}
-              transition={{ type: 'spring', visualDuration: 0.35, bounce: 0.15 }}
-            >
-              <path d={ICON_CHEVRON} />
-            </motion.svg>
+            <motion.svg className={iconClass('dialkit-folder-icon')} viewBox="0 0 16 16" aria-hidden="true" initial={false} animate={{ rotate: isOpen ? 180 : 0 }} transition={{ type: 'spring', visualDuration: 0.35, bounce: 0.15 }} dangerouslySetInnerHTML={{ __html: iconMarkup('chevron') }} />
           )}
-        </div>
+        </div>}
 
         {isSection ? (
           <div className="dialkit-panel-section-toolbar-clip">

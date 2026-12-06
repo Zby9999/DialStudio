@@ -41,34 +41,24 @@
     "radiusMenu": 12,
     "radiusSegment": 3,
     "radiusSwatch": 99,
+    "iconStroke": 1.25,
+    "iconRadius": 2,
+    "iconTint": 0,
     "darkShadow": "0 8px 32px rgba(0, 0, 0, 0.5)",
-    "lightShadow": "0 4px 20px rgba(0, 0, 0, 0.08)",
     "darkShadowCollapsed": "0 4px 16px rgba(0, 0, 0, 0.25)",
-    "lightShadowCollapsed": "0 2px 10px rgba(0, 0, 0, 0.06)",
     "darkShadowDropdown": "0 8px 24px rgba(0, 0, 0, 0.4)",
-    "lightShadowDropdown": "0 4px 16px rgba(0, 0, 0, 0.08)",
     "darkQuietFill": 6,
-    "lightQuietFill": 5,
     "darkTimelineClipOverlay": "transparent",
-    "lightTimelineClipOverlay": "rgba(0, 0, 0, 0.28)",
     "backdropBlur": 20,
     "stageBg": "#fff",
     "darkSurround": "#04070e",
-    "lightSurround": "#f3f4f5",
     "darkSidebarBorder": "#242932",
-    "lightSidebarBorder": "#e6e8e9",
     "darkSidebarText": "#f3f4f5",
-    "lightSidebarText": "#131820",
     "darkNoteText": "#9ca0a6",
-    "lightNoteText": "#6d737c",
     "darkToggleBg": "rgba(255,255,255,0.06)",
-    "lightToggleBg": "rgba(0,0,0,0.05)",
     "darkToggleText": "rgba(255,255,255,0.7)",
-    "lightToggleText": "rgba(0,0,0,0.6)",
     "darkToggleHoverBg": "rgba(255,255,255,0.14)",
-    "lightToggleHoverBg": "rgba(0,0,0,0.1)",
-    "darkToggleHoverText": "#fff",
-    "lightToggleHoverText": "#000"
+    "darkToggleHoverText": "#fff"
   },
   "defaults": {
     "slate50": "#f9fafb",
@@ -112,34 +102,24 @@
     "radiusMenu": 12,
     "radiusSegment": 3,
     "radiusSwatch": 99,
+    "iconStroke": 1.25,
+    "iconRadius": 2,
+    "iconTint": 0,
     "darkShadow": "0 8px 32px rgba(0, 0, 0, 0.5)",
-    "lightShadow": "0 4px 20px rgba(0, 0, 0, 0.08)",
     "darkShadowCollapsed": "0 4px 16px rgba(0, 0, 0, 0.25)",
-    "lightShadowCollapsed": "0 2px 10px rgba(0, 0, 0, 0.06)",
     "darkShadowDropdown": "0 8px 24px rgba(0, 0, 0, 0.4)",
-    "lightShadowDropdown": "0 4px 16px rgba(0, 0, 0, 0.08)",
     "darkQuietFill": 6,
-    "lightQuietFill": 5,
     "darkTimelineClipOverlay": "transparent",
-    "lightTimelineClipOverlay": "rgba(0, 0, 0, 0.28)",
     "backdropBlur": 20,
     "stageBg": "#fff",
     "darkSurround": "#04070e",
-    "lightSurround": "#f3f4f5",
     "darkSidebarBorder": "#242932",
-    "lightSidebarBorder": "#e6e8e9",
     "darkSidebarText": "#f3f4f5",
-    "lightSidebarText": "#131820",
     "darkNoteText": "#9ca0a6",
-    "lightNoteText": "#6d737c",
     "darkToggleBg": "rgba(255,255,255,0.06)",
-    "lightToggleBg": "rgba(0,0,0,0.05)",
     "darkToggleText": "rgba(255,255,255,0.7)",
-    "lightToggleText": "rgba(0,0,0,0.6)",
     "darkToggleHoverBg": "rgba(255,255,255,0.14)",
-    "lightToggleHoverBg": "rgba(0,0,0,0.1)",
-    "darkToggleHoverText": "#fff",
-    "lightToggleHoverText": "#000"
+    "darkToggleHoverText": "#fff"
   },
   "structure": {
     "sections": [
@@ -210,6 +190,14 @@
         ]
       },
       {
+        "label": "图标",
+        "controls": [
+          "iconStroke",
+          "iconRadius",
+          "iconTint"
+        ]
+      },
+      {
         "label": "阴影与遮罩",
         "controls": [
           "darkShadow",
@@ -217,16 +205,11 @@
           "darkShadowDropdown",
           "darkQuietFill",
           "darkTimelineClipOverlay",
-          "lightShadow",
-          "lightShadowCollapsed",
-          "lightShadowDropdown",
-          "lightQuietFill",
-          "lightTimelineClipOverlay",
           "backdropBlur"
         ]
       },
       {
-        "label": "工作台深色",
+        "label": "工作台",
         "controls": [
           "stageBg",
           "darkSurround",
@@ -238,65 +221,52 @@
           "darkToggleHoverBg",
           "darkToggleHoverText"
         ]
-      },
-      {
-        "label": "工作台浅色",
-        "controls": [
-          "lightSurround",
-          "lightSidebarBorder",
-          "lightSidebarText",
-          "lightNoteText",
-          "lightToggleBg",
-          "lightToggleText",
-          "lightToggleHoverBg",
-          "lightToggleHoverText"
-        ]
       }
     ],
     "controls": {
       "slate50": {
         "label": "50",
-        "hint": "Slate 灰阶最浅一级。深色里用作标题和焦点文字，浅色里用作面板背景和侧栏底色"
+        "hint": "Slate 灰阶最浅一级：标题和焦点文字"
       },
       "slate100": {
         "label": "100",
-        "hint": "深色里的主要文字；浅色里的控件底色"
+        "hint": "标签和主要文字"
       },
       "slate200": {
         "label": "200",
-        "hint": "浅色里的悬停、按下和边框"
+        "hint": "暂未使用"
       },
       "slate300": {
         "label": "300",
-        "hint": "深色里的标签和分组标题文字"
+        "hint": "分组标题文字"
       },
       "slate400": {
         "label": "400",
-        "hint": "深色里的次要文字和焦点环"
+        "hint": "次要文字和焦点环"
       },
       "slate500": {
         "label": "500",
-        "hint": "深色里的弱文字；浅色里的次要文字和焦点环"
+        "hint": "弱文字"
       },
       "slate600": {
         "label": "600",
-        "hint": "深色里的悬停边框；浅色里的标签"
+        "hint": "悬停边框"
       },
       "slate700": {
         "label": "700",
-        "hint": "深色里的悬停和按下；浅色里的分组标题"
+        "hint": "悬停、按下和数值胶囊"
       },
       "slate800": {
         "label": "800",
-        "hint": "深色里的控件底色、边框和下拉底色"
+        "hint": "控件底色、边框和下拉底色"
       },
       "slate900": {
         "label": "900",
-        "hint": "深色里的面板背景和侧栏底色；浅色里的主要文字"
+        "hint": "面板背景和侧栏底色"
       },
       "slate950": {
         "label": "950",
-        "hint": "浅色里的标题和焦点文字"
+        "hint": "暂未使用"
       },
       "fontUi": {
         "label": "界面字体",
@@ -409,42 +379,37 @@
         "label": "色块圆角",
         "hint": "99 即圆形"
       },
-      "darkShadow": {
-        "label": "深色阴影",
-        "hint": "深色里面板的阴影（CSS box-shadow）"
+      "iconStroke": {
+        "label": "线宽",
+        "hint": "图标线条在屏幕上的粗细"
       },
-      "lightShadow": {
-        "label": "浅色阴影"
+      "iconRadius": {
+        "label": "圆角",
+        "hint": "IconMCP 的圆角，0 最方，4 最圆"
+      },
+      "iconTint": {
+        "label": "双色",
+        "hint": "线条下底色的浓度，0 只有线条"
+      },
+      "darkShadow": {
+        "label": "面板阴影",
+        "hint": "面板的阴影（CSS box-shadow）"
       },
       "darkShadowCollapsed": {
-        "label": "深色收起影",
-        "hint": "深色里收起的面板"
-      },
-      "lightShadowCollapsed": {
-        "label": "浅色收起影"
+        "label": "收起阴影",
+        "hint": "收起的面板"
       },
       "darkShadowDropdown": {
-        "label": "深色下拉影",
-        "hint": "深色里的下拉和弹层"
-      },
-      "lightShadowDropdown": {
-        "label": "浅色下拉影"
+        "label": "下拉阴影",
+        "hint": "下拉和弹层"
       },
       "darkQuietFill": {
-        "label": "深色淡底",
+        "label": "淡底",
         "hint": "安静按钮（Save changes 旁的复制）的底色：文字色混入透明的比例"
       },
-      "lightQuietFill": {
-        "label": "浅色淡底",
-        "hint": "安静按钮的底色：文字色混入透明的比例"
-      },
       "darkTimelineClipOverlay": {
-        "label": "深色遮罩",
+        "label": "片段遮罩",
         "hint": "时间轴片段上叠的颜色"
-      },
-      "lightTimelineClipOverlay": {
-        "label": "浅色遮罩",
-        "hint": "时间轴片段上叠的颜色，让片段和轨道分得开"
       },
       "backdropBlur": {
         "label": "背景模糊",
@@ -452,58 +417,32 @@
       },
       "stageBg": {
         "label": "舞台底色",
-        "hint": "舞台的底色，深色和浅色共用"
+        "hint": "舞台的底色"
       },
       "darkSurround": {
-        "label": "四周底色",
-        "hint": "工作台四周的底色"
-      },
-      "lightSurround": {
         "label": "四周底色",
         "hint": "工作台四周的底色"
       },
       "darkSidebarBorder": {
         "label": "侧栏边线"
       },
-      "lightSidebarBorder": {
-        "label": "侧栏边线"
-      },
       "darkSidebarText": {
-        "label": "侧栏文字"
-      },
-      "lightSidebarText": {
         "label": "侧栏文字"
       },
       "darkNoteText": {
         "label": "说明文字",
         "hint": "侧栏里的说明，例如页面没有加载 Dialstudio"
       },
-      "lightNoteText": {
-        "label": "说明文字",
-        "hint": "侧栏里的说明，例如页面没有加载 Dialstudio"
-      },
       "darkToggleBg": {
-        "label": "收起钮底"
-      },
-      "lightToggleBg": {
         "label": "收起钮底"
       },
       "darkToggleText": {
         "label": "收起钮字"
       },
-      "lightToggleText": {
-        "label": "收起钮字"
-      },
       "darkToggleHoverBg": {
         "label": "钮悬停底"
       },
-      "lightToggleHoverBg": {
-        "label": "钮悬停底"
-      },
       "darkToggleHoverText": {
-        "label": "钮悬停字"
-      },
-      "lightToggleHoverText": {
         "label": "钮悬停字"
       }
     }
@@ -785,22 +724,31 @@
         "max": 99,
         "step": 1
       },
-      "darkShadow": {
-        "type": "text"
+      "iconStroke": {
+        "type": "slider",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.25
       },
-      "lightShadow": {
+      "iconRadius": {
+        "type": "slider",
+        "min": 0,
+        "max": 4,
+        "step": 1
+      },
+      "iconTint": {
+        "type": "slider",
+        "min": 0,
+        "max": 60,
+        "step": 1
+      },
+      "darkShadow": {
         "type": "text"
       },
       "darkShadowCollapsed": {
         "type": "text"
       },
-      "lightShadowCollapsed": {
-        "type": "text"
-      },
       "darkShadowDropdown": {
-        "type": "text"
-      },
-      "lightShadowDropdown": {
         "type": "text"
       },
       "darkQuietFill": {
@@ -809,22 +757,7 @@
         "max": 30,
         "step": 1
       },
-      "lightQuietFill": {
-        "type": "slider",
-        "min": 0,
-        "max": 30,
-        "step": 1
-      },
       "darkTimelineClipOverlay": {
-        "type": "color",
-        "tokens": [
-          "--sc-bg",
-          "--sc-fg",
-          "--sc-muted",
-          "--sc-line"
-        ]
-      },
-      "lightTimelineClipOverlay": {
         "type": "color",
         "tokens": [
           "--sc-bg",
@@ -857,25 +790,7 @@
           "--sc-line"
         ]
       },
-      "lightSurround": {
-        "type": "color",
-        "tokens": [
-          "--sc-bg",
-          "--sc-fg",
-          "--sc-muted",
-          "--sc-line"
-        ]
-      },
       "darkSidebarBorder": {
-        "type": "color",
-        "tokens": [
-          "--sc-bg",
-          "--sc-fg",
-          "--sc-muted",
-          "--sc-line"
-        ]
-      },
-      "lightSidebarBorder": {
         "type": "color",
         "tokens": [
           "--sc-bg",
@@ -893,25 +808,7 @@
           "--sc-line"
         ]
       },
-      "lightSidebarText": {
-        "type": "color",
-        "tokens": [
-          "--sc-bg",
-          "--sc-fg",
-          "--sc-muted",
-          "--sc-line"
-        ]
-      },
       "darkNoteText": {
-        "type": "color",
-        "tokens": [
-          "--sc-bg",
-          "--sc-fg",
-          "--sc-muted",
-          "--sc-line"
-        ]
-      },
-      "lightNoteText": {
         "type": "color",
         "tokens": [
           "--sc-bg",
@@ -929,25 +826,7 @@
           "--sc-line"
         ]
       },
-      "lightToggleBg": {
-        "type": "color",
-        "tokens": [
-          "--sc-bg",
-          "--sc-fg",
-          "--sc-muted",
-          "--sc-line"
-        ]
-      },
       "darkToggleText": {
-        "type": "color",
-        "tokens": [
-          "--sc-bg",
-          "--sc-fg",
-          "--sc-muted",
-          "--sc-line"
-        ]
-      },
-      "lightToggleText": {
         "type": "color",
         "tokens": [
           "--sc-bg",
@@ -965,25 +844,7 @@
           "--sc-line"
         ]
       },
-      "lightToggleHoverBg": {
-        "type": "color",
-        "tokens": [
-          "--sc-bg",
-          "--sc-fg",
-          "--sc-muted",
-          "--sc-line"
-        ]
-      },
       "darkToggleHoverText": {
-        "type": "color",
-        "tokens": [
-          "--sc-bg",
-          "--sc-fg",
-          "--sc-muted",
-          "--sc-line"
-        ]
-      },
-      "lightToggleHoverText": {
         "type": "color",
         "tokens": [
           "--sc-bg",

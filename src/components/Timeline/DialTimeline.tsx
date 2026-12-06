@@ -23,13 +23,12 @@ import { startPointerGesture, type StopGesture } from '../../pointer-gesture';
 import { clampDockHeight, isTimeInView, pressClipFromKey, resizeDockFromKey, seekFromKey, startClipDrag, startScrubGesture, wheelTimeline } from '../../timeline/adapter';
 import { isDevDefault } from '../../env';
 import { loadUiFont } from '../../load-ui-font';
-import { ICON_CHEVRON, ICON_PAUSE, ICON_PLAY, ICON_REPLAY } from '../../icons';
 import { findControl } from '../../shortcut-utils';
 import { eventOrigin, eventWithin } from '../../dom-root';
 import { ControlRenderer } from '../ControlRenderer';
 import { PresetManager } from '../PresetManager';
 import { SourceActions } from '../SourceActions';
-import type { DialTheme } from '../DialRoot';
+import { iconClass, iconMarkup } from '../../dial-icon';
 
 const DRAG_THRESHOLD_PX = 3;
 const MAJOR_TICK_TARGET_PX = 140;
@@ -63,7 +62,6 @@ const subscribeTimelineVisibility = (callback: () => void) => TimelineUiStore.su
 const getTimelineVisibility = () => TimelineUiStore.getVisible();
 
 export interface DialTimelineProps {
-  theme?: DialTheme;
   /** Initial dock visibility. Expansion is controlled separately by defaultOpen. */
   defaultVisible?: boolean;
   /** Controlled dock visibility. */
@@ -78,7 +76,6 @@ export interface DialTimelineProps {
 // The production gate is a hook-free wrapper so its conditional return can
 // never change hook order in the component that actually uses hooks.
 export const DialTimeline = memo(function DialTimeline({
-  theme = 'system',
   defaultVisible = true,
   visible,
   onVisibilityChange,
@@ -88,7 +85,6 @@ export const DialTimeline = memo(function DialTimeline({
   if (!productionEnabled) return null;
   return (
     <DialTimelineDock
-      theme={theme}
       defaultVisible={defaultVisible}
       visible={visible}
       onVisibilityChange={onVisibilityChange}
@@ -98,13 +94,11 @@ export const DialTimeline = memo(function DialTimeline({
 });
 
 function DialTimelineDock({
-  theme,
   defaultVisible,
   visible,
   onVisibilityChange,
   defaultOpen,
 }: {
-  theme: DialTheme;
   defaultVisible: boolean;
   visible?: boolean;
   onVisibilityChange?: (visible: boolean) => void;
@@ -165,7 +159,7 @@ function DialTimelineDock({
   }
 
   return createPortal(
-    <div className="dialkit-root dialkit-timeline" data-theme={theme} hidden={!dockVisible}>
+    <div className="dialkit-root dialkit-timeline" hidden={!dockVisible}>
       <div
         className="dialkit-timeline-resize-handle"
         onPointerDown={handleResizePointerDown}
@@ -186,7 +180,6 @@ function DialTimelineDock({
             key={timeline.id}
             meta={timeline}
             defaultOpen={defaultOpen}
-            theme={theme}
             dockVisible={dockVisible}
           />
         ))}
@@ -223,33 +216,9 @@ function PlayPauseButton({ id }: { id: string }) {
       <span style={{ position: 'relative', width: 16, height: 16 }}>
         <AnimatePresence initial={false} mode="wait">
           {playing ? (
-            <motion.svg
-              key="pause"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              style={{ position: 'absolute', inset: 0, width: 16, height: 16, color: 'var(--dial-text-label)' }}
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-              transition={{ duration: 0.08 }}
-            >
-              {ICON_PAUSE.map((d, i) => <path key={i} d={d} fill="currentColor" />)}
-            </motion.svg>
+            <motion.svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" key="pause" style={{ position: 'absolute', inset: 0, width: 16, height: 16, color: 'var(--dial-text-label)' }} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.8, opacity: 0 }} transition={{ duration: 0.08 }} dangerouslySetInnerHTML={{ __html: iconMarkup('pause') }} />
           ) : (
-            <motion.svg
-              key="play"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              style={{ position: 'absolute', inset: 0, width: 16, height: 16, color: 'var(--dial-text-label)' }}
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-              transition={{ duration: 0.08 }}
-            >
-              <path d={ICON_PLAY} fill="currentColor" />
-            </motion.svg>
+            <motion.svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" key="play" style={{ position: 'absolute', inset: 0, width: 16, height: 16, color: 'var(--dial-text-label)' }} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.8, opacity: 0 }} transition={{ duration: 0.08 }} dangerouslySetInnerHTML={{ __html: iconMarkup('play') }} />
           )}
         </AnimatePresence>
       </span>
@@ -267,9 +236,7 @@ function ReplayButton({ onReplay }: { onReplay: () => void }) {
       whileTap={{ scale: 0.9 }}
       transition={{ type: 'spring', visualDuration: 0.15, bounce: 0.3 }}
     >
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        {ICON_REPLAY.map((d, i) => <path key={i} d={d} fill="currentColor" />)}
-      </svg>
+      <svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('replay') }} />
     </motion.button>
   );
 }
@@ -423,12 +390,10 @@ function clampViewStart(start: number, duration: number, visibleDuration: number
 const TimelineSection = memo(function TimelineSection({
   meta,
   defaultOpen,
-  theme,
   dockVisible,
 }: {
   meta: TimelineMeta;
   defaultOpen: boolean;
-  theme: DialTheme;
   dockVisible: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -766,9 +731,7 @@ const TimelineSection = memo(function TimelineSection({
                 onClick={() => toggleGroup(group)}
                 title={isCollapsed ? 'Expand layer' : 'Collapse layer'}
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d={ICON_CHEVRON} />
-                </svg>
+                <svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('chevron') }} />
               </button>
               <span>{formatLabel(group)}</span>
             </div>
@@ -796,9 +759,7 @@ const TimelineSection = memo(function TimelineSection({
               }}
               title={tracksOpen ? 'Collapse properties' : 'Expand properties'}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d={ICON_CHEVRON} />
-              </svg>
+              <svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('chevron') }} />
             </button>
           ) : null}
           {clip.label}
@@ -906,9 +867,7 @@ const TimelineSection = memo(function TimelineSection({
             onClick={() => setOpen(!open)}
             title={open ? 'Collapse timeline' : 'Expand timeline'}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d={ICON_CHEVRON} />
-            </svg>
+            <svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('chevron') }} />
           </button>
         </div>
       </div>
@@ -978,7 +937,6 @@ const TimelineSection = memo(function TimelineSection({
           panelId={meta.id}
           popover={popover}
           values={values}
-          theme={theme}
           onClose={closePopover}
           onDismiss={dismissPopover}
         />
@@ -997,14 +955,12 @@ function ClipPopover({
   panelId,
   popover,
   values,
-  theme,
   onClose,
   onDismiss,
 }: {
   panelId: string;
   popover: PopoverState;
   values: Record<string, DialValue>;
-  theme: DialTheme;
   onClose: () => void;
   onDismiss: () => void;
 }) {
@@ -1139,7 +1095,7 @@ function ClipPopover({
   );
 
   return createPortal(
-    <div className="dialkit-root" data-theme={theme}>
+    <div className="dialkit-root">
       <div
         ref={ref}
         className="dialkit-timeline-popover"
@@ -1157,9 +1113,7 @@ function ClipPopover({
         <div className="dialkit-timeline-popover-header">
           <span className="dialkit-timeline-popover-title">{title}</span>
           <button ref={closeRef} className="dialkit-timeline-popover-close" onClick={onDismiss} title="Close editor" aria-label="Close editor">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M6 6L18 18M18 6L6 18" />
-            </svg>
+            <svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('close') }} />
           </button>
         </div>
         <div className="dialkit-timeline-popover-body">

@@ -1,3 +1,5 @@
+import { iconElement, type IconRole } from '../dial-icon';
+
 export interface Mounted<P> {
   update(props: P): void;
   destroy(): void;
@@ -23,11 +25,11 @@ export function icon(paths: string | readonly string[], className = '', viewBox 
     node.append(svg('path', { d }));
   return node;
 }
-export function button(title: string, paths: string | readonly string[], onClick: () => void) {
+export function button(title: string, role: IconRole | null, onClick: () => void) {
   const node = element('button', 'dialkit-toolbar-add');
   node.title = title;
   node.setAttribute('aria-label', title);
-  node.append(icon(paths));
+  if (role) node.append(iconElement(role));
   node.addEventListener('click', onClick);
   return node;
 }

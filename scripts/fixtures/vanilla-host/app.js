@@ -6,6 +6,6 @@ hero.subscribe((values) => {
   document.getElementById('gap').textContent = String(values.gap);
   document.getElementById('box').style.width = `${values.size}%`;
 }, true);
-DialKit.createDialRoot({ defaultOpen: true, theme: 'light' });
+DialKit.createDialRoot({ defaultOpen: true });
 
 window.__load = Math.random();

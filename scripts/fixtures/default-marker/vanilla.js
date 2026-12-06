@@ -5,4 +5,4 @@ import { CONFIG } from './config.js';
 
 const card = createDialKit('Card', CONFIG, { id: 'vcard' });
 card.subscribe((values) => { document.getElementById('size').textContent = String(values.size); }, true);
-createDialRoot({ defaultOpen: true, theme: 'light' });
+createDialRoot({ defaultOpen: true });

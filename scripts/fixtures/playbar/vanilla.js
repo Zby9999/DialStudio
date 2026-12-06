@@ -21,4 +21,4 @@ if (new URLSearchParams(location.search).has('replay')) {
     onReplay: () => { window.__replays++; },
   });
 }
-createDialRoot({ defaultOpen: true, theme: 'light' });
+createDialRoot({ defaultOpen: true });

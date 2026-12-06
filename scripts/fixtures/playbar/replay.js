@@ -21,7 +21,7 @@ function App() {
     null,
     replays ? React.createElement(Replay, { onReplay: () => { window.__replays++; setRuns((n) => n + 1); } }) : null,
     React.createElement('output', { id: 'runs' }, String(runs)),
-    React.createElement(DialRoot, { defaultOpen: true, theme: 'light' }),
+    React.createElement(DialRoot, { defaultOpen: true }),
   );
 }
 createRoot(document.getElementById('app')).render(React.createElement(App));

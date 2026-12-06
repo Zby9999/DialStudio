@@ -9,6 +9,6 @@ const scene = createDialKit('Scene', {
   margin: { type: 'pair', of: { marginTop: 8, marginBottom: 24 }, range: [0, 40, 1] },
 }, { id: 'scene' });
 scene.subscribe((values) => { document.getElementById('app').textContent = String(values.blur); }, true);
-createDialRoot({ defaultOpen: true, theme: 'light' });
+createDialRoot({ defaultOpen: true });
 
 window.__load = Math.random();

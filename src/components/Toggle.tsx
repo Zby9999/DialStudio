@@ -1,6 +1,6 @@
 import type { ShortcutConfig } from '../store/DialStore';
 import { formatToggleShortcut } from '../shortcut-utils';
-import { ICON_CHECK } from '../icons';
+import { iconClass, iconMarkup } from '../dial-icon';
 
 interface ToggleProps {
   label: string;
@@ -29,9 +29,7 @@ export function Toggle({ label, checked, onChange, shortcut, shortcutActive }: T
           checked={checked}
           onChange={(event) => onChange(event.currentTarget.checked)}
         />
-        <svg className="dialkit-checkbox-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d={ICON_CHECK} />
-        </svg>
+        <svg className={iconClass('dialkit-checkbox-box')} viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('check') }} />
       </span>
     </label>
   );

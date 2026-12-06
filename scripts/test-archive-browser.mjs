@@ -130,9 +130,14 @@ try {
   await until(async () => (await sliders()).length === 0, 'no controls with every Subject archived');
   assert.equal(await bar.count(), 0, 'no bar');
   assert.equal((await sidebar.locator('.dialstudio-sidebar-body').innerText()).trim(), '', 'nothing else in the sidebar either');
+  // The collapse button lives in the panel's title bar; with no panel it is back in the sidebar's header.
+  const collapse = page.getByRole('button', { name: 'Collapse sidebar' });
+  assert.ok(await collapse.isVisible(), 'the sidebar can still be collapsed');
+  assert.equal(await collapse.evaluate((el) => el.parentElement.className), 'dialstudio-sidebar-header');
   assert.equal(await text('fontSize'), '33', 'the page is unchanged');
   run('restore', 'title', 'tag', 'particles');
   await until(async () => (await subjects()).join() === 'title,tag,particles', 'restore from the command line');
+  await until(async () => (await collapse.evaluate((el) => el.parentElement.className)) === 'dialstudio-collapse-slot', 'the collapse button is back in the title bar');
   assert.deepEqual(await archiveUi(), []);
 
   assert.deepEqual(errors, [], 'no page errors');

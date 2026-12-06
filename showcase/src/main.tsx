@@ -17,14 +17,13 @@ import {
   useDialKit,
   useDialTimeline,
   type SubjectConfig,
-  type DialTheme,
   type DialValue,
   type TimelineConfig,
   type TransitionConfig,
 } from 'dialstudio';
 import 'dialstudio/styles.css';
 import './showcase.css';
-import { hostDocument, useShowcaseTheme } from './theme';
+import { hostDocument } from './theme';
 import { useAppearanceSubject } from './use-appearance';
 
 const IMAGES = [
@@ -155,12 +154,6 @@ const timelineConfig = {
 
 const STILL = new URLSearchParams(window.location.search).has('still');
 
-const THEMES: Array<{ value: DialTheme; label: string }> = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'System' },
-];
-
 /** A transition control's value as a CSS transition for one property. A spring's time form gives its duration and
  * an overshoot as strong as its bounce; its physics form settles in about four time constants (8 m / c). */
 function cssTransition(property: string, t: TransitionConfig): string {
@@ -180,7 +173,6 @@ const MAX_TILES = 24;
 const TILE_ORDER = () => Array.from({ length: MAX_TILES }, (_, i) => i % 4);
 
 function Showcase() {
-  const [theme, setTheme] = useShowcaseTheme();
   const [log, setLog] = useState('—');
   const [flipped, setFlipped] = useState(false);
   const [order, setOrder] = useState<number[] | null>(null);
@@ -219,23 +211,9 @@ function Showcase() {
   };
 
   return (
-    <div className="showcase" data-theme={theme}>
+    <div className="showcase">
       <header className="showcase-bar">
         <strong>Dialstudio showcase</strong>
-        <div className="showcase-themes" role="radiogroup" aria-label="Theme">
-          {THEMES.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={theme === option.value}
-              className="showcase-theme"
-              onClick={() => setTheme(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
         <a className="showcase-link" href="/lone.html">One Subject only</a>
         <a className="showcase-link" href="/playbar.html">Play bar: scrub</a>
         <a className="showcase-link" href="/replay.html">Play bar: replay only</a>
@@ -304,7 +282,7 @@ function Showcase() {
         <aside className="showcase-standalone">
           <h2>Standalone component</h2>
           <p>The sidebar renders only the controls in a config; <code>ButtonGroup</code> is exported on its own and rendered here by the real component. Last action: <code>{log}</code></p>
-          <div className="dialkit-root" data-theme={theme}>
+          <div className="dialkit-root">
             <div className="dialkit-panel showcase-standalone-panel">
               <ButtonGroup
                 buttons={[
@@ -319,14 +297,14 @@ function Showcase() {
           <div className="showcase-defaults">
             <button
               type="button"
-              className="showcase-theme"
+              className="showcase-button"
               onClick={() => { for (const [id, values] of Object.entries(OFF_DEFAULTS)) DialStore.updateValues(id, values); }}
             >
               Off defaults
             </button>
             <button
               type="button"
-              className="showcase-theme"
+              className="showcase-button"
               onClick={() => { for (const id of Object.keys(OFF_DEFAULTS)) DialStore.updateValues(id, { ...DialStore.getDefaults(id) }); }}
             >
               Back to defaults
@@ -335,8 +313,8 @@ function Showcase() {
         </aside>
       </main>
 
-      <DialTimeline theme={theme} defaultVisible defaultOpen />
-      <DialRoot theme={theme} position="top-right" />
+      <DialTimeline defaultVisible defaultOpen />
+      <DialRoot position="top-right" />
     </div>
   );
 }

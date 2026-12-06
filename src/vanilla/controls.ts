@@ -5,10 +5,10 @@ import { createPanelSectionTransition, observePanelHeader } from '../panel-size'
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
 import { defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
-import { ICON_CHECK, ICON_CLOSE, ICON_CHEVRON, ICON_PANEL } from '../icons';
 import type { ShortcutConfig } from '../store/DialStore';
 import { element, icon, svg, type Mounted } from './dom';
 import { animateSpring } from './animation';
+import { iconElement, iconMarkup } from '../dial-icon';
 export interface FolderProps {
   title: string;
   defaultOpen?: boolean;
@@ -28,7 +28,7 @@ export function mountFolder(host: HTMLElement, initial: FolderProps) {
   const title = element('span', `dialkit-folder-title${props.isRoot ? ' dialkit-folder-title-root' : ''}`);
   titleRow.append(title);
   top.append(titleRow);
-  const glyph = props.isRoot ? svg('svg', { class: 'dialkit-panel-icon', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' }) : icon(ICON_CHEVRON, 'dialkit-folder-icon');
+  const glyph = iconElement(props.isRoot ? 'panel' : 'chevron', props.isRoot ? 'dialkit-panel-icon' : 'dialkit-folder-icon');
   if (!props.inline || !props.isRoot)
     top.append(glyph);
   const toolbar = element('div', props.isRoot ? 'dialkit-panel-toolbar' : 'dialkit-panel-section-toolbar');
@@ -74,14 +74,7 @@ export function mountFolder(host: HTMLElement, initial: FolderProps) {
       toolbar.style.display = open ? '' : 'none';
     }
     if (props.isRoot) {
-      glyph.setAttribute('viewBox', open ? '0 0 24 24' : '0 0 16 16');
-      glyph.replaceChildren();
-      if (open) {
-        glyph.append(svg('path', { d: ICON_CLOSE, stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' }));
-      } else {
-        glyph.append(svg('path', { d: ICON_PANEL.path, fill: 'currentColor', opacity: 0.5 }));
-        ICON_PANEL.circles.forEach(c => glyph.append(svg('circle', { ...c, fill: 'currentColor', stroke: 'currentColor', 'stroke-width': 1.25 })));
-      }
+      glyph.innerHTML = iconMarkup(open ? 'close' : 'panel');
       titleRow.style.display = open ? '' : 'none';
       node.dataset.collapsed = String(!open);
       if (!props.inline)
@@ -180,6 +173,8 @@ export function mountSegmentedControl<T extends string>(host: HTMLElement, initi
         b.setAttribute('role', 'radio');
         b.addEventListener('click', () => props.onChange(option.value));
         group.append(b);
+        // A button changes size on its own too (the interface font loading): the pill follows.
+        observer.observe(b);
         return b;
       });
     }
@@ -223,8 +218,7 @@ export function mountToggle(host: HTMLElement, initial: ToggleProps): Mounted<To
   const input = element('input', 'dialkit-checkbox-input');
   input.type = 'checkbox';
   input.addEventListener('change', () => props.onChange(input.checked));
-  const check = icon(ICON_CHECK, 'dialkit-checkbox-box');
-  check.setAttribute('stroke-width', '3');
+  const check = iconElement('check', 'dialkit-checkbox-box');
   box.append(input, check);
   row.append(label, box);
   host.append(row);

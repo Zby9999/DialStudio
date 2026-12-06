@@ -194,7 +194,7 @@ Your page runs in the stage, an iframe that is its real viewport, and its contro
 ## Panel layout
 
 ```tsx
-<DialRoot position="top-right" theme="dark" />
+<DialRoot position="top-right" />
 ```
 
 Floating panels are draggable and collapse to an icon, and every registered panel appears as a section of the one root. Set `mode="inline"` to place the panel in your own layout:
@@ -210,7 +210,6 @@ In vanilla, pass the container: `createDialRoot({ mode: "inline", target: aside 
 | Setting | Default | Options |
 | --- | --- | --- |
 | `position` | `"top-right"` | `"top-right"`, `"top-left"`, `"bottom-right"`, `"bottom-left"` |
-| `theme` | `"system"` | `"system"`, `"light"`, `"dark"` |
 | `mode` | `"popover"` | `"popover"`, `"inline"` |
 | `defaultOpen` | `true` | Initial open state |
 | `onOpenChange` | — | Open state callback |

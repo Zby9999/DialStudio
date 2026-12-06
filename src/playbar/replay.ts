@@ -3,6 +3,7 @@
 // the row with the shown Subject's title and the toolbar. Replay is one callback for the whole page, so one
 // button there covers every Subject and stays put whichever is shown. A page with a clock keeps replay on the bar.
 import { PlaybarStore, type PlaybarStoreType } from './store';
+import { iconElement } from '../dial-icon';
 
 /** Where the title bar finds the page's play bar store: the page's own, or (in the workbench) the stage's, which changes with each load. */
 export type PlaybarSource = {
@@ -14,7 +15,6 @@ export type PlaybarSource = {
 export const pagePlaybar: PlaybarSource = { get: () => PlaybarStore, subscribe: () => () => {} };
 
 export const REPLAY_LABEL = 'Replay';
-export const REPLAY_GLYPH = '↺';
 
 /** The store the title bar replays, or null when it shows no replay button (no replay, or a clock). */
 export function titleBarReplay(source: PlaybarSource): PlaybarStoreType | null {
@@ -52,7 +52,7 @@ export function mountTitleBarReplay(host: HTMLElement, source: PlaybarSource = p
   button.setAttribute('data-dialstudio-replay', '');
   button.setAttribute('aria-label', REPLAY_LABEL);
   button.title = REPLAY_LABEL;
-  button.textContent = REPLAY_GLYPH;
+  button.append(iconElement('replay', undefined, doc));
   button.addEventListener('click', () => titleBarReplay(source)?.replay());
   // First in the toolbar, as in React.
   const sync = () => {

@@ -22,9 +22,8 @@ const REPLAY = '↺';
 
 export function createPlaybarView(doc: Document): PlaybarView {
   const element = doc.createElement('div');
-  // `.dialkit-root` for the --dial-* variables; the bar follows the system theme like the sidebar.
+  // `.dialkit-root` for the --dial-* variables, like the sidebar.
   element.className = 'dialkit-root dialstudio-playbar';
-  element.setAttribute('data-theme', 'system');
   element.setAttribute('data-dialstudio-playbar', '');
   element.setAttribute('role', 'toolbar');
   element.setAttribute('aria-label', 'Play bar');

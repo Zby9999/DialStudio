@@ -5,4 +5,4 @@ import { CONFIG } from './config.js';
 
 const paint = createDialKit('Paint', CONFIG, { id: 'ppaint' });
 paint.subscribe((v) => { document.getElementById('out').textContent = JSON.stringify({ tint: v.tint, accent: v.accent }); }, true);
-createDialRoot({ defaultOpen: true, theme: 'light' });
+createDialRoot({ defaultOpen: true });

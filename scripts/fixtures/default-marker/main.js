@@ -11,5 +11,5 @@ function Card() {
 }
 
 createRoot(document.getElementById('app')).render(
-  React.createElement(React.Fragment, null, React.createElement(Card), React.createElement(DialRoot, { defaultOpen: true, theme: 'light' })),
+  React.createElement(React.Fragment, null, React.createElement(Card), React.createElement(DialRoot, { defaultOpen: true })),
 );

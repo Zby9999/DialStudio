@@ -17,6 +17,7 @@ import { playbarShortcuts } from '../playbar/keys';
 import { PLAYBAR_READY_EVENT, type PlaybarStoreType } from '../playbar/store';
 import type { PlaybarSource } from '../playbar/replay';
 import { WorkbenchSidebar } from './Sidebar';
+import { iconElement } from '../dial-icon';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const TOGGLE_KEYS = isMac ? '⌘\\' : 'Ctrl+\\';
@@ -31,13 +32,13 @@ function pagePath(requested: string | null, base: string): string {
   return requested && requested.startsWith('/') && !requested.startsWith('//') ? requested : base;
 }
 
-function button(doc: Document, className: string, label: string, glyph: string): HTMLButtonElement {
+function button(doc: Document, className: string, label: string, role: 'collapse' | 'expand'): HTMLButtonElement {
   const el = doc.createElement('button');
   el.type = 'button';
   el.className = className;
   el.setAttribute('aria-label', label);
   el.title = `${label} (${TOGGLE_KEYS})`;
-  el.textContent = glyph;
+  el.append(iconElement(role, undefined, doc));
   return el;
 }
 
@@ -64,13 +65,13 @@ function buildLayout(container: HTMLElement) {
   sidebar.setAttribute('aria-label', 'Sidebar');
   const header = doc.createElement('div');
   header.className = 'dialstudio-sidebar-header';
-  const collapse = button(doc, 'dialstudio-sidebar-toggle', 'Collapse sidebar', '⟩');
+  const collapse = button(doc, 'dialstudio-sidebar-toggle', 'Collapse sidebar', 'collapse');
   header.append(collapse);
   const content = doc.createElement('div');
   content.className = 'dialstudio-sidebar-content';
   sidebar.append(header, content);
 
-  const expand = button(doc, 'dialstudio-sidebar-expand', 'Expand sidebar', '⟨');
+  const expand = button(doc, 'dialstudio-sidebar-expand', 'Expand sidebar', 'expand');
   container.classList.add('dialstudio-workbench');
   container.append(stageArea, sidebar, expand);
   return { stage, stageArea, sidebar, content, collapse, expand, playbar };
@@ -166,7 +167,7 @@ export function mountWorkbench(container: HTMLElement): void {
       // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
       stopShortcuts = listenForShortcuts(win);
       root = createRoot(content);
-      root.render(<WorkbenchSidebar playbar={stagePlaybar} />);
+      root.render(<WorkbenchSidebar playbar={stagePlaybar} collapse={collapse} />);
     };
     relayWriter();
     bind();
