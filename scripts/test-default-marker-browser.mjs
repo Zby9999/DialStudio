@@ -1,8 +1,9 @@
 // Run after npm run build. The default value, visible and easy to go back to (Ticket #14). A Vite page
-// (scripts/fixtures/default-marker) declares one Subject with a slider and one of every control without a track,
-// its file starting them off their defaults. Driven headlessly with a real pointer, twice: the React sidebar in
-// the workbench (/__dialstudio), and the vanilla floating panel on vanilla.html. Checks the dot at the
-// slider's default; the detent (a drag crossing the default holds there for a stretch of pointer travel, then
+// (scripts/fixtures/default-marker) declares one Subject with a slider, two sliders whose default falls under their
+// label, and one of every control without a track, its file starting them off their defaults. Driven headlessly with a
+// real pointer, twice: the React sidebar in the workbench (/__dialstudio), and the vanilla floating panel on
+// vanilla.html. Checks the dot at the slider's default, and at the track's bottom edge where the label would cover it;
+// the detent (a drag crossing the default holds there for a stretch of pointer travel, then
 // carries on and still reaches the end; releasing inside it leaves the default exactly); no detent for keys or
 // typed values; a reset button on each control without a track only while it is off its default; and a reset
 // is kept in the Subject file like any other change.
@@ -68,6 +69,9 @@ const DEFAULTS = {
 // Controls without a track, by label; the file starts all but Outline off their default.
 const RESETTABLE = { Accent: 'accent', Shape: 'shape', Visible: 'visible', Title: 'title', Enter: 'enter', Cover: 'cover' };
 
+/** Where the dot's centre sits on a track's box for a default at `fraction` of the range: the 4px handle's centre. */
+const dotCentre = (box, fraction) => box.x + Math.min(Math.max(2, fraction * box.width), box.width - 2);
+
 /**
  * One renderer's run. `panel` is where the controls are, `store()` evaluates in the document that holds the store.
  */
@@ -85,33 +89,45 @@ async function check({ name, page, panel, store, subject }) {
   const dotBox = await dot.boundingBox();
   assert.ok(dotBox.width > 0 && dotBox.height > 0, `${name}: the dot is visible`);
   // The dot is centred where the 4px handle's centre sits for the default.
-  const expected = track.x + Math.min(Math.max(2, 0.4 * track.width), track.width - 2);
+  const expected = dotCentre(track, 0.4);
   assert.ok(Math.abs(dotBox.x + dotBox.width / 2 - expected) < 1.5, `${name}: the dot sits at the default (40 of 0–100): ${dotBox.x + dotBox.width / 2} vs ${expected}`);
   assert.equal((await values()).size, 70, `${name}: the slider starts off its default`);
   assert.equal(await slider.locator('.dialkit-slider-handle[data-at-default]').count(), 0, `${name}: off its default, the handle keeps its usual colour`);
   assert.equal(await reset('Size').count(), 0, `${name}: a slider has no reset button`);
-  // Clear of the text, the dot is centred on the row's height.
-  assert.ok(Math.abs(dotBox.y + dotBox.height / 2 - (track.y + track.height / 2)) < 1, `${name}: clear of the text, the dot sits on the row's middle`);
+  // Clear of the text, the dot is centred on the track's height.
+  assert.ok(Math.abs(dotBox.y + dotBox.height / 2 - (track.y + track.height / 2)) < 1, `${name}: clear of the text, the dot sits on the track's middle`);
 
-  // 1b. A default under the label would hide behind the text (the handle dims there for the same reason), so the dot
-  // drops to the row's bottom edge, at the same x, clear of the text: off the default (跟随转动, 3 of 0–20) and on it
-  // (渲染倍数, 1.15 of 1–2), where the dimmed handle no longer stands in for it. Both defaults are at 15%.
-  for (const [label, onDefault] of [['跟随转动', false], ['渲染倍数', true]]) {
+  // 1b. Where the label's or value's text would cover the dot (the handle dims there for the same reason), the dot
+  // drops to the track's bottom edge, at the same x, clear of the text: under the label off the default (跟随转动, 3
+  // of 0–20) and on it (渲染倍数, 1.15 of 1–2, where the dimmed handle no longer stands in for it), and under the
+  // value (末端, 95 of 0–100).
+  for (const [label, fraction, side, onDefault] of [['跟随转动', 0.15, 'label', false], ['渲染倍数', 0.15, 'label', true], ['末端', 0.95, 'value', false]]) {
     const row = panel.getByRole('slider', { name: label, exact: true });
-    const rowBox = await row.boundingBox();
-    const text = await row.locator('.dialkit-slider-label').boundingBox();
+    const trackBox = await row.boundingBox();
+    const text = await row.locator(`.dialkit-slider-${side}`).boundingBox();
     const mark = row.locator('.dialkit-slider-default');
     const box = await mark.boundingBox();
     const centre = box.x + box.width / 2;
-    const at = rowBox.x + Math.min(Math.max(2, 0.15 * rowBox.width), rowBox.width - 2);
+    const at = dotCentre(trackBox, fraction);
     assert.equal(await row.locator('.dialkit-slider-handle[data-at-default]').count(), onDefault ? 1 : 0, `${name}: ${label} is ${onDefault ? 'on' : 'off'} its default`);
-    assert.ok(centre > text.x && centre < text.x + text.width, `${name}: ${label}'s default lies within its label (${centre} in ${text.x}–${text.x + text.width})`);
+    assert.ok(centre > text.x && centre < text.x + text.width, `${name}: ${label}'s default lies within its ${side} (${centre} in ${text.x}–${text.x + text.width})`);
     assert.equal(await mark.evaluate((el) => getComputedStyle(el).visibility), 'visible', `${name}: ${label}'s dot is shown`);
     assert.ok(box.width > 0 && box.height > 0, `${name}: ${label}'s dot has a size`);
     assert.ok(Math.abs(centre - at) < 1.5, `${name}: ${label}'s dot stays at the default: ${centre} vs ${at}`);
-    assert.ok(box.y >= text.y + text.height, `${name}: ${label}'s dot sits below the label text (${box.y} vs ${text.y + text.height})`);
-    assert.ok(box.y + box.height <= rowBox.y + rowBox.height + 0.5, `${name}: ${label}'s dot stays inside the row`);
+    assert.ok(box.y >= text.y + text.height, `${name}: ${label}'s dot sits below the ${side} text (${box.y} vs ${text.y + text.height})`);
+    assert.ok(box.y + box.height <= trackBox.y + trackBox.height + 0.5, `${name}: ${label}'s dot stays inside the track`);
+    if (onDefault) {
+      const handle = row.locator('.dialkit-slider-handle');
+      await until(async () => Number(await handle.evaluate((el) => getComputedStyle(el).opacity)) < 0.3, `${name}: on its default under the label, ${label}'s handle is dimmed, so the dot is what shows the default`);
+    }
   }
+  // A default at the track's start, left of the label, is clear of the text: its dot keeps its place on the middle.
+  const floor = panel.getByRole('slider', { name: '下限', exact: true });
+  const floorBox = await floor.boundingBox();
+  const floorDot = await floor.locator('.dialkit-slider-default').boundingBox();
+  const floorText = await floor.locator('.dialkit-slider-label').boundingBox();
+  assert.ok(floorDot.x + floorDot.width <= floorText.x, `${name}: 下限's default (its start) is left of its label`);
+  assert.ok(Math.abs(floorDot.y + floorDot.height / 2 - (floorBox.y + floorBox.height / 2)) < 1, `${name}: clear of the text at the track's start, 下限's dot stays on the middle`);
 
   // 2. The detent: drag right across the default one pixel at a time with a real pointer. The value climbs, holds
   // at exactly 40 for about DEFAULT_DETENT_PX pixels of travel, then carries on without a jump and reaches 100.

@@ -64,10 +64,27 @@ export function defaultDotLeft(fraction: number): string {
   return `clamp(2px, ${fraction * 100}%, calc(100% - 2px))`;
 }
 
+/** A stretch of text on a slider's track, as [start, end] in pixels from the track's left edge. */
+export type TextSpan = readonly [start: number, end: number];
+
 /**
- * Whether a slider sits exactly on its default: its handle then covers the dot and turns darker (theme.css), except
- * where the default falls under the label or value, which dims the handle; the dot then stays, at the row's bottom edge.
+ * Whether the default's dot, centred where `defaultDotLeft` puts it on a `width`-pixel track, touches any of `spans`
+ * (the label's text, the value's). The text would cover it there, so it drops to the track's bottom edge
+ * (theme.css, Issue #101). Only the text counts: a default at either end of the track, clear of it, keeps its place.
  */
+export function dotUnderText(fraction: number, width: number, spans: readonly TextSpan[]): boolean {
+  if (!(width > 0)) return false;
+  const centre = Math.min(Math.max(2, fraction * width), width - 2);
+  const half = 1; // the dot is 2px wide
+  return spans.some(([start, end]) => end > start && centre + half > start && centre - half < end);
+}
+
+/** The span an element of the track covers, by its layout box (its offsetParent is the track). */
+export function textSpan(el: HTMLElement | null | undefined): TextSpan {
+  return el ? [el.offsetLeft, el.offsetLeft + el.offsetWidth] : [0, 0];
+}
+
+/** Whether a slider sits exactly on its default: its handle then covers the dot and turns darker (theme.css). */
 export function atDefault(value: number, defaultValue: number | undefined): boolean {
   return typeof defaultValue === 'number' && value === defaultValue;
 }

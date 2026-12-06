@@ -3,6 +3,8 @@
     "size": 70,
     "tilt": 9,
     "scale": 1.15,
+    "end": 10,
+    "floor": 5,
     "accent": "#00ff00",
     "shape": "circle",
     "visible": false,
@@ -19,6 +21,8 @@
     "size": 40,
     "tilt": 3,
     "scale": 1.15,
+    "end": 95,
+    "floor": 0,
     "accent": "#ff0000",
     "shape": "square",
     "visible": true,
@@ -41,6 +45,12 @@
       },
       "scale": {
         "label": "渲染倍数"
+      },
+      "end": {
+        "label": "末端"
+      },
+      "floor": {
+        "label": "下限"
       },
       "accent": {
         "label": "Accent"
