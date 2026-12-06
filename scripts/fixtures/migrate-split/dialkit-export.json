@@ -1,0 +1,736 @@
+{
+  "format": "dialkit-export",
+  "version": 1,
+  "url": "http://localhost:3000/",
+  "exportedAt": "2026-12-01T00:00:00.000Z",
+  "panels": [
+    {
+      "id": "stage",
+      "name": "Stage",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "机器人位置",
+          "label": "机器人位置",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "机器人位置.robotX",
+              "label": "Robot X"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "机器人位置.robotY",
+              "label": "Robot Y"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "机器人位置.robotSize",
+              "label": "Robot Size"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "球位置",
+          "label": "球位置",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "球位置.ballX",
+              "label": "Ball X"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "球位置.ballY",
+              "label": "Ball Y"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "球位置.ballSize",
+              "label": "Ball Size"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "机器人颜色",
+          "label": "机器人颜色",
+          "children": [
+            {
+              "type": "color",
+              "path": "机器人颜色.robotBody",
+              "label": "Robot Body"
+            },
+            {
+              "type": "color",
+              "path": "机器人颜色.robotEye",
+              "label": "Robot Eye"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "球颜色",
+          "label": "球颜色",
+          "children": [
+            {
+              "type": "color",
+              "path": "球颜色.ballFill",
+              "label": "Ball Fill"
+            },
+            {
+              "type": "color",
+              "path": "球颜色.ballRim",
+              "label": "Ball Rim"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "机器人动作",
+          "label": "机器人动作",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "机器人动作.robotWave",
+              "label": "Robot Wave"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "机器人动作.robotSpeed",
+              "label": "Robot Speed"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "球弹跳",
+          "label": "球弹跳",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "球弹跳.ballBounce",
+              "label": "Ball Bounce"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "球弹跳.ballHeight",
+              "label": "Ball Height"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "灯光",
+          "label": "灯光",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.top1",
+              "label": "顶灯 亮度"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.floor1",
+              "label": "地灯 亮度"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.top2",
+              "label": "顶灯 颜色温度"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.floor2",
+              "label": "地灯 颜色温度"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.top3",
+              "label": "顶灯 角度"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.floor3",
+              "label": "地灯 角度"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.top4",
+              "label": "顶灯 高度"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.floor4",
+              "label": "地灯 高度"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.top5",
+              "label": "顶灯 柔和"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.floor5",
+              "label": "地灯 柔和"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.top6",
+              "label": "顶灯 闪烁"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.floor6",
+              "label": "地灯 闪烁"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.top7",
+              "label": "顶灯 范围"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "灯光.floor7",
+              "label": "地灯 范围"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "颗粒",
+          "label": "颗粒",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n1",
+              "label": "颗粒1"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n2",
+              "label": "颗粒2"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n3",
+              "label": "颗粒3"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n4",
+              "label": "颗粒4"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n5",
+              "label": "颗粒5"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n6",
+              "label": "颗粒6"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n7",
+              "label": "颗粒7"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n8",
+              "label": "颗粒8"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n9",
+              "label": "颗粒9"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n10",
+              "label": "颗粒10"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n11",
+              "label": "颗粒11"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n12",
+              "label": "颗粒12"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "颗粒.n13",
+              "label": "颗粒13"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "背景",
+          "label": "背景",
+          "children": [
+            {
+              "type": "color",
+              "path": "背景.bgColor",
+              "label": "Bg Color"
+            }
+          ]
+        }
+      ],
+      "values": {
+        "机器人位置.robotX": 0,
+        "机器人位置.robotY": 0,
+        "机器人位置.robotSize": 40,
+        "球位置.ballX": 0,
+        "球位置.ballY": 0,
+        "球位置.ballSize": 20,
+        "机器人颜色.robotBody": "#888888",
+        "机器人颜色.robotEye": "#ff0000",
+        "球颜色.ballFill": "#ffcc00",
+        "球颜色.ballRim": "#000000",
+        "机器人动作.robotWave": 0,
+        "机器人动作.robotSpeed": 50,
+        "球弹跳.ballBounce": 0,
+        "球弹跳.ballHeight": 30,
+        "灯光.top1": 10,
+        "灯光.floor1": 20,
+        "灯光.top2": 11,
+        "灯光.floor2": 21,
+        "灯光.top3": 12,
+        "灯光.floor3": 22,
+        "灯光.top4": 13,
+        "灯光.floor4": 23,
+        "灯光.top5": 14,
+        "灯光.floor5": 24,
+        "灯光.top6": 15,
+        "灯光.floor6": 25,
+        "灯光.top7": 16,
+        "灯光.floor7": 26,
+        "颗粒.n1": 0,
+        "颗粒.n2": 1,
+        "颗粒.n3": 2,
+        "颗粒.n4": 3,
+        "颗粒.n5": 4,
+        "颗粒.n6": 5,
+        "颗粒.n7": 6,
+        "颗粒.n8": 7,
+        "颗粒.n9": 8,
+        "颗粒.n10": 9,
+        "颗粒.n11": 10,
+        "颗粒.n12": 11,
+        "颗粒.n13": 12,
+        "背景.bgColor": "#101010"
+      },
+      "defaults": {
+        "机器人位置.robotX": 0,
+        "机器人位置.robotY": 0,
+        "机器人位置.robotSize": 40,
+        "球位置.ballX": 0,
+        "球位置.ballY": 0,
+        "球位置.ballSize": 20,
+        "机器人颜色.robotBody": "#888888",
+        "机器人颜色.robotEye": "#ff0000",
+        "球颜色.ballFill": "#ffcc00",
+        "球颜色.ballRim": "#000000",
+        "机器人动作.robotWave": 0,
+        "机器人动作.robotSpeed": 50,
+        "球弹跳.ballBounce": 0,
+        "球弹跳.ballHeight": 30,
+        "灯光.top1": 10,
+        "灯光.floor1": 20,
+        "灯光.top2": 11,
+        "灯光.floor2": 21,
+        "灯光.top3": 12,
+        "灯光.floor3": 22,
+        "灯光.top4": 13,
+        "灯光.floor4": 23,
+        "灯光.top5": 14,
+        "灯光.floor5": 24,
+        "灯光.top6": 15,
+        "灯光.floor6": 25,
+        "灯光.top7": 16,
+        "灯光.floor7": 26,
+        "颗粒.n1": 0,
+        "颗粒.n2": 1,
+        "颗粒.n3": 2,
+        "颗粒.n4": 3,
+        "颗粒.n5": 4,
+        "颗粒.n6": 5,
+        "颗粒.n7": 6,
+        "颗粒.n8": 7,
+        "颗粒.n9": 8,
+        "颗粒.n10": 9,
+        "颗粒.n11": 10,
+        "颗粒.n12": 11,
+        "颗粒.n13": 12,
+        "背景.bgColor": "#101010"
+      }
+    },
+    {
+      "id": "hands",
+      "name": "Hands",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "机械手位置",
+          "label": "机械手位置",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "机械手位置.techX",
+              "label": "Tech X"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "机械手位置.techY",
+              "label": "Tech Y"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "机械手位置.techSize",
+              "label": "Tech Size"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "机械手 · 材质",
+          "label": "机械手 · 材质",
+          "children": [
+            {
+              "type": "color",
+              "path": "机械手 · 材质.steelColor",
+              "label": "Steel Color"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "机械手 · 材质.steelRough",
+              "label": "Steel Rough"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "真手位置",
+          "label": "真手位置",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "真手位置.humanX",
+              "label": "Human X"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "真手位置.humanY",
+              "label": "Human Y"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "真手位置.humanSize",
+              "label": "Human Size"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "真手光照",
+          "label": "真手光照",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "真手光照.skinSun",
+              "label": "Skin Sun"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "真手光照.skinSoft",
+              "label": "Skin Soft"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "真手 · 调色",
+          "label": "真手 · 调色",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "真手 · 调色.filmWarm",
+              "label": "Film Warm"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "真手 · 调色.filmGrain",
+              "label": "Film Grain"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "镜头",
+          "label": "镜头",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "镜头.cameraFov",
+              "label": "Camera Fov"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "镜头.cameraTilt",
+              "label": "Camera Tilt"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "曝光",
+          "label": "曝光",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "曝光.exposure",
+              "label": "Exposure"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "背景色",
+          "label": "背景色",
+          "children": [
+            {
+              "type": "color",
+              "path": "背景色.background",
+              "label": "Background"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "雾",
+          "label": "雾",
+          "children": [
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "雾.fogNear",
+              "label": "Fog Near"
+            },
+            {
+              "type": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "path": "雾.fogFar",
+              "label": "Fog Far"
+            }
+          ]
+        }
+      ],
+      "values": {
+        "机械手位置.techX": 0,
+        "机械手位置.techY": 0,
+        "机械手位置.techSize": 50,
+        "机械手 · 材质.steelColor": "#cccccc",
+        "机械手 · 材质.steelRough": 20,
+        "真手位置.humanX": 0,
+        "真手位置.humanY": 0,
+        "真手位置.humanSize": 50,
+        "真手光照.skinSun": 60,
+        "真手光照.skinSoft": 30,
+        "真手 · 调色.filmWarm": 0,
+        "真手 · 调色.filmGrain": 0,
+        "镜头.cameraFov": 45,
+        "镜头.cameraTilt": 0,
+        "曝光.exposure": 50,
+        "背景色.background": "#000000",
+        "雾.fogNear": 10,
+        "雾.fogFar": 90
+      },
+      "defaults": {
+        "机械手位置.techX": 0,
+        "机械手位置.techY": 0,
+        "机械手位置.techSize": 50,
+        "机械手 · 材质.steelColor": "#cccccc",
+        "机械手 · 材质.steelRough": 20,
+        "真手位置.humanX": 0,
+        "真手位置.humanY": 0,
+        "真手位置.humanSize": 50,
+        "真手光照.skinSun": 60,
+        "真手光照.skinSoft": 30,
+        "真手 · 调色.filmWarm": 0,
+        "真手 · 调色.filmGrain": 0,
+        "镜头.cameraFov": 45,
+        "镜头.cameraTilt": 0,
+        "曝光.exposure": 50,
+        "背景色.background": "#000000",
+        "雾.fogNear": 10,
+        "雾.fogFar": 90
+      }
+    }
+  ],
+  "storage": {}
+}

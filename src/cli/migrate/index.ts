@@ -18,8 +18,9 @@ import { lineOf } from '../../source/module';
 import { estimateLabelWidth, isOverLimit, LABEL_LIMITS } from '../../label-limits';
 import { CommandError, writeFiles, type Json } from '../subjects';
 import { EXPORT_SCRIPT, leaves, readExports, type ExportedControl, type ExportedPanel } from './export';
+import type { Hints } from './group';
 import { checkPlan, isPlaced, makePlan, PLAN_FILE, type Notes, type Plan } from './plan';
-import { applyEdits, buildFile, builderOf, quoter, rewriteModule, reads, scan, suggestedKeys, configValue, untouchable, type Site, type SiteEdit, type TextEdit } from './source';
+import { appliedTo, applyEdits, buildFile, builderOf, quoter, rewriteModule, reads, scan, suggestedKeys, configValue, untouchable, type Site, type SiteEdit, type TextEdit } from './source';
 
 export const MIGRATE_USAGE = `  dialstudio migrate --export-script               the script to run in a DialKit page's console: saves its panels and stored values
   dialstudio migrate <export.json>... [--write]     plan moving a DialKit project to Dialstudio (${PLAN_FILE}); --write does it`;
@@ -56,10 +57,13 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     if (site) siteOf.set(panel.id, site);
   }
   const suggested = new Map<string, Map<string, string>>();
+  const hints = new Map<string, Hints>();
   for (const [id, site] of siteOf) {
     const panel = panels.find((p) => p.id === id)!;
     const paths = new Set(leaves(panel.controls).map(({ control }) => control.path));
-    suggested.set(id, suggestedKeys(site, reads(site, paths, folderPaths(panel)).reads));
+    const found = reads(site, paths, folderPaths(panel)).reads;
+    suggested.set(id, suggestedKeys(site, found));
+    hints.set(id, { targets: appliedTo(site, found) });
   }
 
   const planPath = path.join(root, PLAN_FILE);
@@ -71,7 +75,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
       throw new CommandError(`${PLAN_FILE} is not JSON (${error instanceof Error ? error.message : error}); fix it, or delete it to plan again`);
     }
   }
-  const plan = makePlan(panels, previous, suggested, notes);
+  const plan = makePlan(panels, previous, suggested, hints, notes);
   fs.mkdirSync(path.dirname(planPath), { recursive: true });
   const planText = JSON.stringify(plan, null, 2) + '\n';
   if (!fs.existsSync(planPath) || fs.readFileSync(planPath, 'utf8') !== planText) fs.writeFileSync(planPath, planText);

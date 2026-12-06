@@ -1,13 +1,15 @@
 // The plan of `dialstudio migrate` (issue #32): what each DialKit panel becomes, as a file people and agents edit
 // (`dialstudio/migrate-plan.json`). The command fills in what it can work out: Subject keys from panel ids, English
-// keys from the code, Sections from folders, short labels with the full one kept as the hint, a split where a
-// Subject or a Section would be over capacity. What it cannot work out it leaves empty and reports; a run with
+// keys from the code, Sections from folders, short labels with the full one kept as the hint, a split by meaning
+// where a Subject or a Section would be over capacity (group.ts). What it cannot work out it leaves empty or
+// undecided ("?") and reports; a run with
 // nothing left to decide writes. Entries keep the plan's order: a Subject's Sections and controls come in the order
 // its entries are listed.
 import { FILE_KEY } from '../../writer/protocol';
 import { estimateLabelWidth, isOverLimit, LABEL_LIMITS, type LabelKind } from '../../label-limits';
 import { isPlaybackName } from '../../playbar/names';
-import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT } from '../rules';
+import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT } from '../../capacity';
+import { splitByMeaning, UNDECIDED, type Hints } from './group';
 import { isRecord } from '../subjects';
 import { leaves, type ExportedControl, type ExportedPanel } from './export';
 
@@ -15,6 +17,7 @@ export const PLAN_FILE = 'dialstudio/migrate-plan.json';
 
 /** What one DialKit control becomes. */
 export type PlannedControl =
+  /** `subject` or `section` UNDECIDED ("?"): left for a person or an agent to decide; nothing is written until then. */
   | { subject: string; key: string; section: string | null; label: string; hint?: string }
   /** A play or replay button: it leaves the sidebar, and the title bar's replay calls what it called. */
   | { replay: true }
@@ -26,6 +29,11 @@ export type PlannedPanel = {
   name: string;
   /** The Subjects it becomes, key to English label. */
   subjects: Record<string, string>;
+  /**
+   * Why the command grouped controls as it did where the panel was over capacity, by Subject key or
+   * `<subject>/<Section>`. For the person reading the plan; nothing reads it back.
+   */
+  groups?: Record<string, string>;
   /** By DialKit path. */
   controls: Record<string, PlannedControl>;
 };
@@ -42,9 +50,10 @@ export type Notes = string[];
 
 /**
  * A plan for `panels`, keeping every decision already in `previous` (a panel planned before keeps its entry as it
- * is; its controls missing from the plan are added). `suggested` are English keys read off the code, by panel id.
+ * is; its controls missing from the plan are added). `suggested` are English keys read off the code, and `hints` what
+ * else the code tells about each control (what it applies the value to), by panel id.
  */
-export function makePlan(panels: ExportedPanel[], previous: unknown, suggested: Map<string, Map<string, string>>, notes: Notes): Plan {
+export function makePlan(panels: ExportedPanel[], previous: unknown, suggested: Map<string, Map<string, string>>, hints: Map<string, Hints>, notes: Notes): Plan {
   const plan: Plan = { version: 1, panels: {} };
   const before = isRecord(previous) && isRecord(previous.panels) ? (previous.panels as unknown as Record<string, PlannedPanel>) : {};
   const taken = new Set<string>();
@@ -52,13 +61,13 @@ export function makePlan(panels: ExportedPanel[], previous: unknown, suggested: 
   for (const panel of panels) {
     const old = before[panel.id];
     if (old && isRecord(old.controls) && isRecord(old.subjects)) {
-      const fresh = proposePanel(panel, Object.keys(old.subjects)[0] ?? '', suggested.get(panel.id), []);
+      const fresh = proposePanel(panel, Object.keys(old.subjects)[0] ?? '', suggested.get(panel.id), hints.get(panel.id), []);
       for (const [p, entry] of Object.entries(fresh.controls)) if (!(p in old.controls)) old.controls[p] = entry;
       plan.panels[panel.id] = old;
       continue;
     }
     const key = uniqueKey(subjectKey(panel.id), taken);
-    plan.panels[panel.id] = proposePanel(panel, key, suggested.get(panel.id), notes);
+    plan.panels[panel.id] = proposePanel(panel, key, suggested.get(panel.id), hints.get(panel.id), notes);
     for (const k of Object.keys(plan.panels[panel.id].subjects)) taken.add(k);
   }
   return plan;
@@ -101,7 +110,7 @@ export function fitLabel(label: string, kind: LabelKind): { label: string; hint?
   return { label, hint: label };
 }
 
-function proposePanel(panel: ExportedPanel, key: string, suggested: Map<string, string> | undefined, notes: Notes): PlannedPanel {
+function proposePanel(panel: ExportedPanel, key: string, suggested: Map<string, string> | undefined, hints: Hints | undefined, notes: Notes): PlannedPanel {
   const entries: [string, PlannedControl][] = [];
   const used = new Set<string>();
   const all = leaves(panel.controls);
@@ -133,51 +142,21 @@ function proposePanel(panel: ExportedPanel, key: string, suggested: Map<string, 
     entries.push([control.path, { subject: key, key: proposal, section, label: words.label, ...(words.hint ? { hint: words.hint } : {}) }]);
   }
   const subjects: Record<string, string> = { [key]: subjectLabel(panel.name, key) };
-  splitSections(panel.id, entries, notes);
-  splitSubject(panel.id, key, subjects, entries, notes);
-  return { name: panel.name, subjects, controls: Object.fromEntries(entries) };
+  const items = entries.flatMap(([path, entry]) => (placed(entry) ? [{ path, ...entry }] : []));
+  const split = splitByMeaning(panel.id, key, subjects, items, hints ?? {});
+  notes.push(...split.notes);
+  for (const item of items) {
+    const entry = entries.find(([p]) => p === item.path)![1] as Placed;
+    entry.subject = item.subject;
+    entry.section = item.section;
+  }
+  return { name: panel.name, subjects, ...(Object.keys(split.groups).length ? { groups: split.groups } : {}), controls: Object.fromEntries(entries) };
 }
 
 type Placed = Extract<PlannedControl, { subject: string }>;
 /** An entry that puts the control in a Subject (not replay, not dropped). */
 export const isPlaced = (entry: PlannedControl): entry is Placed => 'subject' in entry;
 const placed = isPlaced;
-
-/** A Section over capacity becomes several, in order: "光", "光 2"… */
-function splitSections(id: string, entries: [string, PlannedControl][], notes: Notes): void {
-  const counts = new Map<string, number>();
-  for (const [, entry] of entries) if (placed(entry) && entry.section !== null) counts.set(entry.section, (counts.get(entry.section) ?? 0) + 1);
-  for (const [section, count] of counts) {
-    if (count <= MAX_CONTROLS_PER_SECTION) continue;
-    let n = 0;
-    const labels: string[] = [];
-    for (const [, entry] of entries) {
-      if (!placed(entry) || entry.section !== section) continue;
-      const part = Math.floor(n++ / MAX_CONTROLS_PER_SECTION);
-      entry.section = part ? `${section} ${part + 1}` : section;
-      if (!labels.includes(entry.section)) labels.push(entry.section);
-    }
-    const sizes = labels.map((label, i) => `${JSON.stringify(label)} (${Math.min(MAX_CONTROLS_PER_SECTION, count - i * MAX_CONTROLS_PER_SECTION)})`);
-    notes.push(`${id} ${section}: ${count} controls split into ${sizes.join(' and ')}; group them by meaning in the plan if this cut is not right`);
-  }
-}
-
-/** A Subject over MAX_SECTIONS_PER_SUBJECT Sections becomes several, in Section order: key, key2… */
-function splitSubject(id: string, key: string, subjects: Record<string, string>, entries: [string, PlannedControl][], notes: Notes): void {
-  const sections: string[] = [];
-  for (const [, entry] of entries) if (placed(entry) && entry.section !== null && !sections.includes(entry.section)) sections.push(entry.section);
-  if (sections.length <= MAX_SECTIONS_PER_SUBJECT || !key) return;
-  const label = subjects[key];
-  const parts: string[] = [];
-  for (let i = 0; i * MAX_SECTIONS_PER_SUBJECT < sections.length; i++) {
-    const partKey = i ? `${key}${i + 1}` : key;
-    subjects[partKey] = i ? (label ? `${label} ${i + 1}` : '') : label;
-    const mine = new Set(sections.slice(i * MAX_SECTIONS_PER_SUBJECT, (i + 1) * MAX_SECTIONS_PER_SUBJECT));
-    for (const [, entry] of entries) if (placed(entry) && entry.section !== null && mine.has(entry.section)) entry.subject = partKey;
-    parts.push(`${partKey} (${mine.size} Sections)`);
-  }
-  notes.push(`${id}: split into ${parts.join(' and ')}; give each Subject one thing on the stage (a light, a hand, the camera) in the plan if this cut is not right`);
-}
 
 /**
  * Everything in the plan that stops it from being written, one line each, `<panel> <path>: <why>`. The panels say
@@ -198,16 +177,23 @@ export function checkPlan(plan: Plan, panels: ExportedPanel[]): string[] {
     }
     const keys = new Map<string, Set<string>>();
     const sections = new Map<string, Map<string, number>>();
+    /** Paths left undecided, by the Subject whose Section is undecided ('' for an undecided Subject). */
+    const undecided = new Map<string, string[]>();
     for (const [p, entry] of Object.entries(panel.controls ?? {})) {
       if (!isRecord(entry)) {
         problems.push(`${id} ${p}: is not an entry (an object with subject, key, section and label; { "replay": true }; or { "drop": "…" })`);
         continue;
       }
       if (!placed(entry)) continue;
-      if (!subjectKeys.includes(entry.subject)) problems.push(`${id} ${p}: Subject ${JSON.stringify(entry.subject)} is not one of ${subjectKeys.join(', ')}`);
+      if (entry.subject === UNDECIDED || entry.section === UNDECIDED) {
+        const of = entry.subject === UNDECIDED ? '' : entry.subject;
+        undecided.set(of, [...(undecided.get(of) ?? []), p]);
+      }
+      if (entry.subject !== UNDECIDED && !subjectKeys.includes(entry.subject)) problems.push(`${id} ${p}: Subject ${JSON.stringify(entry.subject)} is not one of ${subjectKeys.join(', ')}`);
       if (!entry.key) problems.push(`${id} ${p}: needs an English key`);
       else if (!KEY.test(entry.key)) problems.push(`${id} ${p}: ${JSON.stringify(entry.key)} is not a key (letters, digits and _, starting with a letter)`);
-      else {
+      if (entry.subject === UNDECIDED) continue;
+      if (entry.key && KEY.test(entry.key)) {
         const inSubject = keys.get(entry.subject) ?? new Set();
         if (inSubject.has(entry.key)) problems.push(`${id} ${p}: ${entry.subject} already has a control ${entry.key}`);
         inSubject.add(entry.key);
@@ -216,7 +202,7 @@ export function checkPlan(plan: Plan, panels: ExportedPanel[]): string[] {
       const kind: LabelKind = buttons.has(p) ? 'button' : 'control';
       if (!entry.label) problems.push(`${id} ${p}: needs a label`);
       else if (isOverLimit(kind, estimateLabelWidth(entry.label))) problems.push(`${id} ${p}: the ${kind === 'button' ? 'button label' : 'label'} ${JSON.stringify(entry.label)} is wider than the ${LABEL_LIMITS[kind]} a ${kind === 'button' ? 'button label' : 'label'} may be; shorten it (the explanation goes in "hint")`);
-      if (entry.section !== null) {
+      if (entry.section !== null && entry.section !== UNDECIDED) {
         const bySection = sections.get(entry.subject) ?? new Map();
         bySection.set(entry.section, (bySection.get(entry.section) ?? 0) + 1);
         sections.set(entry.subject, bySection);
@@ -224,6 +210,10 @@ export function checkPlan(plan: Plan, panels: ExportedPanel[]): string[] {
           problems.push(`${id}: the Section label ${JSON.stringify(entry.section)} is wider than the ${LABEL_LIMITS.section} a Section label may be; shorten it`);
         }
       }
+    }
+    for (const [subject, paths] of undecided) {
+      const which = subject ? `Section of ${subject}` : `Subject (${[...subjectKeys, 'or a new one'].join(', ')})`;
+      problems.push(`${id}: undecided (${JSON.stringify(UNDECIDED)}): which ${which} ${paths.length === 1 ? 'this goes' : `these ${paths.length} go`} in; set "${subject ? 'section' : 'subject'}" for each in the plan: ${paths.join(', ')}`);
     }
     for (const [subject, bySection] of sections) {
       if (bySection.size > MAX_SECTIONS_PER_SUBJECT) problems.push(`${id}: ${subject} has ${bySection.size} Sections, more than the ${MAX_SECTIONS_PER_SUBJECT} a Subject holds; move some to another Subject`);

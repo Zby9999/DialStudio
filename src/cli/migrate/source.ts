@@ -70,7 +70,7 @@ export type Page = {
 };
 
 /** A read of a value off a site's result: `v.外形.圆角` is `{ path: '外形.圆角', node }`, `node` the outer member. */
-type Read = { path: string; node: N; via: N; alias?: Binding; /** `{ 显示 }`: the read is a shorthand property's value. */ shorthand?: boolean };
+export type Read = { path: string; node: N; via: N; alias?: Binding; /** `{ 显示 }`: the read is a shorthand property's value. */ shorthand?: boolean };
 
 export type Scan = {
   mods: Mod[];
@@ -517,6 +517,103 @@ export function suggestedKeys(site: Site, found: Read[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const [p, names] of seen) if (names.size === 1) out.set(p, [...names][0]);
   return out;
+}
+
+/** What a value is applied to: a name to compare (`robot`), and how a reason shows it (`<Robot>`). */
+export type Target = { name: string; shown: string };
+
+/** Names that say nothing about what is on screen: a value passed through them is followed further out. */
+const PASS_THROUGH = new Set(['Math', 'JSON', 'Object', 'Number', 'String', 'Array', 'Boolean', 'console', 'window', 'document', 'globalThis', 'Date', 'React']);
+
+/**
+ * The element on screen the code applies each value to (issue #98), by DialKit path: the component a read is a prop
+ * of (`<Robot x={v.x}>`), an element by its ref, id or class (`<div ref={ballRef} style={{ … }}>`), or the object it is
+ * assigned to or handed to (`ball.style.left = …`, `ball.animate(…)`). A path whose reads go to two things gets none.
+ */
+export function appliedTo(site: Site, found: Read[]): Map<string, Target> {
+  const { mod } = site;
+  const seen = new Map<string, Map<string, Target>>();
+  for (const read of found) {
+    const target = targetOf(mod, read.node);
+    if (!target) continue;
+    const targets = seen.get(read.path) ?? new Map<string, Target>();
+    if (!targets.has(target.name)) targets.set(target.name, target);
+    seen.set(read.path, targets);
+  }
+  const out = new Map<string, Target>();
+  for (const [p, targets] of seen) if (targets.size === 1) out.set(p, [...targets.values()][0]);
+  return out;
+}
+
+function targetOf(mod: Mod, node: N): Target | null {
+  let child = node;
+  for (let p = mod.parents.get(child); p; child = p, p = mod.parents.get(p)) {
+    switch (p.type) {
+      case 'JSXAttribute': return elementTarget(mod.parents.get(p));
+      case 'JSXElement': return elementTarget(p.openingElement);
+      case 'AssignmentExpression': {
+        if (p.right !== child) return null;
+        const name = rootName(p.left);
+        return name && p.left.type !== 'Identifier' ? named(name, name) : null;
+      }
+      case 'CallExpression': case 'OptionalCallExpression': case 'NewExpression': {
+        if (p.callee === child) continue;
+        const callee = unwrap(p.callee);
+        const name = p.type === 'NewExpression' ? (callee?.type === 'Identifier' ? callee.name : null)
+          : callee && (callee.type === 'MemberExpression' || callee.type === 'OptionalMemberExpression') ? rootName(callee) : null;
+        if (name && !PASS_THROUGH.has(name)) return named(name, p.type === 'NewExpression' ? `new ${name}` : name);
+        continue;
+      }
+      default:
+        if (/Statement$|Declaration$|Declarator$|Function|Program|Class/.test(p.type)) return null;
+    }
+  }
+  return null;
+}
+
+/** A component by its name; an element by its ref, id or first class. */
+function elementTarget(opening: N | undefined): Target | null {
+  if (!opening || opening.type !== 'JSXOpeningElement') return null;
+  const tag = jsxName(opening.name);
+  const last = tag.split('.').pop() ?? '';
+  if (/^[A-Z]/.test(last)) return named(last, `<${tag}>`);
+  for (const attr of opening.attributes as N[]) {
+    if (attr.type !== 'JSXAttribute' || attr.name.type !== 'JSXIdentifier') continue;
+    const value = attr.value?.type === 'JSXExpressionContainer' ? unwrap(attr.value.expression) : attr.value;
+    if (attr.name.name === 'ref' && value) {
+      const name = value.type === 'Identifier' ? value.name : value.type === 'MemberExpression' && !value.computed ? value.property.name : null;
+      if (name) return named(name.replace(/Ref$/, '') || name, `ref={${name}}`);
+    }
+    if ((attr.name.name === 'id' || attr.name.name === 'className') && value?.type === 'StringLiteral' && value.value.trim()) {
+      const word = value.value.trim().split(/\s+/)[0];
+      return named(word, attr.name.name === 'id' ? `#${word}` : `.${word}`);
+    }
+  }
+  return null;
+}
+
+function jsxName(name: N): string {
+  if (name.type === 'JSXIdentifier') return name.name;
+  if (name.type === 'JSXMemberExpression') return `${jsxName(name.object)}.${name.property.name}`;
+  return '';
+}
+
+/** `ball.style.left` → `ball`; `this.ball.x` → `ball`. */
+function rootName(node: N): string | null {
+  let n: N | null = unwrap(node);
+  let last: string | null = null;
+  while (n && (n.type === 'MemberExpression' || n.type === 'OptionalMemberExpression')) {
+    if (!n.computed && n.property.type === 'Identifier') last = n.property.name;
+    n = unwrap(n.object);
+  }
+  if (n?.type === 'Identifier') return n.name;
+  if (n?.type === 'ThisExpression') return last;
+  return null;
+}
+
+function named(name: string, shown: string): Target | null {
+  const key = camel(name);
+  return key ? { name: key.charAt(0).toLowerCase() + key.slice(1), shown } : null;
 }
 
 /** `cap-middle` → `capMiddle`; null when the result is not a plain English identifier. */

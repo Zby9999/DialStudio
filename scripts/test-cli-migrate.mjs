@@ -28,12 +28,20 @@ function run(args) {
   return { code: result.status, out: result.stdout, err: result.stderr };
 }
 
-/** Give every control the plan leaves without an English key one (scene's from its label's number). */
+/**
+ * Give every control the plan leaves without an English key one (scene's from its label's number), and decide where
+ * scene's undecided controls go: 光 in two Sections, the last two folders in a Subject of their own.
+ */
 function fillKeys() {
   const data = plan();
   data.panels['card-zh'].controls['显示'].key = 'visible';
+  data.panels.scene.subjects.scene2 = 'Scene 2';
   for (const [from, entry] of Object.entries(data.panels.scene.controls)) {
-    if (!entry.key) entry.key = `${['light', 'fog', 'ground', 'sky', 'dust', 'lens', 'tone', 'grain', 'frame'][['光', '雾', '地面', '天空', '粒子', '镜头', '色调', '噪点 RGB', '边框'].indexOf(from.split('.')[0])]}${from.split('强度')[1]}`;
+    const folder = from.split('.')[0];
+    const n = Number(from.split('强度')[1]);
+    if (!entry.key) entry.key = `${['light', 'fog', 'ground', 'sky', 'dust', 'lens', 'tone', 'grain', 'frame'][['光', '雾', '地面', '天空', '粒子', '镜头', '色调', '噪点 RGB', '边框'].indexOf(folder)]}${n}`;
+    entry.subject = folder === '噪点 RGB' || folder === '边框' ? 'scene2' : 'scene';
+    entry.section = folder === '光' && n > 12 ? '光 2' : folder;
   }
   writePlan(data);
 }
@@ -67,18 +75,19 @@ try {
     assert.equal(read('src/Card.tsx'), source, 'source untouched');
   });
 
-  test('capacity: a Subject over 8 Sections and a Section over 12 controls are split, and the split is reported to check', () => {
+  test('capacity: a panel over capacity with nothing to tell its controls apart is left undecided, not cut in order', () => {
     const result = run(['dialkit-export.json']);
+    assert.equal(result.code, 1);
     const scene = plan().panels.scene;
-    assert.deepEqual(scene.subjects, { scene: 'Scene', scene2: 'Scene 2' });
-    const sections = (key) => [...new Set(Object.values(scene.controls).filter((c) => c.subject === key).map((c) => c.section))];
-    assert.deepEqual(sections('scene'), ['光', '光 2', '雾', '地面', '天空', '粒子', '镜头', '色调']);
-    assert.deepEqual(sections('scene2'), ['噪点 RGB', '边框']);
-    assert.equal(Object.values(scene.controls).filter((c) => c.section === '光').length, 12);
-    assert.ok(result.out.includes('scene: split into scene (8 Sections) and scene2 (2 Sections)'), result.out);
+    assert.deepEqual(scene.subjects, { scene: 'Scene' }, 'the panel keeps its Subject, to put controls in');
+    assert.deepEqual(scene.controls['光.强度13'], { subject: '?', key: '', section: '?', label: '强度13' }, 'a Section over 12 with nothing to split it by: its Section is undecided');
     assert.equal(scene.controls['噪点 RGB.强度1'].section, '噪点 RGB', 'a Section is labelled with the folder key as written, not as DialKit spaced its capitals');
-    assert.ok(result.out.includes('scene 光: 14 controls split into "光" (12) and "光 2" (2)'), result.out);
+    assert.ok(Object.values(scene.controls).every((c) => c.subject === '?'), 'nine Sections nothing groups: their Subject is undecided');
+    assert.ok(result.out.includes('scene 光: 14 controls, more than the 12 a Section holds, and nothing in their labels, keys or code tells them apart'), result.out);
+    assert.ok(result.out.includes('scene: 9 Sections, more than the 8 a Subject holds, and nothing in their names, keys or code tells which go together'), result.out);
+    assert.ok(result.err.includes('scene: undecided ("?"): which Subject (scene, or a new one) these 30 go in; set "subject" for each in the plan: 光.强度1, 光.强度2'), result.err);
   });
+
   test('with the keys decided: says it is ready, and writes nothing without --write', () => {
     run(['dialkit-export.json']);
     fillKeys();
