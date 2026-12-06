@@ -67,11 +67,13 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     familyOf.set(panel.id, site);
   }
   // A panel declared only in a linked file of another project is that project's to migrate: no plan, no Subject.
+  const elsewhere = new Map<string, string>();
   for (const panel of [...panels]) {
     if (siteOf.has(panel.id) || familyOf.has(panel.id)) continue;
     const link = found.links.find(({ text }) => ['"', "'", '`'].some((q) => text.includes(`${q}${panel.id}${q}`)));
     if (!link) continue;
     panels.splice(panels.indexOf(panel), 1);
+    elsewhere.set(panel.id, rel(link.file));
     manual.push(`${panel.id}: declared in ${rel(link.file)}, a link to ${link.target}, outside the project, so it is not migrated here: migrate it in the project it belongs to`);
   }
   if (!panels.length) throw new CommandError(`every panel in ${files.map(rel).join(', ')} is declared outside the project: migrate them in the project they belong to`);
@@ -283,7 +285,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
   }
   for (const { file, target } of found.links) manual.push(`${rel(file)}: a link to ${target}, outside the project, so it was not read or changed; it uses DialKit: migrate it in the project it belongs to`);
   for (const { file, line, text } of found.mentions) manual.push(`${rel(file)}${line ? `:${line}` : ''}: ${text}`);
-  for (const { file, line, key, op } of found.storage) manual.push(`${rel(file)}:${line}: ${storageFix(root, file, key, op, panels, plan)}`);
+  for (const { file, line, key, op } of found.storage) manual.push(`${rel(file)}:${line}: ${storageFix(root, file, key, op, panels, plan, elsewhere)}`);
   manual.push(...projectSteps(root));
 
   if (!write) {
@@ -345,7 +347,7 @@ function configEntry(meta: ExportedControl | undefined, value: Json | undefined,
  * What to do about code that reads, writes or removes `key` in localStorage, where DialKit kept a panel's values
  * (`dialkit:<id>`): Dialstudio keeps them in the Subject file, under the plan's keys, and never looks there.
  */
-function storageFix(root: string, file: string, key: string, op: 'reads' | 'writes' | 'removes', panels: ExportedPanel[], plan: Plan): string {
+function storageFix(root: string, file: string, key: string, op: 'reads' | 'writes' | 'removes', panels: ExportedPanel[], plan: Plan, elsewhere: Map<string, string>): string {
   const id = /^dialkit:([^:]*)/.exec(key)![1];
   const panel = id ? panels.find((p) => p.id === id) : undefined;
   const kept = `${op} ${JSON.stringify(key)}, where DialKit kept ${id ? `${id}'s` : "a panel's"} values in the browser`;
@@ -356,6 +358,7 @@ function storageFix(root: string, file: string, key: string, op: 'reads' | 'writ
     const keys = shortList([...new Set(family.flatMap((p) => Object.entries(plan.panels[p.id].controls).flatMap(([from, e]) => (isPlaced(e) ? [`${from} → ${e.key}`] : []))))], 4);
     return `${op} ${JSON.stringify(`${key}…`)}, where DialKit kept the values of ${shortList(family.map((p) => p.id), 3)} in the browser; Dialstudio keeps them in ${shortList(subjects.map((s) => slashes(path.relative(root, subjectFile(root, s)))), 3)}, by new keys (${keys}): ${op === 'writes' ? 'set them with npx dialstudio set <subject>.<key> <value>, or with setValue on the page' : "read the file of each panel's Subject in its place"}`;
   }
+  if (!panel && elsewhere.has(id)) return `${kept}; ${id} is declared in ${elsewhere.get(id)}, outside the project, and is not migrated here: leave this until that project is migrated, then read the Subject file it writes`;
   if (!panel) {
     return id
       ? `${kept}; no panel ${id} was exported, so it has no Subject file yet: export the page that shows it, run again, and use the Subject file in its place`

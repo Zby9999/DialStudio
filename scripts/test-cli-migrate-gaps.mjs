@@ -87,6 +87,7 @@ try {
     // The panel the linked page declares was exported too: it is left to its own project, with nothing to decide here.
     const bench = { id: 'bench', name: '台', kind: 'panel', controls: [{ type: 'slider', path: '亮', label: '亮', min: 0, max: 1, step: 0.1 }], values: { 亮: 1 }, defaults: { 亮: 1 } };
     fs.writeFileSync(path.join(project, 'bench-export.json'), JSON.stringify({ format: 'dialkit-export', version: 1, url: 'http://localhost:5173/bench.html', exportedAt: '2026-12-06T00:00:00.000Z', storage: {}, panels: [bench] }));
+    fs.writeFileSync(path.join(project, 'src/bench-values.ts'), "export const kept = localStorage.getItem('dialkit:bench');\n");
     run(['dialkit-export.json', 'bench-export.json']);
     setKeys('intro', { 速度: 'speed', 重新入场: 'restart' });
     setKeys('state-a', { 透明度: 'opacity' });
@@ -97,6 +98,9 @@ try {
       `bench: declared in public/bench.html, a link to ${path.join(outside, 'bench.html')}, outside the project, so it is not migrated here: migrate it in the project it belongs to`,
     ), result.out);
     assert.ok(!plan().panels.bench, 'no plan for a panel of another project');
+    assert.ok(result.out.includes(
+      `src/bench-values.ts:1: reads "dialkit:bench", where DialKit kept bench's values in the browser; bench is declared in public/bench.html, outside the project, and is not migrated here: leave this until that project is migrated, then read the Subject file it writes`,
+    ), result.out);
     assert.ok(!/no useDialKit or createDialKit call with this id/.test(result.out), result.out);
     assert.ok(!fs.existsSync(path.join(project, 'dialstudio/works/default/bench.json')));
     assert.ok(result.out.includes(
