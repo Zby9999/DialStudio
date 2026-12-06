@@ -52,7 +52,7 @@ Do these in order for every control you add.
   | 内容 | which items, images or parts are shown |
 
   A direction outside the list gets a short name of its own (粒子, 光照).
-- A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTROLS_PER_SECTION`, `MAX_SECTIONS_PER_SUBJECT` in `src/cli/rules.ts`; the command refuses more).
+- A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTROLS_PER_SECTION`, `MAX_SECTIONS_PER_SUBJECT` in `src/capacity.ts`; the command refuses more).
 
 ## Tidy check
 
@@ -75,7 +75,7 @@ Some fixes remove something. Ask the user first, with the exact items, and wait 
 ## Naming
 
 - **Key**: English, camelCase, letters and digits, starting with a letter (`padLeft`, `heroHover`). Unique in its Subject; a Subject key unique in the project. Keys never change, so choose them for what the value is, not where it sits.
-- **Label**: short and natural, what the user would call it, Chinese for controls, Sections, options and pair value names, English for Subjects. Widths in CJK characters (a Latin letter about 0.6): control, Section, Subject and option 6; action button 4; a pair's value name 3 (`LABEL_LIMITS` in `src/label-limits.ts`). Each value name of a pair says on its own what it is (上边距, not 上).
+- **Label**: short and natural, what the user would call it, Chinese for controls, Sections, options and pair value names, English for Subjects. Widths in CJK characters (a Latin letter about 0.6): control 7, option 11, a pair's value name 5, Subject 18, action button 20, Section 22 (`LABEL_LIMITS` in `src/label-limits.ts`, measured in `docs/label-limits.md`). Each limit is only what fits: write the shortest natural label. Each value name of a pair says on its own what it is (上边距, not 上).
 - **Hint**: every explanation, unit or caveat goes in `--hint`, never in the label.
 
 ## Defaults and saving
