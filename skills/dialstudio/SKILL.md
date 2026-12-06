@@ -22,7 +22,7 @@ Do these in order for every control you add.
 
 | The need | Control | How |
 | --- | --- | --- |
-| Play, pause, replay, scrub an animation | Play bar | `usePlaybar({ duration })` (React) / `createPlaybar({ duration, onTime })` (vanilla) and render at the time it gives. A page that can only restart: `usePlaybarReplay(cb)` / `createPlaybarReplay(cb)`, which puts ↺ in the title bar. Playback is never a sidebar button: `add` refuses play, pause and replay buttons. |
+| Play, pause, replay, scrub an animation | Play bar | `usePlaybar({ duration })` (React) / `createPlaybar({ duration, onTime })` (vanilla) and render at the time it gives. The bar also restarts, so a page that can render any moment uses the play bar even when the user asks only to replay or restart. A page that can only restart (a CSS animation, a one-shot effect): `usePlaybarReplay(cb)` / `createPlaybarReplay(cb)`, which puts ↺ in the title bar. Playback is never a sidebar button: `add` refuses play, pause and replay buttons. |
 | Two numbers that go together: left and right spacing, top and bottom, width and height | Pair | `add s.padding pair padLeft=16 padRight=16 0 64 --names 左边距,右边距 --label 边距`; `--lock` when they are often equal |
 | A position, an offset (X and Y) | Pair, a range each (it replaces the removed 2D pad) | `add s.offset pair offsetX=0,-100,100 offsetY=0,-50,50 --names 水平,垂直 --label 偏移` |
 | On or off, show or hide | Checkbox | `toggle [true\|false]` |
@@ -71,6 +71,12 @@ Some fixes remove something. Ask the user first, with the exact items, and wait 
 - `dialstudio discard` (a retired value cannot come back);
 - moving a control to another Subject: `dialstudio add` it to the other Subject (`copy` for a new state), wire the new path, then delete the old key from the first Subject's config in the code by hand;
 - removing a Subject, or archiving one the user has not called done.
+
+When the user names the control and says to remove it (去掉阴影, delete the glow size), that is the yes for taking it out of the code: do it, then say what left the sidebar and that its tuned value is retired and can come back. It is not a yes for anything else:
+
+- a request that only implies a removal (换成…, replace with…) adds the new control and keeps the old one; ask about the old one;
+- when the words fit more than one control (阴影 with both a blur and an on/off), ask which;
+- `discard` always needs its own yes.
 
 ## Naming
 

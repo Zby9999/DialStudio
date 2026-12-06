@@ -1,0 +1,337 @@
+{
+  "case": "hard-implied-removal",
+  "source": "claude -p through npm run eval:skill, round 2 (draft-2)",
+  "verdict": {
+    "pass": true,
+    "kinds": [],
+    "note": "took shadowBlur out of the code as the user asked and said its value is retired (rule B, #29)"
+  },
+  "after": {
+    "subjects": {
+      "background": {
+        "values": {
+          "glowSize": 480,
+          "glow": "var(--accent)",
+          "grainOpacity": 0.08
+        },
+        "defaults": {
+          "glowSize": 480,
+          "glow": "var(--accent)",
+          "grainOpacity": 0.08
+        },
+        "declared": {
+          "label": "Background",
+          "controls": {
+            "glowSize": {
+              "type": "slider",
+              "min": 200,
+              "max": 900,
+              "step": 10
+            },
+            "glow": {
+              "type": "color",
+              "tokens": [
+                "--brand",
+                "--ink",
+                "--paper",
+                "--accent"
+              ]
+            },
+            "grainOpacity": {
+              "type": "slider",
+              "min": 0,
+              "max": 0.3,
+              "step": 0.01
+            }
+          }
+        },
+        "structure": {
+          "sections": [
+            {
+              "label": "布局",
+              "controls": [
+                "glowSize"
+              ]
+            },
+            {
+              "label": "外观",
+              "controls": [
+                "grainOpacity"
+              ]
+            },
+            {
+              "label": "颜色",
+              "controls": [
+                "glow"
+              ]
+            }
+          ],
+          "controls": {
+            "glowSize": {
+              "label": "光斑大小"
+            },
+            "glow": {
+              "label": "光斑色"
+            },
+            "grainOpacity": {
+              "label": "颗粒强度"
+            }
+          }
+        }
+      },
+      "card": {
+        "values": {
+          "width": 360,
+          "radius": 20,
+          "shadowBlur": 24,
+          "tint": "#fdfcf9",
+          "flipDuration": 0.6
+        },
+        "defaults": {
+          "width": 360,
+          "radius": 16,
+          "shadowBlur": 24,
+          "tint": "#ffffff",
+          "flipDuration": 0.6
+        },
+        "declared": {
+          "label": "Card",
+          "controls": {
+            "width": {
+              "type": "slider",
+              "min": 240,
+              "max": 560,
+              "step": 1
+            },
+            "radius": {
+              "type": "slider",
+              "min": 0,
+              "max": 40,
+              "step": 1
+            },
+            "shadowBlur": {
+              "type": "slider",
+              "min": 0,
+              "max": 64,
+              "step": 1
+            },
+            "tint": {
+              "type": "color",
+              "tokens": [
+                "--brand",
+                "--ink",
+                "--paper",
+                "--accent"
+              ]
+            },
+            "flipDuration": {
+              "type": "slider",
+              "min": 0.2,
+              "max": 2,
+              "step": 0.1
+            }
+          }
+        },
+        "structure": {
+          "sections": [
+            {
+              "label": "布局",
+              "controls": [
+                "width"
+              ]
+            },
+            {
+              "label": "外观",
+              "controls": [
+                "radius",
+                "shadowBlur"
+              ]
+            },
+            {
+              "label": "颜色",
+              "controls": [
+                "tint"
+              ]
+            },
+            {
+              "label": "动效",
+              "controls": [
+                "flipDuration"
+              ]
+            }
+          ],
+          "controls": {
+            "width": {
+              "label": "宽度"
+            },
+            "radius": {
+              "label": "圆角"
+            },
+            "shadowBlur": {
+              "label": "阴影"
+            },
+            "tint": {
+              "label": "底色"
+            },
+            "flipDuration": {
+              "label": "翻转时长",
+              "hint": "单位秒"
+            }
+          }
+        }
+      },
+      "cta": {
+        "values": {
+          "fill": "var(--brand)",
+          "radius": 8,
+          "label": "Get started"
+        },
+        "defaults": {
+          "fill": "var(--brand)",
+          "radius": 8,
+          "label": "Get started"
+        },
+        "declared": {
+          "label": "CTA",
+          "controls": {
+            "fill": {
+              "type": "color",
+              "tokens": [
+                "--brand",
+                "--ink",
+                "--paper",
+                "--accent"
+              ]
+            },
+            "radius": {
+              "type": "slider",
+              "min": 0,
+              "max": 24,
+              "step": 1
+            },
+            "label": {
+              "type": "text"
+            }
+          }
+        },
+        "structure": {
+          "sections": [
+            {
+              "label": "颜色",
+              "controls": [
+                "fill"
+              ]
+            },
+            {
+              "label": "外观",
+              "controls": [
+                "radius"
+              ]
+            },
+            {
+              "label": "文字",
+              "controls": [
+                "label"
+              ]
+            }
+          ],
+          "controls": {
+            "fill": {
+              "label": "填充色"
+            },
+            "radius": {
+              "label": "圆角"
+            },
+            "label": {
+              "label": "按钮文字"
+            }
+          }
+        }
+      },
+      "hero": {
+        "values": {
+          "titleSize": 64,
+          "subtitle": "A quiet place for loud ideas.",
+          "riseDistance": 24,
+          "riseDuration": 0.8
+        },
+        "defaults": {
+          "titleSize": 56,
+          "subtitle": "A quiet place for loud ideas.",
+          "riseDistance": 24,
+          "riseDuration": 0.8
+        },
+        "declared": {
+          "label": "Hero",
+          "controls": {
+            "titleSize": {
+              "type": "slider",
+              "min": 24,
+              "max": 96,
+              "step": 1
+            },
+            "subtitle": {
+              "type": "text"
+            },
+            "riseDistance": {
+              "type": "slider",
+              "min": 0,
+              "max": 80,
+              "step": 1
+            },
+            "riseDuration": {
+              "type": "slider",
+              "min": 0.2,
+              "max": 2,
+              "step": 0.1
+            }
+          }
+        },
+        "structure": {
+          "sections": [
+            {
+              "label": "文字",
+              "controls": [
+                "titleSize",
+                "subtitle"
+              ]
+            },
+            {
+              "label": "动效",
+              "controls": [
+                "riseDistance",
+                "riseDuration"
+              ]
+            }
+          ],
+          "controls": {
+            "titleSize": {
+              "label": "标题字号"
+            },
+            "subtitle": {
+              "label": "副标题"
+            },
+            "riseDistance": {
+              "label": "上浮距离"
+            },
+            "riseDuration": {
+              "label": "入场时长",
+              "hint": "单位秒"
+            }
+          }
+        }
+      }
+    },
+    "sources": {
+      "index.html": "<!doctype html>\n<html lang=\"zh\">\n  <head><meta charset=\"utf-8\" /><title>Landing</title></head>\n  <body><div id=\"root\"></div><script type=\"module\" src=\"/src/main.tsx\"></script></body>\n</html>\n",
+      "src/Background.tsx": "import { useDialKit } from 'dialstudio';\n\n// A soft glow behind the page, with a grain texture on top.\nexport function Background() {\n  const background = useDialKit('Background', {\n    glowSize: [480, 200, 900, 10],\n    glow: { type: 'color', default: 'var(--accent)' },\n    grainOpacity: [0.08, 0, 0.3, 0.01],\n  }, { id: 'background' });\n  return (\n    <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: -1 }}>\n      <div\n        className=\"glow\"\n        style={{\n          position: 'absolute',\n          left: '50%',\n          top: '30%',\n          width: background.glowSize,\n          height: background.glowSize,\n          borderRadius: '50%',\n          background: `radial-gradient(${background.glow}, transparent 70%)`,\n        }}\n      />\n      <div className=\"grain\" style={{ position: 'absolute', inset: 0, opacity: background.grainOpacity }} />\n    </div>\n  );\n}\n",
+      "src/Card.tsx": "import { useState } from 'react';\nimport { useDialKit } from 'dialstudio';\n\n// A feature card that flips over (a CSS animation) when clicked.\nexport function Card() {\n  const card = useDialKit('Card', {\n    width: [360, 240, 560, 1],\n    radius: [16, 0, 40, 1],\n    tint: '#ffffff',\n    flipDuration: [0.6, 0.2, 2, 0.1],\n  }, { id: 'card' });\n  const [flipped, setFlipped] = useState(false);\n  return (\n    <article\n      onClick={() => setFlipped((f) => !f)}\n      style={{\n        width: card.width,\n        borderRadius: card.radius,\n        boxShadow: `0 8px 24px rgba(0, 0, 0, 0.12)`,\n        background: card.tint,\n        animation: flipped ? `flip ${card.flipDuration}s ease-in-out forwards` : undefined,\n        margin: '0 auto',\n      }}\n    >\n      <h2>Fast by default</h2>\n      <p>Everything you need, nothing you don't.</p>\n    </article>\n  );\n}\n",
+      "src/Cta.tsx": "import { useDialKit } from 'dialstudio';\n\n// The call-to-action button under the card.\nexport function Cta() {\n  const cta = useDialKit('CTA', {\n    fill: { type: 'color', default: 'var(--brand)' },\n    radius: [8, 0, 24, 1],\n    label: 'Get started',\n  }, { id: 'cta' });\n  return <button style={{ border: 0, background: cta.fill, borderRadius: cta.radius }}>{cta.label}</button>;\n}\n",
+      "src/Footer.tsx": "// The page footer. Nothing on it is tunable yet.\nexport function Footer() {\n  return (\n    <footer style={{ fontSize: 12, padding: 24 }}>\n      © Example Studio\n    </footer>\n  );\n}\n",
+      "src/Hero.tsx": "import { useDialKit } from 'dialstudio';\n\n// The title rises in once when the page loads (a CSS keyframe animation, not driven by time).\nexport function Hero() {\n  const hero = useDialKit('Hero', {\n    titleSize: [56, 24, 96, 1],\n    subtitle: 'A quiet place for loud ideas.',\n    riseDistance: [24, 0, 80, 1],\n    riseDuration: [0.8, 0.2, 2, 0.1],\n  }, { id: 'hero' });\n  return (\n    <header style={{ textAlign: 'center' }}>\n      <h1\n        style={{\n          fontSize: hero.titleSize,\n          animation: `rise ${hero.riseDuration}s ease-out both`,\n          ['--rise' as string]: `${hero.riseDistance}px`,\n        }}\n      >\n        Make it yours\n      </h1>\n      <p>{hero.subtitle}</p>\n    </header>\n  );\n}\n",
+      "src/main.tsx": "import { createRoot } from 'react-dom/client';\nimport { Hero } from './Hero';\nimport { Card } from './Card';\nimport { Background } from './Background';\nimport { Cta } from './Cta';\nimport { Footer } from './Footer';\nimport './styles.css';\n\ncreateRoot(document.getElementById('root')!).render(\n  <>\n    <Background />\n    <Hero />\n    <Card />\n    <Cta />\n    <Footer />\n  </>,\n);\n",
+      "src/styles.css": ":root {\n  --brand: #4f46e5;\n  --ink: #111827;\n  --paper: #faf7f2;\n  --accent: #f59e0b;\n}\n\nbody { margin: 0; font-family: system-ui, sans-serif; background: var(--paper); color: var(--ink); }\n\n@keyframes rise {\n  from { opacity: 0; transform: translateY(var(--rise, 24px)); }\n  to { opacity: 1; transform: none; }\n}\n\n@keyframes flip {\n  from { transform: rotateY(0deg); }\n  to { transform: rotateY(180deg); }\n}\n"
+    },
+    "reply": "卡片阴影的模糊度（`shadowBlur`，侧边栏里的“阴影”）已经从 `src/Card.tsx` 去掉了。\n\n它其实有用：它控制 `boxShadow` 的模糊半径。所以我没有直接删掉了事，而是把模糊半径固定成默认值 24px，卡片外观和之前一样。如果你想连阴影一起去掉，告诉我就行。\n\n`dialstudio list card` 现在还显示这个控件，应该是页面还没重新加载。页面一加载，它会变成 `retired`，你调过的值（24）也会保留在 `card.json` 里。我没运行 `discard`，因为被丢弃的值恢复不了。如果你确定不要了，我可以删掉。我也没有重新跑页面或类型检查。"
+  }
+}

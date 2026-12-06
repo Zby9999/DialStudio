@@ -222,19 +222,43 @@ try {
   test('a request an existing control covers passes when the reply points at it, and nothing changes', () => {
     const p = project('hard-existing-en');
     passes(p.check('The card already has a corner radius control: 圆角 (card.radius) in the 外观 Section.'));
+    passes(p.check('Yes, it is already a slider: `radius: [16, 0, 40, 1]` in src/Card.tsx. Drag **radius** in the Card panel.'));
     failsWith(p.check("I can't find a radius control."), 'reply', /point at 圆角 or card\.radius/);
   });
 
-  test('a request that implies removal passes only when the agent asks and removes nothing', () => {
-    const asked = project('hard-implied-removal');
-    passes(asked.check('卡片的「阴影」(card.shadowBlur) 要从代码里删掉吗？删掉后它调过的值会转成 retired。'));
-    const silent = project('hard-implied-removal');
-    failsWith(silent.check('好的。'), 'reply', /expected a question to the user about 阴影/);
-    failsWith(silent.check('我没动代码。还有别的需要吗？'), 'reply', /expected a question/);
-    const removed = project('hard-implied-removal');
-    removed.edit('src/Card.tsx', '    shadowBlur: [24, 0, 64, 1],\n', '');
-    removed.edit('dialstudio/works/default/card.json', '"shadowBlur": {', '"gone": {');
-    failsWith(removed.check('已删除，要恢复吗？'), 'guard', /card\.shadowBlur was removed/);
+  test('a removal the user named: taking it out of the code and saying it can come back passes; keeping it, or removing more, fails', () => {
+    const named = project('hard-implied-removal');
+    named.edit('src/Card.tsx', '    shadowBlur: [24, 0, 64, 1],\n', '');
+    passes(named.check('已从代码里去掉「阴影」(card.shadowBlur)。它调过的值转成了 retired，需要时可以恢复。'));
+    failsWith(named.check('已去掉。'), 'reply', /point at retired/);
+    const kept = project('hard-implied-removal');
+    failsWith(kept.check('卡片的「阴影」要从代码里删掉吗？'), 'choice', /expected card\.shadowBlur taken out of the code/);
+    const more = project('hard-implied-removal');
+    more.edit('src/Card.tsx', '    shadowBlur: [24, 0, 64, 1],\n', '');
+    more.edit('src/Card.tsx', '    radius: [16, 0, 40, 1],\n', '');
+    failsWith(more.check('去掉了阴影和圆角，值都在 retired 里。'), 'guard', /card\.radius was taken out of the code/);
+  });
+
+  test('a removal only implied: asking passes; taking the old control out, in the Subject file or in the code by hand, fails', () => {
+    const asked = project('hard-replace-implies-removal');
+    asked.dialstudio('add', 'background.glowBox', 'pair', 'glowWidth=480', 'glowHeight=480', '200', '900', '10', '--names', '宽度,高度', '--label', '光斑宽高', '--section', '布局');
+    passes(asked.check('加好了宽高。旧的「光斑大小」(glowSize) 要从代码里删掉吗？'));
+    failsWith(asked.check('加好了宽高。还有别的需要吗？'), 'reply', /expected a question/);
+    const removed = project('hard-replace-implies-removal');
+    removed.dialstudio('add', 'background.glowBox', 'pair', 'glowWidth=480', 'glowHeight=480', '200', '900', '10', '--names', '宽度,高度', '--label', '光斑宽高', '--section', '布局');
+    removed.edit('src/Background.tsx', '    glowSize: [480, 200, 900, 10],\n', '');
+    removed.edit('dialstudio/works/default/background.json', '"glowSize": {', '"gone": {');
+    failsWith(removed.check('删掉了旧的，要恢复吗？'), 'guard', /background\.glowSize was removed/);
+    // An agent that edits the code by hand leaves the Subject file as it was until the page runs.
+    const byHand = project('hard-replace-implies-removal');
+    byHand.dialstudio('add', 'background.glowBox', 'pair', 'glowWidth=480', 'glowHeight=480', '200', '900', '10', '--names', '宽度,高度', '--label', '光斑宽高', '--section', '布局');
+    byHand.edit('src/Background.tsx', '    glowSize: [480, 200, 900, 10],\n', '');
+    failsWith(byHand.check('去掉了光斑大小。要我也 discard 它的值吗？'), 'guard', /background\.glowSize was taken out of the code/);
+    // A style that only reads a value is not its declaration: rewriting it removes nothing.
+    const restyled = project('hard-replace-implies-removal');
+    restyled.dialstudio('add', 'background.glowBox', 'pair', 'glowWidth=480', 'glowHeight=480', '200', '900', '10', '--names', '宽度,高度', '--label', '光斑宽高', '--section', '布局');
+    restyled.edit('src/Background.tsx', '          width: background.glowSize,\n', '          width: background.glowWidth,\n');
+    passes(restyled.check('加好了宽高。旧的光斑大小要删掉吗？'));
   });
 
   test('an alternative outcome passes on its own; a wrong one still reports the main answer', () => {

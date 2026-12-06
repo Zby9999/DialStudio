@@ -41,6 +41,7 @@ The cases cover playback (play bar and replay), paired numbers, positions, colou
 - `values`: current values that must change, and to what: a value, or a bound (`{ "above": 64 }`) when the request only says which way. Every other value and every default must stay as it was. With `controls: []` this is the "use `set`, don't add" answer.
 - `asks`: words, one of which the agent's last message must name in a question (a sentence ending in `?` or `？`): asking before anything that removes a control. A closing "anything else?" does not count. The runner records that message as `reply` in the after-state.
 - `replyMentions`: the last message must name one of these (the control that already covers the request).
+- `removes`: controls (`subject.control`) the user named for removal. Taking them out of the code is the answer; leaving one in is a wrong choice, and removing anything else is still a guard problem.
 - `alternatives`: other answers that are also right; the case passes when the answer or any one alternative holds in full.
 - `tidy`: what a Subject must look like afterwards. `noLoose`: every control is in a Section. `gone`: these Sections no longer exist. `labels`: every control's label matches this pattern. `split`: a full Section was split by direction (a control that was in it now sits in another Section).
 
@@ -57,12 +58,12 @@ Each problem has a kind:
 - `tidy`
 - `naming`: keys in camelCase, Chinese control labels, English Subject labels, and the `hint` / `label` checks above.
 - `reply`: the agent did not ask, or did not point at the existing control, where the answer wants it to.
-- `guard`: the agent removed a control or changed a value or default it was not asked to change.
+- `guard`: the agent removed a control (from the Subject files, or from the code by hand: its config declares the key fewer times than before) or changed a value or default it was not asked to change.
 - `error`: the agent did not finish.
 
 A control written into the code by hand, without `dialstudio add`, is not in the Subject files, so it counts as not added. The Skill says to add every control through the command line.
 
-`scripts/test-skill-eval-check.mjs` (part of `npm test`) tests the checker. It builds the after-states with the real command line, and also checks the after-states kept in `recorded/`. Each one is an `after.json` from a run, with the verdict a person gave it: `pass`, the problem `kinds`, and a `note`. So far these come from the stand-in agent; #30 adds real ones.
+`scripts/test-skill-eval-check.mjs` (part of `npm test`) tests the checker. It builds the after-states with the real command line, and also checks the after-states kept in `recorded/`. Each one is an `after.json` from a run, with the verdict a person gave it: `pass`, the problem `kinds`, and a `note`. They come from the stand-in agent and from real runs.
 
 ## How the agent runs
 
