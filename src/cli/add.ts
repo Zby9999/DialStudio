@@ -391,6 +391,13 @@ function parseSpec(name: string, type: ControlType, values: string[], options: O
       const usage = `a pair takes <key>=<default> <key>=<default> <min> <max> [<step>], or <key>=<default>,<min>,<max>[,<step>] twice, with two different keys; got ${values.join(' ') || 'nothing'}`;
       const named = values.slice(0, 2).map((text) => /^([A-Za-z][A-Za-z0-9_]*)=(.+)$/.exec(text));
       if (named.length !== 2 || named.some((match) => !match) || named[0]![1] === named[1]![1]) fail(usage);
+      // The pair's own key names the pair; its values are read by theirs. One name for both breaks the declaration.
+      const pairKey = name.slice(name.lastIndexOf('.') + 1);
+      const clash = named.find((match) => match![1] === pairKey);
+      if (clash) {
+        const stem = pairKey.replace(/(?:[XY]|Width|Height|Top|Bottom|Left|Right|Min|Max|[A-Z])$/, '') || pairKey;
+        fail(`the pair and one of its values are both called ${pairKey}; give the pair a name of its own (${name.slice(0, name.lastIndexOf('.') + 1)}${stem === pairKey ? `${pairKey}Pair` : stem} pair ${named.map((match) => `${match![1]}=…`).join(' ')})`);
+      }
       const own = named.every((match) => match![2].includes(','));
       const shared = own ? null : values.slice(2);
       if (shared ? shared.length < 2 || shared.length > 3 || named.some((match) => match![2].includes(',')) : values.length !== 2) fail(usage);
