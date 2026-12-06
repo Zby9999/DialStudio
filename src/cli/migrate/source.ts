@@ -609,8 +609,10 @@ export function writtenKeys(root: string, paths: string[]): Map<string, string> 
         const label = value ? labelOf(value) : null;
         if (key && value && label !== null) {
           const items = unwrap(value.elements[1]);
-          if (items?.type === 'ObjectExpression') {
-            // A folder: its controls are the entries of the object after its label.
+          // A folder: its controls are the entries of the object after its label. An object with a `type` is one
+          // control's config (`['模式', { type: 'select', options: […] }]`), not a folder.
+          const isConfig = items?.type === 'ObjectExpression' && items.properties.some((q: N) => q.type === 'ObjectProperty' && keyName(q) === 'type');
+          if (items?.type === 'ObjectExpression' && !isConfig) {
             for (const c of children(items)) visit(c, { label, key });
             return;
           }

@@ -46,6 +46,7 @@ try {
     assert.equal(controls['灯光.亮度'].key, 'lightPower');
     assert.equal(controls['灯光.颜色'].key, 'lightTint');
     assert.equal(controls['镜头.视角（度）'].key, 'cameraFov');
+    assert.equal(controls['灯光.模式'].key, 'lightMode'); // `['模式', { type: 'select', … }]` is a control, not a folder
     assert.ok(!/scene .*needs an English key/.test(result.err), result.err);
   });
 
