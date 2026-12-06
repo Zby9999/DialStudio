@@ -13,7 +13,9 @@ Dialstudio is a personal hard fork of [DialKit](https://github.com/joshpuckett/d
 | [React](#react) | `npm install dialstudio motion` | `dialstudio` | React 18+ |
 | [Plain JavaScript](#plain-javascript) | `npm install dialstudio` | `dialstudio/vanilla` | — |
 
-Then add one line to your project so the panel can save tuned values into your code. You do this once; after that a small helper starts and stops with your dev server.
+Or let `npx dialstudio init` do the install and the line below for you: it detects Vite, Next.js or a site without a bundler, creates `dialstudio/`, and checks the workbench opens (see [setting a project up](docs/reference.md#setting-a-project-up)).
+
+Otherwise, add one line to your project so the panel can save tuned values into your code. You do this once; after that a small helper starts and stops with your dev server.
 
 | Setup | Add | In |
 | --- | --- | --- |
