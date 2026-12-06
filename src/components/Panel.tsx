@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { DialStore, PanelConfig } from '../store/DialStore';
 import { ControlRenderer } from './ControlRenderer';
 import { Folder } from './Folder';
-import { PresetManager } from './PresetManager';
 import { SourceActions } from './SourceActions';
 
 interface PanelProps {
@@ -13,7 +12,7 @@ interface PanelProps {
   onOpenChange?: (open: boolean) => void;
   variant?: 'root' | 'section';
   toolbarExtra?: ReactNode;
-  /** No title, Save changes and Copy prompt as square icon buttons, and the Subject's versions (the workbench sidebar). */
+  /** No title, and Save changes and Copy prompt as square icon buttons (the workbench sidebar). */
   toolsOnly?: boolean;
 }
 
@@ -62,8 +61,6 @@ export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange,
   const toolbar = (
     <>
       <SourceActions panelId={panel.id} hookName="useDialKit" layout={toolsOnly ? 'dock' : 'toolbar'} />
-      {/* Upstream's versions, as in the timeline's header: kept in memory only, so a reload drops them (ADR 0002). */}
-      {toolsOnly && <PresetManager panelId={panel.id} presets={DialStore.getPresets(panel.id)} activePresetId={DialStore.getActivePresetId(panel.id)} />}
       {toolbarExtra}
     </>
   );
