@@ -340,6 +340,10 @@ Individual controls and `DialStore` are exported for building your own layout. A
 
 `npx dialstudio migrate --export-script` prints a script for the DialKit page's console that saves its panels and stored values. `npx dialstudio migrate dialkit-export.json` turns them into a plan (`dialstudio/migrate-plan.json`) with Subjects, Sections, short labels and replay. Running it again with `--write` writes the Subject files, changes the code it can follow, and lists what is left to do by hand. See [migrating from DialKit](docs/reference.md#migrating-from-dialkit).
 
+## Agent Skill
+
+`npx dialstudio install-skill` installs the Skill that teaches agents to pick the right control, group by meaning, tidy before adding and leave defaults alone until you say save. See [agent Skill](docs/reference.md#agent-skill).
+
 ## Contributing
 
 Issues and specs live in this fork's [GitHub Issues](https://github.com/Zby9999/DialStudio/issues). Run `npm run typecheck` and `npm test` before submitting; `npm test` builds the package and runs every browser test headlessly. See [CONTRIBUTING.md](CONTRIBUTING.md).

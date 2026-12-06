@@ -400,7 +400,7 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 | `slider` | `<default> <min> <max> [<step>]` | `[12, 0, 40]` |
 | `toggle` | `[true\|false]` (false) | `true` |
 | `text` | `[<default>]` | `'Hello'` |
-| `color` | `[<default>]` (`#000000`) | `'#223344'` |
+| `color` | `[<default>]` (`#000000`), a color or a color token as `var(--brand)` | `'#223344'`; a token `{ type: 'color', default: 'var(--brand)' }` |
 | `select` | `<option>...`, each `value` or `value=label`; `--default <value>` (the first) | `{ type: 'select', options: [...] }` |
 | `image` | `[<url>...]`; `--default <url>` | `{ type: 'image', options: [...] }` |
 | `pair` | `<key>=<default> <key>=<default> <min> <max> [<step>]`, or `<key>=<default>,<min>,<max>[,<step>]` twice; `--names <value name>,<value name>` (required); `--lock` or `--locked` | `{ type: 'pair', of: { padLeft: 16, padRight: 16 }, range: [0, 64], lock: 'unlocked' }` |
@@ -697,14 +697,46 @@ Save is there but reads **Couldn't save** or **Saved 3 of 4**: hover it, or chec
 1. Run `npx dialstudio migrate --export-script`, paste the script it prints into the console of the DialKit page that shows the panels, and keep the `dialkit-export.json` it saves. It holds each panel's controls and the values this browser kept in its storage. Run it on every page with panels; the command takes several files and merges them by panel id.
 2. Run `npx dialstudio migrate dialkit-export.json` in the project. It writes the plan, `dialstudio/migrate-plan.json`, and says what needs deciding. For each panel the plan lists its Subjects (key and English label) and, for each DialKit path, the control it becomes: Subject, key, Section and label, with the full DialKit label kept as the hint when it is over the [limit](#label-limits). Folders become Sections. A Section over 12 controls is split (`光`, `光 2`), and so is a Subject over 8 Sections (`scene`, `scene2`). Keys come from the names the code reads values by, else from the DialKit key. A play or replay button becomes `{ "replay": true }`, and a pad becomes `{ "drop": "…" }`, which is left out and reported. Edit the plan and run again: each run keeps the decisions already made. When nothing is left to decide, the run lists the files `--write` would change and what it would leave to do by hand, and writes nothing but the plan.
 3. Run `npx dialstudio migrate dialkit-export.json --write` when nothing is left to decide. It writes one Subject file per Subject, with its values, Sections, labels and hints. Where it can follow the code, it changes it: imports move to `dialstudio`, the config becomes flat with the plan's keys, the label and `id` are set, `persist` goes, reads follow the new keys, and the replay button's action becomes `usePlaybarReplay` (the ↺ in the title bar). It refuses a Subject whose file already exists.
+   - Reads are followed under another name (`const dials = v`, `const shape = v.外形`) and when the values are taken apart (`const { 外形: shape, 显示 } = v`).
+   - Values handed on whole with `useDialKit` (to a component, a function, or returned from a hook) keep the nested shape DialKit gave them: the call is wrapped in a function the command writes into the file, such as `lensShape(useDialKit(…))`, so the code that takes them reads them as before. The report names it. To read the new keys there instead, change that code and remove the function.
+   - A page without a bundler that loads a DialKit build kept in the project (`<script src="vendor/dialkit/browser.global.js">` and its stylesheet) gets Dialstudio's build in a `dialstudio` folder beside it, and its tags point there. The panels in the page's own scripts are migrated like any other. The build is only swapped when every panel the page declares has been migrated, since Dialstudio takes only flat configs.
 
-The command then lists what is left to do by hand, one line each. That covers a panel split into several Subjects, a config built at run time, one read outside the call or exported, a panel not on the exported page, code that names `dialkit` (storage keys, vendored copies), the `dialstudio` dependency and the bundler setup (`withDialKit` or the Vite plugin), and stored values for panels that were not exported. Then, from a checkout of this repository (the script is not in the package, and needs Playwright), check that every control can be reached:
+The command then lists what is left to do by hand, one line each, with the file and line and what to change. That covers:
+
+- a panel split into several Subjects;
+- a config built at run time, with the function that builds it and the flat config it should build;
+- a config read outside the call or exported;
+- a panel not on the exported page;
+- values handed on whole from `createDialKit`;
+- a page whose DialKit build stays until its panels are migrated, and a copy of DialKit no page loads any more;
+- code that reads DialKit's `dialkit:` localStorage, with the Subject file that now holds the values and their new keys;
+- other code that names `dialkit`;
+- the `dialstudio` dependency and the bundler setup (`withDialKit` or the Vite plugin);
+- stored values for panels that were not exported. Then, from a checkout of this repository (the script is not in the package, and needs Playwright), check that every control can be reached:
 
 ```bash
 node scripts/check-reach.mjs "http://localhost:3001/__dialstudio?page=/" --viewport 1280x800
 ```
 
 It reports any control that takes more than two clicks (picking the Subject, then opening a collapsed Section) and any Section taller than the sidebar.
+
+## Agent Skill
+
+The package ships a Skill for coding agents in `skills/dialstudio/` (issue #25). It is two files, both Markdown:
+
+- `SKILL.md`: the frontmatter (`name`, and the `description` an agent matches requests against), then the steps for adding a control (look, tidy, choose, name, add, wire), the table of which control serves which need, the grouping rules with the recommended Section words, the tidy check (what to reorganize without asking, what to ask about first), the naming rules, and when to save.
+- `commands.md`: the command line cheat sheet, which `SKILL.md` points to.
+
+The label limits and Section capacities it quotes are `LABEL_LIMITS` (`src/label-limits.ts`) and `MAX_CONTROLS_PER_SECTION` / `MAX_SECTIONS_PER_SUBJECT` (`src/cli/rules.ts`); `scripts/test-cli-skill.mjs` fails when they drift apart. Later work (setting a project up, the evaluation set) adds files beside these two and a line in `SKILL.md` pointing to each.
+
+```sh
+npx dialstudio install-skill
+# installed the Dialstudio skill for Claude Code in /Users/me/.claude/skills/dialstudio
+# wrote the entry note for Codex in /Users/me/.codex/AGENTS.md
+# skipped pi: no /Users/me/.pi/agent
+```
+
+It copies the folder to Claude Code's user-level skills (`~/.claude/skills/dialstudio`, or under `CLAUDE_CONFIG_DIR`), replacing an earlier copy, so a new session can use it. Codex (`~/.codex`, or `CODEX_HOME`) and pi (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`) read one global `AGENTS.md` instead: each gets a short note there, between `<!-- dialstudio:begin -->` and `<!-- dialstudio:end -->`, telling the agent to read the installed `SKILL.md` when a project uses Dialstudio. The rest of the file is kept, and running the command again rewrites the note in place. An agent that is not set up on the computer is skipped. A `skills/dialstudio` folder holding another skill is refused, and nothing is written.
 
 ## Panel state
 

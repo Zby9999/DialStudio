@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import MagicString from 'magic-string';
 import { parseColor } from '../color';
+import { referencedToken } from '../color-reference';
 import { inferStep } from '../numeric';
 import { DECLARING, Loader, derefNode, findCallSites, findKey, lineOf, unwrap, type CallSite, type Mod, type N } from '../source/module';
 import { Plan, Session, Skip, fmtKey, fmtLiteral, fmtNumber, fmtString, objectQuote, ownLineIndent, quoteOf, usesAsConst } from '../source/emit';
@@ -338,8 +339,12 @@ function parseSpec(name: string, type: ControlType, values: string[], options: O
     case 'color': {
       atMostOne();
       const text = (values[0] ?? '#000000').trim();
-      if (!parseColor(text)) fail(`${JSON.stringify(values[0])} is not a color (use #rrggbb, rgb(), hsl() or oklch())`);
-      const plain = text.toLowerCase() !== 'transparent';
+      // A color token reference (`var(--brand)`, Ticket #23) is taken as it is: the page knows its tokens, the command
+      // line knows them only once the page has listed them, so a new control could not otherwise start on one (#25).
+      const token = referencedToken(text);
+      if (!token && !parseColor(text)) fail(`${JSON.stringify(values[0])} is not a color (use #rrggbb, rgb(), hsl() or oklch(), or a color token as var(--name))`);
+      // A bare 'var(--brand)' or 'transparent' would not be read as a color, so those are spelled out.
+      const plain = !token && text.toLowerCase() !== 'transparent';
       return {
         type,
         code: (quote, asConst) => (plain ? fmtString(text, quote) : typed(quote, asConst, 'color', { default: text })),

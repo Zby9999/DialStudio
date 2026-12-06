@@ -108,7 +108,8 @@
     "dialstudio": "./dist/writer/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "skills"
   ],
   "scripts": {
     "build": "rm -rf dist && tsup",
