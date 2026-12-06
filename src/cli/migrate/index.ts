@@ -13,11 +13,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_WORK, STUDIO_DIR, type DeclaredControl } from '../../writer/protocol';
+import { lineOf } from '../../source/module';
 import { estimateLabelWidth, isOverLimit, LABEL_LIMITS } from '../../label-limits';
 import { CommandError, writeFiles, type Json } from '../subjects';
 import { EXPORT_SCRIPT, leaves, readExports, type ExportedControl, type ExportedPanel } from './export';
 import { checkPlan, isPlaced, makePlan, PLAN_FILE, type Notes, type Plan } from './plan';
-import { rewriteModule, reads, scan, suggestedKeys, configValue, untouchable, type Site, type SiteEdit } from './source';
+import { builderOf, quoter, rewriteModule, reads, scan, suggestedKeys, configValue, untouchable, type Site, type SiteEdit } from './source';
 
 export const MIGRATE_USAGE = `  dialstudio migrate --export-script               the script to run in a DialKit page's console: saves its panels and stored values
   dialstudio migrate <export.json>... [--write]     plan moving a DialKit project to Dialstudio (${PLAN_FILE}); --write does it`;
@@ -165,7 +166,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     }
     const ordered = placedEntries.map(([from, e]) => [from, e.key] as [string, string]);
     if (!site.config || ordered.some(([from]) => !configValue(site.config!, from))) {
-      manual.push(`${where}: ${panel.id}'s config is built at run time, so it is not changed: ${keysToGive}, name the Subject ${JSON.stringify(planned.subjects[subjectKeys[0]])} with id ${JSON.stringify(subjectKeys[0])}, and drop persist`);
+      manual.push(`${where}: ${runTimeFix(root, site, panel, subjectKeys[0], planned.subjects[subjectKeys[0]], ordered)}`);
       if (replay.length) manual.push(`${where}: the replay button ${replay.join(', ')} goes to the title bar: call usePlaybarReplay(() => …) (createPlaybarReplay without React) with what it did`);
       continue;
     }
@@ -174,7 +175,16 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
       manual.push(`${where}: ${why}: ${keysToGive}, read the values by them, name the Subject ${JSON.stringify(planned.subjects[subjectKeys[0]])} with id ${JSON.stringify(subjectKeys[0])}, and drop persist`);
       continue;
     }
-    editsByMod.get(site.mod)!.set(site, { key: subjectKeys[0], label: planned.subjects[subjectKeys[0]], controls: ordered, replay });
+    // Values handed on whole (or not kept under a name) are given DialKit's shape back, which only works on a value.
+    const used = reads(site, new Set([...ordered.map(([from]) => from), ...replay]), folderPaths(panel));
+    const shape = !site.result || used.others.length > 0;
+    if (shape && site.callee !== 'useDialKit') {
+      const first = used.others[0];
+      const at = first ? `line ${lineOf(site.mod.text, first.start)}: ${site.mod.text.slice(first.start, first.end)}` : `line ${site.line}`;
+      manual.push(`${where}: ${panel.id}'s values are handed on whole (${at}), so its config is not changed: ${keysToGive}, make the code they go to read them by those keys, name the Subject ${JSON.stringify(planned.subjects[subjectKeys[0]])} with id ${JSON.stringify(subjectKeys[0])}, and drop persist`);
+      continue;
+    }
+    editsByMod.get(site.mod)!.set(site, { key: subjectKeys[0], label: planned.subjects[subjectKeys[0]], controls: ordered, replay, shape });
   }
   for (const [mod, edits] of editsByMod) {
     const text = rewriteModule(mod, edits, (line, message) => manual.push(`${rel(mod.file)}:${line}: ${message}`));
@@ -188,6 +198,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     manual.push(`${rel(site.mod.file)}:${site.line}: ${name} was not on the exported page, so it is not migrated: export from a page that shows it, and run again`);
   }
   for (const { file, line, text } of found.mentions) manual.push(`${rel(file)}${line ? `:${line}` : ''}: ${text}`);
+  for (const { file, line, key } of found.storage) manual.push(`${rel(file)}:${line}: ${storageFix(root, file, key, panels, plan)}`);
   manual.push(...projectSteps(root));
 
   if (!write) {
@@ -209,6 +220,64 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     for (const line of manual) lines.push(`  ${line}`);
   }
   return { code: 0, out: lines.join('\n') + '\n', err: '' };
+}
+
+/**
+ * What to do about a config built at run time: where it is built, and the flat config it should build, written out
+ * for its first controls from the export.
+ */
+function runTimeFix(root: string, site: Site, panel: ExportedPanel, key: string, label: string, ordered: [string, string][]): string {
+  const str = quoter(site.mod);
+  const builder = builderOf(site);
+  const at = `${path.relative(root, builder.file)}:${builder.line}`;
+  const by = builder.name ? `by ${builder.name} (${at})` : `(${at})`;
+  const metas = new Map(leaves(panel.controls).map(({ control }) => [control.path, control]));
+  const defaults = { ...panel.values, ...(panel.defaults ?? {}) };
+  const entries = ordered.slice(0, 3).map(([from, to]) => `${to}: ${configEntry(metas.get(from), defaults[from], str)}`);
+  const config = `{ ${entries.join(', ')}${ordered.length > 3 ? ', …' : ''} }`;
+  const keyMap = ordered.map(([from, to]) => `${from} → ${to}`);
+  const keys = `${keyMap.slice(0, 3).join(', ')}${keyMap.length > 3 ? `, … ${keyMap.length} in all, in ${PLAN_FILE}` : ''}`;
+  const found = reads(site, new Set(ordered.map(([from]) => from)), folderPaths(panel)).reads;
+  const first = found.find((r) => !r.alias);
+  const keyOf = new Map(ordered);
+  const base = site.result?.id.name;
+  const values = site.callee.startsWith('create') ? `${base}.values` : base;
+  const readHint = first && base ? `; then read ${site.mod.text.slice(first.node.start, first.node.end)} as ${values}.${keyOf.get(first.path)}` : '';
+  return `${panel.id}'s config is built at run time ${by}, so it is not changed: make it build a flat config with English keys (${keys}), as in ${site.callee}(${str(label)}, ${config}, { id: ${str(key)} }), with no persist${readHint}`;
+}
+
+/** One control of a flat config, as the code would write it: a slider as [default, min, max, step], and so on. */
+function configEntry(meta: ExportedControl | undefined, value: Json | undefined, str: (text: string) => string): string {
+  const literal = (v: Json | undefined) => (typeof v === 'string' ? str(v) : JSON.stringify(v ?? null));
+  switch (meta?.type) {
+    case 'slider': return `[${[value ?? meta.min, meta.min, meta.max, meta.step].map((n) => JSON.stringify(n)).join(', ')}]`;
+    case 'toggle': case 'color': case 'text': return literal(value);
+    case 'select': return `{ type: ${str('select')}, options: […], default: ${literal(value)} }`;
+    default: return `{ type: ${str(meta?.type ?? 'unknown')}, … }`;
+  }
+}
+
+/**
+ * What to do about code that reads `key` from localStorage, where DialKit kept a panel's values (`dialkit:<id>`):
+ * Dialstudio keeps them in the Subject file, under the plan's keys, so the code finds nothing new there.
+ */
+function storageFix(root: string, file: string, key: string, panels: ExportedPanel[], plan: Plan): string {
+  const id = /^dialkit:([^:]*)/.exec(key)![1];
+  const panel = id ? panels.find((p) => p.id === id) : undefined;
+  if (!panel) {
+    return id
+      ? `reads ${JSON.stringify(key)}, where DialKit kept ${id}'s values in the browser; no panel ${id} was exported, so it has no Subject file yet: export the page that shows it, run again, and read the Subject file in its place`
+      : `builds a ${JSON.stringify(key)} key, where DialKit kept a panel's values in the browser; Dialstudio keeps them in ${STUDIO_DIR}/works/${DEFAULT_WORK}/<id>.json: read that file in its place`;
+  }
+  const planned = plan.panels[panel.id];
+  const keys = Object.entries(planned.controls).flatMap(([from, e]) => (isPlaced(e) ? [`${from} → ${e.key}`] : []));
+  const files = Object.keys(planned.subjects).map((subject) => {
+    let spec = path.relative(path.dirname(file), subjectFile(root, subject)).split(path.sep).join('/');
+    if (!spec.startsWith('.')) spec = `./${spec}`;
+    return { subject, spec, shown: path.relative(root, subjectFile(root, subject)).split(path.sep).join('/') };
+  });
+  const keyList = `${keys.slice(0, 4).join(', ')}${keys.length > 4 ? `, … ${keys.length} in all, in ${PLAN_FILE}` : ''}`;
+  return `reads ${JSON.stringify(key)}, where DialKit kept ${panel.id}'s values in the browser; Dialstudio keeps them in ${files.map((f) => f.shown).join(', ')}, by new keys (${keyList}): import it (${files.map((f) => `import ${f.subject} from '${f.spec}'`).join('; ')}) and read ${files.map((f) => `${f.subject}.values`).join(', ')}, or read useDialKit(…, { id: ${files.map((f) => `'${f.subject}'`).join(' / ')} }) on a page that declares it`;
 }
 
 /** `1 control`, `5 controls`. */

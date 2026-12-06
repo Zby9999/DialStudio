@@ -1,0 +1,100 @@
+// Run after npm run build. `dialstudio migrate` (issue #99) on the four kinds of code it once left to be found by hand
+// (scripts/fixtures/migrate-cases, synthetic): a config built at run time, values not read by name (handed on whole,
+// under another name, taken apart), a DialKit build kept in the project and loaded by a script tag, and code that
+// reads DialKit's `dialkit:` localStorage. Each is reported with its file, line and fix; --write fixes what it can.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const cli = path.join(root, 'dist/writer/cli.js');
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-migrate-cases-')));
+let project;
+const fresh = () => {
+  project = path.join(scratch, `project-${Math.random().toString(36).slice(2)}`);
+  fs.cpSync(path.join(root, 'scripts/fixtures/migrate-cases'), project, { recursive: true });
+};
+const read = (file) => fs.readFileSync(path.join(project, file), 'utf8');
+const exists = (file) => fs.existsSync(path.join(project, file));
+const planFile = 'dialstudio/migrate-plan.json';
+
+function run(args) {
+  const result = spawnSync(process.execPath, [cli, 'migrate', ...args], { cwd: project, encoding: 'utf8' });
+  return { code: result.status, out: result.stdout, err: result.stderr };
+}
+
+/** Plan, then give every control the English key a person would. */
+const KEYS = {
+  lens: { '外形.圆角': 'radius', 透明: 'clear' },
+  pen: { '笔触.粗细': 'width', '笔触.颜色': 'color', 虚线: 'dashed' },
+  grid: { '间距.横向': 'gapX', '间距.纵向': 'gapY' },
+  desk: { '光.亮度': 'brightness', '光.颜色': 'color' },
+};
+function planned() {
+  run(['dialkit-export.json']);
+  const data = JSON.parse(read(planFile));
+  for (const [id, keys] of Object.entries(KEYS)) for (const [from, key] of Object.entries(keys)) data.panels[id].controls[from].key = key;
+  fs.writeFileSync(path.join(project, planFile), JSON.stringify(data, null, 2));
+}
+
+let passed = 0;
+function test(name, body) {
+  fresh();
+  body();
+  passed++;
+  console.log(`  ✓ ${name}`);
+}
+
+try {
+  test('code reading dialkit: localStorage is reported with where the values are now and how to read them', () => {
+    planned();
+    const result = run(['dialkit-export.json']);
+    assert.equal(result.code, 0, result.err);
+    assert.ok(result.out.includes(
+      `src/follow-lens.ts:2: reads "dialkit:lens", where DialKit kept lens's values in the browser; Dialstudio keeps them in dialstudio/works/default/lens.json, by new keys (外形.圆角 → radius, 透明 → clear): import it (import lens from '../dialstudio/works/default/lens.json') and read lens.values, or read useDialKit(…, { id: 'lens' }) on a page that declares it`,
+    ), result.out);
+  });
+
+  test('a config built at run time is reported with the function that builds it and the flat config to build, and left as it was', () => {
+    planned();
+    const grid = read('src/Grid.tsx');
+    const result = run(['dialkit-export.json', '--write']);
+    assert.equal(result.code, 0, result.err);
+    assert.ok(result.out.includes(
+      `src/Grid.tsx:6: grid's config is built at run time by gridConfig (src/grid-spec.ts:3), so it is not changed: make it build a flat config with English keys (间距.横向 → gapX, 间距.纵向 → gapY), as in useDialKit('Grid', { gapX: [8, 0, 32, 1], gapY: [4, 0, 32, 1] }, { id: 'grid' }), with no persist; then read v.间距.横向 as v.gapX`,
+    ), result.out);
+    assert.equal(read('src/Grid.tsx'), grid.replace("from 'dialkit'", "from 'dialstudio'"), 'only the import changes');
+  });
+
+  test('--write: values read under another name or taken apart are followed, and every read uses the new keys', () => {
+    planned();
+    const result = run(['dialkit-export.json', '--write']);
+    assert.equal(result.code, 0, result.err);
+    const code = read('src/Pen.tsx');
+    assert.ok(code.includes("const pen = useDialKit('Pen', { width: [2, 1, 8, 1], color: '#ff0000', dashed: false }, { id: 'pen' });"), code);
+    assert.ok(code.includes("strokeWidth={pen.width} stroke={pen.color} strokeDasharray={pen.dashed ? '4 2' : undefined}"), code);
+    assert.ok(!/\bdials\b/.test(code) && !code.includes('const {'), `the alias and the destructuring are gone: ${code}`);
+    assert.ok(!/src\/Pen\.tsx:\d/.test(result.out), `nothing left to do for pen: ${result.out}`);
+  });
+
+  test('--write: values handed on whole keep the shape they had, through a function the report names', () => {
+    planned();
+    const glass = read('src/Glass.tsx');
+    const result = run(['dialkit-export.json', '--write']);
+    assert.equal(result.code, 0, result.err);
+    const code = read('src/Lens.tsx');
+    assert.ok(code.includes("const v = lensShape(useDialKit('Lens', { radius: [12, 0, 40, 1], clear: true }, { id: 'lens' }));"), code);
+    assert.ok(code.includes('function lensShape<V extends Record<\'radius\' | \'clear\', unknown>>(v: V) {'), code);
+    assert.ok(code.includes('const shape = { 外形: { 圆角: v.radius }, 透明: v.clear };'), code);
+    assert.ok(code.indexOf('lensShapes = new WeakMap') > code.indexOf("from './Glass'"), `the function goes after the imports: ${code}`);
+    assert.equal(read('src/Glass.tsx'), glass, 'the code that takes them is unchanged');
+    assert.ok(result.out.includes(
+      "src/Lens.tsx:6: lens's values are handed on whole (line 7: dials={v}), so lensShape(…) gives them the shape they had: the code that takes them reads them as before. To read the new keys there (外形.圆角 → radius, 透明 → clear), change it and drop lensShape",
+    ), result.out);
+  });
+} finally {
+  fs.rmSync(scratch, { recursive: true, force: true });
+}
+console.log(`${passed} migrate case tests passed`);

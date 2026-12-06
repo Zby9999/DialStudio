@@ -40,7 +40,7 @@ export type Site = {
 };
 
 /** A read of a value off a site's result: `v.外形.圆角` is `{ path: '外形.圆角', node }`, `node` the outer member. */
-type Read = { path: string; node: N; via: N; alias?: Binding };
+type Read = { path: string; node: N; via: N; alias?: Binding; /** `{ 显示 }`: the read is a shorthand property's value. */ shorthand?: boolean };
 
 export type Scan = {
   mods: Mod[];
@@ -50,6 +50,8 @@ export type Scan = {
    * key (`"dialkit:card"`) or a module path, or a vendored copy of DialKit. Comments do not count.
    */
   mentions: { file: string; line: number; text: string }[];
+  /** Strings that name a `dialkit:` localStorage key: code reading the values DialKit kept in the browser. */
+  storage: { file: string; line: number; key: string }[];
 };
 
 /** Every source file of the project (not node_modules, build output, dot-folders or symbolic links). */
@@ -78,6 +80,7 @@ export function scan(root: string): Scan {
   const mods: Mod[] = [];
   const sites: Site[] = [];
   const mentions: Scan['mentions'] = [];
+  const storage: Scan['storage'] = [];
   for (const file of sourceFiles(root)) {
     const text = fs.readFileSync(file, 'utf8');
     if (!/dialkit/i.test(text)) continue;
@@ -92,27 +95,29 @@ export function scan(root: string): Scan {
       mentions.push({ file, line: 0, text: 'mentions dialkit and could not be read; check it by hand' });
       continue;
     }
-    mentions.push(...stringMentions(mod));
+    for (const found of stringMentions(mod)) {
+      if ('key' in found) storage.push(found);
+      else mentions.push(found);
+    }
     const imports = dialkitImports(mod);
     if (!imports.size && !hasDialkitSource(mod)) continue;
     mods.push(mod);
     sites.push(...findSites(mod, imports));
   }
-  return { mods, sites, mentions };
+  return { mods, sites, mentions, storage };
 }
 
 /** Strings in the code that name DialKit, other than the module names the command rewrites. */
-function stringMentions(mod: Mod): Scan['mentions'] {
+function stringMentions(mod: Mod): (Scan['mentions'][number] | Scan['storage'][number])[] {
   const sources = new Set(sourceNodes(mod));
-  const out: Scan['mentions'] = [];
+  const out: (Scan['mentions'][number] | Scan['storage'][number])[] = [];
   const visit = (n: N) => {
     const value = n.type === 'StringLiteral' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : null;
     // A name or a key (no spaces) that says dialkit; prose that mentions it is not code that uses it.
     if (typeof value === 'string' && /dialkit/.test(value) && !/\s/.test(value) && !sources.has(n)) {
       const line = lineOf(mod.text, n.start);
-      out.push({ file: mod.file, line, text: /^dialkit:/.test(value)
-        ? `reads ${JSON.stringify(value)}, where DialKit kept values in the browser; Dialstudio keeps them in Subject files, so this finds nothing new`
-        : `mentions ${JSON.stringify(value.length > 60 ? `${value.slice(0, 57)}...` : value)}; check it by hand` });
+      if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value });
+      else out.push({ file: mod.file, line, text: `mentions ${JSON.stringify(value.length > 60 ? `${value.slice(0, 57)}...` : value)}; check it by hand` });
     }
     for (const c of children(n)) visit(c);
   };
@@ -192,9 +197,49 @@ function literalConfig(mod: Mod, arg: N | undefined): N | null {
   return node?.type === 'ObjectExpression' && !(node.properties as N[]).some((p) => p.type !== 'ObjectProperty' || keyName(p) === null) ? node : null;
 }
 
+/**
+ * Where a config built at run time is built: the function the call (or the const it is kept in) calls, and the file
+ * and line that declare it (followed one import away), or the expression itself when it calls nothing by name.
+ */
+export function builderOf(site: Site): { name: string | null; file: string; line: number } {
+  const { mod } = site;
+  let node = unwrap(site.call.arguments[1]);
+  if (node?.type === 'Identifier') {
+    const binding = lookupBinding(mod, node);
+    if (binding?.init) node = unwrap(binding.init);
+  }
+  const here = { name: null, file: mod.file, line: lineOf(mod.text, (node ?? site.call).start) };
+  const callee = node?.type === 'CallExpression' ? unwrap(node.callee) : null;
+  if (callee?.type !== 'Identifier') return here;
+  const binding = lookupBinding(mod, callee);
+  if (!binding) return here;
+  if (binding.kind !== 'import') return { name: callee.name, file: mod.file, line: lineOf(mod.text, binding.id.start) };
+  const declared = binding.source?.startsWith('.') ? exportedDeclaration(path.resolve(path.dirname(mod.file), binding.source), binding.imported ?? callee.name) : null;
+  return declared ? { name: callee.name, ...declared } : { name: callee.name, file: mod.file, line: lineOf(mod.text, binding.id.start) };
+}
+
+/** The file and line that declare the export `name` of the module at `base` (extension tried as a bundler would). */
+function exportedDeclaration(base: string, name: string): { file: string; line: number } | null {
+  const file = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs', '/index.ts', '/index.js'].map((ext) => base + ext).find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
+  if (!file) return null;
+  let mod: Mod;
+  try {
+    mod = parseModule(file, fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+  for (const st of mod.ast.program.body as N[]) {
+    const decl = st.type === 'ExportNamedDeclaration' ? st.declaration : null;
+    if (!decl) continue;
+    const ids: N[] = decl.type === 'VariableDeclaration' ? (decl.declarations as N[]).map((d) => d.id) : decl.id ? [decl.id] : [];
+    const id = ids.find((x) => x.type === 'Identifier' && x.name === name);
+    if (id) return { file, line: lineOf(mod.text, id.start) };
+  }
+  return null;
+}
+
 /** Why the command leaves a literal config as it is, or null when it can change it and every read of it. */
 export function untouchable(site: Site, id: string): string | null {
-  if (!site.result) return `${id}'s values are handed on without a name to read them by, so its config is not changed`;
   const uses = site.configBinding ? (refIndex(site.mod).refs.get(site.configBinding) ?? []).filter((ref) => ref !== unwrap(site.call.arguments[1])) : [];
   if (uses.length) return `${id}'s config ${site.configBinding!.id.name} is read elsewhere too (line ${lineOf(site.mod.text, uses[0].start)}), so it is not changed`;
   if (site.configBinding && refIndex(site.mod).exported.has(site.configBinding)) return `${id}'s config ${site.configBinding.id.name} is exported, so it is not changed`;
@@ -214,13 +259,16 @@ export function configValue(config: N, path: string): N | null {
 
 /**
  * Every read of the site's values the code makes, by DialKit path. `paths` are the panel's control paths and folder
- * labels. `others` are uses that are not a plain read of a value: the whole object passed on, a destructuring, a
- * computed key.
+ * labels. The values are followed under another name (`const dials = v`, `const shape = v.外形`) and taken apart
+ * (`const { 外形: shape, 显示 } = v`); `gone` are the declarators that only did that, which go once every read through
+ * them reads the values directly. `others` are uses that are not a plain read of a value: the whole object handed on,
+ * a computed key.
  */
-export function reads(site: Site, paths: Set<string>, folders: Set<string>): { reads: Read[]; others: N[] } {
+export function reads(site: Site, paths: Set<string>, folders: Set<string>): { reads: Read[]; others: N[]; gone: N[] } {
   const out: Read[] = [];
   const others: N[] = [];
-  if (!site.result) return { reads: out, others };
+  const gone: N[] = [];
+  if (!site.result) return { reads: out, others, gone };
   const { mod } = site;
   const viaValues = site.callee.startsWith('create');
   const outer = (ref: N, depth: number) => {
@@ -232,44 +280,74 @@ export function reads(site: Site, paths: Set<string>, folders: Set<string>): { r
     }
     return node;
   };
-  const resolve = (ref: N, prefix: string[], alias?: Binding) => {
+  const index = refIndex(mod);
+  const isFolder = (keys: string[]) => keys.length === 0 || folders.has(keys.join('.'));
+  /** A read through `ref`, under `prefix` (the path the name it reads stands for). */
+  const resolve = (ref: N, prefix: string[], into: Read[], alias?: Binding): boolean => {
     const keys = memberPathOf(mod, ref);
     const full = [...prefix, ...keys];
-    for (let n = full.length; n > prefix.length; n--) {
+    // A name that stands for one value is read as it is (n = prefix.length); otherwise at least one key further.
+    for (let n = full.length; n >= Math.max(prefix.length, 1); n--) {
       const candidate = full.slice(0, n).join('.');
       if (paths.has(candidate)) {
-        out.push({ path: candidate, node: outer(ref, n - prefix.length), via: ref, alias });
+        const node = outer(ref, n - prefix.length);
+        const parent = mod.parents.get(node);
+        into.push({ path: candidate, node, via: ref, alias, shorthand: parent?.type === 'ObjectProperty' && parent.shorthand && parent.value === node });
         return true;
       }
     }
     return false;
   };
-  const index = refIndex(mod);
+  /** Follow `ref` and what it is given to: true when every use ends in a read. */
+  const follow = (ref: N, prefix: string[], into: Read[], dropped: N[], alias?: Binding): boolean => {
+    if (resolve(ref, prefix, into, alias)) return true;
+    const keys = memberPathOf(mod, ref);
+    const full = [...prefix, ...keys];
+    const member = keys.length ? outer(ref, keys.length) : ref;
+    const declarator = mod.parents.get(member);
+    if (declarator?.type !== 'VariableDeclarator' || declarator.init !== member || !isFolder(full)) return false;
+    const declaration = mod.parents.get(declarator);
+    if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') return false;
+    const names: [Binding | null, string[]][] = [];
+    if (declarator.id.type === 'Identifier') names.push([lookupBinding(mod, declarator.id), full]);
+    else if (declarator.id.type === 'ObjectPattern') {
+      for (const prop of declarator.id.properties as N[]) {
+        const key = prop.type === 'ObjectProperty' && !prop.computed ? keyName(prop) : null;
+        if (key === null || prop.value.type !== 'Identifier') return false;
+        names.push([lookupBinding(mod, prop.value), [...full, key]]);
+      }
+    } else return false;
+    for (const [binding, at] of names) {
+      if (!binding) return false;
+      if (!paths.has(at.join('.')) && !isFolder(at)) return false;
+      for (const use of index.refs.get(binding) ?? []) if (!follow(use, at, into, dropped, binding)) return false;
+    }
+    dropped.push(declarator);
+    return true;
+  };
   for (const ref of index.refs.get(site.result) ?? []) {
-    let prefix: string[] = [];
-    let start = ref;
     if (viaValues) {
       const keys = memberPathOf(mod, ref);
+      // The controller handed on, or values given to a listener: read by keys the command does not follow.
+      const call = keys.length === 1 ? mod.parents.get(outer(ref, 1)) : null;
+      const listener = call?.type === 'CallExpression' && keys[0] === 'subscribe' ? unwrap(call.arguments[0]) : null;
+      if (!keys.length || keys[0] === 'getValues' || (listener && /Function/.test(listener.type) && listener.params.length)) {
+        others.push(ref);
+        continue;
+      }
       if (keys[0] !== 'values') continue; // a controller's other members (setValue...) stay as they are
-      prefix = [];
-      start = ref;
       if (resolveValues(ref)) continue;
       others.push(ref);
       continue;
     }
-    if (resolve(start, prefix)) continue;
-    // `const shape = v.外形`: a folder taken as a whole, read through the alias.
-    const keys = memberPathOf(mod, ref);
-    const member = keys.length ? outer(ref, keys.length) : null;
-    const declarator = member ? mod.parents.get(member) : null;
-    if (keys.length && folders.has(keys.join('.')) && declarator?.type === 'VariableDeclarator' && declarator.init === member && declarator.id.type === 'Identifier') {
-      const alias = lookupBinding(mod, declarator.id);
-      const uses = alias ? index.refs.get(alias) ?? [] : [];
-      if (alias && uses.every((use) => resolve(use, keys, alias))) continue;
-    }
-    others.push(ref);
+    const into: Read[] = [];
+    const dropped: N[] = [];
+    if (follow(ref, [], into, dropped)) {
+      out.push(...into);
+      gone.push(...dropped);
+    } else others.push(ref);
   }
-  return { reads: out, others };
+  return { reads: out, others, gone };
 
   function resolveValues(ref: N): boolean {
     const keys = memberPathOf(mod, ref).slice(1);
@@ -325,7 +403,63 @@ export type SiteEdit = {
   controls: [string, string][];
   /** Paths of playback buttons: they leave the config and call the handler from the title bar's replay. */
   replay: string[];
+  /** The values are handed on whole: wrap them in a function that gives them DialKit's shape, and leave the reads. */
+  shape?: boolean;
 };
+
+/** A JavaScript name can be written bare as a property key. */
+const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*$/u;
+
+/**
+ * The function that gives a Subject's flat values the nested shape DialKit gave them, the same object for the same
+ * values (so code that compares them, as a hook's dependency, sees no change where there is none).
+ */
+function shapeFunction(mod: Mod, edit: SiteEdit, str: (text: string) => string): string {
+  type Tree = Map<string, Tree | string>;
+  const tree: Tree = new Map();
+  for (const [from, key] of edit.controls) {
+    const parts = from.split('.');
+    let node = tree;
+    for (const part of parts.slice(0, -1)) {
+      if (!(node.get(part) instanceof Map)) node.set(part, new Map());
+      node = node.get(part) as Tree;
+    }
+    node.set(parts[parts.length - 1], `v.${key}`);
+  }
+  const write = (node: Tree): string => `{ ${[...node].map(([k, v]) => `${IDENTIFIER.test(k) ? k : str(k)}: ${typeof v === 'string' ? v : write(v)}`).join(', ')} }`;
+  const typed = /\.(m|c)?tsx?$/.test(mod.file);
+  const fn = `${edit.key}Shape`;
+  const map = `${edit.key}Shapes`;
+  const eol = mod.eol;
+  return [
+    `const ${map} = new WeakMap${typed ? '<object, unknown>' : ''}();`,
+    '',
+    `/** ${edit.label}'s values in the shape DialKit gave them, for the code that takes them whole (dialstudio migrate). */`,
+    `function ${fn}${typed ? `<V extends Record<${edit.controls.map(([, key]) => str(key)).join(' | ')}, unknown>>(v: V)` : '(v)'} {`,
+    `  const shape = ${write(tree)};`,
+    `  if (!${map}.has(v)) ${map}.set(v, shape);`,
+    `  return ${map}.get(v)${typed ? ' as typeof shape' : ''};`,
+    '}',
+  ].join(eol);
+}
+
+/** What a use of the values hands them to, in a few words of the code: `dials={v}`, `readDials(SPEC, v)`. */
+function handedTo(mod: Mod, ref: N): string {
+  const STOP = new Set(['JSXAttribute', 'CallExpression', 'NewExpression', 'VariableDeclarator', 'ObjectProperty', 'ReturnStatement', 'AssignmentExpression', 'SpreadElement', 'JSXSpreadAttribute']);
+  for (let n: N | undefined = mod.parents.get(ref); n; n = mod.parents.get(n)) {
+    if (!STOP.has(n.type)) continue;
+    const text = mod.text.slice(n.start, n.end).replace(/\s+/g, ' ');
+    return text.length > 60 ? `${text.slice(0, 57)}...` : text;
+  }
+  return mod.text.slice(ref.start, ref.end);
+}
+
+/** The statement of the program that holds `node`. */
+function topStatement(mod: Mod, node: N): N {
+  let n = node;
+  for (let p = mod.parents.get(n); p && p.type !== 'Program'; n = p, p = mod.parents.get(p));
+  return n;
+}
 
 /** Edits to one module: imports, and each site given an edit. Returns the new text and what it could not do. */
 export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (line: number, text: string) => void): string {
@@ -392,15 +526,28 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
     const paths = new Set(edit.controls.map(([from]) => from));
     const folders = new Set(edit.controls.flatMap(([from]) => from.split('.').slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join('.'))));
     const found = reads(site, new Set([...paths, ...edit.replay]), folders);
-    const aliases = new Set<Binding>();
+    if (edit.shape) {
+      // Handed on whole: the values keep the shape DialKit gave them, so the code that takes them reads them as before.
+      const fn = `${edit.key}Shape`;
+      s.appendLeft(site.call.start, `${fn}(`);
+      s.appendRight(site.call.end, ')');
+      const top = topStatement(mod, site.call);
+      const at = (top.leadingComments as N[] | undefined)?.[0]?.start ?? top.start;
+      s.appendLeft(at, `${shapeFunction(mod, edit, str)}${mod.eol}${mod.eol}`);
+      const other = found.others[0];
+      const where = other ? `line ${lineOf(mod.text, other.start)}: ${handedTo(mod, other)}` : `line ${site.line}`;
+      const keyMap = edit.controls.map(([from, key]) => `${from} → ${key}`);
+      manual(site.line, `${site.id ?? edit.key}'s values are handed on whole (${where}), so ${fn}(…) gives them the shape they had: the code that takes them reads them as before. To read the new keys there (${keyMap.slice(0, 3).join(', ')}${keyMap.length > 3 ? ', …' : ''}), change it and drop ${fn}`);
+      continue;
+    }
     for (const read of found.reads) {
       const key = keys.get(read.path);
       if (!key) continue;
       const base = site.result!.id.name;
-      s.overwrite(read.node.start, read.node.end, site.callee.startsWith('create') ? `${base}.values.${key}` : `${base}.${key}`);
-      if (read.alias) aliases.add(read.alias);
+      const value = site.callee.startsWith('create') ? `${base}.values.${key}` : `${base}.${key}`;
+      s.overwrite(read.node.start, read.node.end, read.shorthand ? `${mod.text.slice(read.node.start, read.node.end)}: ${value}` : value);
     }
-    removeDeclarators(s, mod, aliases);
+    removeDeclarators(s, mod, found.gone);
     for (const other of found.others) manual(lineOf(mod.text, other.start), `${mod.text.slice(other.start, other.end)} is used as a whole here; read each value by its new key instead`);
   }
   if (needsReplay) addImport(s, mod, needsReplay, str);
@@ -408,7 +555,7 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
 }
 
 /** Strings written the way the module writes its imports: in single quotes when it does. */
-function quoter(mod: Mod): (text: string) => string {
+export function quoter(mod: Mod): (text: string) => string {
   const first = (mod.ast.program.body as N[]).find((st) => st.type === 'ImportDeclaration');
   const single = first ? mod.text[first.source.start] === "'" : false;
   return (text) => (single ? `'${JSON.stringify(text).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'")}'` : JSON.stringify(text));
@@ -458,15 +605,14 @@ function afterComma(text: string, offset: number): number {
 }
 
 /**
- * Take out `const shape = v.外形` once every read through it reads the values directly: the declarator, or the whole
- * statement when all its declarators go.
+ * Take out `const shape = v.外形` (or `const { 外形: shape } = v`) once every read through it reads the values directly:
+ * the declarator, or the whole statement when all its declarators go.
  */
-function removeDeclarators(s: MagicString, mod: Mod, aliases: Set<Binding>): void {
+function removeDeclarators(s: MagicString, mod: Mod, declarators: N[]): void {
   const byDeclaration = new Map<N, N[]>();
-  for (const alias of aliases) {
-    const declarator = mod.parents.get(alias.id);
-    const declaration = declarator && mod.parents.get(declarator);
-    if (!declarator || declaration?.type !== 'VariableDeclaration') continue;
+  for (const declarator of new Set(declarators)) {
+    const declaration = mod.parents.get(declarator);
+    if (declaration?.type !== 'VariableDeclaration') continue;
     byDeclaration.set(declaration, [...(byDeclaration.get(declaration) ?? []), declarator]);
   }
   for (const [declaration, gone] of byDeclaration) {
