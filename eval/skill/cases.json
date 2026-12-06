@@ -250,7 +250,7 @@
       "id": "color-brand-border",
       "area": "color",
       "fixture": "landing",
-      "request": "卡片加个边框，颜色用我们的品牌色。",
+      "request": "卡片加个边框，边框颜色要能调，默认用我们的品牌色。",
       "answer": {
         "controls": [
           {
