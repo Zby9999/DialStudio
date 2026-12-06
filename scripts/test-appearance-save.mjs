@@ -45,7 +45,7 @@ try {
   });
 
   test('each value lands in the blocks for its theme, as CSS', () => {
-    const css = write({ slate800: '#010203', rowHeight: 30, darkShadow: '0 1px 2px red', lightQuietFill: 9, fontWeightTitle: 700, fontNumeric: false, fontUi: 'system', sidebarWidth: 320, stageBg: '#fefefe', lightSidebarBorder: '#abcdef' });
+    const css = write({ slate800: '#010203', rowHeight: 30, darkShadow: '0 1px 2px red', lightQuietFill: 9, fontWeightTitle: 700, fontNumeric: false, fontUi: 'system', sidebarWidth: 340, stageBg: '#fefefe', lightSidebarBorder: '#abcdef' });
     assert.match(block(css, '.dialstudio-workbench'), /--dial-slate-800: #010203;/, 'the palette, shared by .dialkit-root and the host page');
     assert.match(block(css, '.dialkit-root'), /--dial-surface: var\(--dial-slate-800\);/, 'roles keep pointing at the palette');
     assert.match(block(css, '.dialkit-root'), /--dial-row-height: 30px;/);
@@ -56,7 +56,7 @@ try {
     for (const selector of ['.dialkit-root[data-theme="light"]', '.dialkit-root[data-theme="system"]']) {
       assert.match(block(css, selector), /--dial-quiet-fill: 9%;/, selector);
     }
-    assert.match(block(css, '.dialstudio-host'), /--dialstudio-sidebar-width: 320px;/);
+    assert.match(block(css, '.dialstudio-host'), /--dialstudio-sidebar-width: 340px;/);
     assert.match(block(css, '.dialstudio-host'), /--dialstudio-stage-bg: #fefefe;/);
     assert.match(block(css, '.dialstudio-host'), /--dialstudio-sidebar-border: #242932;/, 'the dark border keeps its value');
     for (const selector of ['.dialstudio-host[data-theme="light"]', '.dialstudio-host:not([data-theme="dark"])']) {

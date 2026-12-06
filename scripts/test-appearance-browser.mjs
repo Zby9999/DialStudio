@@ -159,9 +159,9 @@ try {
     try {
       await choose(page);
       const before = await host(page);
-      assert.equal(before.sidebarWidth, 296, 'the sidebar starts at its theme.css width');
-      assert.equal(before.subjectHeight, 28);
-      assert.equal(before.rowHeight, '28px');
+      assert.equal(before.sidebarWidth, 320, 'the sidebar starts at its theme.css width');
+      assert.equal(before.subjectHeight, 24);
+      assert.equal(before.rowHeight, '26px');
       await page.evaluate(() => { window.__notReloaded = true; });
 
       const slider = page.locator('[data-dialstudio-sidebar]').getByRole('slider', { name: '侧栏宽度', exact: true });
@@ -171,7 +171,7 @@ try {
       await page.mouse.down();
       for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width / 2 + i * 8, box.y + box.height / 2);
       await page.mouse.up();
-      await until(async () => (await host(page)).sidebarWidth > 296, 'dragging 侧栏宽度 widens the sidebar');
+      await until(async () => (await host(page)).sidebarWidth > 320, 'dragging 侧栏宽度 widens the sidebar');
 
       dialstudio(copy, 'set', 'appearance.subjectSize', '36', 'appearance.rowHeight', '40', 'appearance.darkSurround', '#ff0000', 'appearance.slate900', '#0000ff', 'appearance.slate50', '#00ff00', 'appearance.playbarHeight', '52', 'appearance.stageBg', '#00ffff', 'appearance.fontNumeric', 'false', 'appearance.fontUi', 'system');
       await until(async () => {
@@ -210,20 +210,20 @@ try {
       const slider = opened.page.locator('[data-dialstudio-sidebar]').getByRole('slider', { name: '侧栏宽度', exact: true });
       await slider.focus();
       for (let i = 0; i < 4; i++) await opened.page.keyboard.press('ArrowRight');
-      await until(async () => (await host(opened.page)).sidebarWidth === 300, 'four steps right');
+      await until(async () => (await host(opened.page)).sidebarWidth === 324, 'four steps right');
       const file = path.join(copy.works, 'appearance.json');
-      await until(() => JSON.parse(fs.readFileSync(file, 'utf8')).values.sidebarWidth === 300, 'the value is in the Subject file');
+      await until(() => JSON.parse(fs.readFileSync(file, 'utf8')).values.sidebarWidth === 324, 'the value is in the Subject file');
 
       await opened.page.reload();
       await opened.page.locator('[data-dialstudio-sidebar] .dialkit-panel').first().waitFor();
-      await until(async () => (await host(opened.page)).sidebarWidth === 300, 'kept across a reload');
+      await until(async () => (await host(opened.page)).sidebarWidth === 324, 'kept across a reload');
     } finally {
       await opened.context.close();
       await opened.served.close();
     }
     opened = await open(copy, { page: '/playbar.html' });
     try {
-      await until(async () => (await host(opened.page)).sidebarWidth === 300, 'kept across a restart, on another page too');
+      await until(async () => (await host(opened.page)).sidebarWidth === 324, 'kept across a restart, on another page too');
     } finally {
       await opened.context.close();
       await opened.served.close();
@@ -252,12 +252,12 @@ try {
   await test('appearance:save puts the values in theme.css, which then gives the same look on its own', async () => {
     const copy = copyShowcase();
     copies.push(copy);
-    dialstudio(copy, 'set', 'appearance.sidebarWidth', '320', 'appearance.radius', '4', 'appearance.slate800', '#102030', 'appearance.fontSizeLabel', '14', 'appearance.fontWeightTitle', '600', 'appearance.darkSurround', '#203040', 'appearance.darkQuietFill', '12', 'appearance.darkShadow', '0 2px 8px rgba(0, 0, 0, 0.6)');
+    dialstudio(copy, 'set', 'appearance.sidebarWidth', '340', 'appearance.radius', '4', 'appearance.slate800', '#102030', 'appearance.fontSizeLabel', '14', 'appearance.fontWeightTitle', '700', 'appearance.darkSurround', '#203040', 'appearance.darkQuietFill', '12', 'appearance.darkShadow', '0 2px 8px rgba(0, 0, 0, 0.6)');
     let opened = await open(copy);
     let tuned;
     try {
       tuned = await still(opened.page, opened.stage());
-      assert.equal((await host(opened.page)).sidebarWidth, 320);
+      assert.equal((await host(opened.page)).sidebarWidth, 340);
     } finally {
       await opened.context.close();
       await opened.served.close();
@@ -265,7 +265,7 @@ try {
     const styles = path.join(copy.dist, 'styles.css');
     const result = spawnSync(process.execPath, [tsx, path.join(root, 'showcase/save-appearance.ts'), '--values', path.join(copy.works, 'appearance.json'), '--theme', styles], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    assert.match(fs.readFileSync(styles, 'utf8'), /--dialstudio-sidebar-width: 320px;/);
+    assert.match(fs.readFileSync(styles, 'utf8'), /--dialstudio-sidebar-width: 340px;/);
     opened = await open(copy);
     try {
       const plain = await withoutOverrides(opened.page, opened.stage(), () => still(opened.page, opened.stage()));
