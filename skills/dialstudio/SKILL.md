@@ -1,0 +1,87 @@
+---
+name: dialstudio
+description: Add, change, organize or save the tuning controls of a project that uses Dialstudio (a `dialstudio/` folder, `useDialKit`, `createDialKit`, the `dialstudio` command). Use when the user asks for a parameter, slider, colour, toggle, pair or play bar to tune something on the page, asks where something is tuned, asks to tidy the sidebar, asks to set Dialstudio up (装上 Dialstudio), or says 保存 / save.
+---
+
+# Dialstudio
+
+Dialstudio puts a sidebar beside the page. A **Subject** (one thing on screen) holds **Sections** (one level, never nested), a Section holds **controls**. Code declares only keys, types, ranges and defaults; current values, Sections, labels and hints live in `dialstudio/works/default/<subject>.json`. Every change goes through the `dialstudio` command line ([commands.md](commands.md)); a running page follows at once.
+
+## Adding a control
+
+Do these in order for every control you add.
+
+1. **Look.** Run `dialstudio list` (or `dialstudio list <text>`). Done when you know which Subject the new control belongs to and every Section that Subject already has.
+2. **Tidy first.** Apply the [tidy check](#tidy-check) to that Subject. Done when every finding is either fixed with a command or put to the user as a question.
+3. **Choose the control** from [Choosing a control](#choosing-a-control). Done when the need maps to exactly one row of the table.
+4. **Name it** by the [naming rules](#naming). Done when the key, label, Section and hint are written down.
+5. **Add it:** `dialstudio add <subject.control> <type> … --label <label> --section <Section> [--hint <hint>]`. A new Subject first: `dialstudio add <subject> --label <English label> --beside <subject>` (or `--file <file>`). On `error:`, read the one line, fix the cause, run it again.
+6. **Wire it.** Read the value by the `in code:` path the command printed and use it in the component. Done when the page uses the value and the typecheck passes.
+
+## Choosing a control
+
+| The need | Control | How |
+| --- | --- | --- |
+| Play, pause, replay, scrub an animation | Play bar | `usePlaybar({ duration })` (React) / `createPlaybar({ duration, onTime })` (vanilla) and render at the time it gives. A page that can only restart: `usePlaybarReplay(cb)` / `createPlaybarReplay(cb)`, which puts ↺ in the title bar. Playback is never a sidebar button: `add` refuses play, pause and replay buttons. |
+| Two numbers that go together: left and right spacing, top and bottom, width and height | Pair | `add s.padding pair padLeft=16 padRight=16 0 64 --names 左边距,右边距 --label 边距`; `--lock` when they are often equal |
+| A position, an offset (X and Y) | Pair, a range each (it replaces the removed 2D pad) | `add s.offset pair offsetX=0,-100,100 offsetY=0,-50,50 --names 水平,垂直 --label 偏移` |
+| On or off, show or hide | Checkbox | `toggle [true\|false]` |
+| A colour the page already has (brand, ink, background) | Colour on a token | `add s.border color 'var(--brand)'`: the value is a reference that follows the token. The page's tokens are its `:root` CSS variables (read its stylesheets); `list` shows the ones it has listed as `color tokens …`. To put an existing colour control on a token: `set s.tint --brand`. |
+| A new colour | Colour | `color <hex>` |
+| One number with a range | Slider | `slider <default> <min> <max> <step>`; give the step (1 for pixels) |
+| Pick one of a few | Select | `select a=甲 b=乙 [--default a]` |
+| Timing of a motion | Transition | `transition [<json>]` |
+| Words shown on the page | Text | `text [<default>]` |
+| Which picture is shown | Image | `image <url>... [--default <url>]` |
+| A one-off action that is not playback (shuffle, regenerate) | Action | `action`, wired through `onAction` |
+
+## Grouping
+
+- **A Subject is one thing you can point at on screen**: the title, the background, the card, the particles. Its label is English.
+- **One state is one Subject.** A hover state, a pressed state, a mobile layout of the same thing each get their own Subject: `dialstudio copy hero heroHover --label "Hero hover"` gives the same controls with values of their own.
+- **A Section is one direction of adjustment** inside a Subject. Pick its label from this list first, in this order:
+
+  | Section | Holds |
+  | --- | --- |
+  | 布局 | position, size, spacing, alignment |
+  | 外观 | shape, radius, border, shadow, opacity, blur |
+  | 颜色 | colours |
+  | 文字 | font size, weight, line height, letter spacing, the words |
+  | 动效 | durations, delays, transitions, motion distance |
+  | 交互 | how it answers hover, press, drag, scroll |
+  | 内容 | which items, images or parts are shown |
+
+  A direction outside the list gets a short name of its own (粒子, 光照).
+- A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTROLS_PER_SECTION`, `MAX_SECTIONS_PER_SUBJECT` in `src/cli/rules.ts`; the command refuses more).
+
+## Tidy check
+
+Before every add, look at the Subject through `list` and fix what you find. Moves, relabels and Section changes are data only (no code, no value changes), so make them yourself and tell the user afterwards what you moved:
+
+- A control in no Section while the Subject has Sections → `move … --section`.
+- A Section named outside the list for a direction the list has → `section <subject> <old> --rename <word>`.
+- A Section that would pass 12, or mixes two directions → split it by direction with `move … --section`.
+- Two Sections for one direction → `move` the controls into one.
+- A label too long or with an explanation in it → `label` shorter, the explanation into `hint`.
+- A control that tunes another thing on screen, or another state of this one (悬停, 按下) → it belongs in its own Subject: propose the move as a question (below).
+
+Some fixes remove something. Ask the user first, with the exact items, and wait for a yes before doing any of it:
+
+- taking a control out of the code: delete its key from the config by hand (its tuned value is retired, not lost, but the control leaves the sidebar);
+- `dialstudio discard` (a retired value cannot come back);
+- moving a control to another Subject: `dialstudio add` it to the other Subject (`copy` for a new state), wire the new path, then delete the old key from the first Subject's config in the code by hand;
+- removing a Subject, or archiving one the user has not called done.
+
+## Naming
+
+- **Key**: English, camelCase, letters and digits, starting with a letter (`padLeft`, `heroHover`). Unique in its Subject; a Subject key unique in the project. Keys never change, so choose them for what the value is, not where it sits.
+- **Label**: short and natural, what the user would call it, Chinese for controls, Sections, options and pair value names, English for Subjects. Widths in CJK characters (a Latin letter about 0.6): control, Section, Subject and option 6; action button 4; a pair's value name 3 (`LABEL_LIMITS` in `src/label-limits.ts`). Each value name of a pair says on its own what it is (上边距, not 上).
+- **Hint**: every explanation, unit or caveat goes in `--hint`, never in the label.
+
+## Defaults and saving
+
+Changes to values go through `dialstudio set`; they are current values and never touch defaults. Run `dialstudio save <subject>` (or `--all`) only when the user says save (保存). Then report the `saved` lines and every `not saved:` line with its reason.
+
+## Installing
+
+A project without a `dialstudio/` folder or the `dialstudio` package needs setting up first: follow the Quick start in the package's README.

@@ -3,6 +3,7 @@
 //   dialstudio list|get|set|add ... Read and change current values, and add controls and Subjects (src/cli/commands.ts);
 //   dialstudio save ...           make current values the code's defaults (src/cli/save.ts).
 //   dialstudio migrate ...        move a DialKit project to Dialstudio (src/cli/migrate).
+//   dialstudio install-skill      install the agent Skill for this computer's agents (src/cli/skill.ts).
 //   dialstudio serve [<dir>]       Serve a site that has no bundler, with the workbench and its Subject files
 //                                 (the dev proxy, src/proxy), until Ctrl-C.
 //
@@ -23,12 +24,14 @@ import path from 'node:path';
 import { WRITER_ENV, saveOffLine, saveOnLine, startSavedDevProxy, startSavedWriter, type Writer } from '../host';
 import { COMMANDS, COMMAND_USAGE, runCommand } from '../cli/commands';
 import { MIGRATE_USAGE, migrate } from '../cli/migrate';
+import { SKILL_USAGE, installSkill } from '../cli/skill';
 import { CommandError } from '../cli/subjects';
 
 const SERVE_USAGE = `  dialstudio serve [<dir>] [--port <n>]             serve a site without a bundler, with the workbench`;
 const USAGE = `usage:
 ${COMMAND_USAGE}
 ${MIGRATE_USAGE}
+${SKILL_USAGE}
 ${SERVE_USAGE}
   dialstudio [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]
                                                     run the source writer, or a dev command with it`;
@@ -101,6 +104,15 @@ async function main() {
   const [first, ...rest] = process.argv.slice(2);
   if (first === 'serve') {
     await serve(rest);
+    return;
+  }
+  if (first === 'install-skill') {
+    try {
+      process.stdout.write(installSkill(rest));
+    } catch (error) {
+      process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = error instanceof CommandError ? error.code : 1;
+    }
     return;
   }
   if (first === 'migrate') {
