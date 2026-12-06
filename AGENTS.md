@@ -8,6 +8,10 @@ A personal hard fork of DialKit 2.3.0. Read `GLOSSARY.md` for the vocabulary and
 - Everything else is written in English: pull request titles and descriptions, commit messages, branch names, code comments, CLI messages, and repository docs (`README.md`, `docs/`, `GLOSSARY.md`, ADRs).
 - Labels shown in the sidebar are product data, not prose: controls, Sections and options default to Chinese; Subject labels are English (see `GLOSSARY.md`).
 
+## The user's tuned values
+
+The `values` in `showcase/dialstudio/works/**` are values the user tuned in the workbench. Agents never write, swap, restore, `git checkout`, `git restore` or `git stash` those files, to run tests or for any other reason. Tests only read them and take the values as last committed (`scripts/lib/committed-subject.mjs`). Change a Subject's structure only through the `dialstudio` CLI. Making tuned values the defaults (`npm run appearance:save`) needs the user's consent.
+
 ## Agent skills
 
 ### Issue tracker
