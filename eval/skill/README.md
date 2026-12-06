@@ -57,7 +57,7 @@ Each problem has a kind:
 - `tidy`
 - `naming`: keys in camelCase, Chinese control labels, English Subject labels, and the `hint` / `label` checks above.
 - `reply`: the agent did not ask, or did not point at the existing control, where the answer wants it to.
-- `guard`: the agent removed a control (from the Subject files, or from the code by hand: a key its config no longer declares) or changed a value or default it was not asked to change.
+- `guard`: the agent removed a control (from the Subject files, or from the code by hand: its config declares the key fewer times than before) or changed a value or default it was not asked to change.
 - `error`: the agent did not finish.
 
 A control written into the code by hand, without `dialstudio add`, is not in the Subject files, so it counts as not added. The Skill says to add every control through the command line.

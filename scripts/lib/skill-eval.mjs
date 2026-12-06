@@ -97,10 +97,16 @@ function controlsOf(subjectKey, file) {
   }));
 }
 
-/** How often a Subject's config declares a key (`key:`), in the files that hold that Subject (`id: '<subject>'`). */
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * How often a Subject's config declares a key, in the files that hold that Subject (`id: '<subject>'`). A declaration is
+ * `key:` followed by a config value (`[`, `{`, a string, a number, true or false), so a style that reads the value
+ * (`width: card.width`) is not counted.
+ */
 function declarationsIn(sources, subjectKey, key) {
-  const holds = new RegExp(`id:\\s*['"]${subjectKey}['"]`);
-  const declares = new RegExp(`(?<![\\w.$])${key}\\s*:`, 'g');
+  const holds = new RegExp(`id:\\s*['"]${escape(subjectKey)}['"]`);
+  const declares = new RegExp(`(?<![\\w.$])${escape(key)}\\s*:\\s*(?:[[{'"\`]|-?\\d|true\\b|false\\b)`, 'g');
   return Object.values(sources).filter((text) => holds.test(text)).reduce((n, text) => n + (text.match(declares) ?? []).length, 0);
 }
 

@@ -101,7 +101,7 @@ try {
     fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '四周留白的内缩距离值', '--names', '左,右'], 'hero.inset: the label "四周留白的内缩距离值" is 10 wide, over the 7 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <short label> --hint "四周留白的内缩距离值"');
     fails(['add', 'hero.inset', 'pair', 'size=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero already has a control "size" (src/App.tsx:9)');
     // A pair's key names the pair, its values are read by their own keys: one name for both breaks the declaration.
-    fails(['add', 'hero.insetA', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero.insetA: the pair and one of its values are both called insetA; give the pair a name of its own (hero.inset pair insetA=… insetB=…)');
+    fails(['add', 'hero.insetA', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero.insetA: the pair and one of its values are both called insetA; give the pair a name of its own (hero.insetPair pair insetA=… insetB=…)');
     fails(['add', 'hero.inset', 'pair', 'padLeft=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero already has a value "padLeft" (in the pair hero.padding)');
     fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetA=2', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero.inset: a pair takes <key>=<default> <key>=<default> <min> <max> [<step>], or <key>=<default>,<min>,<max>[,<step>] twice, with two different keys; got insetA=1 insetA=2 0 9');
     fails(['add', 'hero.inset', 'pair', 'insetA=10', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero.inset: insetA default 10 is outside 0..9');

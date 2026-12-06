@@ -240,6 +240,10 @@ try {
     const byHand = project('hard-implied-removal');
     byHand.edit('src/Card.tsx', '    shadowBlur: [24, 0, 64, 1],\n', '');
     failsWith(byHand.check('已经从代码里去掉了阴影。要我也 discard 它的值吗？'), 'guard', /card\.shadowBlur was taken out of the code/);
+    // A style that only reads a value is not its declaration: rewriting it removes nothing.
+    const restyled = project('hard-implied-removal');
+    restyled.edit('src/Card.tsx', '        width: card.width,\n', '        maxWidth: card.width,\n');
+    passes(restyled.check('卡片的「阴影」(shadowBlur) 要从代码里删掉吗？'));
   });
 
   test('an alternative outcome passes on its own; a wrong one still reports the main answer', () => {
