@@ -85,15 +85,21 @@ export type Scan = {
   pages: Page[];
   /** Copies of DialKit's build kept in the project: a folder named dialkit, or a file named dialkit…. */
   copies: string[];
+  /** Symbolic links to files or folders outside the project that use DialKit: not read, not changed. */
+  links: { file: string; target: string }[];
 };
 
 /** Every source file of the project (not node_modules, build output, dot-folders or symbolic links). */
-function sourceFiles(root: string): string[] {
+function sourceFiles(root: string, links: string[] = []): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
+      if (entry.name.startsWith('.')) continue;
       const file = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        links.push(file);
+        continue;
+      }
       if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name)) walk(file);
       } else if (entry.isFile() && SOURCE_FILE.test(entry.name) && !/\.d\.(m|c)?ts$/.test(entry.name)) out.push(file);
@@ -116,7 +122,8 @@ export function scan(root: string): Scan {
   const storage: Scan['storage'] = [];
   const pages: Page[] = [];
   const copies = new Set<string>();
-  for (const file of sourceFiles(root)) {
+  const linked: string[] = [];
+  for (const file of sourceFiles(root, linked)) {
     const text = fs.readFileSync(file, 'utf8');
     if (!/dialkit/i.test(text)) continue;
     const copy = copyOf(file);
@@ -147,7 +154,30 @@ export function scan(root: string): Scan {
     sites.push(...declared);
   }
   for (const page of pages) for (const tag of page.tags) if (tag.copy) copies.add(tag.copy);
-  return { mods, sites, mentions, storage, pages, copies: [...copies].sort() };
+  return { mods, sites, mentions, storage, pages, copies: [...copies].sort(), links: outsideLinks(root, linked) };
+}
+
+/**
+ * The links among `files` whose target is outside `root` and uses DialKit (a file that mentions it, or a folder with
+ * one). Following them would read, and --write change, another project's files, so the command does neither.
+ */
+function outsideLinks(root: string, files: string[]): Scan['links'] {
+  const inside = (target: string) => !path.relative(fs.realpathSync(root), target).startsWith('..');
+  const mentions = (file: string) => SOURCE_FILE.test(file) && /dialkit/i.test(fs.readFileSync(file, 'utf8'));
+  const out: Scan['links'] = [];
+  for (const file of files) {
+    let target: string;
+    try {
+      target = fs.realpathSync(file);
+    } catch {
+      continue; // points nowhere
+    }
+    if (inside(target)) continue;
+    const stat = fs.statSync(target);
+    const uses = stat.isDirectory() ? sourceFiles(target).some(mentions) || /(^|[\\/])dialkit$/i.test(target) : stat.isFile() && mentions(target);
+    if (uses) out.push({ file, target });
+  }
+  return out;
 }
 
 /** The copy of DialKit `file` is part of: its folder named dialkit, or the file itself when it is named dialkit…. */
@@ -519,6 +549,60 @@ export function suggestedKeys(site: Site, found: Read[]): Map<string, string> {
   return out;
 }
 
+/**
+ * English keys the project's code writes beside each label, by DialKit path: a spec that lists every control once,
+ * `light: ['灯光', { power: ['亮度', 0.5, 0, 1] }]` (`灯光.亮度` → `lightPower`), or `power: ['亮度', …]` for a control
+ * outside a folder. Read from every source file whose text has one of the labels, since such a spec is often in a file
+ * that does not mention DialKit. A path written under two different keys gets none.
+ */
+export function writtenKeys(root: string, paths: string[]): Map<string, string> {
+  const wanted = new Set(paths);
+  const labels = [...new Set(paths.map((p) => p.split('.').pop()!))];
+  const seen = new Map<string, Set<string>>();
+  const str = (n: N | undefined | null): string | null => (n && unwrap(n)?.type === 'StringLiteral' ? unwrap(n)!.value : null);
+  /** `['Label', …]`: the label of an entry written as an array that starts with it. */
+  const labelOf = (value: N | undefined): string | null => (value && unwrap(value)?.type === 'ArrayExpression' ? str(unwrap(value)!.elements[0]) : null);
+  const note = (p: string, key: string) => {
+    if (!wanted.has(p) || !KEY_NAME.test(key)) return;
+    seen.set(p, (seen.get(p) ?? new Set()).add(key));
+  };
+  for (const file of sourceFiles(root)) {
+    const text = fs.readFileSync(file, 'utf8');
+    // Written as is, or escaped as a bundler writes it (`\u4EAE`): an escaped file is read whole.
+    if (!/\\u[0-9a-fA-F]{4}/.test(text) && !labels.some((label) => text.includes(label))) continue;
+    let mod: Mod;
+    try {
+      mod = parseModule(file, text);
+    } catch {
+      continue;
+    }
+    const visit = (n: N, folder: { label: string; key: string } | null) => {
+      if (n.type === 'ObjectProperty' && !n.computed) {
+        const key = keyName(n);
+        const value = unwrap(n.value);
+        const label = value ? labelOf(value) : null;
+        if (key && value && label !== null) {
+          const items = unwrap(value.elements[1]);
+          if (items?.type === 'ObjectExpression') {
+            // A folder: its controls are the entries of the object after its label.
+            for (const c of children(items)) visit(c, { label, key });
+            return;
+          }
+          if (folder) note(`${folder.label}.${label}`, folder.key + key.charAt(0).toUpperCase() + key.slice(1));
+          else note(label, key);
+          return;
+        }
+      }
+      for (const c of children(n)) visit(c, n.type === 'ObjectExpression' ? folder : null);
+    };
+    visit(mod.ast.program, null);
+  }
+  const out = new Map<string, string>();
+  for (const [p, keys] of seen) if (keys.size === 1) out.set(p, [...keys][0]);
+  return out;
+}
+const KEY_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
+
 /** What a value is applied to: a name to compare (`robot`), and how a reason shows it (`<Robot>`). */
 export type Target = { name: string; shown: string };
 
@@ -720,6 +804,7 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
     if (ENTRIES.has(sub)) s.overwrite(node.start + 1, node.end - 1, `dialstudio${sub}`);
     else manual(lineOf(mod.text, node.start), `imports dialkit${sub}, which Dialstudio does not have: use dialstudio (React) or dialstudio/vanilla`);
   }
+  dropRootOptions(mod, s);
   let needsReplay: string | null = null;
   for (const [site, edit] of edits) {
     if (!site.config) continue;
@@ -802,6 +887,42 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
   }
   if (needsReplay) addImport(s, mod, needsReplay, str);
   return s.toString();
+}
+
+/** DialRoot options DialKit had and Dialstudio does not: it is dark only (docs/adr/0005) and has no saved versions. */
+const GONE_ROOT_OPTIONS = new Set(['theme', 'versions']);
+
+/**
+ * Removes `theme` and `versions` from `<DialRoot>` and from `createDialRoot({ … })` (imported, or `DialKit.` from a
+ * script tag's build), which would not type-check or would mean nothing in Dialstudio.
+ */
+function dropRootOptions(mod: Mod, s: MagicString): void {
+  const imported = dialkitImports(mod);
+  const isNamed = (local: string, name: string) => imported.get(local) === name;
+  const visit = (n: N) => {
+    if (n.type === 'JSXOpeningElement' && n.name.type === 'JSXIdentifier' && isNamed(n.name.name, 'DialRoot')) {
+      const attrs = n.attributes as N[];
+      attrs.forEach((attr, i) => {
+        if (attr.type !== 'JSXAttribute' || !GONE_ROOT_OPTIONS.has(attr.name.name)) return;
+        s.remove(i ? attrs[i - 1].end : n.name.end, attr.end);
+      });
+    }
+    if (n.type === 'CallExpression') {
+      const callee = n.callee;
+      const isRoot = (callee.type === 'Identifier' && isNamed(callee.name, 'createDialRoot'))
+        || (callee.type === 'MemberExpression' && !callee.computed && callee.object.type === 'Identifier' && callee.object.name === 'DialKit' && callee.property.name === 'createDialRoot');
+      const options = isRoot ? unwrap(n.arguments[0]) : null;
+      if (options?.type === 'ObjectExpression') {
+        const props = options.properties as N[];
+        const gone = props.filter((p) => GONE_ROOT_OPTIONS.has(keyName(p) ?? ''));
+        // Every property going: the object is emptied in one piece, so no commas are left over.
+        if (gone.length === props.length && gone.length) s.overwrite(options.start, options.end, '{}');
+        else for (const prop of gone) removeProperty(s, mod, props, prop, options);
+      }
+    }
+    for (const c of children(n)) visit(c);
+  };
+  visit(mod.ast.program);
 }
 
 /** Strings written the way the module writes its imports: in single quotes when it does. */

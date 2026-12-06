@@ -20,7 +20,7 @@ import { CommandError, writeFiles, type Json } from '../subjects';
 import { EXPORT_SCRIPT, leaves, readExports, type ExportedControl, type ExportedPanel } from './export';
 import type { Hints } from './group';
 import { checkPlan, isPlaced, makePlan, PLAN_FILE, type Notes, type Plan } from './plan';
-import { appliedTo, applyEdits, buildFile, builderOf, quoter, rewriteModule, reads, scan, suggestedKeys, configValue, untouchable, type Site, type SiteEdit, type TextEdit } from './source';
+import { appliedTo, applyEdits, buildFile, builderOf, quoter, rewriteModule, reads, scan, suggestedKeys, writtenKeys, configValue, untouchable, type Site, type SiteEdit, type TextEdit } from './source';
 
 export const MIGRATE_USAGE = `  dialstudio migrate --export-script               the script to run in a DialKit page's console: saves its panels and stored values
   dialstudio migrate <export.json>... [--write]     plan moving a DialKit project to Dialstudio (${PLAN_FILE}); --write does it`;
@@ -64,6 +64,17 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     const found = reads(site, paths, folderPaths(panel)).reads;
     suggested.set(id, suggestedKeys(site, found));
     hints.set(id, { targets: appliedTo(site, found) });
+  }
+  // A key written beside the label (a spec the config is built from) names the control on purpose; one read off
+  // where a value goes (`opacity: v.灯光.亮度`) only guesses, so the written one wins.
+  const written = writtenKeys(root, panels.flatMap((panel) => leaves(panel.controls).map(({ control }) => control.path)));
+  for (const panel of panels) {
+    const keys = new Map(suggested.get(panel.id) ?? []);
+    for (const { control } of leaves(panel.controls)) {
+      const key = written.get(control.path);
+      if (key) keys.set(control.path, key);
+    }
+    if (keys.size) suggested.set(panel.id, keys);
   }
 
   const planPath = path.join(root, PLAN_FILE);
@@ -246,6 +257,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     const name = site.id ?? site.name ?? site.callee;
     manual.push(`${rel(site.mod.file)}:${site.line}: ${name} was not on the exported page, so it is not migrated: export from a page that shows it, and run again`);
   }
+  for (const { file, target } of found.links) manual.push(`${rel(file)}: a link to ${target}, outside the project, so it was not read or changed; it uses DialKit: migrate it in the project it belongs to`);
   for (const { file, line, text } of found.mentions) manual.push(`${rel(file)}${line ? `:${line}` : ''}: ${text}`);
   for (const { file, line, key, op } of found.storage) manual.push(`${rel(file)}:${line}: ${storageFix(root, file, key, op, panels, plan)}`);
   manual.push(...projectSteps(root));

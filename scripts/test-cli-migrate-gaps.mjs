@@ -1,0 +1,95 @@
+// Run after npm run build. `dialstudio migrate` on what migrating three real projects from scratch still left to do
+// by hand (issue #100; scripts/fixtures/migrate-gaps, synthetic): English keys written beside each label in a spec the
+// config is built from at run time, an action keyed by a playback name the page would refuse, DialRoot's `theme` and
+// `versions` (gone in Dialstudio), and a DialKit page that is a link to a file outside the project.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const cli = path.join(root, 'dist/writer/cli.js');
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-migrate-gaps-')));
+let project;
+const fresh = () => {
+  project = path.join(scratch, `project-${Math.random().toString(36).slice(2)}`);
+  fs.cpSync(path.join(root, 'scripts/fixtures/migrate-gaps'), project, { recursive: true });
+};
+const read = (file) => fs.readFileSync(path.join(project, file), 'utf8');
+const planFile = 'dialstudio/migrate-plan.json';
+const plan = () => JSON.parse(read(planFile));
+const setKeys = (id, keys) => {
+  const data = plan();
+  for (const [from, key] of Object.entries(keys)) data.panels[id].controls[from].key = key;
+  fs.writeFileSync(path.join(project, planFile), JSON.stringify(data, null, 2));
+};
+
+function run(args) {
+  const result = spawnSync(process.execPath, [cli, 'migrate', ...args], { cwd: project, encoding: 'utf8' });
+  return { code: result.status, out: result.stdout, err: result.stderr };
+}
+
+let passed = 0;
+function test(name, body) {
+  fresh();
+  body();
+  passed++;
+  console.log(`  ✓ ${name}`);
+}
+
+try {
+  test('keys come from the spec a run-time config is built from, where each label is written beside its English key', () => {
+    const result = run(['dialkit-export.json']);
+    const controls = plan().panels.scene.controls;
+    assert.equal(controls['灯光.亮度'].key, 'lightPower');
+    assert.equal(controls['灯光.颜色'].key, 'lightTint');
+    assert.equal(controls['镜头.视角（度）'].key, 'cameraFov');
+    assert.ok(!/scene .*needs an English key/.test(result.err), result.err);
+  });
+
+  test('a button keyed or labelled with a playback name, which the page would refuse, needs a decision', () => {
+    run(['dialkit-export.json']);
+    setKeys('intro', { 速度: 'speed', 重新入场: 'replay' });
+    const result = run(['dialkit-export.json']);
+    assert.equal(result.code, 1);
+    assert.ok(result.err.includes(
+      `intro 重新入场: the key "replay" names playback, which Dialstudio refuses for a button in the sidebar: make the entry { "replay": true } so the title bar's replay calls it, or give it another key`,
+    ), result.err);
+    setKeys('intro', { 重新入场: 'restart' });
+    assert.ok(!run(['dialkit-export.json']).err.includes('intro 重新入场'));
+  });
+
+  test("--write drops DialRoot's theme and versions, which Dialstudio does not have (it is dark only)", () => {
+    run(['dialkit-export.json']);
+    setKeys('intro', { 速度: 'speed', 重新入场: 'restart' });
+    const result = run(['dialkit-export.json', '--write']);
+    assert.equal(result.code, 0, result.err);
+    assert.ok(read('src/Scene.tsx').includes('<DialRoot position="top-right" />'), read('src/Scene.tsx'));
+    assert.ok(read('src/bench.js').includes("createDialRoot({ position: 'top-right' });"), read('src/bench.js'));
+  });
+
+  test('a DialKit page that is a link to a file outside the project is reported, and neither read nor changed', () => {
+    const outside = path.join(scratch, `outside-${Math.random().toString(36).slice(2)}`);
+    fs.mkdirSync(outside);
+    const page = `<script src="./vendor/dialkit/browser.global.js"></script>\n<script>DialKit.createDialKit('台', { 亮: 1 }, { id: 'bench' });</script>\n`;
+    fs.writeFileSync(path.join(outside, 'bench.html'), page);
+    fs.writeFileSync(path.join(outside, 'notes.html'), '<p>nothing about panels</p>\n');
+    fs.mkdirSync(path.join(project, 'public'));
+    fs.symlinkSync(path.join(outside, 'bench.html'), path.join(project, 'public/bench.html'));
+    fs.symlinkSync(path.join(outside, 'notes.html'), path.join(project, 'public/notes.html'));
+    run(['dialkit-export.json']);
+    setKeys('intro', { 速度: 'speed', 重新入场: 'restart' });
+    const result = run(['dialkit-export.json', '--write']);
+    assert.equal(result.code, 0, result.err);
+    assert.ok(result.out.includes(
+      `public/bench.html: a link to ${path.join(outside, 'bench.html')}, outside the project, so it was not read or changed; it uses DialKit: migrate it in the project it belongs to`,
+    ), result.out);
+    assert.ok(!result.out.includes('public/notes.html'), result.out);
+    assert.equal(fs.readFileSync(path.join(outside, 'bench.html'), 'utf8'), page);
+  });
+
+  console.log(`✓ ${passed} migrate gap tests`);
+} finally {
+  fs.rmSync(scratch, { recursive: true, force: true });
+}

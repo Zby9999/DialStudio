@@ -1,0 +1,87 @@
+{
+  "format": "dialkit-export",
+  "version": 1,
+  "url": "http://localhost:5173/",
+  "exportedAt": "2026-12-06T00:00:00.000Z",
+  "storage": {},
+  "panels": [
+    {
+      "id": "scene",
+      "name": "场景",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "灯光",
+          "label": "灯光",
+          "children": [
+            {
+              "type": "slider",
+              "path": "灯光.亮度",
+              "label": "亮度",
+              "min": 0,
+              "max": 1,
+              "step": 0.01
+            },
+            {
+              "type": "color",
+              "path": "灯光.颜色",
+              "label": "颜色"
+            }
+          ]
+        },
+        {
+          "type": "folder",
+          "path": "镜头",
+          "label": "镜头",
+          "children": [
+            {
+              "type": "slider",
+              "path": "镜头.视角（度）",
+              "label": "视角（度）",
+              "min": 10,
+              "max": 90,
+              "step": 1
+            }
+          ]
+        }
+      ],
+      "values": {
+        "灯光.亮度": 0.5,
+        "灯光.颜色": "#ffaa00",
+        "镜头.视角（度）": 40
+      },
+      "defaults": {
+        "灯光.亮度": 0.5,
+        "灯光.颜色": "#ffaa00",
+        "镜头.视角（度）": 40
+      }
+    },
+    {
+      "id": "intro",
+      "name": "开场",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "slider",
+          "path": "速度",
+          "label": "速度",
+          "min": 0,
+          "max": 2,
+          "step": 0.1
+        },
+        {
+          "type": "action",
+          "path": "重新入场",
+          "label": "重新入场"
+        }
+      ],
+      "values": {
+        "速度": 1
+      },
+      "defaults": {
+        "速度": 1
+      }
+    }
+  ]
+}
