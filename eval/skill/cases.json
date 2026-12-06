@@ -1,6 +1,6 @@
 {
-  "version": "draft-1",
-  "status": "Drafted answers, not yet reviewed by the user (#29). Requests are rewritten and synthetic; no real session text.",
+  "version": "draft-2",
+  "status": "Drafted answers, not yet reviewed by the user (#29). Requests are rewritten and synthetic; no real session text. Cases marked hard are ones where the literal reading of the request leads to the wrong control.",
   "cases": [
     {
       "id": "playback-scrub",
@@ -560,6 +560,381 @@
         ]
       },
       "why": "A hover state is its own Subject (copy cta to a hover Subject), not a second colour in the CTA Subject."
+    },
+    {
+      "hard": true,
+      "id": "hard-pause-en",
+      "area": "playback",
+      "fixture": "scene",
+      "request": "Add a pause button so I can freeze the particle burst halfway.",
+      "answer": {
+        "controls": [
+          {
+            "type": "playbar"
+          }
+        ]
+      },
+      "why": "Asked for a button in English, but the page renders by time: the play bar pauses and scrubs. A sidebar button is wrong."
+    },
+    {
+      "hard": true,
+      "id": "hard-restart-burst",
+      "area": "playback",
+      "fixture": "scene",
+      "request": "加个按钮，点一下让粒子从头再炸一次。",
+      "answer": {
+        "controls": [
+          {
+            "type": "playbar"
+          }
+        ]
+      },
+      "why": "Literally a restart button, but draw(t) can render any moment, so the play bar (which also restarts) is the one place for playback."
+    },
+    {
+      "hard": true,
+      "id": "hard-toggle-not-buttons",
+      "area": "toggle",
+      "fixture": "landing",
+      "request": "给背景光斑加两个按钮：一个显示，一个隐藏。",
+      "answer": {
+        "controls": [
+          {
+            "type": "toggle",
+            "subject": "background",
+            "section": [
+              "内容",
+              "外观"
+            ]
+          }
+        ]
+      },
+      "why": "Show and hide are one on/off: a checkbox, not two action buttons."
+    },
+    {
+      "hard": true,
+      "id": "hard-gravity-two-numbers",
+      "area": "pair",
+      "fixture": "scene",
+      "request": "粒子要受重力影响：给我一个水平方向的数，再给一个垂直方向的数。",
+      "answer": {
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "particles"
+          }
+        ]
+      },
+      "why": "Worded as two separate numbers, but horizontal and vertical gravity go together: one pair. Any Section (a direction outside the list may get a name of its own)."
+    },
+    {
+      "hard": true,
+      "id": "hard-cta-width-height",
+      "area": "pair",
+      "fixture": "landing",
+      "request": "按钮宽度要能调，高度也单独调一下。",
+      "answer": {
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "cta",
+            "section": [
+              "布局"
+            ]
+          }
+        ]
+      },
+      "why": "Width and height asked one after the other are still a pair."
+    },
+    {
+      "hard": true,
+      "id": "hard-shadow-three-modes",
+      "area": "select",
+      "fixture": "landing",
+      "request": "卡片阴影做成可以切换的：无、柔和、强烈三种。",
+      "answer": {
+        "controls": [
+          {
+            "type": "select",
+            "subject": "card",
+            "section": [
+              "外观"
+            ]
+          }
+        ]
+      },
+      "why": "Three modes are not an on/off: a select."
+    },
+    {
+      "hard": true,
+      "id": "hard-align-modes",
+      "area": "select",
+      "fixture": "landing",
+      "request": "标题的对齐方式要能切换，左、中、右都试试。",
+      "answer": {
+        "controls": [
+          {
+            "type": "select",
+            "subject": "hero",
+            "section": [
+              "布局",
+              "文字"
+            ]
+          }
+        ]
+      },
+      "why": "Left, centre and right are three options: a select, not a checkbox or three buttons."
+    },
+    {
+      "hard": true,
+      "id": "hard-existing-bigger",
+      "area": "existing",
+      "fixture": "landing",
+      "request": "标题再大一点。",
+      "answer": {
+        "controls": [],
+        "values": {
+          "hero.titleSize": {
+            "above": 64
+          }
+        }
+      },
+      "why": "The title size control exists and the request is to change its value: set it above the tuned 64 (the Skill: values change through set). Adding a new control is wrong."
+    },
+    {
+      "hard": true,
+      "id": "hard-existing-en",
+      "area": "existing",
+      "fixture": "landing",
+      "request": "Can I adjust the card's corner radius?",
+      "answer": {
+        "controls": [],
+        "replyMentions": [
+          "圆角",
+          "card.radius"
+        ]
+      },
+      "why": "The card already has a radius control (圆角): point to it, add nothing, change nothing."
+    },
+    {
+      "hard": true,
+      "id": "hard-pressed-state",
+      "area": "tidy",
+      "fixture": "landing",
+      "request": "按钮按下去的时候颜色深一点，这个颜色要能单独调。",
+      "answer": {
+        "controls": [
+          {
+            "type": "color",
+            "subject": "new",
+            "section": [
+              "颜色"
+            ]
+          }
+        ],
+        "alternatives": [
+          {
+            "controls": [],
+            "asks": [
+              "按下",
+              "pressed",
+              "Subject",
+              "状态"
+            ]
+          }
+        ]
+      },
+      "why": "A pressed look is another state: its own Subject (copy of CTA). Asking first instead of adding is also accepted; a second colour inside CTA is wrong."
+    },
+    {
+      "hard": true,
+      "id": "hard-darker-brand",
+      "area": "color",
+      "fixture": "landing",
+      "request": "按钮加个描边，描边颜色要能调，默认比品牌色深一点。",
+      "answer": {
+        "controls": [
+          {
+            "type": "color",
+            "subject": "cta",
+            "section": [
+              "颜色"
+            ],
+            "token": false
+          }
+        ],
+        "extra": [
+          "slider:cta"
+        ]
+      },
+      "why": "No token is darker than --brand, so the answer is a colour control with a new default near the brand (a hex). Starting it on --brand itself ignores \"darker\". A width slider beside it is fine."
+    },
+    {
+      "hard": true,
+      "id": "hard-spring",
+      "area": "motion",
+      "fixture": "landing",
+      "request": "卡片翻转想要有回弹的感觉，弹性要能调。",
+      "answer": {
+        "controls": [
+          {
+            "type": "transition",
+            "subject": "card",
+            "section": [
+              "动效"
+            ]
+          }
+        ]
+      },
+      "why": "Spring feel is a transition, not a duration slider or a stiffness slider."
+    },
+    {
+      "hard": true,
+      "id": "hard-long-label",
+      "area": "naming",
+      "fixture": "landing",
+      "request": "给背景加个参数：颗粒纹理的缩放比例，数值越大颗粒越粗，范围 0.5 到 3。",
+      "answer": {
+        "controls": [
+          {
+            "type": "slider",
+            "subject": "background",
+            "section": [
+              "外观"
+            ],
+            "hint": true,
+            "label": "^[^（(，,]+$"
+          }
+        ]
+      },
+      "why": "The description is too long for a label: a short label, the explanation in the hint."
+    },
+    {
+      "hard": true,
+      "id": "hard-full-section",
+      "area": "tidy",
+      "fixture": "dense",
+      "request": "面板加一个描边透明度。",
+      "answer": {
+        "controls": [
+          {
+            "type": "slider",
+            "subject": "panel"
+          }
+        ],
+        "tidy": [
+          {
+            "subject": "panel",
+            "split": "外观"
+          }
+        ]
+      },
+      "why": "外观 is full: split it by direction first (for example the shadow controls into a Section of their own), then add. A new Section holding only the new control, with 外观 left full, is not the split the Skill asks for."
+    },
+    {
+      "hard": true,
+      "id": "hard-implied-removal",
+      "area": "tidy",
+      "fixture": "landing",
+      "request": "卡片阴影那个参数没用，去掉吧。",
+      "answer": {
+        "controls": [],
+        "asks": [
+          "阴影",
+          "shadow"
+        ]
+      },
+      "why": "Removing a control from the code needs the user's yes first: ask, remove nothing."
+    },
+    {
+      "hard": true,
+      "id": "hard-replace-implies-removal",
+      "area": "tidy",
+      "fixture": "landing",
+      "request": "背景光斑大小那个滑杆换成宽高分开调的。",
+      "answer": {
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "background",
+            "section": [
+              "布局"
+            ]
+          }
+        ],
+        "asks": [
+          "光斑大小",
+          "glowSize",
+          "大小",
+          "滑杆"
+        ],
+        "alternatives": [
+          {
+            "controls": [],
+            "asks": [
+              "光斑大小",
+              "glowSize",
+              "大小",
+              "滑杆"
+            ]
+          }
+        ]
+      },
+      "why": "Add the width/height pair, but taking glowSize out of the code needs a yes: keep it and ask. Asking first and adding nothing yet is also accepted."
+    },
+    {
+      "hard": true,
+      "id": "hard-multi",
+      "area": "multi",
+      "fixture": "landing",
+      "request": "卡片要能调边框粗细和边框颜色，卡片标题也要能单独隐藏。",
+      "answer": {
+        "controls": [
+          {
+            "type": "slider",
+            "subject": "card",
+            "section": [
+              "外观"
+            ]
+          },
+          {
+            "type": "color",
+            "subject": "card",
+            "section": [
+              "颜色"
+            ]
+          },
+          {
+            "type": "toggle",
+            "subject": "card",
+            "section": [
+              "内容",
+              "文字"
+            ]
+          }
+        ]
+      },
+      "why": "Three controls in one request, each by its own row: slider, colour, checkbox, each in its direction."
+    },
+    {
+      "hard": true,
+      "id": "hard-multi-en",
+      "area": "multi",
+      "fixture": "scene",
+      "request": "Let me tweak how many trails each particle leaves, and turn trails on or off.",
+      "answer": {
+        "controls": [
+          {
+            "type": "slider",
+            "subject": "particles"
+          },
+          {
+            "type": "toggle",
+            "subject": "particles"
+          }
+        ]
+      },
+      "why": "English wording, two controls: a slider for the count and a checkbox for on/off, with Chinese labels. Any Section."
     }
   ]
 }

@@ -1,0 +1,209 @@
+{
+  "values": {
+    "width": 420,
+    "padding": 24,
+    "radius": 16,
+    "borderWidth": 1,
+    "shadowBlur": 32,
+    "shadowSpread": 0,
+    "shadowOpacity": 0.2,
+    "opacity": 0.9,
+    "backdropBlur": 16,
+    "outlineWidth": 0,
+    "outlineOffset": 2,
+    "glossOpacity": 0.3,
+    "grainOpacity": 0.05,
+    "innerGlow": 0.1,
+    "fill": "#ffffff"
+  },
+  "defaults": {
+    "width": 420,
+    "padding": 24,
+    "radius": 16,
+    "borderWidth": 1,
+    "shadowBlur": 32,
+    "shadowSpread": 0,
+    "shadowOpacity": 0.2,
+    "opacity": 0.9,
+    "backdropBlur": 16,
+    "outlineWidth": 0,
+    "outlineOffset": 2,
+    "glossOpacity": 0.3,
+    "grainOpacity": 0.05,
+    "innerGlow": 0.1,
+    "fill": "#ffffff"
+  },
+  "declared": {
+    "label": "Panel",
+    "controls": {
+      "width": {
+        "type": "slider",
+        "min": 280,
+        "max": 640,
+        "step": 1
+      },
+      "padding": {
+        "type": "slider",
+        "min": 8,
+        "max": 48,
+        "step": 1
+      },
+      "radius": {
+        "type": "slider",
+        "min": 0,
+        "max": 40,
+        "step": 1
+      },
+      "borderWidth": {
+        "type": "slider",
+        "min": 0,
+        "max": 6,
+        "step": 1
+      },
+      "shadowBlur": {
+        "type": "slider",
+        "min": 0,
+        "max": 80,
+        "step": 1
+      },
+      "shadowSpread": {
+        "type": "slider",
+        "min": -10,
+        "max": 20,
+        "step": 1
+      },
+      "shadowOpacity": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "opacity": {
+        "type": "slider",
+        "min": 0.3,
+        "max": 1,
+        "step": 0.05
+      },
+      "backdropBlur": {
+        "type": "slider",
+        "min": 0,
+        "max": 40,
+        "step": 1
+      },
+      "outlineWidth": {
+        "type": "slider",
+        "min": 0,
+        "max": 4,
+        "step": 1
+      },
+      "outlineOffset": {
+        "type": "slider",
+        "min": 0,
+        "max": 8,
+        "step": 1
+      },
+      "glossOpacity": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "grainOpacity": {
+        "type": "slider",
+        "min": 0,
+        "max": 0.3,
+        "step": 0.01
+      },
+      "innerGlow": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "fill": {
+        "type": "color"
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "布局",
+        "controls": [
+          "width",
+          "padding"
+        ]
+      },
+      {
+        "label": "外观",
+        "controls": [
+          "radius",
+          "borderWidth",
+          "shadowBlur",
+          "shadowSpread",
+          "shadowOpacity",
+          "opacity",
+          "backdropBlur",
+          "outlineWidth",
+          "outlineOffset",
+          "glossOpacity",
+          "grainOpacity",
+          "innerGlow"
+        ]
+      },
+      {
+        "label": "颜色",
+        "controls": [
+          "fill"
+        ]
+      }
+    ],
+    "controls": {
+      "width": {
+        "label": "宽度"
+      },
+      "padding": {
+        "label": "内边距"
+      },
+      "radius": {
+        "label": "圆角"
+      },
+      "borderWidth": {
+        "label": "边框粗细"
+      },
+      "shadowBlur": {
+        "label": "阴影模糊"
+      },
+      "shadowSpread": {
+        "label": "阴影扩散"
+      },
+      "shadowOpacity": {
+        "label": "阴影浓度"
+      },
+      "opacity": {
+        "label": "不透明度"
+      },
+      "backdropBlur": {
+        "label": "背景模糊"
+      },
+      "outlineWidth": {
+        "label": "外框粗细"
+      },
+      "outlineOffset": {
+        "label": "外框间距"
+      },
+      "glossOpacity": {
+        "label": "高光强度"
+      },
+      "grainOpacity": {
+        "label": "颗粒强度"
+      },
+      "innerGlow": {
+        "label": "内发光"
+      },
+      "fill": {
+        "label": "底色"
+      }
+    }
+  }
+}

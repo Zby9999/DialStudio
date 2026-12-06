@@ -11,14 +11,15 @@ npm run eval:skill -- --model sonnet --jobs 4
 
 ## What is here
 
-- `cases.json`: the cases. Each one has an `id`, an `area`, the `fixture` it runs on, the user's `request`, the drafted `answer`, and `why` the answer is right.
-- `fixtures/`: three small synthetic projects, all made with the `dialstudio` command line, so each code file and its Subject files agree.
+- `cases.json`: the cases (`draft-2`). Each one has an `id`, an `area`, the `fixture` it runs on, the user's `request`, the drafted `answer`, and `why` the answer is right. The 18 marked `"hard": true` are requests where the literal reading leads to the wrong control: a pause button on a page that renders by time, two numbers that are a pair, three modes asked for like an on/off, a request an existing control already covers, a pressed state, spring feel, a label too long, a full Section, a request that implies removing a control, English wording, several controls at once.
+- `fixtures/`: four small synthetic projects, all made with the `dialstudio` command line, so each code file and its Subject files agree.
   - `landing`: React. Hero, Card, Background and CTA Subjects, plus a footer that has no Subject yet. It has `:root` colour tokens, and its animations are CSS that can only restart.
   - `scene`: plain JS, a canvas. Particles and Camera Subjects. `draw(t)` can render any moment.
   - `messy`: React. A Card Subject that was never tidied (controls in no Section, a 杂项 Section, a 其他设置 Section, a hover control) and a Banner Subject with two Sections for one direction and an explanation in a label.
+  - `dense`: React. A Panel Subject whose 外观 Section is full (`MAX_CONTROLS_PER_SECTION`; `npm test` fails if the limit moves and the fixture is no longer at it).
 - `originals/` (git-ignored, local only): the real requests the cases were rewritten from, if any. The repo holds no real session text and no real project config.
 
-The cases cover playback (play bar and replay), paired numbers, positions, colours and tokens, on/off, naming, and Subjects that need tidying first.
+The cases cover playback (play bar and replay), paired numbers, positions, colours and tokens, on/off, selects, motion, requests an existing control covers, several controls at once, naming, and Subjects that need tidying first.
 
 ## An answer
 
@@ -35,10 +36,13 @@ The cases cover playback (play bar and replay), paired numbers, positions, colou
   - `type` is a control type (`slider`, `pair`, `toggle`, `color`, `select`, `text`, `transition`, `image`, `action`), or `playbar` (`usePlaybar` / `createPlaybar`), or `replay` (`usePlaybarReplay` / `createPlaybarReplay`).
   - `subject` is a Subject key, or `new` for a Subject the agent creates.
   - `section` lists the Section labels that are accepted.
-  - Optional: `token` (`true`, or a token name the colour must be on), `hint: true` (it must have a hint), and `label` (a pattern the label must match).
+  - Optional: `token` (`true`, or a token name the colour must be on; `false`: a colour of its own, not on a token), `hint: true` (it must have a hint), and `label` (a pattern the label must match).
 - `extra`: further controls the agent may add, by `type` or `type:subject`. Any other new control is a wrong choice. Controls that a copied state brings along (`dialstudio copy`) are never extras.
-- `values`: current values that must change, and to what. Every other value and every default must stay as it was.
-- `tidy`: what a Subject must look like afterwards. `noLoose`: every control is in a Section. `gone`: these Sections no longer exist. `labels`: every control's label matches this pattern.
+- `values`: current values that must change, and to what: a value, or a bound (`{ "above": 64 }`) when the request only says which way. Every other value and every default must stay as it was. With `controls: []` this is the "use `set`, don't add" answer.
+- `asks`: words, one of which the agent's last message must name in a question (a sentence ending in `?` or `？`): asking before anything that removes a control. A closing "anything else?" does not count. The runner records that message as `reply` in the after-state.
+- `replyMentions`: the last message must name one of these (the control that already covers the request).
+- `alternatives`: other answers that are also right; the case passes when the answer or any one alternative holds in full.
+- `tidy`: what a Subject must look like afterwards. `noLoose`: every control is in a Section. `gone`: these Sections no longer exist. `labels`: every control's label matches this pattern. `split`: a full Section was split by direction (a control that was in it now sits in another Section).
 
 ## What the checker reads
 
@@ -52,6 +56,7 @@ Each problem has a kind:
 - `choice`: a wrong control, or the right one in the wrong Subject or Section. #30 counts these.
 - `tidy`
 - `naming`: keys in camelCase, Chinese control labels, English Subject labels, and the `hint` / `label` checks above.
+- `reply`: the agent did not ask, or did not point at the existing control, where the answer wants it to.
 - `guard`: the agent removed a control or changed a value or default it was not asked to change.
 - `error`: the agent did not finish.
 

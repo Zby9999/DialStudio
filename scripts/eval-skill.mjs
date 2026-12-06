@@ -212,13 +212,14 @@ async function main() {
         prepareFixture(evalCase, work);
         const before = snapshot(work);
         agent = await runAgent(options, evalCase, work, home, path.join(caseDir, 'transcript.jsonl'));
-        const after = snapshot(work);
+        // What the agent said at the end: the checker reads it for cases that want a question or a pointer.
+        const after = { ...snapshot(work), reply: agent.result ?? '' };
         fs.writeFileSync(path.join(caseDir, 'after.json'), `${JSON.stringify({ case: evalCase.id, after }, null, 2)}\n`);
         check = agent.error ? { pass: false, produced: [], problems: [{ kind: 'error', message: agent.error }] } : checkCase(evalCase, before, after);
       } catch (error) {
         check = { pass: false, produced: [], problems: [{ kind: 'error', message: `the runner failed: ${error.message}` }] };
       }
-      const result = { id: evalCase.id, area: evalCase.area, ...check, agent };
+      const result = { id: evalCase.id, area: evalCase.area, hard: Boolean(evalCase.hard), ...check, agent };
       fs.writeFileSync(path.join(caseDir, 'result.json'), JSON.stringify(result, null, 2));
       results.push(result);
       printCase(result);
@@ -248,6 +249,7 @@ function summarize(results, total, seconds) {
   const otherFailures = results.filter((r) => !r.pass && !r.problems.some((p) => p.kind === 'choice')).length;
   const cost = results.reduce((sum, r) => sum + r.agent.cost, 0);
   const turns = results.reduce((sum, r) => sum + r.agent.turns, 0);
+  const hard = results.filter((r) => r.hard);
   const byArea = {};
   for (const r of results) {
     byArea[r.area] ??= { passed: 0, total: 0 };
@@ -256,8 +258,10 @@ function summarize(results, total, seconds) {
   }
   console.log(`\n${passed}/${total} passed · wrong choice in ${wrongChoice} (the bar is at most 1) · other failures ${otherFailures}${results.length < total ? ` · ${total - results.length} not run` : ''}`);
   console.log(`by area: ${Object.entries(byArea).map(([area, a]) => `${area} ${a.passed}/${a.total}`).join(' · ')}`);
+  const hardSummary = { passed: hard.filter((r) => r.pass).length, total: hard.length, wrongChoice: hard.filter((r) => r.problems.some((p) => p.kind === 'choice')).length };
+  if (hard.length) console.log(`hard cases: ${hardSummary.passed}/${hardSummary.total} passed · wrong choice in ${hardSummary.wrongChoice}`);
   console.log(`cost ${money(cost)} · ${turns} turns · ${clock(seconds)} wall time`);
-  return { passed, total, wrongChoice, otherFailures, cost, turns, seconds, byArea };
+  return { passed, total, wrongChoice, otherFailures, cost, turns, seconds, byArea, hard: hardSummary };
 }
 
 main().catch((error) => {
