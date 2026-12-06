@@ -226,18 +226,18 @@ try {
     }, `${subject}: the file the page writes back has no pad values left`);
   }
 
-  // The runtime check behind the command line (Ticket #11): a value's name over its limit (#63: three CJK characters
-  // fit, as the fixture's names show without an error; four do not), written into the file by hand, is listed above
+  // The runtime check behind the command line (Ticket #11): a value's name over its limit (#34: five CJK characters
+  // fit, as the fixture's names show without an error; seven do not), written into the file by hand, is listed above
   // the controls in development and reported once on the console. The pair's own label, not drawn, is still checked
   // against a control's limit, and the report names it.
   const file = path.join(project, 'dialstudio/works/default/vbox.json');
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  data.structure.controls.marginBottom = { label: '下方边距' };
-  data.structure.controls.margin = { label: '上下两侧的外边距' };
+  data.structure.controls.marginBottom = { label: '下方的外侧边距' };
+  data.structure.controls.margin = { label: '上下两侧的外边距的大小' };
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
-  await until(async () => (await page.locator('[data-dialstudio-label-errors] li').allTextContents()).some((text) => text.startsWith('vbox.marginBottom: the label "下方边距" is 4 wide')),
+  await until(async () => (await page.locator('[data-dialstudio-label-errors] li').allTextContents()).some((text) => text.startsWith('vbox.marginBottom: the label "下方的外侧边距" is 7 wide')),
     'vanilla: a value name over its limit is listed above the controls');
-  await until(async () => (await page.locator('[data-dialstudio-label-errors] li').allTextContents()).some((text) => text.startsWith('vbox.margin: the label "上下两侧的外边距"')),
+  await until(async () => (await page.locator('[data-dialstudio-label-errors] li').allTextContents()).some((text) => text.startsWith('vbox.margin: the label "上下两侧的外边距的大小"')),
     "vanilla: the pair's own label over its limit is listed too");
   const pairReported = errors.filter((text) => text.includes('vbox.margin:'));
   assert.equal(pairReported.length, 1, "the pair's label is reported once on the console");

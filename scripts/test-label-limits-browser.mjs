@@ -70,15 +70,15 @@ async function until(check, message, timeout = 5000) {
 const RULE = '(a CJK character counts 1);';
 const hint = (where, label) => ` shorten it and put the explanation in the hint: dialstudio hint ${where} "${label}"`;
 const ERRORS = {
-  angle: `hero.angle: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 6 a control label may be ${RULE}${hint('hero.angle', '静止时的上下角度（度，正数从上往下看）')}`,
-  section: `hero section "标题文字的排版设置": the label "标题文字的排版设置" is 9 wide, over the 6 a Section label may be ${RULE} shorten it`,
-  shuffle: `hero.shuffle: the label "重新打乱颜色" is 6 wide, over the 4 a button label may be ${RULE}${hint('hero.shuffle', '重新打乱颜色')}`,
-  option: `hero.shape option "b": the label "带圆角的长方形卡片" is 9 wide, over the 6 an option label may be ${RULE} shorten it`,
+  angle: `hero.angle: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 7 a control label may be ${RULE}${hint('hero.angle', '静止时的上下角度（度，正数从上往下看）')}`,
+  section: `hero section "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置": the label "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置" is 25 wide, over the 22 a Section label may be ${RULE} shorten it`,
+  shuffle: `hero.shuffle: the label "重新打乱所有方块的颜色并且按照新的顺序重新排列" is 23 wide, over the 20 a button label may be ${RULE}${hint('hero.shuffle', '重新打乱所有方块的颜色并且按照新的顺序重新排列')}`,
+  option: `hero.shape option "b": the label "带圆角的长方形卡片的样式" is 12 wide, over the 11 an option label may be ${RULE} shorten it`,
   // English letters are measured in the page's font, so the width is not a whole number known in advance.
-  poster: /Subject "poster": the label "Homepage poster headline" is \d+(\.\d)? wide, over the 6 a Subject label may be \(a CJK character counts 1\); shorten it/,
+  poster: /Subject "poster": the label "Homepage poster headline for the spring launch" is \d+(\.\d)? wide, over the 18 a Subject label may be \(a CJK character counts 1\); shorten it/,
   banner: `Subject "banner": the label "横幅" is not English, and a Subject label is English only (letters, digits, spaces and ASCII punctuation); write it in English, for example "Banner"`,
   backdrop: `Subject "backdrop": the label "背景" is not English, and a Subject label is English only (letters, digits, spaces and ASCII punctuation); write it in English, for example "Backdrop"`,
-  card: `card.radius: the label "卡片四个角的圆角半径" is 10 wide, over the 6 a control label may be ${RULE}${hint('card.radius', '卡片四个角的圆角半径')}`,
+  card: `card.radius: the label "卡片四个角的圆角半径" is 10 wide, over the 7 a control label may be ${RULE}${hint('card.radius', '卡片四个角的圆角半径')}`,
 };
 /** The label errors a document shows, one per line, in order. */
 const shownErrors = (frame) => frame.evaluate(() => [...document.querySelectorAll('[data-dialstudio-label-errors] li')].map((item) => item.textContent));
@@ -134,8 +134,8 @@ try {
   // Fixing a label in the file takes its error away at once; breaking one brings it.
   editFile('hero', (file) => { file.structure.controls.angle.label = '角度'; });
   await until(() => showsErrors(page, [ERRORS.shuffle, ERRORS.section, ERRORS.option]), 'a fixed label is no longer reported');
-  editFile('hero', (file) => { file.structure.controls.visible.label = 'Show the hero title'; });
-  await until(async () => (await shownErrors(page)).some((text) => text.startsWith('hero.visible: the label "Show the hero title" is ')), 'a label made too long by hand is reported');
+  editFile('hero', (file) => { file.structure.controls.visible.label = 'Show the hero title and its subtitle'; });
+  await until(async () => (await shownErrors(page)).some((text) => text.startsWith('hero.visible: the label "Show the hero title and its subtitle" is ')), 'a label made too long by hand is reported');
   editFile('hero', (file) => {
     Object.assign(file.structure.controls, { visible: { label: '显示' }, shuffle: { label: '打乱' } });
     file.structure.sections[0].label = '位置';
@@ -148,8 +148,10 @@ try {
     ['control', 'Background blur'], ['control', 'Blur radius'], ['control', 'Opacity'], ['control', 'Line height'],
     ['control', '字号（px）'], ['control', '角度（度）'], ['control', '角度（度），正'], ['control', '角度（度），正数'], ['control', '尺寸：“大”'], ['control', '旋转 360°'],
     ['control', 'Size (px)'], ['control', 'iiiiiiiiiiii'], ['control', 'WWWWWWW'], ['control', '六个汉字宽度'],
-    ['button', '重播'], ['button', 'Replay'], ['button', 'Play all'], ['subject', '主视觉'], ['subject', 'Hero title'],
-    ['section', '位置与大小'], ['section', 'Layout & size'], ['option', '圆形'], ['option', 'Rounded card'],
+    ['control', 'Hero 标题的字体大小'], ['control', 'Background blur radius'], ['control', '旋转角度（度），正数'], ['control', '九个汉字宽度的标签'], ['control', '七个汉字的宽度'],
+    ['button', '重播'], ['button', 'Replay'], ['button', 'Play all'], ['button', 'Shuffle every tile and play the intro again'],
+    ['subject', '主视觉'], ['subject', 'Hero title'], ['subject', 'Footer with copyright notice and the links'],
+    ['section', '位置与大小'], ['section', 'Layout & size'], ['option', '圆形'], ['option', 'Rounded card'], ['option', 'Rounded card corners'],
   ];
   const measured = await page.evaluate(({ samples, fonts }) => {
     const context = document.createElement('canvas').getContext('2d');
