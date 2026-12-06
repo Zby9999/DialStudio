@@ -53,37 +53,37 @@ function test(name, body) {
 }
 
 try {
-  test('label: a control label wider than 6 CJK characters is refused, with its width and the hint to move the explanation into', () => {
+  test('label: a control label wider than 9 CJK characters is refused, with its width and the hint to move the explanation into', () => {
     fails(['label', 'hero.gap', '静止时的上下角度（度，正数从上往下看）'],
-      'hero.gap: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "静止时的上下角度（度，正数从上往下看）"');
+      'hero.gap: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 9 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "静止时的上下角度（度，正数从上往下看）"');
     assert.equal(ok(['label', 'hero.gap', '上下角度']), 'hero.gap "间距" → "上下角度"\n');
   });
 
   test('width is by how the label renders: CJK and full-width punctuation count 1, Latin letters about half, so mixed and English labels are measured, not counted', () => {
-    // 8 characters, but 6.6 wide: "Hero " is about 2.6 at 13px.
-    fails(['label', 'hero.gap', 'Hero 标题大小'],
-      'hero.gap: the label "Hero 标题大小" is 6.6 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "Hero 标题大小"');
-    // 15 characters of English, 7.9 wide (measured in Chrome at 13px).
-    fails(['label', 'hero.gap', 'Background blur'],
-      'hero.gap: the label "Background blur" is 7.9 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "Background blur"');
+    // 12 characters, but 9.6 wide: "Hero " is about 2.6.
+    fails(['label', 'hero.gap', 'Hero 标题的字体大小'],
+      'hero.gap: the label "Hero 标题的字体大小" is 9.6 wide, over the 9 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "Hero 标题的字体大小"');
+    // 22 characters of English, 11.1 wide.
+    fails(['label', 'hero.gap', 'Background blur radius'],
+      'hero.gap: the label "Background blur radius" is 11.1 wide, over the 9 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "Background blur radius"');
     // Full-width brackets and comma are as wide as a CJK character, but the second of two in a row takes half:
-    // 8 characters, 7.5 wide.
-    fails(['label', 'hero.gap', '角度（度），正数'],
-      'hero.gap: the label "角度（度），正数" is 7.5 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "角度（度），正数"');
+    // 10 characters, 9.5 wide.
+    fails(['label', 'hero.gap', '旋转角度（度），正数'],
+      'hero.gap: the label "旋转角度（度），正数" is 9.5 wide, over the 9 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "旋转角度（度），正数"');
     // Within the limit, though longer in characters than some refused above.
-    for (const fits of ['Blur radius', '字号（px）', '角度（度）', 'Hero 标题', '六个汉字宽度']) ok(['label', 'hero.gap', fits]);
+    for (const fits of ['Background blur', '字号（px）', '角度（度），正', 'Hero 标题大小', '九个汉字宽度的标签']) ok(['label', 'hero.gap', fits]);
   });
 
   test('add: a control, a button, a Section and option labels over their limits are refused before anything is written', () => {
     fails(['add', 'hero.angle', 'slider', '0', '0', '90', '--label', '静止时的上下角度（度）'],
-      'hero.angle: the label "静止时的上下角度（度）" is 11 wide, over the 6 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <short label> --hint "静止时的上下角度（度）"');
-    // An action's label is a button's: 4.
-    fails(['add', 'hero.shuffle', 'action', '--label', '重新打乱颜色'],
-      'hero.shuffle: the label "重新打乱颜色" is 6 wide, over the 4 a button label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <short label> --hint "重新打乱颜色"');
-    fails(['add', 'hero.angle', 'slider', '0', '0', '90', '--label', '角度', '--section', '静止时候的姿态角度'],
-      'hero.angle: the label "静止时候的姿态角度" is 9 wide, over the 6 a Section label may be (a CJK character counts 1); shorten it');
-    fails(['add', 'hero.shape', 'select', 'a=圆形', 'b=带圆角的长方形卡片', '--label', '形状'],
-      'hero.shape: the label "带圆角的长方形卡片" is 9 wide, over the 6 an option label may be (a CJK character counts 1); shorten it');
+      'hero.angle: the label "静止时的上下角度（度）" is 11 wide, over the 9 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <short label> --hint "静止时的上下角度（度）"');
+    // An action's label is a button's: one line of a button the width of the panel, 22.
+    fails(['add', 'hero.shuffle', 'action', '--label', '重新打乱所有方块的颜色并且按照新的顺序重新排列'],
+      'hero.shuffle: the label "重新打乱所有方块的颜色并且按照新的顺序重新排列" is 23 wide, over the 22 a button label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <short label> --hint "重新打乱所有方块的颜色并且按照新的顺序重新排列"');
+    fails(['add', 'hero.angle', 'slider', '0', '0', '90', '--label', '角度', '--section', '标题文字在窄屏和宽屏两种情况下各自的排版和间距设置'],
+      'hero.angle: the label "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置" is 25 wide, over the 23 a Section label may be (a CJK character counts 1); shorten it');
+    fails(['add', 'hero.shape', 'select', 'a=圆形', 'b=带圆角的长方形卡片样式', '--label', '形状'],
+      'hero.shape: the label "带圆角的长方形卡片样式" is 11 wide, over the 10 an option label may be (a CJK character counts 1); shorten it');
     ok(['add', 'hero.shuffle', 'action', '--label', '打乱', '--no-code']);
   });
 
@@ -108,15 +108,15 @@ try {
   });
 
   test('a new Subject, a copy, a move into a new Section and a Section rename are held to the same limits', () => {
-    // An English Subject label still has its width: about 11 letters.
-    fails(['add', 'banner', '--label', 'Footer with copyright notice', '--beside', 'hero'],
-      'banner: the label "Footer with copyright notice" is 13.5 wide, over the 6 a Subject label may be (a CJK character counts 1); shorten it');
-    fails(['copy', 'hero', 'heroActive', '--label', 'Hero while hovered over'],
-      'heroActive: the label "Hero while hovered over" is 11.6 wide, over the 6 a Subject label may be (a CJK character counts 1); shorten it');
-    fails(['move', 'hero.size', '--section', '标题文字的排版设置'],
-      'hero.size: the label "标题文字的排版设置" is 9 wide, over the 6 a Section label may be (a CJK character counts 1); shorten it');
-    fails(['section', 'hero', '布局', '--rename', '标题文字的排版设置'],
-      'hero section "布局": the label "标题文字的排版设置" is 9 wide, over the 6 a Section label may be (a CJK character counts 1); shorten it');
+    // An English Subject label still has its width: about 35 letters.
+    fails(['add', 'banner', '--label', 'Footer with copyright notice and the links', '--beside', 'hero'],
+      'banner: the label "Footer with copyright notice and the links" is 19.8 wide, over the 18 a Subject label may be (a CJK character counts 1); shorten it');
+    fails(['copy', 'hero', 'heroActive', '--label', 'Hero while the pointer hovers over the card'],
+      'heroActive: the label "Hero while the pointer hovers over the card" is 20.7 wide, over the 18 a Subject label may be (a CJK character counts 1); shorten it');
+    fails(['move', 'hero.size', '--section', '标题文字在窄屏和宽屏两种情况下各自的排版和间距设置'],
+      'hero.size: the label "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置" is 25 wide, over the 23 a Section label may be (a CJK character counts 1); shorten it');
+    fails(['section', 'hero', '布局', '--rename', '标题文字在窄屏和宽屏两种情况下各自的排版和间距设置'],
+      'hero section "布局": the label "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置" is 25 wide, over the 23 a Section label may be (a CJK character counts 1); shorten it');
   });
 
   console.log(`label limits on the command line: ${passed} passed`);

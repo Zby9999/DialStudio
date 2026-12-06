@@ -87,7 +87,7 @@ try {
     assert.ok(result.out.includes('Run again with --write'), result.out);
     assert.ok(result.out.includes('changes src/Card.tsx'), 'the files it would change: ' + result.out);
     assert.ok(/then left to do by hand:\n[^]*src\/Scene\.tsx:\d+: scene is split into scene, scene2/.test(result.out), 'what --write would leave to do by hand, before anything is written: ' + result.out);
-    assert.ok(result.out.includes('src/Lamp.tsx:9: the option label "暖色调的柔和光线" of lamp light.mode is wider than the 6 an option label may be; shorten it in the code'), result.out);
+    assert.ok(result.out.includes('src/Lamp.tsx:9: the option label "暖色调的柔和光线带一点琥珀色" of lamp light.mode is wider than the 10 an option label may be; shorten it in the code'), result.out);
     assert.equal(exists('dialstudio/works'), false);
   });
 
@@ -166,11 +166,11 @@ try {
     run(['dialkit-export.json']);
     fillKeys();
     const data = plan();
-    data.panels['card-zh'].controls['预览.replay'] = { subject: 'card', key: 'replay', section: null, label: '重放这段动画' };
+    data.panels['card-zh'].controls['预览.replay'] = { subject: 'card', key: 'replay', section: null, label: '重新播放这一整段从头开始的入场动画和退场的动画' };
     writePlan(data);
     const result = run(['dialkit-export.json']);
     assert.equal(result.code, 1, result.out);
-    assert.ok(result.err.includes('card-zh 预览.replay: the button label "重放这段动画" is wider than the 4 a button label may be'), result.err);
+    assert.ok(result.err.includes('card-zh 预览.replay: the button label "重新播放这一整段从头开始的入场动画和退场的动画" is wider than the 22 a button label may be'), result.err);
   });
 
   test('a plan edited by hand: two panels given one Subject key, or an entry that is not one, is refused with a line each', () => {

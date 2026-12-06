@@ -12,6 +12,7 @@ import { CommandError } from './subjects';
 import type { SectionData } from '../store/structure';
 import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
 import { estimateLabelWidth, isOverLimit, notEnglishMessage, overLimitMessage, type LabelKind } from '../label-limits';
+import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT } from '../capacity';
 
 export type { LabelKind } from '../label-limits';
 
@@ -34,10 +35,8 @@ export function checkLabel(kind: LabelKind, label: string, where: string, hint?:
   return label;
 }
 
-/** The most controls one Section holds. Calibrated later against the sidebar as drawn (Spec #2, Sections and capacity; see #34). */
-export const MAX_CONTROLS_PER_SECTION = 12;
-/** The most Sections one Subject holds. */
-export const MAX_SECTIONS_PER_SUBJECT = 8;
+// The capacity itself, and how it follows from the sidebar as drawn, is in src/capacity.ts (Issue #34).
+export { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT };
 
 /** A control about to join a Subject, in `section` (a Section label) or in no Section. */
 export function checkPlacement(subject: { key: string; sections: SectionData[] }, section: string | null, control: string): void {

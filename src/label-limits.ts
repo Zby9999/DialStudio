@@ -7,46 +7,51 @@
 //     that break a rule (src/store/label-check.ts).
 //
 // Widths are in CJK characters: one CJK character (or full-width punctuation mark) is 1, whatever the font size,
-// because it is drawn 1em wide. The limits are to be calibrated against the sidebar as drawn (Issue #34).
+// because it is drawn 1em wide. The limits are the sidebar as drawn (Issue #34): docs/label-limits.md has the
+// measurements, and scripts/test-label-room-browser.mjs fails when the look changes until they are taken again.
 
 /** What a label names: the limit differs by kind (a button's label is shorter than a control's). */
 export type LabelKind = 'subject' | 'section' | 'control' | 'button' | 'option' | 'valueName';
 
 /**
- * The widest each kind of label may be, in CJK characters. Sized on the narrowest place each is drawn (#34, current
- * style, 13px labels: a slider leaves about 209px, a checkbox 217px, a select about 159px beside a short value, a
- * Section header 234px; the new style's narrowest is a colour control at about 141px). Six CJK characters at 13px
- * are 78px and fit all of these with room to spare; a button's label sits beside its icon in a shorter pill.
+ * The widest each kind of label may be, in CJK characters: the room the narrowest place it is drawn leaves, measured
+ * in the showcase's workbench (Compact (Slate), labels 12px, panel 303px; docs/label-limits.md, Issue #34).
  */
 export const LABEL_LIMITS: Readonly<Record<LabelKind, number>> = {
-  subject: 6,
-  section: 6,
-  control: 6,
-  button: 4,
-  option: 6,
+  // A Subject's label is drawn as a title only on a panel outside the workbench (the workbench shows its initials):
+  // its title row is 278px at 15px.
+  subject: 18,
+  // A Section's title row: 283px, the panel less its chevron.
+  section: 23,
+  // The narrowest is a colour, whose value is drawn in full before its swatch: "rgba(255,255,255,0.125)", the widest
+  // a colour's value gets, takes 144px. A select, a text field, an image, a slider and a checkbox all leave more.
+  control: 9,
+  // An action is a button the width of the panel; its label wraps rather than running out, so one line of it.
+  button: 22,
+  // An option is the value a select shows beside its label: with a 9-wide label the trigger has room for 10. Its
+  // dropdown holds 23.
+  option: 10,
   // The name of one value of a paired control (#22), drawn inside its own short track beside the other's, with the
   // value after it, and no label for the pair beside it (#63), so it says on its own what it is ("上边距", not "上").
-  // Measured in the showcase workbench (Compact (Slate), 13px): a value's track is 89.5px in a row with a lock (24px
-  // button) and 104.5px without; less 8px padding each side and the 4px gap, the narrower leaves 69.5px, and a
-  // four-character value such as "-100" (26.6px in Chakra Petch) leaves 42.9px, 3.3 CJK characters. So three.
-  valueName: 3,
+  // The narrower track is 133.5px, in a row with a lock; beside a four-character value ("-100", 38.6px) it leaves 6.
+  valueName: 6,
 };
 
 /**
  * The font family labels are measured in: system-ui, as they were drawn before the Slate theme. theme.css now draws
- * Latin letters in Chakra Petch (400, titles 500), which at 13px is 2–12% narrower than this, so measuring here errs
- * on the safe side; CJK falls back to system-ui and counts 1 either way. Recalibrating belongs with Issue #34.
+ * Latin letters in Chakra Petch, which is 2–12% narrower than this, so measuring here errs on the safe side; CJK falls
+ * back to the system font and counts 1 either way.
  */
 const FAMILY = "system-ui, -apple-system, 'SF Pro Display', sans-serif";
 
-/** The font each kind is drawn in (theme.css) and its size in px, for measuring it in the page. */
+/** The font each kind is drawn in (theme.css: labels 400 12px, Section titles 600 12px, a Subject's 600 15px). */
 export const LABEL_FONTS: Readonly<Record<LabelKind, { font: string; size: number }>> = {
   subject: { font: `600 15px ${FAMILY}`, size: 15 },
-  section: { font: `600 13px ${FAMILY}`, size: 13 },
-  control: { font: `500 13px ${FAMILY}`, size: 13 },
-  button: { font: `500 13px ${FAMILY}`, size: 13 },
-  option: { font: `500 13px ${FAMILY}`, size: 13 },
-  valueName: { font: `500 13px ${FAMILY}`, size: 13 },
+  section: { font: `600 12px ${FAMILY}`, size: 12 },
+  control: { font: `400 12px ${FAMILY}`, size: 12 },
+  button: { font: `400 12px ${FAMILY}`, size: 12 },
+  option: { font: `400 12px ${FAMILY}`, size: 12 },
+  valueName: { font: `400 12px ${FAMILY}`, size: 12 },
 };
 
 /** The kind of a control's own label: an action's is a button's. */

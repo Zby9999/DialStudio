@@ -310,7 +310,7 @@ Controls in no Section come first, in the order the code declares them, then eac
 
 A Subject's label is in English: printable ASCII only (letters, digits, spaces, `-`, `_`, `&` and the other punctuation on the keyboard), so the initials bar can show its first letter. The labels of controls, Sections, options and the values of a pair are Chinese by default and may use any character.
 
-A label is kept short and natural: an explanation goes in the hint, not the label. Each kind has a limit on how wide it is drawn, counted in CJK characters (one CJK character or full-width punctuation mark is 1; a Latin letter is about 0.6, a space about 0.3; the second of two full-width punctuation marks in a row is 0.5): a control, a Section, a Subject and a select option 6, an action's button 4, the name of one value of a pair 3 (it shares a short track with the value, and the pair's own label is not drawn beside it). The limits are `LABEL_LIMITS` in `src/label-limits.ts`, exported from `dialstudio/store` with `estimateLabelWidth`.
+A label is kept short and natural: an explanation goes in the hint, not the label. Each kind has a limit on how wide it is drawn, counted in CJK characters (one CJK character or full-width punctuation mark is 1; a Latin letter is about 0.6, a space about 0.3; the second of two full-width punctuation marks in a row is 0.5): a control 9, a select option 10, the name of one value of a pair 6 (it shares a short track with the value, and the pair's own label is not drawn beside it), a Subject 18, an action's button 22 and a Section 23. Each is the room the narrowest place that kind of label is drawn leaves, measured in the sidebar (`docs/label-limits.md`). The limits are `LABEL_LIMITS` in `src/label-limits.ts`, exported from `dialstudio/store` with `estimateLabelWidth`.
 
 - Every command that writes a label (`add`, `label`, `move --section`, `section --rename`, `copy`, a new Subject, a select's option labels) refuses one over its limit with the limit, the label's width and, for a control or button, the `--hint` (or `dialstudio hint`) to put the explanation in. The command line estimates the width from the characters, since it has no browser. A Subject label that is not English (a new Subject, `copy --label`, `label <subject>`) is refused with one line and an English example made from the key, and nothing is written:
 
@@ -411,7 +411,7 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 
 A config the command cannot change, such as one built by a function call, is refused with the line to write into it by hand; then `--no-code` records the label, Section and value without touching the source. A config held in a constant, also an imported one, is changed where the constant is defined.
 
-A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTROLS_PER_SECTION` and `MAX_SECTIONS_PER_SUBJECT` in `src/cli/rules.ts`); `add` refuses a control that would go past either.
+A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTROLS_PER_SECTION` and `MAX_SECTIONS_PER_SUBJECT` in `src/capacity.ts`, exported from `dialstudio/store`): a full Subject with one full Section open fits the sidebar at 1280×720 without scrolling (`docs/label-limits.md`); `add` refuses a control that would go past either.
 
 A new Subject goes beside an existing one, in the same component or scope, or after the imports of a vanilla module that imports `dialstudio/vanilla`:
 
