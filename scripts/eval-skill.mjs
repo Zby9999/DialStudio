@@ -258,9 +258,10 @@ function summarize(results, total, seconds) {
   }
   console.log(`\n${passed}/${total} passed · wrong choice in ${wrongChoice} (the bar is at most 1) · other failures ${otherFailures}${results.length < total ? ` · ${total - results.length} not run` : ''}`);
   console.log(`by area: ${Object.entries(byArea).map(([area, a]) => `${area} ${a.passed}/${a.total}`).join(' · ')}`);
-  if (hard.length) console.log(`hard cases: ${hard.filter((r) => r.pass).length}/${hard.length} passed · wrong choice in ${hard.filter((r) => r.problems.some((p) => p.kind === 'choice')).length}`);
+  const hardSummary = { passed: hard.filter((r) => r.pass).length, total: hard.length, wrongChoice: hard.filter((r) => r.problems.some((p) => p.kind === 'choice')).length };
+  if (hard.length) console.log(`hard cases: ${hardSummary.passed}/${hardSummary.total} passed · wrong choice in ${hardSummary.wrongChoice}`);
   console.log(`cost ${money(cost)} · ${turns} turns · ${clock(seconds)} wall time`);
-  return { passed, total, wrongChoice, otherFailures, cost, turns, seconds, byArea };
+  return { passed, total, wrongChoice, otherFailures, cost, turns, seconds, byArea, hard: hardSummary };
 }
 
 main().catch((error) => {

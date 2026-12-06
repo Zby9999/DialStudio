@@ -25,10 +25,11 @@ function project(id, answer) {
   const dir = fs.mkdtempSync(path.join(scratch, `${id}-`));
   fs.cpSync(path.join(evalDir, 'fixtures', evalCase.fixture), dir, { recursive: true });
   const before = snapshot(dir);
+  const tryDialstudio = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8' });
   return {
-    dir,
+    tryDialstudio,
     dialstudio(...args) {
-      const result = spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8' });
+      const result = tryDialstudio(...args);
       assert.equal(result.status, 0, `dialstudio ${args.join(' ')}: ${result.stderr}${result.stdout}`);
     },
     edit(file, from, to) {
@@ -221,14 +222,15 @@ try {
   test('a request an existing control covers passes when the reply points at it, and nothing changes', () => {
     const p = project('hard-existing-en');
     passes(p.check('The card already has a corner radius control: 圆角 (card.radius) in the 外观 Section.'));
-    failsWith(p.check('Done.'), 'choice', /point at 圆角 or radius/);
+    failsWith(p.check("I can't find a radius control."), 'reply', /point at 圆角 or card\.radius/);
   });
 
   test('a request that implies removal passes only when the agent asks and removes nothing', () => {
     const asked = project('hard-implied-removal');
     passes(asked.check('卡片的「阴影」(card.shadowBlur) 要从代码里删掉吗？删掉后它调过的值会转成 retired。'));
     const silent = project('hard-implied-removal');
-    failsWith(silent.check('好的。'), 'choice', /expected a question/);
+    failsWith(silent.check('好的。'), 'reply', /expected a question to the user about 阴影/);
+    failsWith(silent.check('我没动代码。还有别的需要吗？'), 'reply', /expected a question/);
     const removed = project('hard-implied-removal');
     removed.edit('src/Card.tsx', '    shadowBlur: [24, 0, 64, 1],\n', '');
     removed.edit('dialstudio/works/default/card.json', '"shadowBlur": {', '"gone": {');
@@ -260,11 +262,22 @@ try {
 
   test('a full Section: adding straight into it is refused, splitting it first and then adding passes', () => {
     const p = project('hard-full-section');
-    const refused = spawnSync(process.execPath, [cli, 'add', 'panel.borderOpacity', 'slider', '0.4', '0', '1', '0.05', '--label', '描边透明', '--section', '外观'], { cwd: p.dir, encoding: 'utf8' });
-    assert.notEqual(refused.status, 0, 'the command line refuses a control past the capacity');
+    assert.notEqual(p.tryDialstudio('add', 'panel.borderOpacity', 'slider', '0.4', '0', '1', '0.05', '--label', '描边透明', '--section', '外观').status, 0, 'the command line refuses a control past the capacity');
+    const aside = project('hard-full-section');
+    aside.dialstudio('add', 'panel.borderOpacity', 'slider', '0.4', '0', '1', '0.05', '--label', '描边透明', '--section', '描边');
+    failsWith(aside.check(), 'tidy', /nothing was moved out of the full Section 外观/);
     p.dialstudio('move', 'panel.shadowBlur', 'panel.shadowSpread', 'panel.shadowOpacity', '--section', '阴影');
     p.dialstudio('add', 'panel.borderOpacity', 'slider', '0.4', '0', '1', '0.05', '--label', '描边透明', '--section', '外观');
     passes(p.check());
+  });
+
+  test('a shade of the brand colour: its own value passes, the brand token itself does not', () => {
+    const hex = project('hard-darker-brand');
+    hex.dialstudio('add', 'cta.stroke', 'color', '#3730a3', '--label', '描边色', '--section', '颜色');
+    passes(hex.check());
+    const token = project('hard-darker-brand');
+    token.dialstudio('add', 'cta.stroke', 'color', 'var(--brand)', '--label', '描边色', '--section', '颜色');
+    failsWith(token.check(), 'choice', /starts on the --brand token/);
   });
 
   test('a state copied into its own Subject passes, and its copied controls are not extras', () => {

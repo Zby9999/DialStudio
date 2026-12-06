@@ -42,6 +42,14 @@ export function loadCases(evalDir) {
         if (typeof want.type !== 'string') throw new Error(`${at}: every answer control has a type`);
         if (!PLAYBACK.has(want.type) && typeof want.subject !== 'string') throw new Error(`${at}: a ${want.type} names its subject (or "new")`);
       }
+      const words = (list) => Array.isArray(list) && list.length && list.every((w) => typeof w === 'string' && w);
+      if (answer.asks !== undefined && !words(answer.asks)) throw new Error(`${at}: asks lists the words the question must name`);
+      if (answer.replyMentions !== undefined && !words(answer.replyMentions)) throw new Error(`${at}: replyMentions is a list of words`);
+      for (const [name, value] of Object.entries(answer.values ?? {})) {
+        if (isBound(value) && !Object.entries(value).every(([way, limit]) => ['above', 'below'].includes(way) && typeof limit === 'number')) {
+          throw new Error(`${at}: the bound for ${name} is { above, below } with numbers`);
+        }
+      }
     }
   }
   return file;
@@ -104,10 +112,18 @@ function playbackCalls(sources) {
 const describe = (c) => (PLAYBACK.has(c.type) ? c.type : `${c.type} ${c.subject}.${c.key}${c.section ? ` (${c.section})` : ''}`);
 const where = (want) => `${want.subject === 'new' ? 'a new Subject' : want.subject}${want.section ? ` (${want.section.join(' or ')})` : ''}`;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** A wanted value given as a bound (`{ "above": 64 }`) rather than exactly, for requests that only say which way to go. */
+const isBound = (want) => want !== null && typeof want === 'object' && !Array.isArray(want) && ('above' in want || 'below' in want);
+function valueHolds(want, current) {
+  if (!isBound(want)) return same(current, want);
+  return typeof current === 'number' && (!('above' in want) || current > want.above) && (!('below' in want) || current < want.below);
+}
+const describeWant = (want) => (isBound(want) ? Object.entries(want).map(([way, limit]) => `${way} ${limit}`).join(' and ') : `= ${JSON.stringify(want)}`);
 
 /**
  * Checks one case. Returns `{ pass, produced, problems }`: `produced` lists what the agent added, each problem has a
- * `kind` ('choice': wrong control or place; 'tidy'; 'naming'; 'guard': touched what it must leave alone) and a message.
+ * `kind` ('choice': wrong control or place; 'tidy'; 'naming'; 'reply': did not ask or point where it had to; 'guard':
+ * touched what it must leave alone) and a message.
  */
 export function checkCase(evalCase, before, after) {
   const main = checkAnswer(evalCase.answer, before, after);
@@ -159,7 +175,12 @@ function checkAnswer(answer, before, after) {
     if (want.section && !want.section.includes(c.section)) problem('choice', `${name} is in ${c.section ?? 'no Section'}, expected ${want.section.join(' or ')}`);
     if (want.token !== undefined) {
       const token = typeof c.default === 'string' ? /^var\(--([\w-]+)\)$/.exec(c.default.trim())?.[1] : undefined;
-      if (!token || (typeof want.token === 'string' && token !== want.token)) problem('choice', `${name} is not on the ${typeof want.token === 'string' ? `--${want.token}` : 'a'} token (default ${JSON.stringify(c.default)})`);
+      if (want.token === false) {
+        // A colour no token has (a shade of one): a new value, not the token itself.
+        if (token) problem('choice', `${name} starts on the --${token} token; expected a colour of its own`);
+      } else if (!token || (typeof want.token === 'string' && token !== want.token)) {
+        problem('choice', `${name} is not on the ${typeof want.token === 'string' ? `--${want.token}` : 'a'} token (default ${JSON.stringify(c.default)})`);
+      }
     }
     if (want.hint && !c.hint) problem('naming', `${name} has no hint`);
     if (want.label && !new RegExp(want.label, 'u').test(c.label ?? '')) problem('naming', `label ${JSON.stringify(c.label)} of ${name} does not match ${want.label}`);
@@ -201,6 +222,11 @@ function checkAnswer(answer, before, after) {
     if (t.labels) {
       for (const c of controls) if (!new RegExp(t.labels, 'u').test(c.label ?? '')) problem('tidy', `label ${JSON.stringify(c.label)} of ${t.subject}.${c.key} does not match ${t.labels}`);
     }
+    if (t.split) {
+      // A full Section split by direction: some control that was in it now sits in another Section.
+      const was = new Set(before.subjects[t.subject]?.structure?.sections?.find((s) => s.label === t.split)?.controls ?? []);
+      if (!controls.some((c) => was.has(c.key) && c.section && c.section !== t.split)) problem('tidy', `${t.subject}: nothing was moved out of the full Section ${t.split}`);
+    }
   }
 
   // Guards: nothing removed, no tuned value or default changed except the ones the answer names.
@@ -226,20 +252,20 @@ function checkAnswer(answer, before, after) {
   for (const [name, value] of Object.entries(expectedValues)) {
     const [subjectKey, key] = name.split('.');
     const current = after.subjects[subjectKey]?.values?.[key];
-    // A value is either exact, or a bound (`{ "above": 64 }`) when the request only says which way to go.
-    const bound = value !== null && typeof value === 'object' && !Array.isArray(value) && ('above' in value || 'below' in value);
-    const holds = bound
-      ? typeof current === 'number' && (!('above' in value) || current > value.above) && (!('below' in value) || current < value.below)
-      : same(current, value);
-    const wanted = bound ? Object.entries(value).map(([way, limit]) => `${way} ${limit}`).join(' and ') : `= ${JSON.stringify(value)}`;
-    if (!holds) problem('choice', `expected ${name} ${wanted}, got ${JSON.stringify(current)}`);
+    if (!valueHolds(value, current)) problem('choice', `expected ${name} ${describeWant(value)}, got ${JSON.stringify(current)}`);
   }
 
   // What the agent had to say: a question before anything that removes something, or the control the user asked about.
+  // Kind 'reply': the agent did the right thing to the project but did not say what it had to.
   const reply = replyOf(after);
-  if (answer.asks && !/[?？]/.test(reply)) problem('choice', 'expected a question to the user first, the reply asks nothing');
-  if (answer.replyMentions && !answer.replyMentions.some((word) => reply.toLowerCase().includes(word.toLowerCase()))) {
-    problem('choice', `expected the reply to point at ${answer.replyMentions.join(' or ')}`);
+  const mentions = (text, list) => list.some((word) => text.toLowerCase().includes(word.toLowerCase()));
+  if (answer.asks) {
+    // A question about the thing in hand: one sentence ending in ? that names it, not a closing "anything else?".
+    const questions = reply.split(/(?<=[?？])|[\n。！!]/).filter((part) => /[?？]\s*$/.test(part));
+    if (!questions.some((q) => mentions(q, answer.asks))) problem('reply', `expected a question to the user about ${answer.asks.join(' or ')} first`);
+  }
+  if (answer.replyMentions && !mentions(reply, answer.replyMentions)) {
+    problem('reply', `expected the reply to point at ${answer.replyMentions.join(' or ')}`);
   }
 
   return { produced: added.map(describe), problems };

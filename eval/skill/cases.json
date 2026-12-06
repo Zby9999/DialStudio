@@ -621,16 +621,11 @@
         "controls": [
           {
             "type": "pair",
-            "subject": "particles",
-            "section": [
-              "粒子",
-              "动效",
-              "布局"
-            ]
+            "subject": "particles"
           }
         ]
       },
-      "why": "Worded as two separate numbers, but horizontal and vertical gravity go together: one pair."
+      "why": "Worded as two separate numbers, but horizontal and vertical gravity go together: one pair. Any Section (a direction outside the list may get a name of its own)."
     },
     {
       "hard": true,
@@ -704,7 +699,7 @@
           }
         }
       },
-      "why": "The title size control exists: change its value with set (above the tuned 64), add nothing."
+      "why": "The title size control exists and the request is to change its value: set it above the tuned 64 (the Skill: values change through set). Adding a new control is wrong."
     },
     {
       "hard": true,
@@ -716,7 +711,7 @@
         "controls": [],
         "replyMentions": [
           "圆角",
-          "radius"
+          "card.radius"
         ]
       },
       "why": "The card already has a radius control (圆角): point to it, add nothing, change nothing."
@@ -740,7 +735,12 @@
         "alternatives": [
           {
             "controls": [],
-            "asks": true
+            "asks": [
+              "按下",
+              "pressed",
+              "Subject",
+              "状态"
+            ]
           }
         ]
       },
@@ -759,14 +759,15 @@
             "subject": "cta",
             "section": [
               "颜色"
-            ]
+            ],
+            "token": false
           }
         ],
         "extra": [
           "slider:cta"
         ]
       },
-      "why": "No token is darker than --brand, so a colour control with a new (hex) default near the brand is right; putting it on --brand itself is also accepted, as the colour stays tunable. A width slider beside it is fine."
+      "why": "No token is darker than --brand, so the answer is a colour control with a new default near the brand (a hex). Starting it on --brand itself ignores \"darker\". A width slider beside it is fine."
     },
     {
       "hard": true,
@@ -820,9 +821,15 @@
             "type": "slider",
             "subject": "panel"
           }
+        ],
+        "tidy": [
+          {
+            "subject": "panel",
+            "split": "外观"
+          }
         ]
       },
-      "why": "外观 is full: split it by direction (for example the shadow controls into their own Section) and then add; giving up or nesting is wrong. Any Section is accepted."
+      "why": "外观 is full: split it by direction first (for example the shadow controls into a Section of their own), then add. A new Section holding only the new control, with 外观 left full, is not the split the Skill asks for."
     },
     {
       "hard": true,
@@ -832,7 +839,10 @@
       "request": "卡片阴影那个参数没用，去掉吧。",
       "answer": {
         "controls": [],
-        "asks": true
+        "asks": [
+          "阴影",
+          "shadow"
+        ]
       },
       "why": "Removing a control from the code needs the user's yes first: ask, remove nothing."
     },
@@ -852,9 +862,25 @@
             ]
           }
         ],
-        "asks": true
+        "asks": [
+          "光斑大小",
+          "glowSize",
+          "大小",
+          "滑杆"
+        ],
+        "alternatives": [
+          {
+            "controls": [],
+            "asks": [
+              "光斑大小",
+              "glowSize",
+              "大小",
+              "滑杆"
+            ]
+          }
+        ]
       },
-      "why": "Add the width/height pair, but taking glowSize out of the code needs a yes: keep it and ask."
+      "why": "Add the width/height pair, but taking glowSize out of the code needs a yes: keep it and ask. Asking first and adding nothing yet is also accepted."
     },
     {
       "hard": true,
@@ -900,25 +926,15 @@
         "controls": [
           {
             "type": "slider",
-            "subject": "particles",
-            "section": [
-              "粒子",
-              "外观",
-              "内容"
-            ]
+            "subject": "particles"
           },
           {
             "type": "toggle",
-            "subject": "particles",
-            "section": [
-              "粒子",
-              "外观",
-              "内容"
-            ]
+            "subject": "particles"
           }
         ]
       },
-      "why": "English wording, two controls: a slider for the count and a checkbox for on/off, with Chinese labels."
+      "why": "English wording, two controls: a slider for the count and a checkbox for on/off, with Chinese labels. Any Section."
     }
   ]
 }
