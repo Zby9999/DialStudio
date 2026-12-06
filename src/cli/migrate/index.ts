@@ -70,7 +70,9 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
   const elsewhere = new Map<string, string>();
   for (const panel of [...panels]) {
     if (siteOf.has(panel.id) || familyOf.has(panel.id)) continue;
-    const link = found.links.find(({ text }) => ['"', "'", '`'].some((q) => text.includes(`${q}${panel.id}${q}`)));
+    // declared there: the id given as a panel's `id` option
+    const declares = new RegExp(`\\bid\\s*:\\s*(['"\`])${panel.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`);
+    const link = found.links.find(({ text }) => declares.test(text));
     if (!link) continue;
     panels.splice(panels.indexOf(panel), 1);
     elsewhere.set(panel.id, rel(link.file));
@@ -285,7 +287,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
   }
   for (const { file, target } of found.links) manual.push(`${rel(file)}: a link to ${target}, outside the project, so it was not read or changed; it uses DialKit: migrate it in the project it belongs to`);
   for (const { file, line, text } of found.mentions) manual.push(`${rel(file)}${line ? `:${line}` : ''}: ${text}`);
-  for (const { file, line, key, op } of found.storage) manual.push(`${rel(file)}:${line}: ${storageFix(root, file, key, op, panels, plan, elsewhere)}`);
+  for (const { file, line, key, op, open } of found.storage) manual.push(`${rel(file)}:${line}: ${storageFix(root, file, key, op, open ?? false, panels, plan, elsewhere)}`);
   manual.push(...projectSteps(root));
 
   if (!write) {
@@ -347,12 +349,12 @@ function configEntry(meta: ExportedControl | undefined, value: Json | undefined,
  * What to do about code that reads, writes or removes `key` in localStorage, where DialKit kept a panel's values
  * (`dialkit:<id>`): Dialstudio keeps them in the Subject file, under the plan's keys, and never looks there.
  */
-function storageFix(root: string, file: string, key: string, op: 'reads' | 'writes' | 'removes', panels: ExportedPanel[], plan: Plan, elsewhere: Map<string, string>): string {
+function storageFix(root: string, file: string, key: string, op: 'reads' | 'writes' | 'removes', open: boolean, panels: ExportedPanel[], plan: Plan, elsewhere: Map<string, string>): string {
   const id = /^dialkit:([^:]*)/.exec(key)![1];
   const panel = id ? panels.find((p) => p.id === id) : undefined;
   const kept = `${op} ${JSON.stringify(key)}, where DialKit kept ${id ? `${id}'s` : "a panel's"} values in the browser`;
   if (op === 'removes') return `${kept}; Dialstudio does not keep them there, so delete this (the workbench's reset returns a Subject to its defaults)`;
-  const family = !panel && id ? panels.filter((p) => p.id.startsWith(id) && p.id !== id) : [];
+  const family = open && id ? panels.filter((p) => p.id.startsWith(id) && p.id !== id) : [];
   if (family.length) {
     const subjects = family.flatMap((p) => Object.keys(plan.panels[p.id].subjects));
     const keys = shortList([...new Set(family.flatMap((p) => Object.entries(plan.panels[p.id].controls).flatMap(([from, e]) => (isPlaced(e) ? [`${from} → ${e.key}`] : []))))], 4);

@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import MagicString from 'magic-string';
 import { children, keyName, lineOf, lookupBinding, memberPathOf, parseModule, refIndex, unwrap, type Binding, type Mod, type N } from '../../source/module';
+import { KEY } from './plan';
 
 /** The entries Dialstudio has under the same name. */
 const ENTRIES = new Set(['', '/styles.css', '/vanilla', '/vanilla/styles.css', '/store', '/timeline']);
@@ -83,7 +84,8 @@ export type Scan = {
    */
   mentions: { file: string; line: number; text: string }[];
   /** Strings that name a `dialkit:` localStorage key: code reading the values DialKit kept in the browser. */
-  storage: { file: string; line: number; key: string; op: 'reads' | 'writes' | 'removes' }[];
+  /** `open`: the key's start in a template, its end built at run time (`dialkit:state-${id}`). */
+  storage: { file: string; line: number; key: string; op: 'reads' | 'writes' | 'removes'; open?: boolean }[];
   pages: Page[];
   /** Copies of DialKit's build kept in the project: a folder named dialkit, or a file named dialkit…. */
   copies: string[];
@@ -159,8 +161,8 @@ export function scan(root: string): Scan {
   // Stylesheets of the project's own (not a copy of DialKit's) that restyle the panel.
   for (const file of sourceFiles(root, [], /\.(css|scss|sass|less)$/i)) {
     if (copyOf(file)) continue;
-    const text = fs.readFileSync(file, 'utf8');
-    const classes = [...new Set([...text.matchAll(PANEL_CLASS)].map((m) => `.${m[1]}`))];
+    const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')); // not in comments
+    const classes = panelClasses(text);
     if (!classes.length) continue;
     mentions.push({ file, line: lineOf(text, text.search(PANEL_CLASS)), text: `styles DialKit's panel (${listed(classes)}): ${IN_SIDEBAR} these rules do not reach it there; remove them, or keep them only for the page on its own` });
   }
@@ -256,21 +258,22 @@ function imported(files: string[]): string[] {
   return [...seen].filter((f) => !/\.html?$/i.test(f));
 }
 
-/** Strings in the code that name DialKit, other than the module names the command rewrites. */
-/** A class of DialKit's panel in a selector or a class list (`.dialkit-color-popover`, `dialkit-root`). */
-const PANEL_CLASS = /(?<![\w-])\.?(dialkit-[a-z0-9-]+)/g;
+/** A class of DialKit's panel in a selector (`.dialkit-color-popover`). */
+const PANEL_CLASS = /(?<![\w-])\.(dialkit-[a-z0-9-]+)/g;
+const panelClasses = (text: string) => [...new Set([...text.matchAll(PANEL_CLASS)].map((m) => `.${m[1]}`))];
 /** Why code or styles that reach into the panel stop working in the workbench (docs/adr/0004). */
 const IN_SIDEBAR = "in the workbench the controls are drawn in its sidebar, outside this page's document, so";
 const listed = (items: string[]) => `${items.slice(0, 4).join(', ')}${items.length > 4 ? `, … ${items.length} in all` : ''}`;
 
+/** Strings in the code that name DialKit, other than the module names the command rewrites. */
 function stringMentions(mod: Mod): (Scan['mentions'][number] | Scan['storage'][number])[] {
   const sources = new Set(sourceNodes(mod));
   const out: (Scan['mentions'][number] | Scan['storage'][number])[] = [];
   const visit = (n: N) => {
     const value = n.type === 'StringLiteral' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : null;
     // A selector or class list naming the panel's elements (`.dialkit-color-host, .dialkit-color-popover`).
-    if (typeof value === 'string' && /(?<![\w-])\.?dialkit-[a-z0-9]/.test(value) && /^[\s\w.#,>+~:\-[\]="'()*]+$/.test(value) && !sources.has(n)) {
-      const classes = [...new Set([...value.matchAll(PANEL_CLASS)].map((m) => `.${m[1]}`))];
+    if (typeof value === 'string' && /(?<![\w-])\.dialkit-[a-z0-9]/.test(value) && /^[\s\w.#,>+~:\-[\]="'()*]+$/.test(value) && !sources.has(n)) {
+      const classes = panelClasses(value);
       out.push({ file: mod.file, line: lineOf(mod.text, n.start), text: `reaches into DialKit's panel (${listed(classes)}): ${IN_SIDEBAR} this finds nothing there (the page opened on its own still has its panel); remove it, or keep it only for the page on its own` });
       for (const c of children(n)) visit(c);
       return;
@@ -278,7 +281,7 @@ function stringMentions(mod: Mod): (Scan['mentions'][number] | Scan['storage'][n
     // A name or a key (no spaces) that says dialkit; prose that mentions it is not code that uses it.
     if (typeof value === 'string' && /dialkit/.test(value) && !/\s/.test(value) && !sources.has(n)) {
       const line = lineOf(mod.text, n.start);
-      if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value, op: storageOp(mod, n) });
+      if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value, op: storageOp(mod, n), ...(n.type === 'TemplateElement' && !n.tail ? { open: true } : {}) });
       else out.push({ file: mod.file, line, text: `mentions ${JSON.stringify(value.length > 60 ? `${value.slice(0, 57)}...` : value)}; check it by hand` });
     }
     for (const c of children(n)) visit(c);
@@ -358,7 +361,8 @@ function findSites(mod: Mod, imports: Map<string, string>): Site[] {
         sites.push({
           mod, call: n, callee,
           id: idValue?.type === 'StringLiteral' ? idValue.value : null,
-          idPattern: idValue?.type === 'TemplateLiteral' && idValue.expressions.length
+          // A template with a fixed start or end (`state-${id}`); `${id}` alone tells nothing apart.
+          idPattern: idValue?.type === 'TemplateLiteral' && idValue.expressions.length && (idValue.quasis[0].value.cooked || idValue.quasis[idValue.quasis.length - 1].value.cooked)
             ? { prefix: idValue.quasis[0].value.cooked ?? '', suffix: idValue.quasis[idValue.quasis.length - 1].value.cooked ?? '' }
             : null,
           name: nameNode?.type === 'StringLiteral' ? nameNode.value : null,
@@ -590,7 +594,7 @@ export function writtenKeys(root: string, paths: string[]): Map<string, string> 
   /** `['Label', …]`: the label of an entry written as an array that starts with it. */
   const labelOf = (value: N | undefined): string | null => (value && unwrap(value)?.type === 'ArrayExpression' ? str(unwrap(value)!.elements[0]) : null);
   const note = (p: string, key: string) => {
-    if (!wanted.has(p) || !KEY_NAME.test(key)) return;
+    if (!wanted.has(p) || !KEY.test(key)) return;
     seen.set(p, (seen.get(p) ?? new Set()).add(key));
   };
   for (const file of sourceFiles(root)) {
@@ -612,7 +616,7 @@ export function writtenKeys(root: string, paths: string[]): Map<string, string> 
           const items = unwrap(value.elements[1]);
           // A folder: its controls are the entries of the object after its label. An object with a `type` is one
           // control's config (`['模式', { type: 'select', options: […] }]`), not a folder.
-          const isConfig = items?.type === 'ObjectExpression' && items.properties.some((q: N) => q.type === 'ObjectProperty' && keyName(q) === 'type');
+          const isConfig = items?.type === 'ObjectExpression' && items.properties.some((q: N) => q.type === 'ObjectProperty' && keyName(q) === 'type' && unwrap(q.value)?.type === 'StringLiteral');
           if (items?.type === 'ObjectExpression' && !isConfig) {
             for (const c of children(items)) visit(c, { label, key });
             return;
@@ -630,7 +634,6 @@ export function writtenKeys(root: string, paths: string[]): Map<string, string> 
   for (const [p, keys] of seen) if (keys.size === 1) out.set(p, [...keys][0]);
   return out;
 }
-const KEY_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 /** What a value is applied to: a name to compare (`robot`), and how a reason shows it (`<Robot>`). */
 export type Target = { name: string; shown: string };

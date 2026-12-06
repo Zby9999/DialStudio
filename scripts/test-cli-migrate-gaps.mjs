@@ -124,6 +124,8 @@ try {
       'src/States.tsx:6: reads "dialkit:state-…", where DialKit kept the values of state-a, state-b in the browser; Dialstudio keeps them in dialstudio/works/default/stateA.json, dialstudio/works/default/stateB.json, by new keys (透明度 → opacity): read the file of each panel\'s Subject in its place',
     ), result.out);
     assert.ok(!/state-\w*: no useDialKit|not on the exported page|no panel state- was exported/.test(result.out), result.out);
+    // a literal key is that one panel's, not the family's: state-c was not exported
+    assert.ok(result.out.includes('src/States.tsx:7: reads "dialkit:state-c", where DialKit kept state-c\'s values in the browser; no panel state-c was exported'), result.out);
   });
 
   test("code and stylesheets that reach into DialKit's panel are told the panel is now in the workbench's sidebar", () => {
@@ -135,8 +137,10 @@ try {
     assert.equal(result.code, 0, result.err);
     const outside = "in the workbench the controls are drawn in its sidebar, outside this page's document, so";
     assert.ok(result.out.includes(
-      `src/picking.ts:2: reaches into DialKit's panel (.dialkit-color-popover): ${outside} this finds nothing there (the page opened on its own still has its panel); remove it, or keep it only for the page on its own`,
+      `src/picking.ts:3: reaches into DialKit's panel (.dialkit-color-popover): ${outside} this finds nothing there (the page opened on its own still has its panel); remove it, or keep it only for the page on its own`,
     ), result.out);
+    assert.ok(!result.out.includes('reaches into DialKit\'s panel (.dialkit-export'), result.out); // a file name, not a selector
+    assert.ok(!/panel\.css:1:/.test(result.out), result.out); // a comment, not a rule
     assert.ok(result.out.includes(
       `src/styles/panel.css:2: styles DialKit's panel (.dialkit-root, .dialkit-slider-label): ${outside} these rules do not reach it there; remove them, or keep them only for the page on its own`,
     ), result.out);
