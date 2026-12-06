@@ -174,6 +174,21 @@ try {
     assert.equal(DialStore.undo(), false);
   });
 
+  test('a retirement written by a page still on the old code, after this page took the value back: this page writes it back once', () => {
+    const control = { type: 'slider', min: 0, max: 100, step: 1 };
+    const id = tuned({ size: [40, 0, 100, 1] }, { size: 70 });
+    const retiring = { ...files.get(id), values: {}, defaults: {}, declared: { label: id, controls: {} }, retired: { size: { value: 70, default: 40, control } } };
+    // The old page's write lands after this page registered with the new code.
+    changedElsewhere(id, retiring);
+    assert.equal(DialStore.getValues(id).size, 70, 'the page keeps showing it');
+    assert.equal(files.get(id).values.size, 70, 'the file has it as a value again');
+    assert.equal(files.get(id).retired, undefined, 'and nothing retired');
+    // The old page is still open and retires it again: this page does not answer the same retirement twice.
+    changedElsewhere(id, retiring);
+    assert.equal(DialStore.getValues(id).size, 70);
+    assert.deepEqual(files.get(id), retiring, 'the file is left to the page with the old code');
+  });
+
   test('a value retired without its declaration (a file from before declared) comes back only as the same kind of data', () => {
     const id = `r${next++}`;
     files.set(id, { values: {}, defaults: {}, retired: { size: { value: 70, default: 40 }, mode: { value: 'big', default: 'small' } } });

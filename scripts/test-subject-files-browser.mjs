@@ -219,8 +219,8 @@ try {
     narrowed: (code) => code.replace("{ size: [40, 0, 100, 1] }", "{ size: [40, 0, 60, 1] }"),
   });
 
-  // Nothing went to browser storage.
-  assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0], 'no browser storage');
+  // Nothing went to browser storage. Putting the original code back may still be reloading this page: ask again then.
+  await until(async () => JSON.stringify(await page.evaluate(() => [localStorage.length, sessionStorage.length])) === '[0,0]', 'no browser storage');
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Subject files: drag, coalesced writes, reload, restart, two pages, external edit and no browser storage passed');
 } finally {

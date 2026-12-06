@@ -218,9 +218,9 @@ export async function checkRetired({ browser, url, project, cli, code, withoutSi
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  const open = async () => {
-    await page.goto(url);
-    await page.locator('#size').waitFor();
+  const open = async (timeout) => {
+    await page.goto(url, { timeout });
+    await page.locator('#size').waitFor({ timeout });
   };
   const shown = () => page.locator('#size').innerText();
   const slider = page.getByRole('slider', { name: 'Size', exact: true });
@@ -240,9 +240,10 @@ export async function checkRetired({ browser, url, project, cli, code, withoutSi
     assert.match(dialstudio(cli, project, 'list', 'hero'), /\n  retired size( "[^"]*")? = 70 \(default 40\) slider 0\.\.100 step 1\n/, `${host}: list shows it`);
 
     fs.writeFileSync(code, narrowed(original));
-    // The dev server may reload the page itself as the code changes; open it again until it runs the new code.
+    // The dev server may reload the page itself as the code changes; open it again until it runs the new code. A
+    // navigation that races the dev server's own reload can hang until its timeout, so each try gets a short one.
     await until(async () => {
-      await open();
+      await open(5000);
       return (await shown()) === '60';
     }, `${host}: declared again, size comes back clamped to the new range`, 30_000);
     assert.equal(await slider.getAttribute('aria-valuenow'), '60', `${host}: the panel shows it`);
