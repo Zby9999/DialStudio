@@ -254,6 +254,25 @@ try {
     }
   });
 
+  await test('nothing in the workbench is rasterized at a position frozen at load time', async () => {
+    // A `will-change: transform` layer keeps the raster offset it first got while the page was still settling, so a
+    // rounded corner in it came out a shade different from one load to the next and the pictures below differed by
+    // a pixel about one run in four (#104).
+    const copy = copyShowcase();
+    copies.push(copy);
+    const { served, context, page, stage } = await open(copy);
+    try {
+      const willChangeTransform = () => [...document.querySelectorAll('*')]
+        .filter((el) => getComputedStyle(el).willChange.includes('transform'))
+        .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`);
+      assert.deepEqual(await page.evaluate(willChangeTransform), [], 'the host page');
+      assert.deepEqual(await stage().evaluate(willChangeTransform), [], 'the stage');
+    } finally {
+      await context.close();
+      await served.close();
+    }
+  });
+
   await test('at its defaults the Subject changes nothing', async () => {
     for (const scheme of ['dark']) {
       const copy = copyShowcase();

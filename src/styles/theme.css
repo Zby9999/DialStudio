@@ -381,10 +381,6 @@
   z-index: 1;
 }
 
-.dialkit-folder-content {
-  will-change: transform;
-}
-
 /* Clip layout overflow as well as paint while a folder folds. A clip-path alone
    leaves its full contents in the outer scroll range until they unmount. */
 .dialkit-folder:not(.dialkit-folder-root) > .dialkit-folder-content {
