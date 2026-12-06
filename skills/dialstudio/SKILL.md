@@ -84,4 +84,4 @@ Changes to values go through `dialstudio set`; they are current values and never
 
 ## Installing
 
-A project without a `dialstudio/` folder or the `dialstudio` package needs setting up first: follow the Quick start in the package's README.
+When the user says 装上 Dialstudio, or the project has no `dialstudio/` folder or `dialstudio` package yet, follow [install.md](install.md).

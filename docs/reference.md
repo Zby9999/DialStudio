@@ -722,12 +722,13 @@ It reports any control that takes more than two clicks (picking the Subject, the
 
 ## Agent Skill
 
-The package ships a Skill for coding agents in `skills/dialstudio/` (issue #25). It is two files, both Markdown:
+The package ships a Skill for coding agents in `skills/dialstudio/` (issue #25). Its files are Markdown:
 
 - `SKILL.md`: the frontmatter (`name`, and the `description` an agent matches requests against), then the steps for adding a control (look, tidy, choose, name, add, wire), the table of which control serves which need, the grouping rules with the recommended Section words, the tidy check (what to reorganize without asking, what to ask about first), the naming rules, and when to save.
 - `commands.md`: the command line cheat sheet, which `SKILL.md` points to.
+- `install.md`: what to do when the user says 装上 Dialstudio: run [`dialstudio init`](#setting-a-project-up), fix what a failed step names, start the dev server and hand over the workbench address (issue #26).
 
-The label limits and Section capacities it quotes are `LABEL_LIMITS` (`src/label-limits.ts`) and `MAX_CONTROLS_PER_SECTION` / `MAX_SECTIONS_PER_SUBJECT` (`src/cli/rules.ts`); `scripts/test-cli-skill.mjs` fails when they drift apart. Later work (setting a project up, the evaluation set) adds files beside these two and a line in `SKILL.md` pointing to each.
+The label limits and Section capacities it quotes are `LABEL_LIMITS` (`src/label-limits.ts`) and `MAX_CONTROLS_PER_SECTION` / `MAX_SECTIONS_PER_SUBJECT` (`src/cli/rules.ts`); `scripts/test-cli-skill.mjs` fails when they drift apart. Later work (the evaluation set) adds files beside these and a line in `SKILL.md` pointing to each.
 
 ```sh
 npx dialstudio install-skill
@@ -737,6 +738,32 @@ npx dialstudio install-skill
 ```
 
 It copies the folder to Claude Code's user-level skills (`~/.claude/skills/dialstudio`, or under `CLAUDE_CONFIG_DIR`), replacing an earlier copy, so a new session can use it. Codex (`~/.codex`, or `CODEX_HOME`) and pi (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`) read one global `AGENTS.md` instead: each gets a short note there, between `<!-- dialstudio:begin -->` and `<!-- dialstudio:end -->`, telling the agent to read the installed `SKILL.md` when a project uses Dialstudio. The rest of the file is kept, and running the command again rewrites the note in place. An agent that is not set up on the computer is skipped. A `skills/dialstudio` folder holding another skill is refused, and nothing is written.
+
+## Setting a project up
+
+`dialstudio init [<dir>]` (issue #26) sets up a Vite, Next.js or bundler-free project in one command and checks the workbench opens. Run it from the project's root folder:
+
+```sh
+npx dialstudio init
+# project: Vite (React), npm
+# ✓ install   npm install dialstudio motion
+# ✓ wire      added dialkit() to the plugins in vite.config.ts
+# ✓ folder    created dialstudio/works/default/ for the Subject files
+# ✓ workbench http://localhost:51234/__dialstudio opens
+# done: start it with `npm run dev` and open the Workbench address it prints
+```
+
+| Step | Vite | Next.js | No bundler |
+| --- | --- | --- | --- |
+| detect | `vite` in `package.json`, or a `vite.config.*` | `next` in `package.json` | an `index.html`, neither of the others |
+| install | the package, and `motion` when `react` is a dependency, with the package manager its lock file names (npm, pnpm, yarn, bun); skipped when `package.json` lists them | same | the vanilla browser build and its styles copied into `vendor/dialstudio/`; no `package.json` needed |
+| wire | `dialkit()` from `dialstudio/vite` added to the config's `plugins` (a `vite.config.mjs` is created when there is none) | the exported config wrapped in `withDialKit(…)` from `dialstudio/next` (a `next.config.mjs` is created when there is none) | `<link>` and `<script>` for `vendor/dialstudio/` in `index.html`'s `<head>` |
+| folder | `dialstudio/works/default/` | same | same |
+| workbench | the dev server started on a free port, the workbench page, its script and the page fetched through it, the server stopped | same, with `next dev` | same, with `dialstudio serve` |
+
+Each line says what the step did (`✓`) or that it was already done (`-`), so running init again changes nothing; when nothing needed doing it prints `already set up: nothing changed`. A project that depends on `dialkit` is refused: move it with [`dialstudio migrate`](#migrating-from-dialkit). When a step cannot be done, init stops there with `error: init stopped at <step>: <reason>` and exit code 1: a failed install shows the package manager's last output, a config it cannot read names the edit to make by hand, a dev server that fails shows its last output. The steps before stay done; fix the cause and run init again.
+
+`--package <spec>` installs `<spec>` instead of `dialstudio` from npm: a version, a folder or a `.tgz` from `npm pack`. `--no-start` skips the workbench step.
 
 ## Panel state
 
