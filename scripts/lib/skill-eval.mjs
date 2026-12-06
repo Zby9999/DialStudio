@@ -35,10 +35,13 @@ export function loadCases(evalDir) {
       if (typeof c[field] !== 'string' || !c[field]) throw new Error(`${at}: ${field} is missing`);
     }
     if (!fs.existsSync(path.join(evalDir, 'fixtures', c.fixture, WORK))) throw new Error(`${at}: no fixture ${c.fixture}`);
-    if (!Array.isArray(c.answer?.controls)) throw new Error(`${at}: answer.controls is a list`);
-    for (const want of c.answer.controls) {
-      if (typeof want.type !== 'string') throw new Error(`${at}: every answer control has a type`);
-      if (!PLAYBACK.has(want.type) && typeof want.subject !== 'string') throw new Error(`${at}: a ${want.type} names its subject (or "new")`);
+    if (c.hard !== undefined && typeof c.hard !== 'boolean') throw new Error(`${at}: hard is true or false`);
+    for (const answer of [c.answer, ...(c.answer?.alternatives ?? [])]) {
+      if (!Array.isArray(answer?.controls)) throw new Error(`${at}: answer.controls is a list`);
+      for (const want of answer.controls) {
+        if (typeof want.type !== 'string') throw new Error(`${at}: every answer control has a type`);
+        if (!PLAYBACK.has(want.type) && typeof want.subject !== 'string') throw new Error(`${at}: a ${want.type} names its subject (or "new")`);
+      }
     }
   }
   return file;
@@ -107,7 +110,21 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * `kind` ('choice': wrong control or place; 'tidy'; 'naming'; 'guard': touched what it must leave alone) and a message.
  */
 export function checkCase(evalCase, before, after) {
-  const answer = evalCase.answer;
+  const main = checkAnswer(evalCase.answer, before, after);
+  if (main.problems.length) {
+    // An answer may accept other outcomes (`alternatives`): the case passes when any one of them holds in full.
+    for (const alternative of evalCase.answer.alternatives ?? []) {
+      const other = checkAnswer(alternative, before, after);
+      if (!other.problems.length) return { pass: true, ...other };
+    }
+  }
+  return { pass: main.problems.length === 0, ...main };
+}
+
+/** What the agent said at the end of its run, if the snapshot has it (the runner records it as `reply`). */
+const replyOf = (after) => (typeof after.reply === 'string' ? after.reply : '');
+
+function checkAnswer(answer, before, after) {
   const problems = [];
   const problem = (kind, message) => problems.push({ kind, message });
 
@@ -209,8 +226,21 @@ export function checkCase(evalCase, before, after) {
   for (const [name, value] of Object.entries(expectedValues)) {
     const [subjectKey, key] = name.split('.');
     const current = after.subjects[subjectKey]?.values?.[key];
-    if (!same(current, value)) problem('choice', `expected ${name} = ${JSON.stringify(value)}, got ${JSON.stringify(current)}`);
+    // A value is either exact, or a bound (`{ "above": 64 }`) when the request only says which way to go.
+    const bound = value !== null && typeof value === 'object' && !Array.isArray(value) && ('above' in value || 'below' in value);
+    const holds = bound
+      ? typeof current === 'number' && (!('above' in value) || current > value.above) && (!('below' in value) || current < value.below)
+      : same(current, value);
+    const wanted = bound ? Object.entries(value).map(([way, limit]) => `${way} ${limit}`).join(' and ') : `= ${JSON.stringify(value)}`;
+    if (!holds) problem('choice', `expected ${name} ${wanted}, got ${JSON.stringify(current)}`);
   }
 
-  return { pass: problems.length === 0, produced: added.map(describe), problems };
+  // What the agent had to say: a question before anything that removes something, or the control the user asked about.
+  const reply = replyOf(after);
+  if (answer.asks && !/[?？]/.test(reply)) problem('choice', 'expected a question to the user first, the reply asks nothing');
+  if (answer.replyMentions && !answer.replyMentions.some((word) => reply.toLowerCase().includes(word.toLowerCase()))) {
+    problem('choice', `expected the reply to point at ${answer.replyMentions.join(' or ')}`);
+  }
+
+  return { produced: added.map(describe), problems };
 }

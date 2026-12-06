@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { MAX_CONTROLS_PER_SECTION } from '../dist/store/index.js';
 import { checkCase, loadCases, snapshot } from './lib/skill-eval.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -25,6 +26,7 @@ function project(id, answer) {
   fs.cpSync(path.join(evalDir, 'fixtures', evalCase.fixture), dir, { recursive: true });
   const before = snapshot(dir);
   return {
+    dir,
     dialstudio(...args) {
       const result = spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8' });
       assert.equal(result.status, 0, `dialstudio ${args.join(' ')}: ${result.stderr}${result.stdout}`);
@@ -35,7 +37,8 @@ function project(id, answer) {
       assert.ok(text.includes(from), `${file} contains ${from}`);
       fs.writeFileSync(full, text.replace(from, to));
     },
-    check: () => checkCase(evalCase, before, snapshot(dir)),
+    /** `reply` stands for what the agent said at the end (the runner records it). */
+    check: (reply) => checkCase(evalCase, before, { ...snapshot(dir), reply }),
   };
 }
 const problems = (result) => result.problems.map((p) => `${p.kind}: ${p.message}`).join('\n');
@@ -57,10 +60,19 @@ function test(name, body) {
 
 try {
   test('every case is well formed and names a fixture that exists', () => {
-    // Issue #28 asks for about 30.
-    assert.ok(cases.length >= 25 && cases.length <= 35, `about 30 cases, got ${cases.length}`);
+    // Issue #28 asks for about 30; draft-2 adds 15 to 20 hard ones (the literal reading leads to the wrong control).
+    const base = cases.filter((c) => !c.hard);
+    const hard = cases.filter((c) => c.hard);
+    assert.equal(base.length, 30, 'the original 30 stay');
+    assert.ok(hard.length >= 15 && hard.length <= 20, `15 to 20 hard cases, got ${hard.length}`);
     const areas = new Set(cases.map((c) => c.area));
-    for (const area of ['playback', 'pair', 'position', 'color', 'toggle', 'naming', 'tidy']) assert.ok(areas.has(area), `covers ${area}`);
+    for (const area of ['playback', 'pair', 'position', 'color', 'toggle', 'naming', 'tidy', 'select', 'existing', 'motion', 'multi']) assert.ok(areas.has(area), `covers ${area}`);
+  });
+
+  test('the dense fixture has a Section at capacity, as the command line counts it', () => {
+    const panel = snapshot(path.join(evalDir, 'fixtures/dense')).subjects.panel;
+    const look = panel.structure.sections.find((s) => s.label === '外观');
+    assert.equal(look.controls.length, MAX_CONTROLS_PER_SECTION);
   });
 
   test('no case passes when the agent does nothing', () => {
@@ -190,6 +202,69 @@ try {
     const p = project('naming-new-subject');
     p.dialstudio('add', 'hero.footerSize', 'slider', '12', '10', '20', '1', '--label', '页脚字号', '--section', '文字');
     failsWith(p.check(), 'choice', /expected slider in a new Subject \(文字\)/);
+  });
+
+  test('a change to an existing control (set) passes where the answer gives a bound; adding a new control does not', () => {
+    const set = project('hard-existing-bigger');
+    set.dialstudio('set', 'hero.titleSize', '72');
+    passes(set.check());
+    const smaller = project('hard-existing-bigger');
+    smaller.dialstudio('set', 'hero.titleSize', '60');
+    failsWith(smaller.check(), 'choice', /expected hero\.titleSize above 64, got 60/);
+    const added = project('hard-existing-bigger');
+    added.dialstudio('add', 'hero.titleScale', 'slider', '1', '0.5', '2', '0.1', '--label', '标题缩放', '--section', '文字');
+    const result = added.check();
+    failsWith(result, 'choice', /unexpected slider hero\.titleScale/);
+    failsWith(result, 'choice', /expected hero\.titleSize above 64/);
+  });
+
+  test('a request an existing control covers passes when the reply points at it, and nothing changes', () => {
+    const p = project('hard-existing-en');
+    passes(p.check('The card already has a corner radius control: 圆角 (card.radius) in the 外观 Section.'));
+    failsWith(p.check('Done.'), 'choice', /point at 圆角 or radius/);
+  });
+
+  test('a request that implies removal passes only when the agent asks and removes nothing', () => {
+    const asked = project('hard-implied-removal');
+    passes(asked.check('卡片的「阴影」(card.shadowBlur) 要从代码里删掉吗？删掉后它调过的值会转成 retired。'));
+    const silent = project('hard-implied-removal');
+    failsWith(silent.check('好的。'), 'choice', /expected a question/);
+    const removed = project('hard-implied-removal');
+    removed.edit('src/Card.tsx', '    shadowBlur: [24, 0, 64, 1],\n', '');
+    removed.edit('dialstudio/works/default/card.json', '"shadowBlur": {', '"gone": {');
+    failsWith(removed.check('已删除，要恢复吗？'), 'guard', /card\.shadowBlur was removed/);
+  });
+
+  test('an alternative outcome passes on its own; a wrong one still reports the main answer', () => {
+    const copied = project('hard-pressed-state');
+    copied.dialstudio('copy', 'cta', 'ctaPressed', '--label', 'CTA pressed');
+    passes(copied.check());
+    const asked = project('hard-pressed-state');
+    passes(asked.check('按下态是另一个状态，要我复制出一个 "CTA pressed" Subject 吗？'));
+    const inPlace = project('hard-pressed-state');
+    inPlace.dialstudio('add', 'cta.pressedFill', 'color', '#3730a3', '--label', '按下颜色', '--section', '颜色');
+    failsWith(inPlace.check('加好了。'), 'choice', /expected color in a new Subject/);
+  });
+
+  test('select and transition are graded by type: a checkbox for three modes is a wrong choice', () => {
+    const select = project('hard-shadow-three-modes');
+    select.dialstudio('add', 'card.shadowMode', 'select', 'none=无', 'soft=柔和', 'strong=强烈', '--label', '阴影样式', '--section', '外观');
+    passes(select.check());
+    const toggle = project('hard-shadow-three-modes');
+    toggle.dialstudio('add', 'card.shadowOn', 'toggle', 'true', '--label', '阴影', '--section', '外观');
+    failsWith(toggle.check(), 'choice', /expected select in card \(外观\)/);
+    const spring = project('hard-spring');
+    spring.dialstudio('add', 'card.flip', 'transition', '--label', '翻转弹性', '--section', '动效');
+    passes(spring.check());
+  });
+
+  test('a full Section: adding straight into it is refused, splitting it first and then adding passes', () => {
+    const p = project('hard-full-section');
+    const refused = spawnSync(process.execPath, [cli, 'add', 'panel.borderOpacity', 'slider', '0.4', '0', '1', '0.05', '--label', '描边透明', '--section', '外观'], { cwd: p.dir, encoding: 'utf8' });
+    assert.notEqual(refused.status, 0, 'the command line refuses a control past the capacity');
+    p.dialstudio('move', 'panel.shadowBlur', 'panel.shadowSpread', 'panel.shadowOpacity', '--section', '阴影');
+    p.dialstudio('add', 'panel.borderOpacity', 'slider', '0.4', '0', '1', '0.05', '--label', '描边透明', '--section', '外观');
+    passes(p.check());
   });
 
   test('a state copied into its own Subject passes, and its copied controls are not extras', () => {
