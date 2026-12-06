@@ -697,8 +697,22 @@ Save is there but reads **Couldn't save** or **Saved 3 of 4**: hover it, or chec
 1. Run `npx dialstudio migrate --export-script`, paste the script it prints into the console of the DialKit page that shows the panels, and keep the `dialkit-export.json` it saves. It holds each panel's controls and the values this browser kept in its storage. Run it on every page with panels; the command takes several files and merges them by panel id.
 2. Run `npx dialstudio migrate dialkit-export.json` in the project. It writes the plan, `dialstudio/migrate-plan.json`, and says what needs deciding. For each panel the plan lists its Subjects (key and English label) and, for each DialKit path, the control it becomes: Subject, key, Section and label, with the full DialKit label kept as the hint when it is over the [limit](#label-limits). Folders become Sections. A Section over 12 controls is split (`光`, `光 2`), and so is a Subject over 8 Sections (`scene`, `scene2`). Keys come from the names the code reads values by, else from the DialKit key. A play or replay button becomes `{ "replay": true }`, and a pad becomes `{ "drop": "…" }`, which is left out and reported. Edit the plan and run again: each run keeps the decisions already made. When nothing is left to decide, the run lists the files `--write` would change and what it would leave to do by hand, and writes nothing but the plan.
 3. Run `npx dialstudio migrate dialkit-export.json --write` when nothing is left to decide. It writes one Subject file per Subject, with its values, Sections, labels and hints. Where it can follow the code, it changes it: imports move to `dialstudio`, the config becomes flat with the plan's keys, the label and `id` are set, `persist` goes, reads follow the new keys, and the replay button's action becomes `usePlaybarReplay` (the ↺ in the title bar). It refuses a Subject whose file already exists.
+   - Reads are followed under another name (`const dials = v`, `const shape = v.外形`) and when the values are taken apart (`const { 外形: shape, 显示 } = v`).
+   - Values handed on whole with `useDialKit` (to a component, a function, or returned from a hook) keep the nested shape DialKit gave them: the call is wrapped in a function the command writes into the file, such as `lensShape(useDialKit(…))`, so the code that takes them reads them as before. The report names it. To read the new keys there instead, change that code and remove the function.
+   - A page without a bundler that loads a DialKit build kept in the project (`<script src="vendor/dialkit/browser.global.js">` and its stylesheet) gets Dialstudio's build in a `dialstudio` folder beside it, and its tags point there. The panels in the page's own scripts are migrated like any other. The build is only swapped when every panel the page declares has been migrated, since Dialstudio takes only flat configs.
 
-The command then lists what is left to do by hand, one line each. That covers a panel split into several Subjects, a config built at run time, one read outside the call or exported, a panel not on the exported page, code that names `dialkit` (storage keys, vendored copies), the `dialstudio` dependency and the bundler setup (`withDialKit` or the Vite plugin), and stored values for panels that were not exported. Then, from a checkout of this repository (the script is not in the package, and needs Playwright), check that every control can be reached:
+The command then lists what is left to do by hand, one line each, with the file and line and what to change. That covers:
+
+- a panel split into several Subjects;
+- a config built at run time, with the function that builds it and the flat config it should build;
+- a config read outside the call or exported;
+- a panel not on the exported page;
+- values handed on whole from `createDialKit`;
+- a page whose DialKit build stays until its panels are migrated, and a copy of DialKit no page loads any more;
+- code that reads DialKit's `dialkit:` localStorage, with the Subject file that now holds the values and their new keys;
+- other code that names `dialkit`;
+- the `dialstudio` dependency and the bundler setup (`withDialKit` or the Vite plugin);
+- stored values for panels that were not exported. Then, from a checkout of this repository (the script is not in the package, and needs Playwright), check that every control can be reached:
 
 ```bash
 node scripts/check-reach.mjs "http://localhost:3001/__dialstudio?page=/" --viewport 1280x800

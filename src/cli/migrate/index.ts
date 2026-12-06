@@ -208,7 +208,9 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     tagEdits.set(page.file, page.tags.map((t) => ({ start: t.start, end: t.end, text: t.next })));
     for (const tag of page.tags) {
       const target = path.join(path.dirname(tag.dir), 'dialstudio', tag.kind === 'script' ? 'browser.global.js' : 'styles.css');
-      if (!writes.some((w) => w.file === target)) writes.push({ file: target, text: fs.readFileSync(build(path.basename(target)), 'utf8') });
+      if (writes.some((w) => w.file === target)) continue;
+      writes.push({ file: target, text: fs.readFileSync(build(path.basename(target)), 'utf8') });
+      if (fs.existsSync(`${build(path.basename(target))}.map`)) writes.push({ file: `${target}.map`, text: fs.readFileSync(`${build(path.basename(target))}.map`, 'utf8') });
     }
   }
   for (const [mod, edits] of editsByMod) {
