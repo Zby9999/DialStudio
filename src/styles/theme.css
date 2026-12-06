@@ -644,8 +644,17 @@
   background: var(--dial-text-tertiary);
 }
 
-[class*="dialkit-slider"]:has(> .dialkit-slider-handle[data-at-default]) > .dialkit-slider-default {
+[class*="dialkit-slider"]:has(> .dialkit-slider-handle[data-at-default]) > .dialkit-slider-default:not([data-under-text]) {
   visibility: hidden;
+}
+
+/* Where the default falls under the label or the value, the dot would hide behind the text (the handle dims there
+   for the same reason), so it drops to the track's bottom edge, at the same x, and stays even on the default. */
+.dialkit-slider-default[data-under-text] {
+  top: auto;
+  bottom: 1px;
+  height: 3px;
+  transform: translateX(-50%);
 }
 
 .dialkit-slider-label {

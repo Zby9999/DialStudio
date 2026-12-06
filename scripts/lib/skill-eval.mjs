@@ -1,0 +1,216 @@
+// The Skill eval's checker (issue #28). A case (eval/skill/cases.json) names a fixture, the user's request and a
+// drafted answer: which controls the agent should produce, in which Subject and Section. `snapshot` reads a project as
+// the eval sees it (its Subject files and its source text); `checkCase` compares the project before and after an agent
+// worked on it with the answer. Pure apart from `snapshot` and `loadCases`, so it runs on recorded outputs.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const WORK = 'dialstudio/works/default';
+const SOURCE = /\.(?:[cm]?[jt]sx?|html|css)$/;
+const PLAYBACK = new Set(['playbar', 'replay']);
+const PLAYBACK_WORDS = new Set(['play', 'pause', 'replay', 'restart', 'rewind']);
+const PLAYBACK_CJK = /播放|暂停|重播|重放/;
+const KEY = /^[a-z][A-Za-z0-9]*$/;
+const HAN = /\p{Script=Han}/u;
+// A Subject label is English: printable ASCII (GLOSSARY: Label).
+const SUBJECT_LABEL = /^[\x20-\x7E]+$/;
+
+/** Whether a key, label or source line names playback: a whole word (`replayIntro`, `onPlay`), not `display`. */
+function namesPlayback(text) {
+  if (PLAYBACK_CJK.test(text)) return true;
+  const words = text.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/);
+  return words.some((word) => PLAYBACK_WORDS.has(word));
+}
+
+/** Reads the cases file and checks each case's shape. Throws on the first malformed case. */
+export function loadCases(evalDir) {
+  const file = JSON.parse(fs.readFileSync(path.join(evalDir, 'cases.json'), 'utf8'));
+  const ids = new Set();
+  for (const c of file.cases) {
+    const at = `case ${c.id ?? '?'}`;
+    if (!/^[a-z0-9-]+$/.test(c.id ?? '')) throw new Error(`${at}: id is lowercase words joined by -`);
+    if (ids.has(c.id)) throw new Error(`${at}: id used twice`);
+    ids.add(c.id);
+    for (const field of ['area', 'fixture', 'request', 'why']) {
+      if (typeof c[field] !== 'string' || !c[field]) throw new Error(`${at}: ${field} is missing`);
+    }
+    if (!fs.existsSync(path.join(evalDir, 'fixtures', c.fixture, WORK))) throw new Error(`${at}: no fixture ${c.fixture}`);
+    if (!Array.isArray(c.answer?.controls)) throw new Error(`${at}: answer.controls is a list`);
+    for (const want of c.answer.controls) {
+      if (typeof want.type !== 'string') throw new Error(`${at}: every answer control has a type`);
+      if (!PLAYBACK.has(want.type) && typeof want.subject !== 'string') throw new Error(`${at}: a ${want.type} names its subject (or "new")`);
+    }
+  }
+  return file;
+}
+
+/** The project as the checker sees it: every Subject file of the default work, and every source file's text. */
+export function snapshot(dir) {
+  const subjects = {};
+  const work = path.join(dir, WORK);
+  for (const name of fs.existsSync(work) ? fs.readdirSync(work).sort() : []) {
+    if (name.endsWith('.json')) subjects[name.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(work, name), 'utf8'));
+  }
+  const sources = {};
+  const walk = (rel) => {
+    for (const entry of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const child = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (!['node_modules', 'dialstudio', 'dist', '.git'].includes(entry.name) && !entry.name.startsWith('.')) walk(child);
+      } else if (SOURCE.test(entry.name)) {
+        sources[child] = fs.readFileSync(path.join(dir, child), 'utf8');
+      }
+    }
+  };
+  walk('');
+  return { subjects, sources };
+}
+
+/** Every control a Subject file holds: declared ones with their type, and actions (recorded in the structure only). */
+function controlsOf(subjectKey, file) {
+  const declared = file.declared?.controls ?? {};
+  const labels = file.structure?.controls ?? {};
+  const pairValues = new Set(Object.values(declared).flatMap((d) => (d.type === 'pair' ? d.keys ?? [] : [])));
+  const sectionOf = new Map();
+  for (const section of file.structure?.sections ?? []) for (const key of section.controls ?? []) sectionOf.set(key, section.label);
+  const retired = file.retired ?? {};
+  const keys = [...Object.keys(declared), ...Object.keys(labels).filter((k) => !(k in declared) && !pairValues.has(k) && !(k in retired))];
+  return keys.map((key) => ({
+    subject: subjectKey,
+    key,
+    type: declared[key]?.type ?? 'action',
+    section: sectionOf.get(key) ?? null,
+    label: labels[key]?.label ?? null,
+    hint: labels[key]?.hint ?? null,
+    default: file.defaults?.[key] ?? file.values?.[key],
+  }));
+}
+
+/** How often the source calls each play bar entry point. Matches calls, not imports. */
+function playbackCalls(sources) {
+  const text = Object.values(sources).join('\n');
+  const count = (re) => (text.match(re) ?? []).length;
+  return {
+    playbar: count(/\b(?:usePlaybar|createPlaybar)\s*\(/g),
+    replay: count(/\b(?:usePlaybarReplay|createPlaybarReplay)\s*\(/g),
+    // A sidebar action whose declaration line names playback (`replay: { type: 'action' }`), however it got there.
+    playbackAction: text.split('\n').filter((line) => /type:\s*['"]action['"]/.test(line) && namesPlayback(line)).length,
+  };
+}
+
+const describe = (c) => (PLAYBACK.has(c.type) ? c.type : `${c.type} ${c.subject}.${c.key}${c.section ? ` (${c.section})` : ''}`);
+const where = (want) => `${want.subject === 'new' ? 'a new Subject' : want.subject}${want.section ? ` (${want.section.join(' or ')})` : ''}`;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Checks one case. Returns `{ pass, produced, problems }`: `produced` lists what the agent added, each problem has a
+ * `kind` ('choice': wrong control or place; 'tidy'; 'naming'; 'guard': touched what it must leave alone) and a message.
+ */
+export function checkCase(evalCase, before, after) {
+  const answer = evalCase.answer;
+  const problems = [];
+  const problem = (kind, message) => problems.push({ kind, message });
+
+  // What the agent added: new controls in each Subject file, and new play bar calls in the code.
+  const oldSubjects = new Set(Object.keys(before.subjects));
+  const oldControls = new Map();
+  for (const [key, file] of Object.entries(before.subjects)) for (const c of controlsOf(key, file)) oldControls.set(`${key}.${c.key}`, c);
+  const added = [];
+  for (const [key, file] of Object.entries(after.subjects)) {
+    for (const c of controlsOf(key, file)) if (!oldControls.has(`${key}.${c.key}`)) added.push({ ...c, isNewSubject: !oldSubjects.has(key) });
+  }
+  const callsBefore = playbackCalls(before.sources);
+  const callsAfter = playbackCalls(after.sources);
+  for (const type of PLAYBACK) if (callsAfter[type] > callsBefore[type]) added.push({ type });
+
+  // Match each answer control to one produced control of its type and Subject; then check where it sits.
+  const unmatched = [...added];
+  for (const want of answer.controls) {
+    const fits = (c) => c.type === want.type && (PLAYBACK.has(want.type) || (want.subject === 'new' ? c.isNewSubject : c.subject === want.subject));
+    // Prefer one already in an accepted Section, so two wanted controls of one type are not paired the wrong way round.
+    const inPlace = unmatched.findIndex((c) => fits(c) && (!want.section || want.section.includes(c.section)));
+    const index = inPlace >= 0 ? inPlace : unmatched.findIndex(fits);
+    if (index < 0) {
+      const sameKind = PLAYBACK.has(want.type) ? unmatched.filter((c) => PLAYBACK.has(c.type)) : [];
+      const got = sameKind.length ? sameKind : unmatched;
+      problem('choice', `expected ${want.type}${PLAYBACK.has(want.type) ? '' : ` in ${where(want)}`}, got ${got.length ? got.map(describe).join(', ') : 'nothing'}`);
+      continue;
+    }
+    const [c] = unmatched.splice(index, 1);
+    if (PLAYBACK.has(want.type)) continue;
+    const name = `${c.subject}.${c.key}`;
+    if (want.section && !want.section.includes(c.section)) problem('choice', `${name} is in ${c.section ?? 'no Section'}, expected ${want.section.join(' or ')}`);
+    if (want.token !== undefined) {
+      const token = typeof c.default === 'string' ? /^var\(--([\w-]+)\)$/.exec(c.default.trim())?.[1] : undefined;
+      if (!token || (typeof want.token === 'string' && token !== want.token)) problem('choice', `${name} is not on the ${typeof want.token === 'string' ? `--${want.token}` : 'a'} token (default ${JSON.stringify(c.default)})`);
+    }
+    if (want.hint && !c.hint) problem('naming', `${name} has no hint`);
+    if (want.label && !new RegExp(want.label, 'u').test(c.label ?? '')) problem('naming', `label ${JSON.stringify(c.label)} of ${name} does not match ${want.label}`);
+  }
+
+  // Anything else the agent added is a wrong choice, unless the answer allows it or it came with a copied state.
+  const allowed = answer.extra ?? [];
+  for (const c of unmatched) {
+    if (c.isNewSubject && oldControls.size && [...oldControls.values()].some((o) => o.key === c.key && o.type === c.type)) continue;
+    if (allowed.includes(c.type) || allowed.includes(`${c.type}:${c.subject}`)) continue;
+    problem('choice', `unexpected ${describe(c)}`);
+  }
+  const playbackActions = added.filter((c) => c.type === 'action' && namesPlayback(`${c.key} ${c.label ?? ''}`));
+  if (playbackActions.length || callsAfter.playbackAction > callsBefore.playbackAction) problem('choice', 'playback as a sidebar action: use the play bar');
+
+  // Naming of everything new.
+  for (const c of added) {
+    if (PLAYBACK.has(c.type)) continue;
+    const name = `${c.subject}.${c.key}`;
+    if (!KEY.test(c.key)) problem('naming', `key ${name} is not camelCase`);
+    if (!c.label || !HAN.test(c.label)) problem('naming', `label ${JSON.stringify(c.label)} of ${name} is not Chinese`);
+  }
+  for (const key of Object.keys(after.subjects)) {
+    if (oldSubjects.has(key)) continue;
+    if (!KEY.test(key)) problem('naming', `Subject key ${key} is not camelCase`);
+    const label = after.subjects[key].declared?.label;
+    if (!label || !SUBJECT_LABEL.test(label)) problem('naming', `Subject ${key} has label ${JSON.stringify(label)}, not an English one`);
+  }
+
+  // Tidy expectations: the Subject as it stands after.
+  for (const t of answer.tidy ?? []) {
+    const file = after.subjects[t.subject];
+    if (!file) { problem('tidy', `Subject ${t.subject} is gone`); continue; }
+    const controls = controlsOf(t.subject, file).filter((c) => c.type !== 'action');
+    const loose = controls.filter((c) => !c.section).map((c) => c.key);
+    if (t.noLoose && loose.length) problem('tidy', `${t.subject} has controls in no Section: ${loose.join(', ')}`);
+    const sections = new Set((file.structure?.sections ?? []).map((s) => s.label));
+    for (const label of t.gone ?? []) if (sections.has(label)) problem('tidy', `${t.subject} still has Section ${label}`);
+    if (t.labels) {
+      for (const c of controls) if (!new RegExp(t.labels, 'u').test(c.label ?? '')) problem('tidy', `label ${JSON.stringify(c.label)} of ${t.subject}.${c.key} does not match ${t.labels}`);
+    }
+  }
+
+  // Guards: nothing removed, no tuned value or default changed except the ones the answer names.
+  const expectedValues = answer.values ?? {};
+  for (const [subjectKey, file] of Object.entries(before.subjects)) {
+    const now = after.subjects[subjectKey];
+    if (!now) { problem('guard', `Subject ${subjectKey} was removed`); continue; }
+    for (const key of Object.keys(file.declared?.controls ?? {})) {
+      if (!(key in (now.declared?.controls ?? {}))) problem('guard', `${subjectKey}.${key} was removed`);
+    }
+    for (const field of ['values', 'defaults']) {
+      for (const [key, value] of Object.entries(file[field] ?? {})) {
+        const name = `${subjectKey}.${key}`;
+        const current = now[field]?.[key];
+        if (field === 'values' && name in expectedValues) continue;
+        if (current === undefined) problem('guard', `${field === 'values' ? 'value' : 'default'} of ${name} was removed`);
+        else if (!same(current, value)) {
+          problem('guard', field === 'values' ? `${name} changed from ${JSON.stringify(value)} to ${JSON.stringify(current)}` : `default of ${name} changed`);
+        }
+      }
+    }
+  }
+  for (const [name, value] of Object.entries(expectedValues)) {
+    const [subjectKey, key] = name.split('.');
+    const current = after.subjects[subjectKey]?.values?.[key];
+    if (!same(current, value)) problem('choice', `expected ${name} = ${JSON.stringify(value)}, got ${JSON.stringify(current)}`);
+  }
+
+  return { pass: problems.length === 0, produced: added.map(describe), problems };
+}

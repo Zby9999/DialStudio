@@ -1,7 +1,7 @@
 import { useDialKit, type DialConfig } from "dialkit";
 
 const LAMP_DIALS = {
-  light: { power: [1, 0, 2, 0.1], mode: { type: "select", options: [{ value: "warm", label: "暖色调的柔和光线" }, "cool"], default: "warm" } },
+  light: { power: [1, 0, 2, 0.1], mode: { type: "select", options: [{ value: "warm", label: "暖色调的柔和光线带一点琥珀色" }, "cool"], default: "warm" } },
 } satisfies DialConfig;
 
 /** The values go back to the caller, and the config is read again below. */

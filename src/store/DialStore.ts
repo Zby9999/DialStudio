@@ -470,6 +470,7 @@ export function formatLabel(key: string): string {
 
 export { inferStep };
 export { estimateLabelWidth, LABEL_LIMITS, LABEL_FONTS, type LabelKind } from '../label-limits';
+export { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT } from '../capacity';
 
 function isSliderTuple(value: unknown): value is [number, number, number, number?] {
   return Array.isArray(value) && value.length <= 4 && typeof value[0] === 'number';

@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Desk lamp bench</title>
+<link rel="stylesheet" href="./vendor/dialkit/styles.css" />
+</head>
+<body>
+<div id="lamp"></div>
+<script src="./vendor/dialkit/browser.global.js"></script>
+<script type="module">
+  DialKit.createDialRoot({ position: 'top-right' });
+  const kit = DialKit.createDialKit('台灯', { 光: { 亮度: [1, 0, 2, 0.1], 颜色: '#ffd8a8' } }, { id: 'desk', persist: true });
+  const lamp = document.getElementById('lamp');
+  const draw = () => {
+    lamp.style.opacity = String(kit.values.光.亮度 / 2);
+    lamp.style.background = kit.values.光.颜色;
+  };
+  kit.subscribe(draw);
+  draw();
+</script>
+</body>
+</html>

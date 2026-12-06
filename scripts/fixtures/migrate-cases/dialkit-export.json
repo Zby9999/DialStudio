@@ -1,0 +1,167 @@
+{
+  "format": "dialkit-export",
+  "version": 1,
+  "url": "http://localhost:5173/",
+  "exportedAt": "2026-12-06T00:00:00.000Z",
+  "panels": [
+    {
+      "id": "lens",
+      "name": "镜头",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "外形",
+          "label": "外形",
+          "children": [
+            {
+              "type": "slider",
+              "path": "外形.圆角",
+              "label": "圆角",
+              "min": 0,
+              "max": 40,
+              "step": 1
+            }
+          ]
+        },
+        {
+          "type": "toggle",
+          "path": "透明",
+          "label": "透明"
+        }
+      ],
+      "values": {
+        "外形.圆角": 12,
+        "透明": true
+      },
+      "defaults": {
+        "外形.圆角": 12,
+        "透明": true
+      }
+    },
+    {
+      "id": "pen",
+      "name": "笔",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "笔触",
+          "label": "笔触",
+          "children": [
+            {
+              "type": "slider",
+              "path": "笔触.粗细",
+              "label": "粗细",
+              "min": 1,
+              "max": 8,
+              "step": 1
+            },
+            {
+              "type": "color",
+              "path": "笔触.颜色",
+              "label": "颜色"
+            }
+          ]
+        },
+        {
+          "type": "toggle",
+          "path": "虚线",
+          "label": "虚线"
+        }
+      ],
+      "values": {
+        "笔触.粗细": 2,
+        "笔触.颜色": "#ff0000",
+        "虚线": false
+      },
+      "defaults": {
+        "笔触.粗细": 2,
+        "笔触.颜色": "#ff0000",
+        "虚线": false
+      }
+    },
+    {
+      "id": "grid",
+      "name": "网格",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "间距",
+          "label": "间距",
+          "children": [
+            {
+              "type": "slider",
+              "path": "间距.横向",
+              "label": "横向",
+              "min": 0,
+              "max": 32,
+              "step": 1
+            },
+            {
+              "type": "slider",
+              "path": "间距.纵向",
+              "label": "纵向",
+              "min": 0,
+              "max": 32,
+              "step": 1
+            }
+          ]
+        }
+      ],
+      "values": {
+        "间距.横向": 8,
+        "间距.纵向": 4
+      },
+      "defaults": {
+        "间距.横向": 8,
+        "间距.纵向": 4
+      }
+    },
+    {
+      "id": "desk",
+      "name": "台灯",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "folder",
+          "path": "光",
+          "label": "光",
+          "children": [
+            {
+              "type": "slider",
+              "path": "光.亮度",
+              "label": "亮度",
+              "min": 0,
+              "max": 2,
+              "step": 0.1
+            },
+            {
+              "type": "color",
+              "path": "光.颜色",
+              "label": "颜色"
+            }
+          ]
+        }
+      ],
+      "values": {
+        "光.亮度": 1,
+        "光.颜色": "#ffd8a8"
+      },
+      "defaults": {
+        "光.亮度": 1,
+        "光.颜色": "#ffd8a8"
+      }
+    }
+  ],
+  "storage": {
+    "dialkit:lens": {
+      "version": 1,
+      "values": {
+        "外形.圆角": 20,
+        "透明": true
+      }
+    }
+  }
+}

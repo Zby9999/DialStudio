@@ -44,3 +44,7 @@ example/src/vite-env.d.ts
 
 # Scratch projects the browser tests create
 .test-projects/
+
+# Skill eval: runs (transcripts, results) and the real requests the cases were rewritten from (never commit)
+.eval-runs/
+eval/skill/originals/

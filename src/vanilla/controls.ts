@@ -4,7 +4,7 @@ import { observeTextSize } from '../text-autosize';
 import { createPanelSectionTransition, observePanelHeader } from '../panel-size';
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
-import { atDefault, defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
+import { atDefault, defaultDotLeft, defaultFraction, detentValue, dotUnderText, textSpan } from '../default-marker';
 import type { ShortcutConfig } from '../store/DialStore';
 import { element, icon, svg, type Mounted } from './dom';
 import { animateSpring } from './animation';
@@ -355,6 +355,11 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
         setFill(pct);
       }
     }
+    // The text first: the handle and the default dot below are placed against its width.
+    labelText.textContent = props.label;
+    label.replaceChildren(labelText);
+    appendShortcut(label, props.shortcut, props.shortcutActive);
+    display.textContent = formatted();
     const active = hovered || interacting;
     const width = wrapper.offsetWidth;
     const dodge = width > 0 && (pct < (18 + label.offsetWidth) / width * 100 || pct > (width - 20 - display.offsetWidth) / width * 100);
@@ -367,15 +372,13 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     track.setAttribute('aria-valuemax', String(max));
     track.setAttribute('aria-valuenow', String(props.value));
     track.setAttribute('aria-valuetext', `${formatted()}${props.unit ? ` ${props.unit}` : ''}`);
-    labelText.textContent = props.label;
-    label.replaceChildren(labelText);
-    appendShortcut(label, props.shortcut, props.shortcutActive);
-    display.textContent = formatted();
     input.setAttribute('aria-label', `${props.ariaLabel ?? props.label} value`);
     const defaultAt = defaultFraction(props.defaultValue, min, max);
     dot.style.display = defaultAt === null ? 'none' : '';
     if (defaultAt !== null)
       dot.style.left = defaultDotLeft(defaultAt);
+    // Where the label's or value's text would cover the dot, it drops to the track's bottom edge (theme.css).
+    dot.toggleAttribute('data-under-text', defaultAt !== null && dotUnderText(defaultAt, width, [textSpan(label), textSpan(display)]));
     handle.toggleAttribute('data-at-default', atDefault(props.value, props.defaultValue));
     const signature = `${min}:${max}:${step}`;
     if (signature !== hashSignature) {

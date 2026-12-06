@@ -10,13 +10,13 @@ import 'dialstudio/styles.css';
 function App() {
   const hero = useDialKit('Hero', {
     angle: [10, 0, 90, 1],
-    shape: { type: 'select', options: [{ value: 'a', label: '圆形' }, { value: 'b', label: '带圆角的长方形卡片' }], default: 'a' },
+    shape: { type: 'select', options: [{ value: 'a', label: '圆形' }, { value: 'b', label: '带圆角的长方形卡片的样式' }], default: 'a' },
     shuffle: { type: 'action' },
     visible: true,
     tint: '#ff0000',
     title: { type: 'text', default: 'Hi' },
   }, { id: 'hero' });
-  const poster = useDialKit('Homepage poster headline', { size: [40, 0, 100, 1] }, { id: 'poster' });
+  const poster = useDialKit('Homepage poster headline for the spring launch', { size: [40, 0, 100, 1] }, { id: 'poster' });
   const banner = useDialKit('横幅', { height: [80, 0, 200, 1] }, { id: 'banner' });
   return React.createElement(
     React.Fragment,

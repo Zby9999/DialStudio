@@ -32,7 +32,7 @@ When a tuple omits its step, Dialstudio uses `0.01` for ranges up to 1, `0.1` up
 
 Click or drag to adjust a slider. Focus it and press Enter to type a value, or hover over its number briefly and click. Values are clamped to the range.
 
-A dot on the track marks the slider's default. A drag that crosses it holds there for 12 pixels of pointer travel (`DEFAULT_DETENT_PX`) before carrying on, so you can go back to the default without aiming; let go inside that stretch and the value is the default exactly. The rest of the track stretches to make room, so both ends stay reachable. Clicks, keys and typed values have no detent.
+A dot on the track marks the slider's default. Where the default falls under the label or the value, the dot drops to the track's bottom edge so the text does not hide it, and it stays there even on the default. A drag that crosses it holds there for 12 pixels of pointer travel (`DEFAULT_DETENT_PX`) before carrying on, so you can go back to the default without aiming; let go inside that stretch and the value is the default exactly. The rest of the track stretches to make room, so both ends stay reachable. Clicks, keys and typed values have no detent.
 
 ### Back to the default
 
@@ -310,7 +310,7 @@ Controls in no Section come first, in the order the code declares them, then eac
 
 A Subject's label is in English: printable ASCII only (letters, digits, spaces, `-`, `_`, `&` and the other punctuation on the keyboard), so the initials bar can show its first letter. The labels of controls, Sections, options and the values of a pair are Chinese by default and may use any character.
 
-A label is kept short and natural: an explanation goes in the hint, not the label. Each kind has a limit on how wide it is drawn, counted in CJK characters (one CJK character or full-width punctuation mark is 1; a Latin letter is about 0.6, a space about 0.3; the second of two full-width punctuation marks in a row is 0.5): a control, a Section, a Subject and a select option 6, an action's button 4, the name of one value of a pair 3 (it shares a short track with the value, and the pair's own label is not drawn beside it). The limits are `LABEL_LIMITS` in `src/label-limits.ts`, exported from `dialstudio/store` with `estimateLabelWidth`.
+A label is kept short and natural: an explanation goes in the hint, not the label. Each kind has a limit on how wide it is drawn, counted in CJK characters (one CJK character or full-width punctuation mark is 1; a Latin letter is about 0.6, a space about 0.3; the second of two full-width punctuation marks in a row is 0.5): a control 7, a select option 11, the name of one value of a pair 5 (it shares a short track with the value, and the pair's own label is not drawn beside it), a Subject 18, an action's button 20 and a Section 22. Each is the room the narrowest place that kind of label is drawn leaves, measured in the sidebar (`docs/label-limits.md`). The limits are `LABEL_LIMITS` in `src/label-limits.ts`, exported from `dialstudio/store` with `estimateLabelWidth`.
 
 - Every command that writes a label (`add`, `label`, `move --section`, `section --rename`, `copy`, a new Subject, a select's option labels) refuses one over its limit with the limit, the label's width and, for a control or button, the `--hint` (or `dialstudio hint`) to put the explanation in. The command line estimates the width from the characters, since it has no browser. A Subject label that is not English (a new Subject, `copy --label`, `label <subject>`) is refused with one line and an English example made from the key, and nothing is written:
 
@@ -411,7 +411,7 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 
 A config the command cannot change, such as one built by a function call, is refused with the line to write into it by hand; then `--no-code` records the label, Section and value without touching the source. A config held in a constant, also an imported one, is changed where the constant is defined.
 
-A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTROLS_PER_SECTION` and `MAX_SECTIONS_PER_SUBJECT` in `src/cli/rules.ts`); `add` refuses a control that would go past either.
+A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTROLS_PER_SECTION` and `MAX_SECTIONS_PER_SUBJECT` in `src/capacity.ts`, exported from `dialstudio/store`): a full Subject with one full Section open fits the sidebar at 1280×720 without scrolling (`docs/label-limits.md`); `add` refuses a control that would go past either.
 
 A new Subject goes beside an existing one, in the same component or scope, or after the imports of a vanilla module that imports `dialstudio/vanilla`:
 
@@ -695,10 +695,24 @@ Save is there but reads **Couldn't save** or **Saved 3 of 4**: hover it, or chec
 `dialstudio migrate` moves a project that uses DialKit to Dialstudio. It reads the panels from the running page, not from the code, so it sees configs built at run time and the values tuned in the browser.
 
 1. Run `npx dialstudio migrate --export-script`, paste the script it prints into the console of the DialKit page that shows the panels, and keep the `dialkit-export.json` it saves. It holds each panel's controls and the values this browser kept in its storage. Run it on every page with panels; the command takes several files and merges them by panel id.
-2. Run `npx dialstudio migrate dialkit-export.json` in the project. It writes the plan, `dialstudio/migrate-plan.json`, and says what needs deciding. For each panel the plan lists its Subjects (key and English label) and, for each DialKit path, the control it becomes: Subject, key, Section and label, with the full DialKit label kept as the hint when it is over the [limit](#label-limits). Folders become Sections. A Section over 12 controls is split (`光`, `光 2`), and so is a Subject over 8 Sections (`scene`, `scene2`). Keys come from the names the code reads values by, else from the DialKit key. A play or replay button becomes `{ "replay": true }`, and a pad becomes `{ "drop": "…" }`, which is left out and reported. Edit the plan and run again: each run keeps the decisions already made. When nothing is left to decide, the run lists the files `--write` would change and what it would leave to do by hand, and writes nothing but the plan.
+2. Run `npx dialstudio migrate dialkit-export.json` in the project. It writes the plan, `dialstudio/migrate-plan.json`, and says what needs deciding. For each panel the plan lists its Subjects (key and English label) and, for each DialKit path, the control it becomes: Subject, key, Section and label, with the full DialKit label kept as the hint when it is over the [limit](#label-limits). Folders become Sections. A Section over 12 controls, or a Subject over 8 Sections, is split by meaning, never by order: by the element the code applies the values to (`<Robot x={v.x}>`, an element by its `ref`, or `ball.style.left = …`), else by the start the labels or Section names share (`顶灯 亮度`; `真手位置`, `真手光照`), else by the first word the English keys share (`techX`). The code's element wins whenever it groups anything; otherwise whichever of the others groups the most, and what is still too much is tried with the rest. Each new Subject or Section gets its reason under `reasons` in the plan, keyed by Subject key or `subject/Section`. A Subject named from the code or the keys gets an English key and label (`stageRobot`, "Robot"); one named only by Chinese Section names is numbered (`hands2`) and its label is left to give. Controls nothing tells apart, and one thing with more controls than a Section holds (or more Sections than a Subject holds), get `"section": "?"` or `"subject": "?"` (undecided): the run lists them, and nothing is written until each one is given a Subject and Section in the plan. A control new to an edited plan whose proposed Subject is no longer in it is undecided too. Keys come from the names the code reads values by, else from the DialKit key. A play or replay button becomes `{ "replay": true }`, and a pad becomes `{ "drop": "…" }`, which is left out and reported. Edit the plan and run again: each run keeps the decisions already made. When nothing is left to decide, the run lists the files `--write` would change and what it would leave to do by hand, and writes nothing but the plan.
 3. Run `npx dialstudio migrate dialkit-export.json --write` when nothing is left to decide. It writes one Subject file per Subject, with its values, Sections, labels and hints. Where it can follow the code, it changes it: imports move to `dialstudio`, the config becomes flat with the plan's keys, the label and `id` are set, `persist` goes, reads follow the new keys, and the replay button's action becomes `usePlaybarReplay` (the ↺ in the title bar). It refuses a Subject whose file already exists.
+   - Reads are followed under another name (`const dials = v`, `const shape = v.外形`) and when the values are taken apart (`const { 外形: shape, 显示 } = v`).
+   - Values handed on whole with `useDialKit` (to a component, a function, or returned from a hook) keep the nested shape DialKit gave them: the call is wrapped in a function the command writes into the file, such as `lensShape(useDialKit(…))`, so the code that takes them reads them as before. The report names it. To read the new keys there instead, change that code and remove the function.
+   - A page without a bundler that loads a DialKit build kept in the project (`<script src="vendor/dialkit/browser.global.js">` and its stylesheet) gets Dialstudio's build in a `dialstudio` folder beside it, and its tags point there. The panels in the page's own scripts are migrated like any other. The build is only swapped when every panel the page declares has been migrated, since Dialstudio takes only flat configs.
 
-The command then lists what is left to do by hand, one line each. That covers a panel split into several Subjects, a config built at run time, one read outside the call or exported, a panel not on the exported page, code that names `dialkit` (storage keys, vendored copies), the `dialstudio` dependency and the bundler setup (`withDialKit` or the Vite plugin), and stored values for panels that were not exported. Then, from a checkout of this repository (the script is not in the package, and needs Playwright), check that every control can be reached:
+The command then lists what is left to do by hand, one line each, with the file and line and what to change. That covers:
+
+- a panel split into several Subjects;
+- a config built at run time, with the function that builds it and the flat config it should build;
+- a config read outside the call or exported;
+- a panel not on the exported page;
+- values handed on whole from `createDialKit`;
+- a page whose DialKit build stays until its panels are migrated, and a copy of DialKit no page loads any more;
+- code that reads DialKit's `dialkit:` localStorage, with the Subject file that now holds the values and their new keys;
+- other code that names `dialkit`;
+- the `dialstudio` dependency and the bundler setup (`withDialKit` or the Vite plugin);
+- stored values for panels that were not exported. Then, from a checkout of this repository (the script is not in the package, and needs Playwright), check that every control can be reached:
 
 ```bash
 node scripts/check-reach.mjs "http://localhost:3001/__dialstudio?page=/" --viewport 1280x800
@@ -723,6 +737,10 @@ npx dialstudio install-skill
 ```
 
 It copies the folder to Claude Code's user-level skills (`~/.claude/skills/dialstudio`, or under `CLAUDE_CONFIG_DIR`), replacing an earlier copy, so a new session can use it. Codex (`~/.codex`, or `CODEX_HOME`) and pi (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`) read one global `AGENTS.md` instead: each gets a short note there, between `<!-- dialstudio:begin -->` and `<!-- dialstudio:end -->`, telling the agent to read the installed `SKILL.md` when a project uses Dialstudio. The rest of the file is kept, and running the command again rewrites the note in place. An agent that is not set up on the computer is skipped. A `skills/dialstudio` folder holding another skill is refused, and nothing is written.
+
+### Evaluating the Skill
+
+`eval/skill/` holds about 30 rewritten requests (issue #28), each with a synthetic fixture and a drafted answer: the control type, its Subject and its Section. `npm run eval:skill` gives each case to a fresh agent that has only the Skill, installed by `install-skill` into a temporary HOME, and checks what the agent added against the answer. It prints a result per case, then a summary with the cost. The agent signs in with `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The checker itself runs in `npm test` without an agent (`scripts/test-skill-eval-check.mjs`). See `eval/skill/README.md` for the case format and how the agent runs.
 
 ## Panel state
 

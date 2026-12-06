@@ -116,6 +116,7 @@
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.vite.json",
     "test": "node scripts/test.mjs",
+    "eval:skill": "node scripts/eval-skill.mjs",
     "prepack": "npm run build",
     "prepublishOnly": "npm run typecheck && npm test",
     "showcase": "npm run build && vite --config showcase/vite.config.ts --port 5180",
