@@ -209,7 +209,8 @@ export async function checkChangeBeforeConnect({ browser, url, file, host, kind 
  * code loses the size control (`withoutSize`), an agent sets another value (`other`, when the Subject has one) at the
  * same moment, and the page is reloaded: size no longer applies or shows, its value waits under `retired` in the file,
  * and the agent's value is kept. Then the code declares size again over a narrower range (`narrowed`): after a reload the page and the sidebar
- * have the tuned value back, clamped (Ticket #6), and `retired` is gone. The code is left as it was.
+ * have the tuned value back, clamped (Ticket #6), and `retired` is gone. The code is left as it was. The dev server must
+ * reload (or hot-update) the page by itself when the code changes; each reload here is opened again only after that.
  */
 export async function checkRetired({ browser, url, project, cli, code, withoutSize, narrowed, other, host }) {
   const file = path.join(project, 'dialstudio/works/default/hero.json');
@@ -218,11 +219,15 @@ export async function checkRetired({ browser, url, project, cli, code, withoutSi
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  const open = async (timeout) => {
-    await page.goto(url, { timeout });
-    await page.locator('#size').waitFor({ timeout });
+  const open = async () => {
+    await page.goto(url);
+    await page.locator('#size').waitFor();
   };
   const shown = () => page.locator('#size').innerText();
+  // The dev server reloads every open page as the code changes. Wait for this page to run the new code before opening
+  // it again: a goto made while this page's own reload is still to come is cut short by it. The file does not say
+  // when that is, since another page left open (a workbench) may run the new code and write the file first.
+  const reloaded = (expected) => until(async () => (await shown()) === expected, `${host}: the dev server reloads the page with the new code`, 15_000);
   const slider = page.getByRole('slider', { name: 'Size', exact: true });
   try {
     await open();
@@ -231,6 +236,7 @@ export async function checkRetired({ browser, url, project, cli, code, withoutSi
 
     fs.writeFileSync(code, withoutSize(original));
     if (other) dialstudio(cli, project, 'set', `hero.${other.key}`, String(other.value));
+    await reloaded('undefined');
     await until(() => !('size' in read().values), `${host}: the page running the new code takes size out of the values`, 15_000);
     await open();
     await until(async () => (await shown()) === 'undefined', `${host}: the page no longer has a size`);
@@ -240,12 +246,9 @@ export async function checkRetired({ browser, url, project, cli, code, withoutSi
     assert.match(dialstudio(cli, project, 'list', 'hero'), /\n  retired size( "[^"]*")? = 70 \(default 40\) slider 0\.\.100 step 1\n/, `${host}: list shows it`);
 
     fs.writeFileSync(code, narrowed(original));
-    // The dev server may reload the page itself as the code changes; open it again until it runs the new code. A
-    // navigation that races the dev server's own reload can hang until its timeout, so each try gets a short one.
-    await until(async () => {
-      await open(5000);
-      return (await shown()) === '60';
-    }, `${host}: declared again, size comes back clamped to the new range`, 30_000);
+    await reloaded('60');
+    await open();
+    await until(async () => (await shown()) === '60', `${host}: declared again, size comes back clamped to the new range`);
     assert.equal(await slider.getAttribute('aria-valuenow'), '60', `${host}: the panel shows it`);
     await until(() => read().values.size === 60 && !('retired' in read()), `${host}: the file has it as a value again, and nothing retired`);
     assert.deepEqual(errors, [], `${host}: no page errors`);

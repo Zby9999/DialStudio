@@ -4,6 +4,7 @@
 //   dialstudio save ...           make current values the code's defaults (src/cli/save.ts).
 //   dialstudio migrate ...        move a DialKit project to Dialstudio (src/cli/migrate).
 //   dialstudio install-skill      install the agent Skill for this computer's agents (src/cli/skill.ts).
+//   dialstudio init [<dir>]       set a Vite, Next.js or bundler-free project up and check the workbench opens (src/cli/init.ts).
 //   dialstudio serve [<dir>]       Serve a site that has no bundler, with the workbench and its Subject files
 //                                 (the dev proxy, src/proxy), until Ctrl-C.
 //
@@ -25,6 +26,7 @@ import { WRITER_ENV, saveOffLine, saveOnLine, startSavedDevProxy, startSavedWrit
 import { COMMANDS, COMMAND_USAGE, runCommand } from '../cli/commands';
 import { MIGRATE_USAGE, migrate } from '../cli/migrate';
 import { SKILL_USAGE, installSkill } from '../cli/skill';
+import { INIT_USAGE, init } from '../cli/init';
 import { CommandError } from '../cli/subjects';
 
 const SERVE_USAGE = `  dialstudio serve [<dir>] [--port <n>]             serve a site without a bundler, with the workbench`;
@@ -32,6 +34,7 @@ const USAGE = `usage:
 ${COMMAND_USAGE}
 ${MIGRATE_USAGE}
 ${SKILL_USAGE}
+${INIT_USAGE}
 ${SERVE_USAGE}
   dialstudio [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]
                                                     run the source writer, or a dev command with it`;
@@ -104,6 +107,12 @@ async function main() {
   const [first, ...rest] = process.argv.slice(2);
   if (first === 'serve') {
     await serve(rest);
+    return;
+  }
+  if (first === 'init') {
+    const result = await init(rest, process.cwd(), (line) => process.stdout.write(`${line}\n`));
+    process.stderr.write(result.err);
+    process.exitCode = result.code;
     return;
   }
   if (first === 'install-skill') {

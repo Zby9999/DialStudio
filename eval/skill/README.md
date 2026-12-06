@@ -65,8 +65,8 @@ A control written into the code by hand, without `dialstudio add`, is not in the
 
 - **Home folder.** It uses a temporary HOME. The only thing in it is the Skill, put there by `dialstudio install-skill`. The real home folders are never read or written.
 - **Sign-in.** `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` comes from the environment (`claude setup-token` makes the token). A Claude Code login does not reach the temporary HOME.
-- **Tools.** No MCP servers, no web tools, no subagents. Bash runs only `dialstudio`, `npx tsc` and `ls`. The file tools are denied under the real home folder and this repo, so the cases and answers are out of reach.
-- **Working folder.** A fresh copy of the fixture. The built package (`package.json`, `dist` and `skills`, not the repo), React and TypeScript are linked into it, and npm runs offline.
+- **Tools.** No MCP servers, no web tools, no subagents. Bash runs `dialstudio`, `npx tsc`, `cd`, `sed` and read-only commands (`ls`, `cat`, `head`, `tail`, `grep`, `find`, `wc`), never an interpreter. The file tools are denied under the real home folder and this repo, so the cases and answers are out of reach.
+- **Working folder.** A fresh copy of the fixture. A copy of the built package (`package.json`, `dist` without source maps, `skills`; not the repo), with React, motion and TypeScript linked in. npm runs offline. Bash can still reach other folders by absolute path, so keeping the answers out of reach is best effort: nothing in the copy points at the repo except the links to React and TypeScript.
 - **Prompt.** The request, word for word. A short system note tells the agent that nobody will answer questions, and says nothing about controls.
 
 It prints one line per case: what the agent added, then cost, turns, tool calls and time. It flags a run where the agent never opened the Skill. A summary follows: passes, wrong choices, results by area, and total cost.
