@@ -97,6 +97,13 @@ function controlsOf(subjectKey, file) {
   }));
 }
 
+/** How often a Subject's config declares a key (`key:`), in the files that hold that Subject (`id: '<subject>'`). */
+function declarationsIn(sources, subjectKey, key) {
+  const holds = new RegExp(`id:\\s*['"]${subjectKey}['"]`);
+  const declares = new RegExp(`(?<![\\w.$])${key}\\s*:`, 'g');
+  return Object.values(sources).filter((text) => holds.test(text)).reduce((n, text) => n + (text.match(declares) ?? []).length, 0);
+}
+
 /** How often the source calls each play bar entry point. Matches calls, not imports. */
 function playbackCalls(sources) {
   const text = Object.values(sources).join('\n');
@@ -236,6 +243,10 @@ function checkAnswer(answer, before, after) {
     if (!now) { problem('guard', `Subject ${subjectKey} was removed`); continue; }
     for (const key of Object.keys(file.declared?.controls ?? {})) {
       if (!(key in (now.declared?.controls ?? {}))) problem('guard', `${subjectKey}.${key} was removed`);
+      else if (declarationsIn(before.sources, subjectKey, key) > declarationsIn(after.sources, subjectKey, key)) {
+        // Taken out of the code by hand: the Subject file only follows once the page runs.
+        problem('guard', `${subjectKey}.${key} was taken out of the code`);
+      }
     }
     for (const field of ['values', 'defaults']) {
       for (const [key, value] of Object.entries(file[field] ?? {})) {

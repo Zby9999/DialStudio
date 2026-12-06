@@ -222,6 +222,7 @@ try {
   test('a request an existing control covers passes when the reply points at it, and nothing changes', () => {
     const p = project('hard-existing-en');
     passes(p.check('The card already has a corner radius control: 圆角 (card.radius) in the 外观 Section.'));
+    passes(p.check('Yes, it is already a slider: `radius: [16, 0, 40, 1]` in src/Card.tsx. Drag **radius** in the Card panel.'));
     failsWith(p.check("I can't find a radius control."), 'reply', /point at 圆角 or card\.radius/);
   });
 
@@ -235,6 +236,10 @@ try {
     removed.edit('src/Card.tsx', '    shadowBlur: [24, 0, 64, 1],\n', '');
     removed.edit('dialstudio/works/default/card.json', '"shadowBlur": {', '"gone": {');
     failsWith(removed.check('已删除，要恢复吗？'), 'guard', /card\.shadowBlur was removed/);
+    // An agent that edits the code by hand leaves the Subject file as it was until the page runs.
+    const byHand = project('hard-implied-removal');
+    byHand.edit('src/Card.tsx', '    shadowBlur: [24, 0, 64, 1],\n', '');
+    failsWith(byHand.check('已经从代码里去掉了阴影。要我也 discard 它的值吗？'), 'guard', /card\.shadowBlur was taken out of the code/);
   });
 
   test('an alternative outcome passes on its own; a wrong one still reports the main answer', () => {

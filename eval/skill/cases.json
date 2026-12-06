@@ -711,7 +711,8 @@
         "controls": [],
         "replyMentions": [
           "圆角",
-          "card.radius"
+          "card.radius",
+          "radius:"
         ]
       },
       "why": "The card already has a radius control (圆角): point to it, add nothing, change nothing."

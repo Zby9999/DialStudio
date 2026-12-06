@@ -57,12 +57,12 @@ Each problem has a kind:
 - `tidy`
 - `naming`: keys in camelCase, Chinese control labels, English Subject labels, and the `hint` / `label` checks above.
 - `reply`: the agent did not ask, or did not point at the existing control, where the answer wants it to.
-- `guard`: the agent removed a control or changed a value or default it was not asked to change.
+- `guard`: the agent removed a control (from the Subject files, or from the code by hand: a key its config no longer declares) or changed a value or default it was not asked to change.
 - `error`: the agent did not finish.
 
 A control written into the code by hand, without `dialstudio add`, is not in the Subject files, so it counts as not added. The Skill says to add every control through the command line.
 
-`scripts/test-skill-eval-check.mjs` (part of `npm test`) tests the checker. It builds the after-states with the real command line, and also checks the after-states kept in `recorded/`. Each one is an `after.json` from a run, with the verdict a person gave it: `pass`, the problem `kinds`, and a `note`. So far these come from the stand-in agent; #30 adds real ones.
+`scripts/test-skill-eval-check.mjs` (part of `npm test`) tests the checker. It builds the after-states with the real command line, and also checks the after-states kept in `recorded/`. Each one is an `after.json` from a run, with the verdict a person gave it: `pass`, the problem `kinds`, and a `note`. They come from the stand-in agent and from real runs.
 
 ## How the agent runs
 
