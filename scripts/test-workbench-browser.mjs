@@ -80,7 +80,7 @@ try {
   assert.equal(await sidebar.getByText('Appearance', { exact: true }).count(), 0);
   assert.equal(await page.evaluate(() => document.getElementById('dialstudio-showcase-appearance')), null, 'no appearance stylesheet on the host page');
   assert.equal(await page.evaluate(() => document.documentElement.className), 'dialstudio-host');
-  assert.equal(await sidebar.evaluate((el) => el.getBoundingClientRect().width), 296, 'the sidebar is as wide as theme.css says');
+  assert.equal(await sidebar.evaluate((el) => el.getBoundingClientRect().width), 320, 'the sidebar is as wide as theme.css says');
 
   const box = (locator) => locator.boundingBox();
   // What the page inside the stage sees.

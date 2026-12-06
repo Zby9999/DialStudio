@@ -47,7 +47,7 @@
   --dial-border-hover: var(--dial-slate-600);
   --dial-focus-ring: var(--dial-slate-400);
   /* Quiet button fill (Copy prompt beside Save changes): text colour mixed into transparent. */
-  --dial-quiet-fill: 7%;
+  --dial-quiet-fill: 6%;
 
   /* Timeline clips are light by default; light themes add a dark tint so
      their shape stays distinct from the lane without replacing custom hues. */
@@ -57,21 +57,21 @@
   --dial-glass-bg: var(--dial-slate-900);
   --dial-dropdown-bg: var(--dial-slate-800);
   --dial-backdrop-blur: 20px;
-  --dial-radius: 4px;
-  --dial-radius-panel: 14px;    /* Panel, popovers, timeline dock */
+  --dial-radius: 2px;
+  --dial-radius-panel: 10px;    /* Panel, popovers, timeline dock */
   --dial-radius-menu: 12px;     /* Version and shortcut menus */
   --dial-radius-segment: 3px;   /* Segmented pill, menu items, clips */
   --dial-radius-swatch: 99px;   /* Colour swatch: round */
-  --dial-row-height: 28px;
-  --dial-row-gap: 4px;
+  --dial-row-height: 26px;
+  --dial-row-gap: 6px;
   /* The workbench's initials bar buttons (src/workbench/html.ts) and play bar height (below). */
-  --dial-subject-size: 28px;
+  --dial-subject-size: 24px;
   --dial-playbar-height: 40px;
 
   /* Spacing inside the panel and its rows */
-  --dial-panel-padding-x: 12px;
+  --dial-panel-padding-x: 4px;
   --dial-panel-padding-y: 10px;
-  --dial-control-padding-x: 8px;    /* Left and right inside a control row */
+  --dial-control-padding-x: 6px;    /* Left and right inside a control row */
   --dial-slider-padding-left: 8px;
   --dial-label-gap: 8px;            /* Between a row's label and its value */
   --dial-inline-gap: 8px;           /* Between parts of a row's value side */
@@ -87,7 +87,7 @@
   --dial-font-value: var(--dial-font-ui);
   --dial-font-numeric: tabular-nums;   /* font-variant-numeric of values */
   --dial-font-size-title: 15px;
-  --dial-font-size-label: 13px;
+  --dial-font-size-label: 12px;
   --dial-font-size-small: 12px;
   --dial-font-size-caption: 11px;
   --dial-font-size-micro: 9.5px;    /* Timeline ticks, clips, playhead */
@@ -3337,7 +3337,7 @@
    the sidebar's own chrome. The sidebar's background is the palette's (html.ts). Dark; light when data-theme on <html>
    says so, or when the system is light unless data-theme says dark. */
 .dialstudio-host {
-  --dialstudio-sidebar-width: 296px;
+  --dialstudio-sidebar-width: 320px;
   --dialstudio-stage-bg: #fff;
   /* Compact (Slate): the host page has no palette vars, so these are slate steps: surround 950 / 100, border 800 / 200,
      text 100 / 900, note 400 / 500 (dark / light). */
