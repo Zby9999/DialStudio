@@ -9,10 +9,11 @@ import { listenForShortcuts } from '../shortcut-utils';
 import { SOURCE_WRITER_EVENT } from '../writer/protocol';
 import { createWorkbenchKeys, isRedo, isToggleSidebar, isUndo } from './keys';
 import { DialStore } from '../store/DialStore';
-import { PLAYBAR_STORE_KEY, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE } from './protocol';
+import { PLAYBAR_STORE_KEY, SIDEBAR_CLOSED_ATTRIBUTE, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE } from './protocol';
 import { notAnAspect, parseStageAspect } from './aspect';
 import { warnOnce } from '../store/shared';
 import { createPlaybarView } from '../playbar/bar';
+import { installTooltips } from '../tooltip';
 import { playbarShortcuts } from '../playbar/keys';
 import { PLAYBAR_READY_EVENT, type PlaybarStoreType } from '../playbar/store';
 import type { PlaybarSource } from '../playbar/replay';
@@ -35,7 +36,9 @@ function pagePath(requested: string | null, base: string): string {
 function button(doc: Document, className: string, label: string, role: 'collapse' | 'expand'): HTMLButtonElement {
   const el = doc.createElement('button');
   el.type = 'button';
-  el.className = className;
+  // A Dialkit root of its own: outside the panel, it would otherwise miss the theme's variables (icon stroke, corner
+  // and tint, row height, radius) and draw with their fallbacks.
+  el.className = `dialkit-root ${className}`;
   el.setAttribute('aria-label', label);
   el.title = `${label} (${TOGGLE_KEYS})`;
   el.append(iconElement(role, undefined, doc));
@@ -79,12 +82,20 @@ function buildLayout(container: HTMLElement) {
 
 export function mountWorkbench(container: HTMLElement): void {
   const base = container.dataset.base || '/';
+  installTooltips(container.ownerDocument);
   const { stage, stageArea, sidebar, content, collapse, expand, playbar } = buildLayout(container);
 
+  // The timeline dock in the stage collapses away with the sidebar (theme.css), told at each change and stage load.
+  const markStage = () => {
+    try {
+      stage.contentDocument?.documentElement.toggleAttribute(SIDEBAR_CLOSED_ATTRIBUTE, sidebar.hidden);
+    } catch {}
+  };
   const setOpen = (open: boolean) => {
     container.dataset.sidebar = open ? 'open' : 'closed';
     sidebar.hidden = !open;
     expand.hidden = open;
+    markStage();
   };
   setOpen(true);
   collapse.addEventListener('click', () => setOpen(false));
@@ -138,6 +149,7 @@ export function mountWorkbench(container: HTMLElement): void {
     unbind();
     const win = stage.contentWindow;
     if (!win) return;
+    markStage();
     keys.attach(win);
     // The page is leaving: drop what is bound to its store before it can reach the next document.
     win.addEventListener('pagehide', () => {

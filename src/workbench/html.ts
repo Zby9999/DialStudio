@@ -28,7 +28,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
 /* The sidebar has the panel's background (--dial-glass-bg: slate900), so the panel sits on its own
    colour. The palette comes from styles.css, which sets it on .dialstudio-workbench as well as .dialkit-root. */
 /* The title bar's backdrop reaches 12px past the panel on each side (theme.css) and would scroll the sidebar sideways: overflow-x hidden. */
-.dialstudio-sidebar { flex: 0 0 var(--dialstudio-sidebar-width); width: var(--dialstudio-sidebar-width); height: 100%; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; background: var(--dial-slate-900); border-left: 1px solid var(--dialstudio-sidebar-border); color: var(--dialstudio-sidebar-text); font: 12px/1.4 'Chakra Petch', system-ui, sans-serif; }
+.dialstudio-sidebar { flex: 0 0 auto; width: auto; min-width: var(--dialstudio-sidebar-width); height: 100%; box-sizing: border-box; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; background: var(--dial-slate-900); border-left: 1px solid var(--dialstudio-sidebar-border); color: var(--dialstudio-sidebar-text); font: 12px/1.4 'Chakra Petch', system-ui, sans-serif; }
 .dialstudio-sidebar[hidden] { display: none; }
 .dialstudio-sidebar { position: relative; }
 /* The collapse button lives in the panel's title bar (Sidebar.tsx); it is back here, top right, only while the
@@ -39,10 +39,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
 .dialstudio-collapse-slot { display: contents; }
 /* The title bar's tools are square; the collapse button goes to the right end. */
 .dialstudio-sidebar .dialkit-panel-toolbar .dialstudio-sidebar-toggle { margin-left: auto; }
-.dialstudio-sidebar-body { display: flex; align-items: flex-start; gap: 6px; }
-.dialstudio-sidebar-panel { flex: 1 1 auto; min-width: 0; }
+.dialstudio-sidebar-body { display: flex; align-items: flex-start; gap: 8px; }
+/* One grid for the title bar: 8px from the sidebar's edges, from the initials to the panel, and under the tools;
+   4px between buttons (the initials, and the tools). The first Section's header sits right under the line, as every
+   later one sits right under its own. */
+.dialstudio-sidebar .dialkit-panel-inner:not([data-collapsed="true"]) > .dialkit-folder-root > .dialkit-panel-header { padding-top: 8px; padding-bottom: 2px; margin-bottom: 0; }
+.dialstudio-sidebar .dialkit-panel-toolbar { gap: 4px; }
+/* --dialstudio-sidebar-width is the sidebar without the initials: the panel keeps it (less the sidebar's 1px border and
+   8px sides), and the initials, when there are any, widen the sidebar by their own width and the gap. */
+.dialstudio-sidebar-panel { flex: 0 0 auto; width: calc(var(--dialstudio-sidebar-width) - 17px); min-width: 0; }
 /* The initials stay in view while the Sections scroll, above the title bar's backdrop that reaches into the gutter. */
-.dialstudio-subjects { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding-top: 11px; position: sticky; top: 0; z-index: 4; }
+.dialstudio-subjects { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding-top: 8px; position: sticky; top: 0; z-index: 4; }
 .dialstudio-subject { min-width: var(--dial-subject-size); height: var(--dial-subject-size); padding: 0 4px; border: 1px solid var(--dial-border); border-radius: var(--dial-radius); background: var(--dial-surface); color: var(--dial-text-secondary); font: var(--dial-font-size-small) var(--dial-font-ui); line-height: calc(var(--dial-subject-size) - 2px); white-space: nowrap; cursor: pointer; }
 .dialstudio-subject:hover { background: var(--dial-surface-hover); color: var(--dial-text-primary); }
 .dialstudio-subject[aria-pressed="true"] { background: var(--dial-surface-active); border-color: var(--dial-border-hover); color: var(--dial-text-focus); }
@@ -53,11 +60,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
 .dialstudio-sidebar-toggle svg, .dialstudio-sidebar-expand svg { width: 16px; height: 16px; }
 .dialstudio-sidebar-toggle:focus-visible { outline: 1px solid var(--dial-focus-ring); outline-offset: 1px; }
 /* The title bar's line already separates it from the first Section, so that Section draws no second line. */
-.dialstudio-sidebar .dialkit-folder-root > .dialkit-folder-content > .dialkit-folder-inner > .dialkit-folder:first-child { border-top-color: transparent; margin-top: 0; }
+.dialstudio-sidebar .dialkit-folder-root > .dialkit-folder-content > .dialkit-folder-inner > .dialkit-folder:first-child { border-top: 0; margin-top: 0; }
 .dialstudio-sidebar-toggle { background: var(--dialstudio-toggle-bg); color: var(--dialstudio-toggle-text); }
 .dialstudio-sidebar-toggle:hover { background: var(--dialstudio-toggle-hover-bg); color: var(--dialstudio-toggle-hover-text); }
-.dialstudio-sidebar-expand { position: fixed; top: 8px; right: 8px; z-index: 1; background: rgba(22,22,22,0.85); color: rgba(255,255,255,0.7); box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
-.dialstudio-sidebar-expand:hover { background: rgba(255,255,255,0.14); color: #fff; }
+/* Where the collapse button was, the same size, in solid Slate. */
+.dialkit-root.dialstudio-sidebar-expand { position: fixed; top: 8px; right: 8px; z-index: 1; box-sizing: border-box; width: var(--dial-row-height, 26px); height: var(--dial-row-height, 26px); border-radius: var(--dial-radius, 2px); background: var(--dial-slate-800); color: var(--dial-slate-100); }
+.dialstudio-sidebar-expand:hover { background: var(--dial-slate-700); color: var(--dial-slate-50); }
+.dialstudio-sidebar-expand:focus-visible { outline: 1px solid var(--dial-slate-400); outline-offset: 1px; }
 .dialstudio-sidebar-expand[hidden] { display: none; }
 `;
 

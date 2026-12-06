@@ -105,6 +105,7 @@ export function ControlRenderer({ panelId, controls, values, transitionDuration 
             path={control.path}
             label={control.label}
             value={value as TransitionConfig}
+            defaultValue={defaults?.[control.path] as TransitionConfig | undefined}
             onChange={(v) => DialStore.updateValue(panelId, control.path, v)}
             durationControl={transitionDuration}
           />

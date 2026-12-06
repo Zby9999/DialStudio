@@ -99,12 +99,14 @@ try {
     const replay = bar.locator('[data-playbar="replay"]');
     await until(async () => (await pageTime()) > 0.2, 'the clock plays on its own once declared');
     assert.equal(await toggle.getAttribute('aria-label'), 'Pause', 'while playing the button pauses');
-    assert.equal(await toggle.getAttribute('title'), 'Pause (Space)');
+    // The pointer may rest on the button: Dialkit's tooltip then holds the title in data-dial-title (src/tooltip.ts).
+    const title = async () => (await toggle.getAttribute('title')) ?? (await toggle.getAttribute('data-dial-title'));
+    assert.equal(await title(), 'Pause (Space)');
     assert.equal(await bar.getAttribute('aria-label'), 'Play bar');
     assert.equal(await replay.getAttribute('aria-label'), 'Replay');
     await toggle.click();
     assert.equal(await toggle.getAttribute('aria-label'), 'Play');
-    assert.equal(await toggle.getAttribute('title'), 'Play (Space)');
+    assert.equal(await title(), 'Play (Space)');
     const paused = await pageTime();
     await page.waitForTimeout(150);
     assert.equal(await pageTime(), paused, 'paused: the time stands still');

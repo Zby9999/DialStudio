@@ -39,7 +39,7 @@ function test(name, body) {
 try {
   test('the committed values are theme.css as it is: writing them changes nothing', () => {
     const values = JSON.parse(fs.readFileSync(committed, 'utf8')).values;
-    assert.equal(Object.keys(values).length, 59, 'the file has a value for every control');
+    assert.equal(Object.keys(values).length, 61, 'the file has a value for every control');
     assert.equal(write(values), original);
   });
 

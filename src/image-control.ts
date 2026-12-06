@@ -304,7 +304,7 @@ export function mountImageControl(host: HTMLElement, initial: ImageControlProps,
     const position = () => {
       if (!popup) return;
       if (!host.isConnected || trigger.getClientRects().length === 0) { close(); return; }
-      const p = getDropdownPosition(trigger, root, { dropdownHeight: popup.scrollHeight + 2, width: 320, maxHeight: 560, preferSide: true, fixed: true, gap: 8 });
+      const p = getDropdownPosition(trigger, root, { dropdownHeight: popup.scrollHeight + 2, width: 280, maxHeight: 560, preferSide: true, fixed: true, gap: 8 });
       Object.assign(popup.style, { left: `${p.left}px`, top: `${p.top}px`, width: `${p.width}px`, maxHeight: `${p.maxHeight}px`, transformOrigin: p.above ? 'bottom' : 'top' });
     };
     if (inline) return;

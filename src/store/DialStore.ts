@@ -438,6 +438,14 @@ export function transitionModeOf(transition: TransitionConfig): TransitionMode {
   return isPhysicsSpring(transition) ? 'advanced' : 'simple';
 }
 
+/** The default of one number inside a transition (`bounce`, `duration`, `stiffness`…), for its slider's default
+ *  marker: only while the transition is in the same mode as its default, since another mode has no such number. */
+export function transitionFieldDefault(defaultValue: unknown, mode: TransitionMode, key: string): number | undefined {
+  if (!isValidTransition(defaultValue) || transitionModeOf(defaultValue) !== mode) return undefined;
+  const value = (defaultValue as unknown as Record<string, unknown>)[key] ?? (SPRING_DEFAULTS as Record<string, number>)[key];
+  return typeof value === 'number' ? value : undefined;
+}
+
 function isValidTransition(value: unknown): value is TransitionConfig {
   const finiteOrMissing = (part: unknown) => part === undefined || (typeof part === 'number' && Number.isFinite(part));
   if (isEasingConfigValue(value)) {

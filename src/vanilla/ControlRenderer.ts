@@ -110,7 +110,7 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           mount(mountPairControl, () => ({ panelId: props.panelId, control, values: props.values }));
           break;
         case 'transition':
-          mount(mountTransitionControl, () => ({ panelId: props.panelId, path: control.path, label: control.label, value: value() as TransitionConfig, durationControl: props.transitionDuration, onChange: change }));
+          mount(mountTransitionControl, () => ({ panelId: props.panelId, path: control.path, label: control.label, value: value() as TransitionConfig, defaultValue: DialStore.getDefaults(props.panelId)?.[control.path] as TransitionConfig | undefined, durationControl: props.transitionDuration, onChange: change }));
           break;
         case 'action': {
           const wrapper = row();

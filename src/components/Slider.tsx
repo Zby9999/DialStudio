@@ -4,7 +4,7 @@ import { motion, useMotionValue, useTransform, animate } from 'motion/react';
 import type { ShortcutConfig } from '../store/DialStore';
 import { decimalsForStep, roundValue, snapToDecile, formatSliderShortcut } from '../shortcut-utils';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
-import { defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
+import { atDefault, defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
 
 interface SliderProps {
   label: string;
@@ -160,8 +160,22 @@ export function Slider({
           else rubberStretchPx.jump(0);
         }
         const drag = dragValue(next.clientX);
-        stopSpring();
-        fillPercent.jump(percentFromValue(drag.value));
+        const { min, max, step } = latest.current;
+        if ((max - min) / step <= 10) {
+          // A slider of a few whole steps (hashmarked): the fill clicks from step to step instead of following the pointer.
+          const target = percentFromValue(drag.committed);
+          if (target !== springTargetRef.current || !animRef.current && fillPercent.get() !== target) {
+            stopSpring();
+            springTargetRef.current = target;
+            animRef.current = animate(fillPercent, target, {
+              type: 'spring', stiffness: 500, damping: 35, mass: 0.6,
+              onComplete: () => { animRef.current = null; },
+            });
+          }
+        } else {
+          stopSpring();
+          fillPercent.jump(percentFromValue(drag.value));
+        }
         latest.current.onChange(drag.committed);
       },
       end(cancelled, last) {
@@ -389,6 +403,7 @@ export function Slider({
 
         <motion.div
           className="dialkit-slider-handle"
+          data-at-default={atDefault(value, defaultValue) || undefined}
           style={{
             left: handleLeft,
             y: '-50%',

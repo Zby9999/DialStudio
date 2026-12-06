@@ -34,14 +34,17 @@ export function SelectControl({ label, value, options, onChange }: SelectControl
   const [pos, setPos] = useState<DropdownPosition | null>(null);
   const normalized = normalizeOptions(options);
   const selectedOption = normalized.find((o) => o.value === value);
+  const latest = useRef({ count: 0 });
+  latest.current = { count: normalized.length };
 
   const updatePos = useCallback(() => {
     const el = triggerRef.current;
     if (!el || !portalTarget) return;
-    // Estimate dropdown height: 8px padding + 36px per option
-    const dropdownHeight = dropdownRef.current ? dropdownRef.current.scrollHeight + 2 : 10 + normalized.length * 36;
+    // Before the popup is drawn, estimate it: 4px padding and a row per option.
+    const row = el.getBoundingClientRect().height;
+    const dropdownHeight = dropdownRef.current ? dropdownRef.current.scrollHeight + 2 : 10 + latest.current.count * row;
     setPos(getDropdownPosition(el, portalTarget, { dropdownHeight, fixed: true }));
-  }, [normalized.length, portalTarget]);
+  }, [portalTarget]);
 
   // Resolve portal target (closest .dialkit-root)
   useEffect(() => {

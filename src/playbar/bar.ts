@@ -81,6 +81,9 @@ export function createPlaybarView(doc: Document): PlaybarView {
     fill.style.width = percent;
     thumb.style.left = percent;
     readout.textContent = `${formatPlaybarTime(state.time)} / ${formatPlaybarTime(state.duration)}`;
+    // As wide as its characters at the width of a zero: the face may have no tabular figures, and a readout that
+    // narrows as the time runs would move the track beside it.
+    readout.style.minWidth = `${readout.textContent.length}ch`;
     scrub.style.left = percent;
     scrub.textContent = formatPlaybarTime(state.time);
   };

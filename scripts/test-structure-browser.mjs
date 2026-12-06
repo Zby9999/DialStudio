@@ -88,14 +88,16 @@ try {
   await until(async () => same(await layout(page, 'hero'), [['size', null], ['radius', null], ['gap', '布局'], ['tint', '颜色']]),
     'the panel shows the Sections of hero.json: controls in no Section first, in declaration order, then each Section');
 
-  // Labels and hints are the file's; the hint is the row's title, which the browser shows on hover.
+  // Labels and hints are the file's; the hint is the row's title, shown on hover by Dialkit's tooltip (src/tooltip.ts),
+  // which keeps it in data-dial-title while the pointer is on the row.
   const size = page.getByRole('slider', { name: '大小', exact: true });
   assert.equal(await size.getAttribute('aria-valuenow'), '60', 'the label 大小 names the size control, holding the file\'s value');
   assert.equal(await page.getByRole('slider', { name: '间距', exact: true }).count(), 1);
   await size.hover();
   const hovered = await page.evaluate(() => {
     const { x, y, width, height } = document.querySelector('[data-dial-panel="hero"][data-dial-path="size"] [role="slider"]').getBoundingClientRect();
-    return document.elementFromPoint(x + width / 2, y + height / 2)?.closest('[title]')?.getAttribute('title');
+    const hinted = document.elementFromPoint(x + width / 2, y + height / 2)?.closest('[title], [data-dial-title]');
+    return hinted?.getAttribute('title') ?? hinted?.getAttribute('data-dial-title');
   });
   assert.equal(hovered, '主标题的字号', 'hovering the control reaches its hint');
   assert.equal(await page.locator('[data-dial-path="gap"]').getAttribute('title'), null, 'a control without a hint has no title');

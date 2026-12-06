@@ -1,5 +1,5 @@
 import { formatEase, parseEase } from '../easing-geometry';
-import { SpringConfig, EasingConfig, TransitionConfig, DialStore, isPhysicsSpring, SPRING_DEFAULTS } from '../store/DialStore';
+import { SpringConfig, EasingConfig, TransitionConfig, DialStore, isPhysicsSpring, SPRING_DEFAULTS, transitionFieldDefault } from '../store/DialStore';
 import { Folder } from './Folder';
 import { Slider } from './Slider';
 import { SegmentedControl } from './SegmentedControl';
@@ -12,6 +12,8 @@ interface TransitionControlProps {
   path: string;
   label: string;
   value: TransitionConfig;
+  /** The transition's default, which marks each of its sliders' defaults. */
+  defaultValue?: TransitionConfig;
   onChange: (value: TransitionConfig) => void;
   /** Hide duration sliders when something else owns the duration (e.g. a timeline clip bar). */
   hideDuration?: boolean;
@@ -32,10 +34,12 @@ export function TransitionControl({
   path,
   label,
   value,
+  defaultValue,
   onChange,
   hideDuration = false,
   durationControl,
 }: TransitionControlProps) {
+  const fieldDefault = (key: string) => transitionFieldDefault(defaultValue, mode, key);
   const subscribe = useCallback(
     (callback: () => void) => DialStore.subscribe(panelId, callback),
     [panelId]
@@ -97,6 +101,7 @@ export function TransitionControl({
       max={durationControl?.max ?? (isEasing ? 2 : 1)}
       step={durationControl?.step ?? 0.05}
       unit="s"
+      defaultValue={durationControl ? undefined : fieldDefault(isEasing ? 'duration' : 'visualDuration')}
     />
   ) : null;
 
@@ -127,12 +132,12 @@ export function TransitionControl({
             <EaseTextInput ease={easing.ease} onChange={(newEase) => onChange({ ...easing, ease: newEase })} />
           </>
         ) : isSimpleSpring ? (
-          <Slider label="Bounce" value={spring.bounce ?? SPRING_DEFAULTS.bounce} onChange={(v) => handleSpringUpdate('bounce', v)} min={0} max={1} step={0.05} />
+          <Slider label="Bounce" defaultValue={fieldDefault('bounce')} value={spring.bounce ?? SPRING_DEFAULTS.bounce} onChange={(v) => handleSpringUpdate('bounce', v)} min={0} max={1} step={0.05} />
         ) : (
           <>
-            <Slider label="Stiffness" value={spring.stiffness ?? SPRING_DEFAULTS.stiffness} onChange={(v) => handleSpringUpdate('stiffness', v)} min={1} max={1000} step={10} />
-            <Slider label="Damping" value={spring.damping ?? SPRING_DEFAULTS.damping} onChange={(v) => handleSpringUpdate('damping', v)} min={1} max={100} step={1} />
-            <Slider label="Mass" value={spring.mass ?? SPRING_DEFAULTS.mass} onChange={(v) => handleSpringUpdate('mass', v)} min={0.1} max={10} step={0.1} />
+            <Slider label="Stiffness" defaultValue={fieldDefault('stiffness')} value={spring.stiffness ?? SPRING_DEFAULTS.stiffness} onChange={(v) => handleSpringUpdate('stiffness', v)} min={1} max={1000} step={10} />
+            <Slider label="Damping" defaultValue={fieldDefault('damping')} value={spring.damping ?? SPRING_DEFAULTS.damping} onChange={(v) => handleSpringUpdate('damping', v)} min={1} max={100} step={1} />
+            <Slider label="Mass" defaultValue={fieldDefault('mass')} value={spring.mass ?? SPRING_DEFAULTS.mass} onChange={(v) => handleSpringUpdate('mass', v)} min={0.1} max={10} step={0.1} />
           </>
         )}
         {durationSlider}

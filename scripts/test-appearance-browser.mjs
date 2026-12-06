@@ -74,7 +74,8 @@ const host = (page) => page.evaluate(() => {
   const subject = document.querySelector('.dialstudio-subject');
   const playbar = document.querySelector('[data-dialstudio-playbar]');
   return {
-    sidebarWidth: sidebar.getBoundingClientRect().width,
+    // 侧栏宽度 is the sidebar without the initials rail, which widens it by its own width and the gap.
+    sidebarWidth: (sidebar.getBoundingClientRect().width - ((rail) => rail ? rail.getBoundingClientRect().width + (parseFloat(getComputedStyle(rail.parentElement).columnGap) || 0) : 0)(sidebar.querySelector('.dialstudio-subjects'))),
     sidebarBg: css(sidebar, 'background-color'),
     subjectHeight: subject?.getBoundingClientRect().height,
     playbarHeight: playbar.hidden ? null : playbar.getBoundingClientRect().height,

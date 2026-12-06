@@ -184,7 +184,7 @@ try {
     await page.setViewportSize({ width: 900, height: HEIGHT });
     const before = await fitted(bench, 3 / 4, 'before a wider sidebar');
     await page.evaluate(() => document.documentElement.style.setProperty('--dialstudio-sidebar-width', '420px'));
-    await until(async () => (await page.locator('[data-dialstudio-sidebar]').boundingBox()).width === 420, 'the sidebar is wider');
+    await until(async () => (await page.locator('[data-dialstudio-sidebar]').evaluate((el) => (el.getBoundingClientRect().width - ((rail) => rail ? rail.getBoundingClientRect().width + (parseFloat(getComputedStyle(rail.parentElement).columnGap) || 0) : 0)(el.querySelector('.dialstudio-subjects'))))) === 420, 'the sidebar is wider');
     stage = await fitted(bench, 3 / 4, 'wider sidebar');
     assert.ok(stage.width < before.width - 50, `a wider sidebar leaves a smaller stage (${stage.width} < ${before.width})`);
     await page.evaluate(() => document.documentElement.style.removeProperty('--dialstudio-sidebar-width'));

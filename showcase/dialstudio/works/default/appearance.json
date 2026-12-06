@@ -12,7 +12,7 @@
     "slate900": "#131820",
     "slate950": "#04070e",
     "fontUi": "chakra",
-    "fontMono": "'Geist Mono', ui-monospace, monospace",
+    "fontMono": "var(--dial-font-ui)",
     "fontValue": "var(--dial-font-ui)",
     "fontNumeric": true,
     "letterSpacingTitle": "-0.01em",
@@ -58,7 +58,9 @@
     "darkToggleBg": "rgba(255,255,255,0.06)",
     "darkToggleText": "rgba(255,255,255,0.7)",
     "darkToggleHoverBg": "rgba(255,255,255,0.14)",
-    "darkToggleHoverText": "#fff"
+    "darkToggleHoverText": "#fff",
+    "fontSizeSection": 12,
+    "sectionHeight": 32
   },
   "defaults": {
     "slate50": "#f9fafb",
@@ -73,7 +75,7 @@
     "slate900": "#131820",
     "slate950": "#04070e",
     "fontUi": "chakra",
-    "fontMono": "'Geist Mono', ui-monospace, monospace",
+    "fontMono": "var(--dial-font-ui)",
     "fontValue": "var(--dial-font-ui)",
     "fontNumeric": true,
     "letterSpacingTitle": "-0.01em",
@@ -119,7 +121,9 @@
     "darkToggleBg": "rgba(255,255,255,0.06)",
     "darkToggleText": "rgba(255,255,255,0.7)",
     "darkToggleHoverBg": "rgba(255,255,255,0.14)",
-    "darkToggleHoverText": "#fff"
+    "darkToggleHoverText": "#fff",
+    "fontSizeSection": 12,
+    "sectionHeight": 32
   },
   "structure": {
     "sections": [
@@ -154,6 +158,8 @@
         "controls": [
           "fontSizeTitle",
           "fontSizeLabel",
+          "fontSizeSection",
+          "sectionHeight",
           "fontSizeSmall",
           "fontSizeCaption",
           "fontSizeMicro",
@@ -350,7 +356,7 @@
       },
       "sidebarWidth": {
         "label": "侧栏宽度",
-        "hint": "工作台侧栏的宽度"
+        "hint": "侧栏除首字母栏外的宽度；首字母栏另加在左侧"
       },
       "subjectSize": {
         "label": "首字母钮",
@@ -444,6 +450,14 @@
       },
       "darkToggleHoverText": {
         "label": "钮悬停字"
+      },
+      "fontSizeSection": {
+        "label": "小标题字号",
+        "hint": "分组小标题的字号，例如「灰阶」「字体」"
+      },
+      "sectionHeight": {
+        "label": "小标题行高",
+        "hint": "分组小标题这一栏的高度"
       }
     }
   },
@@ -852,6 +866,18 @@
           "--sc-muted",
           "--sc-line"
         ]
+      },
+      "fontSizeSection": {
+        "type": "slider",
+        "min": 9,
+        "max": 20,
+        "step": 0.5
+      },
+      "sectionHeight": {
+        "type": "slider",
+        "min": 16,
+        "max": 56,
+        "step": 1
       }
     }
   }

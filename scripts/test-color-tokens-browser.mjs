@@ -79,11 +79,12 @@ async function check({ name, page, panel, popovers, inPage, subject, reload }) {
   };
   await swatch('tint').waitFor();
 
-  // 1. The picker lists the page's color tokens, each with its swatch and name: only colors, never --dial-*.
+  // 1. The picker lists the page's color tokens, each a swatch named by its tooltip: only colors, never --dial-*.
   await open('tint', '主色');
   const names = await tokens('主色').getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')));
   assert.deepEqual(names, ['--brand', '--ink', '--paper'], `${name}: the root's color variables, in order, and nothing else`);
-  assert.equal(await token('主色', '--brand').getByText('--brand', { exact: true }).count(), 1, `${name}: a token shows its name`);
+  const tip = token('主色', '--brand');
+  assert.equal((await tip.getAttribute('title')) ?? (await tip.getAttribute('data-dial-title')), '--brand', `${name}: a token's tooltip shows its name`);
   assert.equal(await shownColor(token('主色', '--brand').locator('.dialkit-color-token-swatch')), '#2563eb', `${name}: a token shows its color`);
   assert.equal(await token('主色', '--brand').getAttribute('aria-pressed'), 'false', `${name}: no token is chosen yet`);
   // The picker itself is still there.

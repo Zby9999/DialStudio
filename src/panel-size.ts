@@ -117,7 +117,8 @@ export function createPanelSectionTransition(folder: HTMLElement, initiallyOpen:
       if (shell) limits.push(parseFloat(getComputedStyle(shell).maxHeight));
       const panelTo = Math.min(fullTarget, ...limits.filter(Number.isFinite));
       const scrollTo = Math.min(scrollFrom, Math.max(0, fullTarget - panelTo));
-      const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260;
+      // Sections open and close at once: the fold runs its first and last frame now.
+      const duration = 0;
       const started = performance.now();
       const activePanel = panel;
       const activeGroup = group;

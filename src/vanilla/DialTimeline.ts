@@ -8,6 +8,7 @@ import { findControl } from '../shortcut-utils';
 import { eventOrigin, eventWithin, getPopupContainer } from '../dom-root';
 import { clipAnchorRect, isFloatingControlTarget, returnFocusToClip, type AnchorRect } from '../dropdown-position';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
+import { installTooltips } from '../tooltip';
 import { clampDockHeight, isTimeInView, pressClipFromKey, resizeDockFromKey, seekFromKey, startClipDrag, startScrubGesture, wheelTimeline } from '../timeline/adapter';
 import { mountControlRenderer } from './ControlRenderer';
 import { mountPresetManager } from './menus';
@@ -37,6 +38,7 @@ export interface DialTimelineHandle {
 }
 /** Mount the timeline dock independently of the parameter panel. */
 export function createDialTimelineRoot(initial: DialTimelineOptions = {}): DialTimelineHandle {
+  installTooltips();
   let options = initial;
   let destroyed = false;
   const root = element('div', 'dialkit-root dialkit-timeline');

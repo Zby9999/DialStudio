@@ -2,7 +2,7 @@ import { activateOnKey } from '../control-keyboard';
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { createPanelSectionTransition, measurePanelHeight, observePanelHeader } from '../panel-size';
 import { useState, useRef, useEffect, useLayoutEffect, ReactNode } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { iconClass, iconMarkup } from '../dial-icon';
 
 interface FolderProps {
@@ -105,7 +105,7 @@ export function Folder({ title, children, open, defaultOpen = true, isRoot = fal
             <svg className={iconClass('dialkit-panel-icon')} viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup(isOpen ? 'close' : 'panel') }} />
           )}
           {!isRoot && (
-            <motion.svg className={iconClass('dialkit-folder-icon')} viewBox="0 0 16 16" aria-hidden="true" initial={false} animate={{ rotate: isOpen ? 180 : 0 }} transition={{ type: 'spring', visualDuration: 0.35, bounce: 0.15 }} dangerouslySetInnerHTML={{ __html: iconMarkup('chevron') }} />
+            <svg className={iconClass('dialkit-folder-icon')} viewBox="0 0 16 16" aria-hidden="true" style={{ transform: isOpen ? 'rotate(180deg)' : undefined }} dangerouslySetInnerHTML={{ __html: iconMarkup('chevron') }} />
           )}
         </div>}
 
@@ -122,19 +122,12 @@ export function Folder({ title, children, open, defaultOpen = true, isRoot = fal
         <div className="dialkit-folder-content">
           <div className="dialkit-folder-inner">{children}</div>
         </div>
-      ) : <AnimatePresence initial={false}>
-        {isOpen && (
-          <motion.div
-            className="dialkit-folder-content"
-            initial={isRoot ? undefined : { height: 0 }}
-            animate={isRoot ? undefined : { height: 'auto' }}
-            exit={isRoot ? undefined : { height: 0 }}
-            transition={isRoot ? undefined : { type: 'spring', visualDuration: 0.35, bounce: 0.1 }}
-          >
-            <div className="dialkit-folder-inner">{children}</div>
-          </motion.div>
-        )}
-      </AnimatePresence>}
+      ) : isOpen && (
+        // Folders open and close at once, without a height animation.
+        <div className="dialkit-folder-content">
+          <div className="dialkit-folder-inner">{children}</div>
+        </div>
+      )}
     </div>
   );
 

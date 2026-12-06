@@ -7,6 +7,7 @@ import { isDevDefault } from '../env';
 import { isInStage } from '../workbench/stage';
 import { Folder } from './Folder';
 import { Panel } from './Panel';
+import { installTooltips } from '../tooltip';
 import { ShortcutListener } from './ShortcutListener';
 import { TimelineToggleButton } from './Timeline/TimelineToggleButton';
 import { ReplayButton, useTitleBarReplay } from './ReplayButton';
@@ -43,6 +44,7 @@ export function DialRoot({ productionEnabled = isDevDefault, ...props }: DialRoo
 
 function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'popover', onOpenChange, subject, toolsOnly = false, toolbarEnd }: Omit<DialRootProps, 'productionEnabled'>) {
   const [allPanels, setPanels] = useState<PanelConfig[]>([]);
+  useEffect(() => installTooltips(), []);
   const panels = useMemo(
     () => (subject === undefined ? allPanels : allPanels.filter((panel) => panel.id === subject)),
     [allPanels, subject]

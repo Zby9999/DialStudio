@@ -63,7 +63,6 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     label.textContent = props.label;
     valueInput.setAttribute('aria-label', `${props.label} color value`);
     if (getActiveElement(valueInput) !== valueInput) valueInput.value = props.value;
-    valueInput.title = props.value;
     swatch.style.setProperty('--dial-color', shownColor(props.value, props.tokens));
     swatch.setAttribute('aria-label', `Pick ${props.label.toLowerCase()} color`);
     updatePicker();
@@ -187,7 +186,8 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     });
     opacity.addEventListener('input', () => commit({ ...color, a: Number(opacity.value) / 100 }));
 
-    // The page's tokens, each a swatch and its name; the chosen one is pressed. Rebuilt when the names change.
+    // The page's tokens, small swatches under the picker as in Figma, each named by its tooltip (title); the chosen
+    // one is pressed. Rebuilt when the names change.
     const tokenList = element('div', 'dialkit-color-tokens');
     tokenList.setAttribute('role', 'group');
     let tokenButtons: HTMLButtonElement[] = [];
@@ -203,7 +203,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
           const button = element('button', 'dialkit-color-token');
           button.setAttribute('aria-label', token.name);
           button.title = token.name;
-          button.append(element('span', 'dialkit-color-token-swatch'), element('span', 'dialkit-color-token-name', token.name));
+          button.append(element('span', 'dialkit-color-token-swatch'));
           button.addEventListener('click', () => {
             const current = findToken(props.tokens, token.name);
             if (current) choose(current);
@@ -219,7 +219,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
         button.setAttribute('aria-pressed', String(token.name === chosen));
       });
     };
-    const formatRow = element('div', 'dialkit-labeled-control dialkit-color-format-row');
+    const formatRow = element('div', 'dialkit-color-format-row');
     const formats = element('div', 'dialkit-segmented dialkit-color-formats');
     formatRow.append(formats);
     formats.setAttribute('role', 'radiogroup');
@@ -295,6 +295,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       hue.style.setProperty('--dial-color-thumb', formatColor({ ...color, a: 1 }, 'oklch'));
       opacity.style.setProperty('--dial-color-thumb', formatColor(color, 'oklch'));
       opacity.style.setProperty('--dial-color-opaque', formatColor({ ...color, a: 1 }, 'oklch'));
+      marker.style.setProperty('--dial-color-thumb', formatColor({ ...color, a: 1 }, 'oklch'));
       formatButtons.forEach((button, i) => {
         const active = (['hex', 'oklch', 'p3'] as const)[i] === format;
         button.setAttribute('aria-checked', String(active));
@@ -303,7 +304,6 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
         if (active) formatPill.style.transform = `translateX(${i * 100}%)`;
       });
       if (getActiveElement(output) !== output) { output.value = props.value; output.removeAttribute('aria-invalid'); }
-      output.title = props.value;
       cancelAnimationFrame(paintFrame);
       paintFrame = requestAnimationFrame(paint);
     };
@@ -343,7 +343,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       }
       e.stopPropagation();
     });
-    popup.append(tokenList, formatRow, plane, tracks, output);
+    popup.append(formatRow, plane, tracks, output, tokenList);
     root.append(popup);
     const updatePosition = () => {
       if (!popup) return;

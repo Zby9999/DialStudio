@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { DialStore, formatLabel } from '../../store/DialStore';
+import { installTooltips } from '../../tooltip';
 import type { ControlMeta, DialValue } from '../../store/DialStore';
 import { TimelineStore } from '../../store/TimelineStore';
 import type { TimelineClipMeta, TimelineMeta } from '../../store/TimelineStore';
@@ -104,6 +105,7 @@ function DialTimelineDock({
   onVisibilityChange?: (visible: boolean) => void;
   defaultOpen: boolean;
 }) {
+  useEffect(() => installTooltips(), []);
   const [mounted, setMounted] = useState(false);
   const [dockMaxHeight, setDockMaxHeight] = useState(DEFAULT_DOCK_MAX_HEIGHT);
   const visibilityControllerId = useRef(Symbol('dialkit-timeline-visibility'));
@@ -168,7 +170,6 @@ function DialTimelineDock({
         role="separator"
         aria-label="Resize timeline height"
         aria-orientation="horizontal"
-        title="Drag to resize timeline"
       />
       <div
         ref={dockRef}
@@ -314,7 +315,6 @@ function TimelinePlayheadFlag({
       aria-valuemin={0}
       aria-valuemax={duration}
       aria-valuenow={time}
-      title="Drag to scrub the timeline"
     >
       <div className="dialkit-timeline-playhead-stem" />
       <div className="dialkit-timeline-playhead-anchor">
@@ -361,7 +361,6 @@ function TimelineOverview({
     <div
       className="dialkit-timeline-overview"
       onPointerDown={handlePointerDown}
-      title="Drag to scrub the full timeline"
     >
       <div
         className="dialkit-timeline-overview-viewport"

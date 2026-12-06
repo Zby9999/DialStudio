@@ -8,6 +8,7 @@ import { watchControlPresence } from '../control-presence';
 import { mountControlRenderer } from './ControlRenderer';
 import { mountFolder } from './controls';
 import { mountShortcutListener } from './shortcuts';
+import { installTooltips } from '../tooltip';
 import { button, element, svg } from './dom';
 import { mountSourceActions } from '../source-actions';
 import { isInStage } from '../workbench/stage';
@@ -36,6 +37,7 @@ export function mountPanelToolbar(host: HTMLElement, id: string, hookName = 'cre
   };
 }
 export function createDialRoot(options: DialRootOptions = {}) {
+  installTooltips();
   const root = element('div', 'dialkit-root');
   const inline = options.mode === 'inline';
   root.dataset.mode = inline ? 'inline' : 'popover';

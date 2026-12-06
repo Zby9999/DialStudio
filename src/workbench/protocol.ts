@@ -13,6 +13,8 @@ export const WORKBENCH_PATH = '__dialstudio';
 export const STAGE_ATTRIBUTE = 'data-dialstudio-stage';
 /** On the page's `<html>`: the stage's aspect, width:height (`3:4`), Ticket #18. */
 export const STAGE_ASPECT_ATTRIBUTE = 'data-dialstudio-aspect';
+/** On the stage page's `<html>`, set by the host page while the sidebar is collapsed: the timeline dock hides with it. */
+export const SIDEBAR_CLOSED_ATTRIBUTE = 'data-dialstudio-sidebar-closed';
 
 /** The `Symbol.for` keys of the page singletons (src/store/shared.ts). Changing one breaks the host page. */
 export const STORE_KEYS = {

@@ -4,7 +4,7 @@ import { observeTextSize } from '../text-autosize';
 import { createPanelSectionTransition, observePanelHeader } from '../panel-size';
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
-import { defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
+import { atDefault, defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
 import type { ShortcutConfig } from '../store/DialStore';
 import { element, icon, svg, type Mounted } from './dom';
 import { animateSpring } from './animation';
@@ -84,7 +84,6 @@ export function mountFolder(host: HTMLElement, initial: FolderProps) {
     }
     else {
       glyph.style.transform = open ? 'rotate(180deg)' : '';
-      glyph.style.transition = 'transform 250ms ease';
     }
     if (changed && before.width > 0) {
       if (props.isRoot && !props.inline) {
@@ -92,20 +91,7 @@ export function mountFolder(host: HTMLElement, initial: FolderProps) {
         node.style.maxHeight = 'calc(100dvh - 32px)';
         animation = animateSpring(node, p => ({ width: `${before.width + (after.width - before.width) * p}px`, height: `${before.height + (after.height - before.height) * p}px`, borderRadius: `${(wasOpen ? 14 : 21) + (open ? -7 : 7) * p}px` }));
       }
-      else if (!props.isRoot && !props.isSection) {
-        content.style.display = '';
-        const targetHeight = open ? content.scrollHeight : 0;
-        animation = animateSpring(content, p => ({ height: `${before.height + (targetHeight - before.height) * p}px` }));
-        if (!open) {
-          if (animation)
-            animation.onfinish = () => {
-              if (!open)
-                content.style.display = 'none';
-            };
-          else
-            content.style.display = 'none';
-        }
-      }
+      // Folders open and close at once: display alone, set above.
     }
     sectionTransition?.setOpen(open);
   };
@@ -390,6 +376,7 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     dot.style.display = defaultAt === null ? 'none' : '';
     if (defaultAt !== null)
       dot.style.left = defaultDotLeft(defaultAt);
+    handle.toggleAttribute('data-at-default', atDefault(props.value, props.defaultValue));
     const signature = `${min}:${max}:${step}`;
     if (signature !== hashSignature) {
       hashSignature = signature;
@@ -454,8 +441,15 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
           return;
         setStretch(rubberStretch(next.clientX));
         const drag = dragValue(next.clientX);
-        stopSpring();
-        setFill(percentFromValue(drag.value));
+        const { min, max, step } = range();
+        if ((max - min) / step <= 10) {
+          // A slider of a few whole steps (hashmarked): the fill clicks from step to step instead of following the pointer.
+          const target = percentFromValue(drag.committed);
+          if (target !== fillPercent) springFillTo(target);
+        } else {
+          stopSpring();
+          setFill(percentFromValue(drag.value));
+        }
         commit(drag.committed);
       },
       end(cancelled, last) {
