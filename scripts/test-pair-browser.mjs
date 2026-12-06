@@ -226,7 +226,7 @@ try {
     }, `${subject}: the file the page writes back has no pad values left`);
   }
 
-  // The runtime check behind the command line (Ticket #11): a value's name over its limit (#34: six CJK characters
+  // The runtime check behind the command line (Ticket #11): a value's name over its limit (#34: five CJK characters
   // fit, as the fixture's names show without an error; seven do not), written into the file by hand, is listed above
   // the controls in development and reported once on the console. The pair's own label, not drawn, is still checked
   // against a control's limit, and the report names it.

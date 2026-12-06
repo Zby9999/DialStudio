@@ -15,26 +15,26 @@ export type LabelKind = 'subject' | 'section' | 'control' | 'button' | 'option' 
 
 /**
  * The widest each kind of label may be, in CJK characters: the room the narrowest place it is drawn leaves, measured
- * in the showcase's workbench (Compact (Slate), labels 12px, panel 303px; docs/label-limits.md, Issue #34).
+ * in the showcase's workbench (Compact (Slate), labels 12px, panel 283px; docs/label-limits.md, Issue #34).
  */
 export const LABEL_LIMITS: Readonly<Record<LabelKind, number>> = {
   // A Subject's label is drawn as a title only on a panel outside the workbench (the workbench shows its initials):
   // its title row is 278px at 15px.
   subject: 18,
-  // A Section's title row: 283px, the panel less its chevron.
-  section: 23,
+  // A Section's title row: 263px, the panel less its chevron.
+  section: 22,
   // The narrowest is a colour, whose value is drawn in full before its swatch: "rgba(255,255,255,0.125)", the widest
   // a colour's value gets, takes 144px. A select, a text field, an image, a slider and a checkbox all leave more.
-  control: 9,
+  control: 7,
   // An action is a button the width of the panel; its label wraps rather than running out, so one line of it.
-  button: 22,
-  // An option is the value a select shows beside its label: with a 9-wide label the trigger has room for 10. Its
-  // dropdown holds 23.
-  option: 10,
+  button: 20,
+  // An option is the value a select shows beside its label: with a 7-wide label the trigger has room for 11. Its
+  // dropdown holds 21.
+  option: 11,
   // The name of one value of a paired control (#22), drawn inside its own short track beside the other's, with the
   // value after it, and no label for the pair beside it (#63), so it says on its own what it is ("上边距", not "上").
-  // The narrower track is 133.5px, in a row with a lock; beside a four-character value ("-100", 38.6px) it leaves 6.
-  valueName: 6,
+  // The narrower track is 123.5px, in a row with a lock; beside a four-character value ("-100", 38.6px) it leaves 5.
+  valueName: 5,
 };
 
 /**

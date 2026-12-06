@@ -10,7 +10,7 @@ import 'dialstudio/styles.css';
 function App() {
   const hero = useDialKit('Hero', {
     angle: [10, 0, 90, 1],
-    shape: { type: 'select', options: [{ value: 'a', label: '圆形' }, { value: 'b', label: '带圆角的长方形卡片样式' }], default: 'a' },
+    shape: { type: 'select', options: [{ value: 'a', label: '圆形' }, { value: 'b', label: '带圆角的长方形卡片的样式' }], default: 'a' },
     shuffle: { type: 'action' },
     visible: true,
     tint: '#ff0000',

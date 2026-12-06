@@ -97,8 +97,8 @@ try {
     fails(['add', 'hero.inset', 'pair', 'insetA=0,0,10', 'insetB=0,0,20', '--label', '内缩', '--names', '左,右', '--lock'], 'hero.inset: a pair with a lock keeps its two values equal while locked, so they need one range; give both the same range');
     fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=2', '0', '9', '--label', '内缩', '--names', '左,右', '--locked'], 'hero.inset: it starts locked, so its two defaults must be equal (insetA 1, insetB 2)');
     fails(['add', 'hero.inset', 'pair', 'a=1', 'b=1', '0', '9', '--label', '内缩'], 'hero.inset needs --names <value name>,<value name>: the name shown on each of its two values', 2);
-    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左侧的内缩边距,右'], 'hero.insetA: the label "左侧的内缩边距" is 7 wide, over the 6 the name of one value of a pair may be (a CJK character counts 1); shorten it');
-    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '四周留白的内缩距离值', '--names', '左,右'], 'hero.inset: the label "四周留白的内缩距离值" is 10 wide, over the 9 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <short label> --hint "四周留白的内缩距离值"');
+    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左侧的内缩边距,右'], 'hero.insetA: the label "左侧的内缩边距" is 7 wide, over the 5 the name of one value of a pair may be (a CJK character counts 1); shorten it');
+    fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetB=1', '0', '9', '--label', '四周留白的内缩距离值', '--names', '左,右'], 'hero.inset: the label "四周留白的内缩距离值" is 10 wide, over the 7 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <short label> --hint "四周留白的内缩距离值"');
     fails(['add', 'hero.inset', 'pair', 'size=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero already has a control "size" (src/App.tsx:9)');
     fails(['add', 'hero.inset', 'pair', 'padLeft=1', 'insetB=1', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero already has a value "padLeft" (in the pair hero.padding)');
     fails(['add', 'hero.inset', 'pair', 'insetA=1', 'insetA=2', '0', '9', '--label', '内缩', '--names', '左,右'], 'hero.inset: a pair takes <key>=<default> <key>=<default> <min> <max> [<step>], or <key>=<default>,<min>,<max>[,<step>] twice, with two different keys; got insetA=1 insetA=2 0 9');
@@ -132,7 +132,7 @@ try {
   test('organize: a value is named like a control but moves only with its pair', () => {
     ok(['label', 'hero.padLeft', '起']);
     assert.deepEqual(file('hero').structure.controls.padLeft, { label: '起' });
-    fails(['label', 'hero.padLeft', '起点的位置坐标'], 'hero.padLeft: the label "起点的位置坐标" is 7 wide, over the 6 the name of one value of a pair may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.padLeft "起点的位置坐标"');
+    fails(['label', 'hero.padLeft', '起点的位置坐标'], 'hero.padLeft: the label "起点的位置坐标" is 7 wide, over the 5 the name of one value of a pair may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.padLeft "起点的位置坐标"');
     fails(['move', 'hero.padLeft', '--no-section'], 'hero.padLeft is a value of the pair hero.padding; move the pair: dialstudio move hero.padding …');
     ok(['move', 'hero.padding', '--no-section']);
     assert.deepEqual(file('hero').structure.sections, [{ label: '布局', controls: ['size'] }]);
