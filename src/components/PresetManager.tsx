@@ -127,7 +127,7 @@ export function PresetManager({ panelId, presets, activePresetId, onAdd }: Prese
               <div className="dialkit-preset-divider" role="separator" />
               <button type="button" className="dialkit-preset-create" onClick={() => { if (onAdd) onAdd(); else DialStore.saveNewPreset(panelId); close(); triggerRef.current?.focus(); }}>
                 <svg className={iconClass('dialkit-preset-check')} viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('plus') }} />
-                New version
+                New
               </button>
             </motion.div>
           )}
