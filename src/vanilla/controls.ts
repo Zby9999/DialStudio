@@ -308,7 +308,7 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     const { min, max } = range();
     return max > min ? Math.max(0, Math.min(100, (value - min) / (max - min) * 100)) : 0;
   };
-  const handleLeft = (percent: number) => `max(5px, calc(${percent}% - 9px))`;
+  const handleLeft = (percent: number) => `clamp(0px, calc(${percent}% - 2px), calc(100% - 4px))`;
   const setFill = (percent: number) => {
     fillPercent = percent;
     fill.style.width = `${percent}%`;
@@ -378,8 +378,8 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     const active = hovered || interacting;
     const width = wrapper.offsetWidth;
     const dodge = width > 0 && (pct < (18 + label.offsetWidth) / width * 100 || pct > (width - 20 - display.offsetWidth) / width * 100);
-    handle.style.opacity = active ? String(dodge ? 0.1 : dragging ? 0.9 : 0.5) : '0';
-    handle.style.transform = `translateY(-50%) scale(${active ? 1 : 0.25}, ${active && dodge ? 0.75 : 1})`;
+    handle.style.opacity = String(dodge ? 0.15 : dragging ? 1 : active ? 0.8 : 0.6);
+    handle.style.transform = `translateY(-50%) scale(1, ${active && dodge ? 0.75 : 1})`;
     handle.style.transition = 'opacity 150ms, transform 200ms';
     track.classList.toggle('dialkit-slider-active', active);
     track.setAttribute('aria-label', props.ariaLabel ?? props.label);

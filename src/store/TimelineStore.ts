@@ -83,7 +83,7 @@ export function foldLoopTime(
 }
 
 export const TIMELINE_CLIP_COLORS = [
-  '#E8E8E8', // neutral white — slightly off-white so the pure-white selection ring still reads
+  '#E6E8E9', // slate-200 — off-white so the pure-white selection ring still reads
 ];
 
 const EMPTY_TRANSPORT: TimelineTransport = Object.freeze({ time: 0, playing: false, duration: 0, wraps: 0 });

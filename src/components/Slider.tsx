@@ -75,7 +75,7 @@ export function Slider({
   const fillPercent = useMotionValue(percentage);
   const fillWidth = useTransform(fillPercent, (pct) => `${pct}%`);
   const handleLeft = useTransform(fillPercent, (pct) =>
-    `max(5px, calc(${pct}% - 9px))`
+    `clamp(0px, calc(${pct}% - 2px), calc(100% - 4px))`
   );
 
   // Rubber band motion values
@@ -314,13 +314,14 @@ export function Slider({
     }
   }
   const valueDodge = percentage < leftThreshold || percentage > rightThreshold;
-  const handleOpacity = !isActive
-    ? 0
-    : valueDodge
-      ? 0.1
-      : isDragging
-        ? 0.9
-        : 0.5;
+  // Compact (Slate): the handle always shows, dimmed where it would sit on the label or value.
+  const handleOpacity = valueDodge
+    ? 0.15
+    : isDragging
+      ? 1
+      : isActive
+        ? 0.8
+        : 0.6;
 
   // The ≤ 10 threshold separates discrete sliders
   // (like step=2 on a 0–10 range → 5 steps) from continuous ones.
@@ -394,7 +395,7 @@ export function Slider({
           }}
           animate={{
             opacity: handleOpacity,
-            scaleX: isActive ? 1 : 0.25,
+            scaleX: 1,
             scaleY: isActive && valueDodge ? 0.75 : 1,
           }}
           transition={{
