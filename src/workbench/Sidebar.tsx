@@ -44,6 +44,15 @@ function CollapseSlot({ button }: { button: HTMLButtonElement }) {
   return <span ref={slot} className="dialstudio-collapse-slot" />;
 }
 
+/** Where the opened column goes: on the initials' right edge and top, fixed, to reach out of the sidebar. */
+function placeNames(nav: HTMLElement) {
+  const box = nav.getBoundingClientRect();
+  const view = nav.ownerDocument.defaultView;
+  nav.style.setProperty('--dialstudio-names-right', `${(view?.innerWidth ?? box.right) - box.right}px`);
+  nav.style.setProperty('--dialstudio-names-top', `${box.top}px`);
+  nav.style.setProperty('--dialstudio-names-from', `${box.width}px`);
+}
+
 /**
  * `playbar`: the stage's play bar store, for the title bar's replay button (#58). `collapse`: the host's collapse
  * button, shown at the right end of the title bar.
@@ -68,21 +77,28 @@ export function WorkbenchSidebar({ playbar, collapse }: { playbar: PlaybarSource
   return (
     <div className="dialstudio-sidebar-body">
       {subjects.length > 1 && (
-        <nav className="dialkit-root dialstudio-subjects" data-dialstudio-subjects="" aria-label="Subject">
-          {subjects.map((subject) => (
-            <button
-              key={subject.id}
-              type="button"
-              className="dialstudio-subject"
-              data-subject={subject.id}
-              title={subject.label}
-              aria-label={subject.label}
-              aria-pressed={subject.id === shown}
-              onClick={() => choose(subject.id)}
-            >
-              {initials.get(subject.id)}
-            </button>
-          ))}
+        <nav className="dialkit-root dialstudio-subjects" data-dialstudio-subjects="" aria-label="Subject" onPointerEnter={(e) => placeNames(e.currentTarget)}>
+          {/* Holds the column's width while its buttons are opened out of it: their initials, unseen. */}
+          <div className="dialstudio-subjects-sizer" aria-hidden="true">
+            {subjects.map((subject) => <span key={subject.id} className="dialstudio-subject">{initials.get(subject.id)}</span>)}
+          </div>
+          {/* Hovering the column opens these same buttons to the left, over the stage, to their full names. */}
+          <div className="dialstudio-subjects-list">
+            {subjects.map((subject) => (
+              <button
+                key={subject.id}
+                type="button"
+                className="dialstudio-subject"
+                data-subject={subject.id}
+                aria-label={subject.label}
+                aria-pressed={subject.id === shown}
+                onClick={() => choose(subject.id)}
+              >
+                <span className="dialstudio-subject-initials">{initials.get(subject.id)}</span>
+                <span className="dialstudio-subject-name" aria-hidden="true">{subject.label}</span>
+              </button>
+            ))}
+          </div>
         </nav>
       )}
       <div className="dialstudio-sidebar-panel">
