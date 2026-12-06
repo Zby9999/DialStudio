@@ -41,26 +41,31 @@ export type Site = {
   global: boolean;
 };
 
-/** A `<script src>` or stylesheet `<link href>` of a page that loads a DialKit build kept in the project. */
+/** A `<script src>` or stylesheet `<link href>` of a page that loads a DialKit build. */
 export type BuildTag = {
   kind: 'script' | 'style';
   line: number;
   /** The attribute value's offsets in the page. */
   start: number;
   end: number;
-  url: string;
-  /** The folder of the copy (`…/vendor/dialkit`). */
-  dir: string;
-  /** The same URL into the folder that gets Dialstudio's build (`…/vendor/dialstudio/browser.global.js`). */
-  next: string;
+  /** The copy kept in the project (a folder named dialkit, or a file named dialkit…); null for the installed package. */
+  copy: string | null;
+  /** Where Dialstudio's build goes, beside the copy (`…/vendor/dialstudio/browser.global.js`), and its URL. */
+  target: string | null;
+  next: string | null;
 };
+
+/** The file of Dialstudio's vanilla build a tag of this kind loads. */
+export function buildFile(kind: BuildTag['kind']): string {
+  return kind === 'script' ? 'browser.global.js' : 'styles.css';
+}
 
 /** An HTML page that loads a DialKit build kept in the project. */
 export type Page = {
   file: string;
   text: string;
   tags: BuildTag[];
-  /** The page's own scripts (`<script src>` of files in the project), which declare panels for it too. */
+  /** The page's own scripts and the modules they import (files of the project), which declare panels for it too. */
   scripts: string[];
 };
 
@@ -76,9 +81,9 @@ export type Scan = {
    */
   mentions: { file: string; line: number; text: string }[];
   /** Strings that name a `dialkit:` localStorage key: code reading the values DialKit kept in the browser. */
-  storage: { file: string; line: number; key: string }[];
+  storage: { file: string; line: number; key: string; op: 'reads' | 'writes' | 'removes' }[];
   pages: Page[];
-  /** Folders holding a copy of DialKit (a folder named dialkit). */
+  /** Copies of DialKit's build kept in the project: a folder named dialkit, or a file named dialkit…. */
   copies: string[];
 };
 
@@ -114,9 +119,10 @@ export function scan(root: string): Scan {
   for (const file of sourceFiles(root)) {
     const text = fs.readFileSync(file, 'utf8');
     if (!/dialkit/i.test(text)) continue;
-    const copy = /^(.*?[\\/])?dialkit(?=[\\/])/i.exec(path.relative(root, file));
-    if (copy) {
-      copies.add(path.join(root, copy[0]));
+    const copy = copyOf(file);
+    // A build (plain script) in a dialkit folder is a copy; the project's own modules there are code like any other.
+    if (copy && /\.(c|m)?js$/i.test(file) && !/\bfrom\s*['"]dialkit|\brequire\(\s*['"]dialkit/.test(text)) {
+      copies.add(copy);
       continue;
     }
     if (/\.html?$/i.test(file)) {
@@ -130,20 +136,29 @@ export function scan(root: string): Scan {
       mentions.push({ file, line: 0, text: 'mentions dialkit and could not be read; check it by hand' });
       continue;
     }
-    for (const found of stringMentions(mod)) {
-      if ('key' in found) storage.push(found);
-      else mentions.push(found);
+    for (const mention of stringMentions(mod)) {
+      if ('key' in mention) storage.push(mention);
+      else mentions.push(mention);
     }
     const imports = dialkitImports(mod);
-    const found = findSites(mod, imports);
-    if (!imports.size && !hasDialkitSource(mod) && !found.length) continue;
+    const declared = findSites(mod, imports);
+    if (!imports.size && !hasDialkitSource(mod) && !declared.length) continue;
     mods.push(mod);
-    sites.push(...found);
+    sites.push(...declared);
   }
+  for (const page of pages) for (const tag of page.tags) if (tag.copy) copies.add(tag.copy);
   return { mods, sites, mentions, storage, pages, copies: [...copies].sort() };
 }
 
-/** The tags of an HTML page that load a file from a folder named dialkit, and the page's other local scripts. */
+/** The copy of DialKit `file` is part of: its folder named dialkit, or the file itself when it is named dialkit…. */
+function copyOf(file: string): string | null {
+  const parts = file.split(/[\\/]/);
+  const i = parts.findIndex((part, k) => k < parts.length - 1 && part.toLowerCase() === 'dialkit');
+  if (i >= 0) return parts.slice(0, i + 1).join(path.sep);
+  return /^dialkit[\w.-]*\.(c|m)?(js|css)$/i.test(parts[parts.length - 1]) ? file : null;
+}
+
+/** The tags of an HTML page that load a DialKit build, and the page's scripts (with what they import). */
 function buildTags(root: string, file: string, text: string): Page {
   const tags: BuildTag[] = [];
   const scripts: string[] = [];
@@ -154,19 +169,50 @@ function buildTags(root: string, file: string, text: string): Page {
     const url = attr[3];
     if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(url)) continue;
     const plain = url.replace(/[?#].*$/, '');
-    const local = plain.startsWith('/') ? path.join(root, plain) : path.resolve(path.dirname(file), plain);
+    // A root-relative URL is served from the project root, or from public/ (Vite).
+    const local = plain.startsWith('/')
+      ? [path.join(root, plain), path.join(root, 'public', plain)].find((f) => fs.existsSync(f)) ?? path.join(root, plain)
+      : path.resolve(path.dirname(file), plain);
     const start = m.index + attr.index + attr[0].length - 1 - url.length;
     const kind = m[1].toLowerCase() === 'script' ? 'script' : /\.css$/i.test(plain) ? 'style' : null;
-    const dir = /^(.*?\/)?dialkit(?=\/)/i.exec(plain);
-    if (kind && dir) {
+    const copy = kind ? copyOf(local) : null;
+    if (kind && copy) {
+      const installed = /[\\/]node_modules[\\/]/.test(local);
+      // The URL of the folder that holds the copy: the copy's own path, less as many segments as it has past it.
+      const past = path.relative(path.dirname(copy), local).split(path.sep).length;
+      const base = plain.split('/').slice(0, -past).join('/');
       tags.push({
-        kind, line: lineOf(text, m.index), start, end: start + url.length, url,
-        dir: plain.startsWith('/') ? path.join(root, dir[0]) : path.resolve(path.dirname(file), dir[0]),
-        next: `${dir[1] ?? ''}dialstudio/${kind === 'script' ? 'browser.global.js' : 'styles.css'}`,
+        kind, line: lineOf(text, m.index), start, end: start + url.length,
+        copy: installed ? null : copy,
+        target: installed ? null : path.join(path.dirname(copy), 'dialstudio', buildFile(kind)),
+        next: installed ? null : `${base ? `${base}/` : ''}dialstudio/${buildFile(kind)}`,
       });
     } else if (kind === 'script' && fs.existsSync(local)) scripts.push(local);
   }
-  return { file, text, tags, scripts };
+  return { file, text, tags, scripts: imported([...scripts, file]) };
+}
+
+/** `files` and every file of the project they import by a relative path, followed through. */
+function imported(files: string[]): string[] {
+  const seen = new Set<string>();
+  const queue = [...files];
+  while (queue.length) {
+    const file = queue.shift()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    let text: string;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])(\.{1,2}\/[^"']+)\1/g)) {
+      const base = path.resolve(path.dirname(file), m[2]);
+      const target = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs', '/index.ts', '/index.js'].map((ext) => base + ext).find((f) => fs.existsSync(f) && fs.statSync(f).isFile());
+      if (target) queue.push(target);
+    }
+  }
+  return [...seen].filter((f) => !/\.html?$/i.test(f));
 }
 
 /** Strings in the code that name DialKit, other than the module names the command rewrites. */
@@ -178,13 +224,34 @@ function stringMentions(mod: Mod): (Scan['mentions'][number] | Scan['storage'][n
     // A name or a key (no spaces) that says dialkit; prose that mentions it is not code that uses it.
     if (typeof value === 'string' && /dialkit/.test(value) && !/\s/.test(value) && !sources.has(n)) {
       const line = lineOf(mod.text, n.start);
-      if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value });
+      if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value, op: storageOp(mod, n) });
       else out.push({ file: mod.file, line, text: `mentions ${JSON.stringify(value.length > 60 ? `${value.slice(0, 57)}...` : value)}; check it by hand` });
     }
     for (const c of children(n)) visit(c);
   };
   visit(mod.ast.program);
   return out;
+}
+
+/**
+ * What the code does with a `dialkit:` key: the localStorage call it is given to, directly or through the const that
+ * holds it. Anything else counts as a read.
+ */
+function storageOp(mod: Mod, key: N): 'reads' | 'writes' | 'removes' {
+  const uses = [key];
+  const declarator = mod.parents.get(key);
+  if (declarator?.type === 'VariableDeclarator' && declarator.init === key && declarator.id.type === 'Identifier') {
+    const binding = lookupBinding(mod, declarator.id);
+    if (binding) uses.push(...(refIndex(mod).refs.get(binding) ?? []));
+  }
+  const methods = uses.map((use) => {
+    const call = mod.parents.get(use);
+    const callee = call?.type === 'CallExpression' && call.arguments[0] === use ? unwrap(call.callee) : null;
+    return callee?.type === 'MemberExpression' && !callee.computed ? callee.property.name as string : null;
+  });
+  if (methods.includes('setItem')) return 'writes';
+  if (methods.includes('removeItem') && !methods.includes('getItem')) return 'removes';
+  return 'reads';
 }
 
 /** Local names of what the module imports from dialkit, to the imported name. */
@@ -479,7 +546,7 @@ const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$\u200c\u200d]*$/u;
  * The function that gives a Subject's flat values the nested shape DialKit gave them, the same object for the same
  * values (so code that compares them, as a hook's dependency, sees no change where there is none).
  */
-function shapeFunction(mod: Mod, edit: SiteEdit, str: (text: string) => string): string {
+function shapeFunction(mod: Mod, edit: SiteEdit, fn: string, str: (text: string) => string): string {
   type Tree = Map<string, Tree | string>;
   const tree: Tree = new Map();
   for (const [from, key] of edit.controls) {
@@ -493,8 +560,7 @@ function shapeFunction(mod: Mod, edit: SiteEdit, str: (text: string) => string):
   }
   const write = (node: Tree): string => `{ ${[...node].map(([k, v]) => `${IDENTIFIER.test(k) ? k : str(k)}: ${typeof v === 'string' ? v : write(v)}`).join(', ')} }`;
   const typed = /\.(m|c)?tsx?$/.test(mod.file);
-  const fn = `${edit.key}Shape`;
-  const map = `${edit.key}Shapes`;
+  const map = `${fn}s`;
   const eol = mod.eol;
   return [
     `const ${map} = new WeakMap${typed ? '<object, unknown>' : ''}();`,
@@ -506,6 +572,14 @@ function shapeFunction(mod: Mod, edit: SiteEdit, str: (text: string) => string):
     `  return ${map}.get(v)${typed ? ' as typeof shape' : ''};`,
     '}',
   ].join(eol);
+}
+
+/** `base`, or `base2`, `base3`…: the first name the module uses nowhere, with its cache (`…s`) free as well. */
+function freeName(mod: Mod, base: string): string {
+  const used = (name: string) => new RegExp(`(^|[^\\w$])${name}s?($|[^\\w$])`, 'u').test(mod.text);
+  let name = base;
+  for (let n = 2; used(name); n++) name = `${base}${n}`;
+  return name;
 }
 
 /** What a use of the values hands them to, in a few words of the code: `dials={v}`, `readDials(SPEC, v)`. */
@@ -526,10 +600,23 @@ function topStatement(mod: Mod, node: N): N {
   return n;
 }
 
-/** Edits to one module: imports, and each site given an edit. Returns the new text and what it could not do. */
-export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (line: number, text: string) => void, also: { start: number; end: number; text: string }[] = []): string {
+/** A replacement of the text between two offsets. */
+export type TextEdit = { start: number; end: number; text: string };
+
+/** `text` with `edits` (which do not overlap) made. */
+export function applyEdits(text: string, edits: TextEdit[]): string {
+  const s = new MagicString(text);
+  for (const edit of edits) s.overwrite(edit.start, edit.end, edit.text);
+  return s.toString();
+}
+
+/**
+ * Edits to one module: imports, each site given an edit, and `tags` (a page's tags that load a DialKit build). Returns
+ * the new text, and reports through `manual` what it could not do.
+ */
+export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (line: number, text: string) => void, tags: TextEdit[] = []): string {
   const s = new MagicString(mod.text);
-  for (const edit of also) s.overwrite(edit.start, edit.end, edit.text);
+  for (const edit of tags) s.overwrite(edit.start, edit.end, edit.text);
   const str = quoter(mod);
   for (const node of sourceNodes(mod)) {
     const sub = dialkitSource(node.value)!;
@@ -594,12 +681,12 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
     const found = reads(site, new Set([...paths, ...edit.replay]), folders);
     if (edit.shape) {
       // Handed on whole: the values keep the shape DialKit gave them, so the code that takes them reads them as before.
-      const fn = `${edit.key}Shape`;
+      const fn = freeName(mod, `${edit.key}Shape`);
       s.appendLeft(site.call.start, `${fn}(`);
       s.appendRight(site.call.end, ')');
       const top = topStatement(mod, site.call);
       const at = (top.leadingComments as N[] | undefined)?.[0]?.start ?? top.start;
-      s.appendLeft(at, `${shapeFunction(mod, edit, str)}${mod.eol}${mod.eol}`);
+      s.appendLeft(at, `${shapeFunction(mod, edit, fn, str)}${mod.eol}${mod.eol}`);
       const other = found.others[0];
       const where = other ? `line ${lineOf(mod.text, other.start)}: ${handedTo(mod, other)}` : `line ${site.line}`;
       const keyMap = edit.controls.map(([from, key]) => `${from} → ${key}`);

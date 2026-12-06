@@ -124,6 +124,44 @@ try {
       'bench/index.html:10: loads the DialKit build kept in bench/vendor/dialkit; it stays while desk (line 13) is left to do by hand. Then copy browser.global.js and styles.css from node_modules/dialstudio/dist/vanilla to bench/vendor/dialstudio, and load them here and at line 6 in its place',
     ), result.out);
   });
+
+  test('edge cases: a taken name, a write to storage, a page under public/, a panel imported by a page, the installed build, code in a dialkit folder', () => {
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(project, file)), { recursive: true });
+      fs.writeFileSync(path.join(project, file), text);
+    };
+    const stub = read('bench/vendor/dialkit/browser.global.js');
+    write('src/Lens.tsx', read('src/Lens.tsx').replace('/** The values', "const lensShape = 'round';\n\n/** The values"));
+    write('src/save-pen.ts', "export const savePen = (values: unknown) => localStorage.setItem('dialkit:pen', JSON.stringify({ values }));\n");
+    // Served from public/ by Vite under /vendor/…; declares no panel, so it is swapped.
+    write('public/vendor/dialkit/browser.global.js', stub);
+    write('splash.html', '<script src="/vendor/dialkit/browser.global.js"></script>\n<p>splash</p>\n');
+    // A panel in a module the page's script imports, not on the exported page: the build stays.
+    write('kiosk/vendor/dialkit/browser.global.js', stub);
+    write('kiosk/index.html', '<script src="./vendor/dialkit/browser.global.js"></script>\n<script type="module" src="./app.js"></script>\n');
+    write('kiosk/app.js', "import './panel.js';\n");
+    write('kiosk/panel.js', "DialKit.createDialKit('亭', { 亮度: [1, 0, 2, 0.1] }, { id: 'kiosk' });\n");
+    // DialKit's installed build, loaded straight from node_modules: reported, never written into.
+    write('node_modules/dialkit/dist/browser.global.js', stub);
+    write('installed.html', '<script src="./node_modules/dialkit/dist/browser.global.js"></script>\n');
+    // The project's own module in a folder named dialkit is code, not a copy of DialKit.
+    write('src/dialkit/panels.ts', "import { useDialKit } from 'dialkit';\nexport const usePanels = () => useDialKit('面板', { 大小: [1, 0, 2, 1] }, { id: 'panels' });\n");
+    planned();
+    const result = run(['dialkit-export.json', '--write']);
+    assert.equal(result.code, 0, result.err);
+    const lens = read('src/Lens.tsx');
+    assert.ok(lens.includes('const v = lensShape2(useDialKit(') && lens.includes("const lensShape = 'round';"), lens);
+    assert.ok(result.out.includes("src/save-pen.ts:1: writes \"dialkit:pen\", where DialKit kept pen's values in the browser; Dialstudio keeps them in dialstudio/works/default/pen.json, by new keys (笔触.粗细 → width, 笔触.颜色 → color, 虚线 → dashed), and does not read this: set values with npx dialstudio set pen.width <value> (for 笔触.粗细), or with setValue on a page that declares it"), result.out);
+    assert.equal(read('splash.html'), '<script src="/vendor/dialstudio/browser.global.js"></script>\n<p>splash</p>\n');
+    assert.ok(exists('public/vendor/dialstudio/browser.global.js') && !exists('vendor'), 'the build goes beside the copy, in public/');
+    assert.ok(result.out.includes('public/vendor/dialkit: a copy of DialKit kept in the project, which no page loads now: delete it'), result.out);
+    assert.ok(result.out.includes('kiosk/index.html:1: loads the DialKit build kept in kiosk/vendor/dialkit; it stays while kiosk (kiosk/panel.js:1) is left to do by hand.'), result.out);
+    assert.equal(exists('kiosk/vendor/dialstudio'), false);
+    assert.ok(result.out.includes("installed.html:1: loads ./node_modules/dialkit/dist/browser.global.js, DialKit's installed build: once dialstudio is installed, load node_modules/dialstudio/dist/vanilla/browser.global.js in its place"), result.out);
+    assert.equal(exists('node_modules/dialstudio'), false, 'nothing is written into node_modules');
+    assert.ok(result.out.includes('src/dialkit/panels.ts:2: panels was not on the exported page'), result.out);
+    assert.ok(!result.out.includes('src/dialkit: a copy'), result.out);
+  });
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }
