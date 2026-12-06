@@ -728,7 +728,7 @@ The package ships a Skill for coding agents in `skills/dialstudio/` (issue #25).
 - `commands.md`: the command line cheat sheet, which `SKILL.md` points to.
 - `install.md`: what to do when the user says 装上 Dialstudio: run [`dialstudio init`](#setting-a-project-up), fix what a failed step names, start the dev server and hand over the workbench address (issue #26).
 
-The label limits and Section capacities it quotes are `LABEL_LIMITS` (`src/label-limits.ts`) and `MAX_CONTROLS_PER_SECTION` / `MAX_SECTIONS_PER_SUBJECT` (`src/cli/rules.ts`); `scripts/test-cli-skill.mjs` fails when they drift apart. Later work (the evaluation set) adds files beside these and a line in `SKILL.md` pointing to each.
+The label limits and Section capacities it quotes are `LABEL_LIMITS` (`src/label-limits.ts`) and `MAX_CONTROLS_PER_SECTION` / `MAX_SECTIONS_PER_SUBJECT` (`src/cli/rules.ts`); `scripts/test-cli-skill.mjs` fails when they drift apart.
 
 ```sh
 npx dialstudio install-skill
