@@ -16,7 +16,7 @@
   "structure": {
     "sections": [
       {
-        "label": "标题文字的排版设置",
+        "label": "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置",
         "controls": [
           "angle",
           "shape"
@@ -31,7 +31,7 @@
         "label": "形状"
       },
       "shuffle": {
-        "label": "重新打乱颜色"
+        "label": "重新打乱所有方块的颜色并且按照新的顺序重新排列"
       },
       "visible": {
         "label": "显示"
