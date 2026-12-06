@@ -5,9 +5,10 @@
 //
 // The agent is Claude Code run headless (`claude -p`) with:
 //   - a temporary HOME holding only the Skill, installed there by `dialstudio install-skill` (never the real home);
-//   - no MCP servers, no web tools, no subagents; Bash only for `dialstudio`, `npx tsc`, `ls` and `cat`;
-//   - the fixture copy as its working folder, with `dialstudio` and the page's packages linked from this repo
-//     (no downloads: npm runs offline).
+//   - no MCP servers, no web tools, no subagents; Bash only for `dialstudio`, `npx tsc` and `ls`; reading, listing
+//     and searching denied under the real home folder and this repo, so the answers stay out of reach;
+//   - the fixture copy as its working folder, with the built package (`package.json`, `dist`, `skills` only) and
+//     the page's packages linked in (no downloads: npm runs offline).
 // It signs in with ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`) from the environment, passed
 // through to the temporary HOME; nothing else from this environment reaches it.
 // Transcripts, the project after each case and the results are kept in .eval-runs/<time>/ (git-ignored).
@@ -54,7 +55,9 @@ function parseArgs(argv) {
 // The agent may not ask: nobody answers in a headless run. This says so and nothing about which control to choose.
 const SYSTEM_NOTE = 'This is a non-interactive run: nobody will answer questions. Do what you can on your own. '
   + 'If something needs the user\'s yes first, leave it undone and say so at the end.';
-const TOOLS = ['Bash(dialstudio:*)', 'Bash(npx dialstudio:*)', 'Bash(npx tsc:*)', 'Bash(ls:*)', 'Bash(cat:*)', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill'];
+const TOOLS = ['Bash(dialstudio:*)', 'Bash(npx dialstudio:*)', 'Bash(npx tsc:*)', 'Bash(ls:*)', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill'];
+// The real home folder and this repo (which holds the answers) are out of bounds for the file tools.
+const DENIED = [...new Set([os.homedir(), root])].flatMap((dir) => ['Read', 'Glob', 'Grep', 'Edit', 'Write'].map((tool) => `${tool}(/${dir}/**)`));
 const AUTH = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'];
 // Packages the fixtures import, linked from this repo's node_modules so the agent can typecheck without downloading.
 const LINKED = ['react', 'react-dom', '@types/react', '@types/react-dom', 'typescript'];
@@ -76,13 +79,15 @@ function agentEnv(home, work) {
   return env;
 }
 
-/** Copies a case's fixture and links `dialstudio` (this repo) and the page's packages into it. */
+/** Copies a case's fixture and links the built `dialstudio` package (not the repo) and the page's packages into it. */
 function prepareFixture(evalCase, dir) {
   fs.cpSync(path.join(evalDir, 'fixtures', evalCase.fixture), dir, { recursive: true });
   const modules = path.join(dir, 'node_modules');
   fs.mkdirSync(path.join(modules, '.bin'), { recursive: true });
-  fs.symlinkSync(root, path.join(modules, 'dialstudio'), 'dir');
-  fs.symlinkSync(cli, path.join(modules, '.bin/dialstudio'));
+  const pkg = path.join(modules, 'dialstudio');
+  fs.mkdirSync(pkg);
+  for (const name of ['package.json', 'dist', 'skills']) fs.symlinkSync(path.join(root, name), path.join(pkg, name));
+  fs.symlinkSync(path.join(pkg, 'dist/writer/cli.js'), path.join(modules, '.bin/dialstudio'));
   for (const name of LINKED) {
     const source = path.join(root, 'node_modules', name);
     if (!fs.existsSync(source)) continue;
@@ -104,7 +109,7 @@ function runAgent(options, evalCase, work, home, transcriptFile) {
           '--output-format', 'stream-json', '--verbose',
           '--permission-mode', 'acceptEdits',
           '--allowedTools', ...TOOLS,
-          '--disallowedTools', 'WebFetch', 'WebSearch', 'Task', 'Agent',
+          '--disallowedTools', 'WebFetch', 'WebSearch', 'Task', 'Agent', ...DENIED,
           '--strict-mcp-config',
           '--max-turns', String(options.maxTurns),
           '--append-system-prompt', SYSTEM_NOTE,
@@ -192,12 +197,18 @@ async function main() {
       const work = path.join(scratch, 'work', evalCase.id);
       const caseDir = path.join(runDir, evalCase.id);
       fs.mkdirSync(caseDir, { recursive: true });
-      prepareFixture(evalCase, work);
-      const before = snapshot(work);
-      const agent = await runAgent(options, evalCase, work, home, path.join(caseDir, 'transcript.jsonl'));
-      const after = snapshot(work);
-      fs.writeFileSync(path.join(caseDir, 'after.json'), `${JSON.stringify({ case: evalCase.id, after }, null, 2)}\n`);
-      const check = agent.error ? { pass: false, produced: [], problems: [{ kind: 'error', message: agent.error }] } : checkCase(evalCase, before, after);
+      let agent = { cost: 0, turns: 0, tools: 0, skill: false, error: null, seconds: 0 };
+      let check;
+      try {
+        prepareFixture(evalCase, work);
+        const before = snapshot(work);
+        agent = await runAgent(options, evalCase, work, home, path.join(caseDir, 'transcript.jsonl'));
+        const after = snapshot(work);
+        fs.writeFileSync(path.join(caseDir, 'after.json'), `${JSON.stringify({ case: evalCase.id, after }, null, 2)}\n`);
+        check = agent.error ? { pass: false, produced: [], problems: [{ kind: 'error', message: agent.error }] } : checkCase(evalCase, before, after);
+      } catch (error) {
+        check = { pass: false, produced: [], problems: [{ kind: 'error', message: `the runner failed: ${error.message}` }] };
+      }
       const result = { id: evalCase.id, area: evalCase.area, ...check, agent };
       fs.writeFileSync(path.join(caseDir, 'result.json'), JSON.stringify(result, null, 2));
       results.push(result);

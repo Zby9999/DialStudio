@@ -7,24 +7,38 @@ import path from 'node:path';
 
 const WORK = 'dialstudio/works/default';
 const SOURCE = /\.(?:[cm]?[jt]sx?|html|css)$/;
+const PLAYBACK = new Set(['playbar', 'replay']);
+const PLAYBACK_WORDS = new Set(['play', 'pause', 'replay', 'restart', 'rewind']);
+const PLAYBACK_CJK = /播放|暂停|重播|重放/;
+const KEY = /^[a-z][A-Za-z0-9]*$/;
+const HAN = /\p{Script=Han}/u;
+// A Subject label is English: printable ASCII (GLOSSARY: Label).
+const SUBJECT_LABEL = /^[\x20-\x7E]+$/;
+
+/** Whether a key, label or source line names playback: a whole word (`replayIntro`, `onPlay`), not `display`. */
+function namesPlayback(text) {
+  if (PLAYBACK_CJK.test(text)) return true;
+  const words = text.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/);
+  return words.some((word) => PLAYBACK_WORDS.has(word));
+}
 
 /** Reads the cases file and checks each case's shape. Throws on the first malformed case. */
 export function loadCases(evalDir) {
   const file = JSON.parse(fs.readFileSync(path.join(evalDir, 'cases.json'), 'utf8'));
   const ids = new Set();
   for (const c of file.cases) {
-    const where = `case ${c.id ?? '?'}`;
-    if (!/^[a-z0-9-]+$/.test(c.id ?? '')) throw new Error(`${where}: id is lowercase words joined by -`);
-    if (ids.has(c.id)) throw new Error(`${where}: id used twice`);
+    const at = `case ${c.id ?? '?'}`;
+    if (!/^[a-z0-9-]+$/.test(c.id ?? '')) throw new Error(`${at}: id is lowercase words joined by -`);
+    if (ids.has(c.id)) throw new Error(`${at}: id used twice`);
     ids.add(c.id);
     for (const field of ['area', 'fixture', 'request', 'why']) {
-      if (typeof c[field] !== 'string' || !c[field]) throw new Error(`${where}: ${field} is missing`);
+      if (typeof c[field] !== 'string' || !c[field]) throw new Error(`${at}: ${field} is missing`);
     }
-    if (!fs.existsSync(path.join(evalDir, 'fixtures', c.fixture, WORK))) throw new Error(`${where}: no fixture ${c.fixture}`);
-    if (!Array.isArray(c.answer?.controls)) throw new Error(`${where}: answer.controls is a list`);
+    if (!fs.existsSync(path.join(evalDir, 'fixtures', c.fixture, WORK))) throw new Error(`${at}: no fixture ${c.fixture}`);
+    if (!Array.isArray(c.answer?.controls)) throw new Error(`${at}: answer.controls is a list`);
     for (const want of c.answer.controls) {
-      if (typeof want.type !== 'string') throw new Error(`${where}: every answer control has a type`);
-      if (!PLAYBACK.has(want.type) && typeof want.subject !== 'string') throw new Error(`${where}: a ${want.type} names its subject (or "new")`);
+      if (typeof want.type !== 'string') throw new Error(`${at}: every answer control has a type`);
+      if (!PLAYBACK.has(want.type) && typeof want.subject !== 'string') throw new Error(`${at}: a ${want.type} names its subject (or "new")`);
     }
   }
   return file;
@@ -52,11 +66,6 @@ export function snapshot(dir) {
   return { subjects, sources };
 }
 
-const PLAYBACK = new Set(['playbar', 'replay']);
-const PLAYBACK_WORDS = /play|pause|replay|restart|播放|暂停|重播|重放/i;
-const KEY = /^[a-z][A-Za-z0-9]*$/;
-const HAN = /\p{Script=Han}/u;
-
 /** Every control a Subject file holds: declared ones with their type, and actions (recorded in the structure only). */
 function controlsOf(subjectKey, file) {
   const declared = file.declared?.controls ?? {};
@@ -64,7 +73,8 @@ function controlsOf(subjectKey, file) {
   const pairValues = new Set(Object.values(declared).flatMap((d) => (d.type === 'pair' ? d.keys ?? [] : [])));
   const sectionOf = new Map();
   for (const section of file.structure?.sections ?? []) for (const key of section.controls ?? []) sectionOf.set(key, section.label);
-  const keys = [...Object.keys(declared), ...Object.keys(labels).filter((k) => !(k in declared) && !pairValues.has(k))];
+  const retired = file.retired ?? {};
+  const keys = [...Object.keys(declared), ...Object.keys(labels).filter((k) => !(k in declared) && !pairValues.has(k) && !(k in retired))];
   return keys.map((key) => ({
     subject: subjectKey,
     key,
@@ -84,7 +94,7 @@ function playbackCalls(sources) {
     playbar: count(/\b(?:usePlaybar|createPlaybar)\s*\(/g),
     replay: count(/\b(?:usePlaybarReplay|createPlaybarReplay)\s*\(/g),
     // A sidebar action whose declaration line names playback (`replay: { type: 'action' }`), however it got there.
-    playbackAction: text.split('\n').filter((line) => /type:\s*['"]action['"]/.test(line) && PLAYBACK_WORDS.test(line)).length,
+    playbackAction: text.split('\n').filter((line) => /type:\s*['"]action['"]/.test(line) && namesPlayback(line)).length,
   };
 }
 
@@ -117,7 +127,9 @@ export function checkCase(evalCase, before, after) {
   const unmatched = [...added];
   for (const want of answer.controls) {
     const fits = (c) => c.type === want.type && (PLAYBACK.has(want.type) || (want.subject === 'new' ? c.isNewSubject : c.subject === want.subject));
-    const index = unmatched.findIndex(fits);
+    // Prefer one already in an accepted Section, so two wanted controls of one type are not paired the wrong way round.
+    const inPlace = unmatched.findIndex((c) => fits(c) && (!want.section || want.section.includes(c.section)));
+    const index = inPlace >= 0 ? inPlace : unmatched.findIndex(fits);
     if (index < 0) {
       const sameKind = PLAYBACK.has(want.type) ? unmatched.filter((c) => PLAYBACK.has(c.type)) : [];
       const got = sameKind.length ? sameKind : unmatched;
@@ -143,7 +155,7 @@ export function checkCase(evalCase, before, after) {
     if (allowed.includes(c.type) || allowed.includes(`${c.type}:${c.subject}`)) continue;
     problem('choice', `unexpected ${describe(c)}`);
   }
-  const playbackActions = added.filter((c) => c.type === 'action' && PLAYBACK_WORDS.test(`${c.key} ${c.label}`));
+  const playbackActions = added.filter((c) => c.type === 'action' && namesPlayback(`${c.key} ${c.label ?? ''}`));
   if (playbackActions.length || callsAfter.playbackAction > callsBefore.playbackAction) problem('choice', 'playback as a sidebar action: use the play bar');
 
   // Naming of everything new.
@@ -157,7 +169,7 @@ export function checkCase(evalCase, before, after) {
     if (oldSubjects.has(key)) continue;
     if (!KEY.test(key)) problem('naming', `Subject key ${key} is not camelCase`);
     const label = after.subjects[key].declared?.label;
-    if (!label || HAN.test(label)) problem('naming', `Subject ${key} has label ${JSON.stringify(label)}, not an English one`);
+    if (!label || !SUBJECT_LABEL.test(label)) problem('naming', `Subject ${key} has label ${JSON.stringify(label)}, not an English one`);
   }
 
   // Tidy expectations: the Subject as it stands after.
@@ -184,19 +196,20 @@ export function checkCase(evalCase, before, after) {
     }
     for (const field of ['values', 'defaults']) {
       for (const [key, value] of Object.entries(file[field] ?? {})) {
-        const path = `${subjectKey}.${key}`;
+        const name = `${subjectKey}.${key}`;
         const current = now[field]?.[key];
-        if (field === 'values' && path in expectedValues) continue;
-        if (!same(current, value) && current !== undefined) {
-          problem('guard', field === 'values' ? `${path} changed from ${JSON.stringify(value)} to ${JSON.stringify(current)}` : `default of ${path} changed`);
+        if (field === 'values' && name in expectedValues) continue;
+        if (current === undefined) problem('guard', `${field === 'values' ? 'value' : 'default'} of ${name} was removed`);
+        else if (!same(current, value)) {
+          problem('guard', field === 'values' ? `${name} changed from ${JSON.stringify(value)} to ${JSON.stringify(current)}` : `default of ${name} changed`);
         }
       }
     }
   }
-  for (const [path, value] of Object.entries(expectedValues)) {
-    const [subjectKey, key] = path.split('.');
+  for (const [name, value] of Object.entries(expectedValues)) {
+    const [subjectKey, key] = name.split('.');
     const current = after.subjects[subjectKey]?.values?.[key];
-    if (!same(current, value)) problem('choice', `expected ${path} = ${JSON.stringify(value)}, got ${JSON.stringify(current)}`);
+    if (!same(current, value)) problem('choice', `expected ${name} = ${JSON.stringify(value)}, got ${JSON.stringify(current)}`);
   }
 
   return { pass: problems.length === 0, produced: added.map(describe), problems };

@@ -38,9 +38,14 @@
   "structure": {
     "sections": [
       {
+        "label": "布局",
+        "controls": [
+          "glowSize"
+        ]
+      },
+      {
         "label": "外观",
         "controls": [
-          "glowSize",
           "grainOpacity"
         ]
       },

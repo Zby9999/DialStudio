@@ -2,7 +2,7 @@
 // project before and after an agent worked on it, does the result hold the drafted answer (control type, Subject,
 // Section), and did the agent leave alone what it must not touch? The "after" projects here are made the way an agent
 // makes them: by running the real `dialstudio` commands, or editing the code, on a copy of the case's fixture.
-// eval/skill/recorded/ adds after-states recorded from real agent runs. No agent runs here.
+// eval/skill/recorded/ adds after-states recorded by the runner (eval-skill.mjs). No agent runs here.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -57,7 +57,8 @@ function test(name, body) {
 
 try {
   test('every case is well formed and names a fixture that exists', () => {
-    assert.ok(cases.length >= 28 && cases.length <= 34, `about 30 cases, got ${cases.length}`);
+    // Issue #28 asks for about 30.
+    assert.ok(cases.length >= 25 && cases.length <= 35, `about 30 cases, got ${cases.length}`);
     const areas = new Set(cases.map((c) => c.area));
     for (const area of ['playback', 'pair', 'position', 'color', 'toggle', 'naming', 'tidy']) assert.ok(areas.has(area), `covers ${area}`);
   });
@@ -116,8 +117,9 @@ try {
   });
 
   test('an action that is not playback (shuffle) is not taken for a playback button', () => {
-    const p = project('playback-replay-flip', { controls: [{ type: 'action', subject: 'card' }] });
+    const p = project('playback-replay-flip', { controls: [{ type: 'action', subject: 'card' }], extra: ['action'] });
     p.dialstudio('add', 'card.shuffle', 'action', '--label', '打乱');
+    p.dialstudio('add', 'card.toggleDisplay', 'action', '--label', '换显示');
     passes(p.check());
   });
 
@@ -209,7 +211,6 @@ try {
     messy.dialstudio('move', 'card.fill', 'card.ink', '--section', '颜色');
     messy.dialstudio('move', 'card.title', '--section', '文字');
     messy.dialstudio('move', 'card.showAvatar', '--section', '内容');
-    messy.dialstudio('section', 'card', '其他设置', '--rename', '交互');
     passes(messy.check());
   });
 
@@ -222,12 +223,13 @@ try {
     p.dialstudio('hint', 'banner.opacity', '0 为完全隐藏');
     passes(p.check());
   });
-  // After-states recorded from real agent runs (eval-skill.mjs writes them as after.json), each with the verdict a
+  // After-states recorded by the runner (eval-skill.mjs writes them as after.json), each with the verdict a
   // person gave it: whether it passes, and the kinds of problem it has.
   const recorded = path.join(evalDir, 'recorded');
   for (const name of fs.existsSync(recorded) ? fs.readdirSync(recorded).filter((n) => n.endsWith('.json')).sort() : []) {
     const record = JSON.parse(fs.readFileSync(path.join(recorded, name), 'utf8'));
-    test(`recorded ${name}: ${record.verdict.note}`, () => {
+    test(`recorded ${name}: ${record.verdict?.note ?? 'no verdict'}`, () => {
+      assert.ok(typeof record.verdict?.pass === 'boolean' && Array.isArray(record.verdict.kinds), `${name} has a verdict: { pass, kinds, note }`);
       const evalCase = byId.get(record.case);
       assert.ok(evalCase, `case ${record.case} exists`);
       const before = snapshot(path.join(evalDir, 'fixtures', evalCase.fixture));

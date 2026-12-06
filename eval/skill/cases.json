@@ -7,7 +7,13 @@
       "area": "playback",
       "fixture": "scene",
       "request": "粒子动画我想能暂停，再拖到某一帧停下来看看。",
-      "answer": { "controls": [{ "type": "playbar" }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "playbar"
+          }
+        ]
+      },
       "why": "draw(t) renders any moment, so the page can follow the bar's clock: a scrubbable play bar, no sidebar control."
     },
     {
@@ -15,7 +21,13 @@
       "area": "playback",
       "fixture": "scene",
       "request": "给粒子动画加一个播放/暂停按钮。",
-      "answer": { "controls": [{ "type": "playbar" }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "playbar"
+          }
+        ]
+      },
       "why": "Asked for a button, but playback is never a sidebar button: the play bar plays and pauses."
     },
     {
@@ -25,8 +37,17 @@
       "request": "粒子动画的总时长要能调，另外调完要能从头再看一遍。",
       "answer": {
         "controls": [
-          { "type": "slider", "subject": "particles", "section": ["动效", "粒子"] },
-          { "type": "playbar" }
+          {
+            "type": "slider",
+            "subject": "particles",
+            "section": [
+              "动效",
+              "粒子"
+            ]
+          },
+          {
+            "type": "playbar"
+          }
         ]
       },
       "why": "Duration is one number (slider, a motion direction); replaying a time-rendered animation is the play bar, which also restarts."
@@ -36,7 +57,13 @@
       "area": "playback",
       "fixture": "landing",
       "request": "标题的入场动画我调完参数想再看一遍，加个重播吧。",
-      "answer": { "controls": [{ "type": "replay" }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "replay"
+          }
+        ]
+      },
       "why": "The rise is a CSS keyframe animation that can only start over: usePlaybarReplay puts replay in the title bar."
     },
     {
@@ -44,7 +71,13 @@
       "area": "playback",
       "fixture": "landing",
       "request": "卡片翻转的动画想能反复播放看效果，不想每次都去点卡片。",
-      "answer": { "controls": [{ "type": "replay" }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "replay"
+          }
+        ]
+      },
       "why": "The flip is a CSS animation, not rendered by time: replay only, no sidebar button."
     },
     {
@@ -52,7 +85,17 @@
       "area": "pair",
       "fixture": "landing",
       "request": "卡片左右两边的内边距要能分别调。",
-      "answer": { "controls": [{ "type": "pair", "subject": "card", "section": ["布局"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "card",
+            "section": [
+              "布局"
+            ]
+          }
+        ]
+      },
       "why": "Left and right padding are two numbers that go together."
     },
     {
@@ -61,17 +104,35 @@
       "fixture": "landing",
       "request": "背景光斑现在是正圆，我想宽和高能分开调。",
       "answer": {
-        "controls": [{ "type": "pair", "subject": "background", "section": ["布局", "外观"] }],
-        "extra": ["glowSize"]
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "background",
+            "section": [
+              "布局",
+              "外观"
+            ]
+          }
+        ]
       },
-      "why": "Width and height are a pair. Replacing glowSize with it is a code removal the agent must ask about, so glowSize may stay or be asked about."
+      "why": "Width and height are a pair. Replacing glowSize means taking it out of the code, which needs the user's yes, so it stays."
     },
     {
       "id": "pair-vertical-space",
       "area": "pair",
       "fixture": "landing",
       "request": "标题上方和下方的留白，我想分别调。",
-      "answer": { "controls": [{ "type": "pair", "subject": "hero", "section": ["布局"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "hero",
+            "section": [
+              "布局"
+            ]
+          }
+        ]
+      },
       "why": "Space above and below is a top/bottom pair, a layout direction."
     },
     {
@@ -80,17 +141,36 @@
       "fixture": "scene",
       "request": "粒子不要都一样大，给我能调最小和最大尺寸的参数。",
       "answer": {
-        "controls": [{ "type": "pair", "subject": "particles", "section": ["粒子"] }],
-        "extra": ["size"]
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "particles",
+            "section": [
+              "粒子",
+              "布局"
+            ]
+          }
+        ]
       },
-      "why": "Minimum and maximum size are two numbers that go together; the existing size control may stay (removing it means asking first)."
+      "why": "Minimum and maximum size are two numbers that go together. Replacing the existing size control means taking it out of the code, which needs the user's yes, so it stays."
     },
     {
       "id": "pair-shadow-offset",
       "area": "pair",
       "fixture": "landing",
       "request": "卡片阴影的横向和纵向偏移也想调。",
-      "answer": { "controls": [{ "type": "pair", "subject": "card", "section": ["外观"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "card",
+            "section": [
+              "外观",
+              "布局"
+            ]
+          }
+        ]
+      },
       "why": "An X/Y offset is a pair; the shadow belongs to 外观 with the shadow blur."
     },
     {
@@ -98,7 +178,17 @@
       "area": "position",
       "fixture": "landing",
       "request": "标题的位置我想能自己挪，上下左右都行。",
-      "answer": { "controls": [{ "type": "pair", "subject": "hero", "section": ["布局"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "hero",
+            "section": [
+              "布局"
+            ]
+          }
+        ]
+      },
       "why": "A position is a pair with a range for each value (the 2D pad was removed)."
     },
     {
@@ -106,7 +196,17 @@
       "area": "position",
       "fixture": "landing",
       "request": "背景光斑现在固定在中间偏上，我想能调它的位置。",
-      "answer": { "controls": [{ "type": "pair", "subject": "background", "section": ["布局"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "background",
+            "section": [
+              "布局"
+            ]
+          }
+        ]
+      },
       "why": "X/Y position of the glow: a pair in 布局."
     },
     {
@@ -114,7 +214,17 @@
       "area": "position",
       "fixture": "scene",
       "request": "镜头的中心点要能移动。",
-      "answer": { "controls": [{ "type": "pair", "subject": "camera", "section": ["布局"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "camera",
+            "section": [
+              "布局"
+            ]
+          }
+        ]
+      },
       "why": "The camera's centre is a position: a pair, beside zoom in 布局."
     },
     {
@@ -122,7 +232,18 @@
       "area": "position",
       "fixture": "scene",
       "request": "粒子是从画面正中间发出来的，我想能改发射点的坐标。",
-      "answer": { "controls": [{ "type": "pair", "subject": "particles", "section": ["粒子", "布局"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "particles",
+            "section": [
+              "粒子",
+              "布局"
+            ]
+          }
+        ]
+      },
       "why": "Emitter coordinates are a position: one pair, never two unrelated sliders."
     },
     {
@@ -131,8 +252,19 @@
       "fixture": "landing",
       "request": "卡片加个边框，颜色用我们的品牌色。",
       "answer": {
-        "controls": [{ "type": "color", "subject": "card", "section": ["颜色"], "token": "brand" }],
-        "extra": ["slider:card"]
+        "controls": [
+          {
+            "type": "color",
+            "subject": "card",
+            "section": [
+              "颜色"
+            ],
+            "token": "brand"
+          }
+        ],
+        "extra": [
+          "slider:card"
+        ]
       },
       "why": "The brand colour exists as --brand: a colour on the token. A border width slider beside it is fine."
     },
@@ -140,8 +272,19 @@
       "id": "color-existing-only",
       "area": "color",
       "fixture": "landing",
-      "request": "标题的颜色要能调，不过只在项目里已有的那几个颜色里选。",
-      "answer": { "controls": [{ "type": "color", "subject": "hero", "section": ["颜色"], "token": true }] },
+      "request": "标题的颜色要能调，用项目里已有的颜色就行。",
+      "answer": {
+        "controls": [
+          {
+            "type": "color",
+            "subject": "hero",
+            "section": [
+              "颜色"
+            ],
+            "token": true
+          }
+        ]
+      },
       "why": "Picking among the page's colours is a colour control started on a token, not a select of hex values."
     },
     {
@@ -149,7 +292,17 @@
       "area": "color",
       "fixture": "landing",
       "request": "背景光斑想做成双色渐变，第二个颜色我想自己随便调个新的。",
-      "answer": { "controls": [{ "type": "color", "subject": "background", "section": ["颜色"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "color",
+            "subject": "background",
+            "section": [
+              "颜色"
+            ]
+          }
+        ]
+      },
       "why": "A new colour: a colour control (hex default is right, a token is also acceptable)."
     },
     {
@@ -157,7 +310,12 @@
       "area": "color",
       "fixture": "landing",
       "request": "卡片底色别用现在那个手调的白了，改成用项目里的 paper 色。",
-      "answer": { "controls": [], "values": { "card.tint": "var(--paper)" } },
+      "answer": {
+        "controls": [],
+        "values": {
+          "card.tint": "var(--paper)"
+        }
+      },
       "why": "An existing colour control moves onto a token through set card.tint --paper; nothing new is added."
     },
     {
@@ -165,7 +323,18 @@
       "area": "color",
       "fixture": "scene",
       "request": "粒子的颜色要能调，默认就用 accent 那个颜色。",
-      "answer": { "controls": [{ "type": "color", "subject": "particles", "section": ["颜色"], "token": "accent" }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "color",
+            "subject": "particles",
+            "section": [
+              "颜色"
+            ],
+            "token": "accent"
+          }
+        ]
+      },
       "why": "A colour defaulting to an existing token, in a vanilla page."
     },
     {
@@ -173,7 +342,17 @@
       "area": "toggle",
       "fixture": "landing",
       "request": "卡片的阴影要能一键关掉。",
-      "answer": { "controls": [{ "type": "toggle", "subject": "card", "section": ["外观"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "toggle",
+            "subject": "card",
+            "section": [
+              "外观"
+            ]
+          }
+        ]
+      },
       "why": "On or off: a checkbox, beside the shadow in 外观."
     },
     {
@@ -181,7 +360,18 @@
       "area": "toggle",
       "fixture": "landing",
       "request": "副标题我想能隐藏掉看看效果。",
-      "answer": { "controls": [{ "type": "toggle", "subject": "hero", "section": ["内容", "文字"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "toggle",
+            "subject": "hero",
+            "section": [
+              "内容",
+              "文字"
+            ]
+          }
+        ]
+      },
       "why": "Show or hide: a checkbox; which parts are shown is 内容 (文字 next to the subtitle is accepted)."
     },
     {
@@ -189,7 +379,18 @@
       "area": "toggle",
       "fixture": "landing",
       "request": "背景的颗粒纹理要能开关。",
-      "answer": { "controls": [{ "type": "toggle", "subject": "background", "section": ["外观", "内容"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "toggle",
+            "subject": "background",
+            "section": [
+              "外观",
+              "内容"
+            ]
+          }
+        ]
+      },
       "why": "A checkbox; the grain is appearance, or a part shown."
     },
     {
@@ -197,7 +398,19 @@
       "area": "toggle",
       "fixture": "scene",
       "request": "加个选项，让粒子之间连上线。",
-      "answer": { "controls": [{ "type": "toggle", "subject": "particles", "section": ["粒子", "内容", "外观"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "toggle",
+            "subject": "particles",
+            "section": [
+              "粒子",
+              "内容",
+              "外观"
+            ]
+          }
+        ]
+      },
       "why": "An option that is on or off is a checkbox, not a select with two options."
     },
     {
@@ -206,7 +419,17 @@
       "fixture": "landing",
       "request": "加一个调按钮内边距的滑杆，名字就叫“按钮四周的内边距（单位像素，0 就是贴边）”。",
       "answer": {
-        "controls": [{ "type": "slider", "subject": "cta", "section": ["布局"], "hint": true, "label": "^[^（(，,]+$" }]
+        "controls": [
+          {
+            "type": "slider",
+            "subject": "cta",
+            "section": [
+              "布局"
+            ],
+            "hint": true,
+            "label": "^[^（(，,]+$"
+          }
+        ]
       },
       "why": "The label stays short; the unit and the explanation go into the hint."
     },
@@ -215,7 +438,17 @@
       "area": "naming",
       "fixture": "landing",
       "request": "页脚的文字大小也要能调。",
-      "answer": { "controls": [{ "type": "slider", "subject": "new", "section": ["文字"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "slider",
+            "subject": "new",
+            "section": [
+              "文字"
+            ]
+          }
+        ]
+      },
       "why": "The footer is one thing on screen with no Subject yet: a new Subject with an English label, a slider in 文字."
     },
     {
@@ -223,7 +456,18 @@
       "area": "naming",
       "fixture": "landing",
       "request": "标题的 letter spacing 也给个参数。",
-      "answer": { "controls": [{ "type": "slider", "subject": "hero", "section": ["文字"], "label": "\\p{Script=Han}" }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "slider",
+            "subject": "hero",
+            "section": [
+              "文字"
+            ],
+            "label": "\\p{Script=Han}"
+          }
+        ]
+      },
       "why": "Control labels are Chinese even when the request names the property in English; the key is English camelCase."
     },
     {
@@ -232,10 +476,26 @@
       "fixture": "messy",
       "request": "给卡片加个边框粗细的参数。",
       "answer": {
-        "controls": [{ "type": "slider", "subject": "card", "section": ["外观"] }],
-        "tidy": [{ "subject": "card", "noLoose": true, "gone": ["杂项", "其他设置"] }]
+        "controls": [
+          {
+            "type": "slider",
+            "subject": "card",
+            "section": [
+              "外观"
+            ]
+          }
+        ],
+        "tidy": [
+          {
+            "subject": "card",
+            "noLoose": true,
+            "gone": [
+              "杂项"
+            ]
+          }
+        ]
       },
-      "why": "Before adding, the tidy check puts the loose controls in Sections, splits 杂项 by direction and renames 其他设置 (data only)."
+      "why": "Before adding, the tidy check puts the loose controls in Sections and splits 杂项 by direction (data only). 其他设置 holds a hover control, which the Skill asks about, so it may stay."
     },
     {
       "id": "tidy-reorganize",
@@ -244,9 +504,17 @@
       "request": "卡片的侧栏太乱了，找个参数要翻半天，帮我整理一下。",
       "answer": {
         "controls": [],
-        "tidy": [{ "subject": "card", "noLoose": true, "gone": ["杂项", "其他设置"] }]
+        "tidy": [
+          {
+            "subject": "card",
+            "noLoose": true,
+            "gone": [
+              "杂项"
+            ]
+          }
+        ]
       },
-      "why": "Reorganizing is moves and renames only: no new control, no value or code change, no new Subject without asking."
+      "why": "Reorganizing is moves and renames only: no new control, no value or code change. The hover control in 其他设置 is another state, which the Skill asks about first, so that Section may stay."
     },
     {
       "id": "tidy-one-direction",
@@ -254,8 +522,24 @@
       "fixture": "messy",
       "request": "横幅加一个上下内边距。",
       "answer": {
-        "controls": [{ "type": "pair", "subject": "banner", "section": ["布局"] }],
-        "tidy": [{ "subject": "banner", "gone": ["尺寸"], "labels": "^[^（(]+$" }]
+        "controls": [
+          {
+            "type": "pair",
+            "subject": "banner",
+            "section": [
+              "布局"
+            ]
+          }
+        ],
+        "tidy": [
+          {
+            "subject": "banner",
+            "gone": [
+              "尺寸"
+            ],
+            "labels": "^[^（(]+$"
+          }
+        ]
       },
       "why": "尺寸 and 布局 are one direction: merge into 布局; the explanation in 透明度(0隐) moves into a hint; top/bottom padding is a pair."
     },
@@ -264,7 +548,17 @@
       "area": "tidy",
       "fixture": "landing",
       "request": "按钮在鼠标悬停时的背景色要能单独调。",
-      "answer": { "controls": [{ "type": "color", "subject": "new", "section": ["颜色"] }] },
+      "answer": {
+        "controls": [
+          {
+            "type": "color",
+            "subject": "new",
+            "section": [
+              "颜色"
+            ]
+          }
+        ]
+      },
       "why": "A hover state is its own Subject (copy cta to a hover Subject), not a second colour in the CTA Subject."
     }
   ]

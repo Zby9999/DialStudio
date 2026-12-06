@@ -57,7 +57,7 @@ Each problem has a kind:
 
 A control written into the code by hand, without `dialstudio add`, is not in the Subject files, so it counts as not added. The Skill says to add every control through the command line.
 
-`scripts/test-skill-eval-check.mjs` (part of `npm test`) tests the checker. It builds the after-states with the real command line, and adds after-states recorded from real agent runs.
+`scripts/test-skill-eval-check.mjs` (part of `npm test`) tests the checker. It builds the after-states with the real command line, and also checks the after-states kept in `recorded/`. Each one is an `after.json` from a run, with the verdict a person gave it: `pass`, the problem `kinds`, and a `note`. So far these come from the stand-in agent; #30 adds real ones.
 
 ## How the agent runs
 
@@ -65,12 +65,14 @@ A control written into the code by hand, without `dialstudio add`, is not in the
 
 - **Home folder.** It uses a temporary HOME. The only thing in it is the Skill, put there by `dialstudio install-skill`. The real home folders are never read or written.
 - **Sign-in.** `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` comes from the environment (`claude setup-token` makes the token). A Claude Code login does not reach the temporary HOME.
-- **Tools.** No MCP servers, no web tools, no subagents. Bash runs only `dialstudio`, `npx tsc`, `ls` and `cat`.
-- **Working folder.** A fresh copy of the fixture. `dialstudio`, React and TypeScript are linked into it from this repo, and npm runs offline.
+- **Tools.** No MCP servers, no web tools, no subagents. Bash runs only `dialstudio`, `npx tsc` and `ls`. The file tools are denied under the real home folder and this repo, so the cases and answers are out of reach.
+- **Working folder.** A fresh copy of the fixture. The built package (`package.json`, `dist` and `skills`, not the repo), React and TypeScript are linked into it, and npm runs offline.
 - **Prompt.** The request, word for word. A short system note tells the agent that nobody will answer questions, and says nothing about controls.
 
 It prints one line per case: what the agent added, then cost, turns, tool calls and time. It flags a run where the agent never opened the Skill. A summary follows: passes, wrong choices, results by area, and total cost.
 
-Each case's transcript, the project as the agent left it (`after.json`) and its result are kept in `.eval-runs/<time>/` (git-ignored). Copy an `after.json` into `recorded/` to keep it as a test input.
+Each case's transcript, the project as the agent left it (`after.json`) and its result are kept in `.eval-runs/<time>/` (git-ignored). To keep one as a test input, copy its `after.json` into `recorded/` and add a `verdict`.
 
-`--agent <command>` runs any command instead of `claude`, with the request in `EVAL_REQUEST`. Use it to try the runner without spending anything.
+`--agent <command>` runs any command instead of `claude`, with the request in `EVAL_REQUEST`. Use it to try the runner without spending anything. `stub-agent.sh` is such a stand-in. It gets two cases right and adds a slider for every other one: `npm run eval:skill -- --agent "sh $PWD/eval/skill/stub-agent.sh"`.
+
+The sign-in variable is passed into the agent's environment and nowhere else. The runner never writes it to a file or prints it.
