@@ -56,6 +56,16 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     const site = found.sites.find((s) => s.id === panel.id) ?? found.sites.find((s) => s.id === null && s.name === panel.name);
     if (site) siteOf.set(panel.id, site);
   }
+  // One call whose id is built at run time (`state-${id}`) declares every exported panel whose id fits it.
+  const families = new Map<Site, ExportedPanel[]>();
+  const familyOf = new Map<string, Site>();
+  for (const panel of panels) {
+    if (siteOf.has(panel.id)) continue;
+    const site = found.sites.find(({ idPattern: p }) => p && panel.id.length > p.prefix.length + p.suffix.length && panel.id.startsWith(p.prefix) && panel.id.endsWith(p.suffix));
+    if (!site) continue;
+    families.set(site, [...(families.get(site) ?? []), panel]);
+    familyOf.set(panel.id, site);
+  }
   const suggested = new Map<string, Map<string, string>>();
   const hints = new Map<string, Hints>();
   for (const [id, site] of siteOf) {
@@ -169,7 +179,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
       }
     }
     if (!site) {
-      manual.push(`${panel.id}: no useDialKit or createDialKit call with this id in the source; declare ${subjectKeys.join(', ')} by hand with the keys in the plan`);
+      if (!familyOf.has(panel.id)) manual.push(`${panel.id}: no useDialKit or createDialKit call with this id in the source; declare ${subjectKeys.join(', ')} by hand with the keys in the plan`);
       continue;
     }
     const where = `${rel(site.mod.file)}:${site.line}`;
@@ -251,7 +261,12 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     manual.push(`${rel(copy)}: a copy of DialKit kept in the project, which ${loaded ? 'no page loads now: delete it' : 'no page here loads: delete it once nothing else does (load node_modules/dialstudio/dist/vanilla/browser.global.js in its place)'}`);
   }
   const changedFiles = writes.filter((w) => !w.file.startsWith(path.join(root, STUDIO_DIR))).map((w) => rel(w.file));
-  const exportedSites = new Set(siteOf.values());
+  const exportedSites = new Set([...siteOf.values(), ...families.keys()]);
+  for (const [site, members] of families) {
+    const { prefix, suffix } = site.idPattern!;
+    const keyOf = (panel: ExportedPanel) => shortList(Object.keys(plan.panels[panel.id].subjects), 2);
+    manual.push(`${rel(site.mod.file)}:${site.line}: one call declares ${shortList(members.map((p) => p.id), 3)} (its id is built at run time: \`${prefix}\${…}${suffix}\`), so it is not changed: make its id each panel's Subject key (${shortList(members.map((p) => `${p.id} → ${keyOf(p)}`), 3)}) and its config flat with the keys in the plan`);
+  }
   for (const site of found.sites) {
     if (exportedSites.has(site)) continue;
     const name = site.id ?? site.name ?? site.callee;
@@ -326,6 +341,12 @@ function storageFix(root: string, file: string, key: string, op: 'reads' | 'writ
   const panel = id ? panels.find((p) => p.id === id) : undefined;
   const kept = `${op} ${JSON.stringify(key)}, where DialKit kept ${id ? `${id}'s` : "a panel's"} values in the browser`;
   if (op === 'removes') return `${kept}; Dialstudio does not keep them there, so delete this (the workbench's reset returns a Subject to its defaults)`;
+  const family = !panel && id ? panels.filter((p) => p.id.startsWith(id) && p.id !== id) : [];
+  if (family.length) {
+    const subjects = family.flatMap((p) => Object.keys(plan.panels[p.id].subjects));
+    const keys = shortList([...new Set(family.flatMap((p) => Object.entries(plan.panels[p.id].controls).flatMap(([from, e]) => (isPlaced(e) ? [`${from} → ${e.key}`] : []))))], 4);
+    return `${op} ${JSON.stringify(`${key}…`)}, where DialKit kept the values of ${shortList(family.map((p) => p.id), 3)} in the browser; Dialstudio keeps them in ${shortList(subjects.map((s) => slashes(path.relative(root, subjectFile(root, s)))), 3)}, by new keys (${keys}): ${op === 'writes' ? 'set them with npx dialstudio set <subject>.<key> <value>, or with setValue on the page' : "read the file of each panel's Subject in its place"}`;
+  }
   if (!panel) {
     return id
       ? `${kept}; no panel ${id} was exported, so it has no Subject file yet: export the page that shows it, run again, and use the Subject file in its place`

@@ -707,9 +707,11 @@ The command then lists what is left to do by hand, one line each, with the file 
 - a config built at run time, with the function that builds it and the flat config it should build;
 - a config read outside the call or exported;
 - a panel not on the exported page;
+- one call that declares a panel per id built at run time (`` id: `state-${id}` ``), matched to the panels exported from it, with the Subject key each id becomes;
 - values handed on whole from `createDialKit`;
 - a page whose DialKit build stays until its panels are migrated, and a copy of DialKit no page loads any more;
 - code that reads DialKit's `dialkit:` localStorage, with the Subject file that now holds the values and their new keys;
+- code or stylesheets that reach into DialKit's panel by its classes (`.dialkit-root`, `querySelector('.dialkit-color-popover')`): in the workbench the controls are in its sidebar, outside the page's document, so they find nothing there;
 - other code that names `dialkit`;
 - a symbolic link to a file or folder outside the project that uses DialKit: it is neither read nor changed, since it belongs to another project;
 - the `dialstudio` dependency and the bundler setup (`withDialKit` or the Vite plugin);

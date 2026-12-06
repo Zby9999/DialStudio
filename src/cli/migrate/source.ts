@@ -28,6 +28,8 @@ export type Site = {
   callee: string;
   /** The `id` option, when the code gives it as a literal. */
   id: string | null;
+  /** The `id` option built at run time from a template (`state-${id}`): what it starts and ends with. */
+  idPattern: { prefix: string; suffix: string } | null;
   name: string | null;
   /** The config object when it is a literal (inline, or a const of the same file); null when built at run time. */
   config: N | null;
@@ -90,7 +92,7 @@ export type Scan = {
 };
 
 /** Every source file of the project (not node_modules, build output, dot-folders or symbolic links). */
-function sourceFiles(root: string, links: string[] = []): string[] {
+function sourceFiles(root: string, links: string[] = [], pattern: RegExp = SOURCE_FILE): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -102,7 +104,7 @@ function sourceFiles(root: string, links: string[] = []): string[] {
       }
       if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name)) walk(file);
-      } else if (entry.isFile() && SOURCE_FILE.test(entry.name) && !/\.d\.(m|c)?ts$/.test(entry.name)) out.push(file);
+      } else if (entry.isFile() && pattern.test(entry.name) && !/\.d\.(m|c)?ts$/.test(entry.name)) out.push(file);
     }
   };
   walk(root);
@@ -154,6 +156,14 @@ export function scan(root: string): Scan {
     sites.push(...declared);
   }
   for (const page of pages) for (const tag of page.tags) if (tag.copy) copies.add(tag.copy);
+  // Stylesheets of the project's own (not a copy of DialKit's) that restyle the panel.
+  for (const file of sourceFiles(root, [], /\.(css|scss|sass|less)$/i)) {
+    if (copyOf(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    const classes = [...new Set([...text.matchAll(PANEL_CLASS)].map((m) => `.${m[1]}`))];
+    if (!classes.length) continue;
+    mentions.push({ file, line: lineOf(text, text.search(PANEL_CLASS)), text: `styles DialKit's panel (${listed(classes)}): ${IN_SIDEBAR} these rules do not reach it there; remove them, or keep them only for the page on its own` });
+  }
   return { mods, sites, mentions, storage, pages, copies: [...copies].sort(), links: outsideLinks(root, linked) };
 }
 
@@ -246,11 +256,24 @@ function imported(files: string[]): string[] {
 }
 
 /** Strings in the code that name DialKit, other than the module names the command rewrites. */
+/** A class of DialKit's panel in a selector or a class list (`.dialkit-color-popover`, `dialkit-root`). */
+const PANEL_CLASS = /(?<![\w-])\.?(dialkit-[a-z0-9-]+)/g;
+/** Why code or styles that reach into the panel stop working in the workbench (docs/adr/0004). */
+const IN_SIDEBAR = "in the workbench the controls are drawn in its sidebar, outside this page's document, so";
+const listed = (items: string[]) => `${items.slice(0, 4).join(', ')}${items.length > 4 ? `, … ${items.length} in all` : ''}`;
+
 function stringMentions(mod: Mod): (Scan['mentions'][number] | Scan['storage'][number])[] {
   const sources = new Set(sourceNodes(mod));
   const out: (Scan['mentions'][number] | Scan['storage'][number])[] = [];
   const visit = (n: N) => {
     const value = n.type === 'StringLiteral' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : null;
+    // A selector or class list naming the panel's elements (`.dialkit-color-host, .dialkit-color-popover`).
+    if (typeof value === 'string' && /(?<![\w-])\.?dialkit-[a-z0-9]/.test(value) && /^[\s\w.#,>+~:\-[\]="'()*]+$/.test(value) && !sources.has(n)) {
+      const classes = [...new Set([...value.matchAll(PANEL_CLASS)].map((m) => `.${m[1]}`))];
+      out.push({ file: mod.file, line: lineOf(mod.text, n.start), text: `reaches into DialKit's panel (${listed(classes)}): ${IN_SIDEBAR} this finds nothing there (the page opened on its own still has its panel); remove it, or keep it only for the page on its own` });
+      for (const c of children(n)) visit(c);
+      return;
+    }
     // A name or a key (no spaces) that says dialkit; prose that mentions it is not code that uses it.
     if (typeof value === 'string' && /dialkit/.test(value) && !/\s/.test(value) && !sources.has(n)) {
       const line = lineOf(mod.text, n.start);
@@ -334,6 +357,9 @@ function findSites(mod: Mod, imports: Map<string, string>): Site[] {
         sites.push({
           mod, call: n, callee,
           id: idValue?.type === 'StringLiteral' ? idValue.value : null,
+          idPattern: idValue?.type === 'TemplateLiteral' && idValue.expressions.length
+            ? { prefix: idValue.quasis[0].value.cooked ?? '', suffix: idValue.quasis[idValue.quasis.length - 1].value.cooked ?? '' }
+            : null,
           name: nameNode?.type === 'StringLiteral' ? nameNode.value : null,
           config: literalConfig(mod, configArg),
           configBinding: unwrap(configArg)?.type === 'Identifier' ? lookupBinding(mod, unwrap(configArg)!) : null,

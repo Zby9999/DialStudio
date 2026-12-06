@@ -1,7 +1,8 @@
 // Run after npm run build. `dialstudio migrate` on what migrating three real projects from scratch still left to do
 // by hand (issue #100; scripts/fixtures/migrate-gaps, synthetic): English keys written beside each label in a spec the
 // config is built from at run time, an action keyed by a playback name the page would refuse, DialRoot's `theme` and
-// `versions` (gone in Dialstudio), and a DialKit page that is a link to a file outside the project.
+// `versions` (gone in Dialstudio), a DialKit page that is a link to a file outside the project, one call declaring a
+// panel per run-time id, and code or stylesheets that reach into the panel by its classes.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -51,6 +52,8 @@ try {
   test('a button keyed or labelled with a playback name, which the page would refuse, needs a decision', () => {
     run(['dialkit-export.json']);
     setKeys('intro', { 速度: 'speed', 重新入场: 'replay' });
+    setKeys('state-a', { 透明度: 'opacity' });
+    setKeys('state-b', { 透明度: 'opacity' });
     const result = run(['dialkit-export.json']);
     assert.equal(result.code, 1);
     assert.ok(result.err.includes(
@@ -63,6 +66,8 @@ try {
   test("--write drops DialRoot's theme and versions, which Dialstudio does not have (it is dark only)", () => {
     run(['dialkit-export.json']);
     setKeys('intro', { 速度: 'speed', 重新入场: 'restart' });
+    setKeys('state-a', { 透明度: 'opacity' });
+    setKeys('state-b', { 透明度: 'opacity' });
     const result = run(['dialkit-export.json', '--write']);
     assert.equal(result.code, 0, result.err);
     assert.ok(read('src/Scene.tsx').includes('<DialRoot position="top-right" />'), read('src/Scene.tsx'));
@@ -80,6 +85,8 @@ try {
     fs.symlinkSync(path.join(outside, 'notes.html'), path.join(project, 'public/notes.html'));
     run(['dialkit-export.json']);
     setKeys('intro', { 速度: 'speed', 重新入场: 'restart' });
+    setKeys('state-a', { 透明度: 'opacity' });
+    setKeys('state-b', { 透明度: 'opacity' });
     const result = run(['dialkit-export.json', '--write']);
     assert.equal(result.code, 0, result.err);
     assert.ok(result.out.includes(
@@ -87,6 +94,38 @@ try {
     ), result.out);
     assert.ok(!result.out.includes('public/notes.html'), result.out);
     assert.equal(fs.readFileSync(path.join(outside, 'bench.html'), 'utf8'), page);
+  });
+
+  test('one call that declares a panel per id built at run time is matched to the panels exported from it', () => {
+    run(['dialkit-export.json']);
+    setKeys('intro', { 速度: 'speed', 重新入场: 'restart' });
+    setKeys('state-a', { 透明度: 'opacity' });
+    setKeys('state-b', { 透明度: 'opacity' });
+    const result = run(['dialkit-export.json', '--write']);
+    assert.equal(result.code, 0, result.err);
+    assert.ok(result.out.includes(
+      'src/States.tsx:5: one call declares state-a, state-b (its id is built at run time: `state-${…}`), so it is not changed: make its id each panel\'s Subject key (state-a → stateA, state-b → stateB) and its config flat with the keys in the plan',
+    ), result.out);
+    assert.ok(result.out.includes(
+      'src/States.tsx:6: reads "dialkit:state-…", where DialKit kept the values of state-a, state-b in the browser; Dialstudio keeps them in dialstudio/works/default/stateA.json, dialstudio/works/default/stateB.json, by new keys (透明度 → opacity): read the file of each panel\'s Subject in its place',
+    ), result.out);
+    assert.ok(!/state-\w*: no useDialKit|not on the exported page|no panel state- was exported/.test(result.out), result.out);
+  });
+
+  test("code and stylesheets that reach into DialKit's panel are told the panel is now in the workbench's sidebar", () => {
+    run(['dialkit-export.json']);
+    setKeys('intro', { 速度: 'speed', 重新入场: 'restart' });
+    setKeys('state-a', { 透明度: 'opacity' });
+    setKeys('state-b', { 透明度: 'opacity' });
+    const result = run(['dialkit-export.json']);
+    assert.equal(result.code, 0, result.err);
+    const outside = "in the workbench the controls are drawn in its sidebar, outside this page's document, so";
+    assert.ok(result.out.includes(
+      `src/picking.ts:2: reaches into DialKit's panel (.dialkit-color-popover): ${outside} this finds nothing there (the page opened on its own still has its panel); remove it, or keep it only for the page on its own`,
+    ), result.out);
+    assert.ok(result.out.includes(
+      `src/styles/panel.css:2: styles DialKit's panel (.dialkit-root, .dialkit-slider-label): ${outside} these rules do not reach it there; remove them, or keep them only for the page on its own`,
+    ), result.out);
   });
 
   console.log(`✓ ${passed} migrate gap tests`);

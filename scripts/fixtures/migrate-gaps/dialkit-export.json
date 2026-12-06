@@ -82,6 +82,48 @@
       "defaults": {
         "速度": 1
       }
+    },
+    {
+      "id": "state-a",
+      "name": "状态 a",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "slider",
+          "path": "透明度",
+          "label": "透明度",
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "values": {
+        "透明度": 1
+      },
+      "defaults": {
+        "透明度": 1
+      }
+    },
+    {
+      "id": "state-b",
+      "name": "状态 b",
+      "kind": "panel",
+      "controls": [
+        {
+          "type": "slider",
+          "path": "透明度",
+          "label": "透明度",
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "values": {
+        "透明度": 1
+      },
+      "defaults": {
+        "透明度": 1
+      }
     }
   ]
 }
