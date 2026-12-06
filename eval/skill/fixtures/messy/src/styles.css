@@ -1,0 +1,7 @@
+:root {
+  --brand: #0ea5e9;
+  --ink: #0f172a;
+  --surface: #ffffff;
+}
+
+body { margin: 0; font-family: system-ui, sans-serif; background: #f1f5f9; }

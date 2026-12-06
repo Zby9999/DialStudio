@@ -1,0 +1,101 @@
+{
+  "values": {
+    "width": 360,
+    "radius": 20,
+    "shadowBlur": 24,
+    "tint": "#fdfcf9",
+    "flipDuration": 0.6
+  },
+  "defaults": {
+    "width": 360,
+    "radius": 16,
+    "shadowBlur": 24,
+    "tint": "#ffffff",
+    "flipDuration": 0.6
+  },
+  "declared": {
+    "label": "Card",
+    "controls": {
+      "width": {
+        "type": "slider",
+        "min": 240,
+        "max": 560,
+        "step": 1
+      },
+      "radius": {
+        "type": "slider",
+        "min": 0,
+        "max": 40,
+        "step": 1
+      },
+      "shadowBlur": {
+        "type": "slider",
+        "min": 0,
+        "max": 64,
+        "step": 1
+      },
+      "tint": {
+        "type": "color",
+        "tokens": [
+          "--brand",
+          "--ink",
+          "--paper",
+          "--accent"
+        ]
+      },
+      "flipDuration": {
+        "type": "slider",
+        "min": 0.2,
+        "max": 2,
+        "step": 0.1
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "布局",
+        "controls": [
+          "width"
+        ]
+      },
+      {
+        "label": "外观",
+        "controls": [
+          "radius",
+          "shadowBlur"
+        ]
+      },
+      {
+        "label": "颜色",
+        "controls": [
+          "tint"
+        ]
+      },
+      {
+        "label": "动效",
+        "controls": [
+          "flipDuration"
+        ]
+      }
+    ],
+    "controls": {
+      "width": {
+        "label": "宽度"
+      },
+      "radius": {
+        "label": "圆角"
+      },
+      "shadowBlur": {
+        "label": "阴影"
+      },
+      "tint": {
+        "label": "底色"
+      },
+      "flipDuration": {
+        "label": "翻转时长",
+        "hint": "单位秒"
+      }
+    }
+  }
+}

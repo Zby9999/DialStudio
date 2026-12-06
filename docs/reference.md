@@ -32,7 +32,7 @@ When a tuple omits its step, Dialstudio uses `0.01` for ranges up to 1, `0.1` up
 
 Click or drag to adjust a slider. Focus it and press Enter to type a value, or hover over its number briefly and click. Values are clamped to the range.
 
-A dot on the track marks the slider's default. A drag that crosses it holds there for 12 pixels of pointer travel (`DEFAULT_DETENT_PX`) before carrying on, so you can go back to the default without aiming; let go inside that stretch and the value is the default exactly. The rest of the track stretches to make room, so both ends stay reachable. Clicks, keys and typed values have no detent.
+A dot on the track marks the slider's default. Where the default falls under the label or the value, the dot drops to the track's bottom edge so the text does not hide it, and it stays there even on the default. A drag that crosses it holds there for 12 pixels of pointer travel (`DEFAULT_DETENT_PX`) before carrying on, so you can go back to the default without aiming; let go inside that stretch and the value is the default exactly. The rest of the track stretches to make room, so both ends stay reachable. Clicks, keys and typed values have no detent.
 
 ### Back to the default
 
@@ -739,6 +739,10 @@ npx dialstudio install-skill
 
 It copies the folder to Claude Code's user-level skills (`~/.claude/skills/dialstudio`, or under `CLAUDE_CONFIG_DIR`), replacing an earlier copy, so a new session can use it. Codex (`~/.codex`, or `CODEX_HOME`) and pi (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`) read one global `AGENTS.md` instead: each gets a short note there, between `<!-- dialstudio:begin -->` and `<!-- dialstudio:end -->`, telling the agent to read the installed `SKILL.md` when a project uses Dialstudio. The rest of the file is kept, and running the command again rewrites the note in place. An agent that is not set up on the computer is skipped. A `skills/dialstudio` folder holding another skill is refused, and nothing is written.
 
+### Evaluating the Skill
+
+`eval/skill/` holds about 30 rewritten requests (issue #28), each with a synthetic fixture and a drafted answer: the control type, its Subject and its Section. `npm run eval:skill` gives each case to a fresh agent that has only the Skill, installed by `install-skill` into a temporary HOME, and checks what the agent added against the answer. It prints a result per case, then a summary with the cost. The agent signs in with `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The checker itself runs in `npm test` without an agent (`scripts/test-skill-eval-check.mjs`). See `eval/skill/README.md` for the case format and how the agent runs.
+
 ## Setting a project up
 
 `dialstudio init [<dir>]` (issue #26) sets up a Vite, Next.js or bundler-free project in one command and checks the workbench opens. Run it from the project's root folder:
@@ -761,7 +765,7 @@ npx dialstudio init
 | folder | `dialstudio/works/default/` | same | same |
 | workbench | the dev server started on a free port, the workbench page, its script and the page fetched through it, the server stopped | same, with `next dev` | same, with `dialstudio serve` |
 
-Each line says what the step did (`✓`) or that it was already done (`-`), so running init again changes nothing; when nothing needed doing it prints `already set up: nothing changed`. A project that depends on `dialkit` is refused: move it with [`dialstudio migrate`](#migrating-from-dialkit). When a step cannot be done, init stops there with `error: init stopped at <step>: <reason>` and exit code 1: a failed install shows the package manager's last output, a config it cannot read names the edit to make by hand, a dev server that fails shows its last output. The steps before stay done; fix the cause and run init again.
+Each line says what the step did (`✓`) or that it was already done (`-`), so running init again changes nothing; when nothing needed doing it prints `already set up: nothing changed`. A project that depends on `dialkit` is refused: move it with [`dialstudio migrate`](#migrating-from-dialkit). So is one built with another bundler (webpack, Rspack, Parcel, Create React App, Astro and others): add its plugin by hand ([setup](#setup)). When a step cannot be done, init stops there with `error: init stopped at <step>: <reason>` and exit code 1: a failed install shows the package manager's last output, a config it cannot read names the edit to make by hand, a dev server that fails shows its last output. The steps before stay done; fix the cause and run init again.
 
 `--package <spec>` installs `<spec>` instead of `dialstudio` from npm: a version, a folder or a `.tgz` from `npm pack`. `--no-start` skips the workbench step.
 

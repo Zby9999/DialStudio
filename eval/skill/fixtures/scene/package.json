@@ -1,0 +1,6 @@
+{
+  "name": "eval-scene",
+  "private": true,
+  "type": "module",
+  "dependencies": { "dialstudio": "*" }
+}

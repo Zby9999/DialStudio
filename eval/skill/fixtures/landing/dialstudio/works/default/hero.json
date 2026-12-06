@@ -1,0 +1,73 @@
+{
+  "values": {
+    "titleSize": 64,
+    "subtitle": "A quiet place for loud ideas.",
+    "riseDistance": 24,
+    "riseDuration": 0.8
+  },
+  "defaults": {
+    "titleSize": 56,
+    "subtitle": "A quiet place for loud ideas.",
+    "riseDistance": 24,
+    "riseDuration": 0.8
+  },
+  "declared": {
+    "label": "Hero",
+    "controls": {
+      "titleSize": {
+        "type": "slider",
+        "min": 24,
+        "max": 96,
+        "step": 1
+      },
+      "subtitle": {
+        "type": "text"
+      },
+      "riseDistance": {
+        "type": "slider",
+        "min": 0,
+        "max": 80,
+        "step": 1
+      },
+      "riseDuration": {
+        "type": "slider",
+        "min": 0.2,
+        "max": 2,
+        "step": 0.1
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "文字",
+        "controls": [
+          "titleSize",
+          "subtitle"
+        ]
+      },
+      {
+        "label": "动效",
+        "controls": [
+          "riseDistance",
+          "riseDuration"
+        ]
+      }
+    ],
+    "controls": {
+      "titleSize": {
+        "label": "标题字号"
+      },
+      "subtitle": {
+        "label": "副标题"
+      },
+      "riseDistance": {
+        "label": "上浮距离"
+      },
+      "riseDuration": {
+        "label": "入场时长",
+        "hint": "单位秒"
+      }
+    }
+  }
+}

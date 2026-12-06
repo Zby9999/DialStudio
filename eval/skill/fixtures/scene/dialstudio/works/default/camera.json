@@ -1,0 +1,34 @@
+{
+  "values": {
+    "zoom": 1
+  },
+  "defaults": {
+    "zoom": 1
+  },
+  "declared": {
+    "label": "Camera",
+    "controls": {
+      "zoom": {
+        "type": "slider",
+        "min": 0.5,
+        "max": 3,
+        "step": 0.1
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "布局",
+        "controls": [
+          "zoom"
+        ]
+      }
+    ],
+    "controls": {
+      "zoom": {
+        "label": "缩放"
+      }
+    }
+  }
+}

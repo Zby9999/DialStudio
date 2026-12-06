@@ -1,0 +1,18 @@
+:root {
+  --brand: #4f46e5;
+  --ink: #111827;
+  --paper: #faf7f2;
+  --accent: #f59e0b;
+}
+
+body { margin: 0; font-family: system-ui, sans-serif; background: var(--paper); color: var(--ink); }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes flip {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(180deg); }
+}

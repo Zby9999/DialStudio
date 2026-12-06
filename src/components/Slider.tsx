@@ -4,7 +4,7 @@ import { motion, useMotionValue, useTransform, animate } from 'motion/react';
 import type { ShortcutConfig } from '../store/DialStore';
 import { decimalsForStep, roundValue, snapToDecile, formatSliderShortcut } from '../shortcut-utils';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
-import { atDefault, defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
+import { atDefault, defaultDotLeft, defaultFraction, detentValue, dotUnderText, textSpan } from '../default-marker';
 
 interface SliderProps {
   label: string;
@@ -53,6 +53,14 @@ export function Slider({
   const [isValueEditable, setIsValueEditable] = useState(false);
   const [showInput, setShowInput] = useState(false);
   const [inputValue, setInputValue] = useState('');
+  // The label's and value's widths are read while rendering (the handle dims on them, the default dot moves off
+  // them), so render again whenever the track or that text changes size, the first layout included.
+  const [, setTextLayout] = useState(0);
+  useEffect(() => {
+    const observer = new ResizeObserver(() => setTextLayout((n) => n + 1));
+    for (const el of [wrapperRef.current, labelRef.current]) if (el) observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const gestureRef = useRef<StopGesture | null>(null);
@@ -363,6 +371,9 @@ export function Slider({
       });
 
   const defaultAt = defaultFraction(defaultValue, min, max);
+  // Where the label's or value's text would cover the dot, it drops to the track's bottom edge instead (theme.css).
+  const dotDropped = defaultAt !== null && !!trackWidth
+    && dotUnderText(defaultAt, trackWidth, [textSpan(labelRef.current), textSpan(valueSpanRef.current)]);
 
   return (
     <div ref={wrapperRef} className="dialkit-slider-wrapper">
@@ -398,7 +409,12 @@ export function Slider({
         />
 
         {defaultAt !== null && (
-          <div className="dialkit-slider-default" aria-hidden="true" style={{ left: defaultDotLeft(defaultAt) }} />
+          <div
+            className="dialkit-slider-default"
+            aria-hidden="true"
+            data-under-text={dotDropped || undefined}
+            style={{ left: defaultDotLeft(defaultAt) }}
+          />
         )}
 
         <motion.div
