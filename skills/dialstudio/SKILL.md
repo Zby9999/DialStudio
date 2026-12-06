@@ -22,7 +22,7 @@ Do these in order for every control you add.
 
 | The need | Control | How |
 | --- | --- | --- |
-| Play, pause, replay, scrub an animation | Play bar | `usePlaybar({ duration })` (React) / `createPlaybar({ duration, onTime })` (vanilla) and render at the time it gives. A page that can only restart: `usePlaybarReplay(cb)` / `createPlaybarReplay(cb)`, which puts ↺ in the title bar. Playback is never a sidebar button: `add` refuses play, pause and replay buttons. |
+| Play, pause, replay, scrub an animation | Play bar | `usePlaybar({ duration })` (React) / `createPlaybar({ duration, onTime })` (vanilla) and render at the time it gives. The bar also restarts, so a page that can render any moment gets it even when the user asks only to replay or restart. A page that can only restart (a CSS animation, a one-shot effect): `usePlaybarReplay(cb)` / `createPlaybarReplay(cb)`, which puts ↺ in the title bar. Playback is never a sidebar button: `add` refuses play, pause and replay buttons. |
 | Two numbers that go together: left and right spacing, top and bottom, width and height | Pair | `add s.padding pair padLeft=16 padRight=16 0 64 --names 左边距,右边距 --label 边距`; `--lock` when they are often equal |
 | A position, an offset (X and Y) | Pair, a range each (it replaces the removed 2D pad) | `add s.offset pair offsetX=0,-100,100 offsetY=0,-50,50 --names 水平,垂直 --label 偏移` |
 | On or off, show or hide | Checkbox | `toggle [true\|false]` |
