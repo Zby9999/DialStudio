@@ -1,0 +1,94 @@
+{
+  "values": {
+    "height": 56,
+    "width": 100,
+    "gap": 12,
+    "opacity": 1,
+    "fill": "var(--brand)"
+  },
+  "defaults": {
+    "height": 48,
+    "width": 100,
+    "gap": 12,
+    "opacity": 1,
+    "fill": "var(--brand)"
+  },
+  "declared": {
+    "label": "Banner",
+    "controls": {
+      "height": {
+        "type": "slider",
+        "min": 32,
+        "max": 96,
+        "step": 1
+      },
+      "width": {
+        "type": "slider",
+        "min": 50,
+        "max": 100,
+        "step": 1
+      },
+      "gap": {
+        "type": "slider",
+        "min": 0,
+        "max": 32,
+        "step": 1
+      },
+      "opacity": {
+        "type": "slider",
+        "min": 0,
+        "max": 1,
+        "step": 0.05
+      },
+      "fill": {
+        "type": "color",
+        "tokens": [
+          "--brand",
+          "--ink",
+          "--surface"
+        ]
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "尺寸",
+        "controls": [
+          "height",
+          "width"
+        ]
+      },
+      {
+        "label": "布局",
+        "controls": [
+          "gap"
+        ]
+      },
+      {
+        "label": "外观",
+        "controls": [
+          "opacity",
+          "fill"
+        ]
+      }
+    ],
+    "controls": {
+      "height": {
+        "label": "高度"
+      },
+      "width": {
+        "label": "宽度"
+      },
+      "gap": {
+        "label": "间距"
+      },
+      "opacity": {
+        "label": "透明度(0隐)"
+      },
+      "fill": {
+        "label": "底色"
+      }
+    }
+  }
+}

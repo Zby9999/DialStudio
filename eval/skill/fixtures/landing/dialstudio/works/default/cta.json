@@ -1,0 +1,68 @@
+{
+  "values": {
+    "fill": "var(--brand)",
+    "radius": 8,
+    "label": "Get started"
+  },
+  "defaults": {
+    "fill": "var(--brand)",
+    "radius": 8,
+    "label": "Get started"
+  },
+  "declared": {
+    "label": "CTA",
+    "controls": {
+      "fill": {
+        "type": "color",
+        "tokens": [
+          "--brand",
+          "--ink",
+          "--paper",
+          "--accent"
+        ]
+      },
+      "radius": {
+        "type": "slider",
+        "min": 0,
+        "max": 24,
+        "step": 1
+      },
+      "label": {
+        "type": "text"
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "颜色",
+        "controls": [
+          "fill"
+        ]
+      },
+      {
+        "label": "外观",
+        "controls": [
+          "radius"
+        ]
+      },
+      {
+        "label": "文字",
+        "controls": [
+          "label"
+        ]
+      }
+    ],
+    "controls": {
+      "fill": {
+        "label": "填充色"
+      },
+      "radius": {
+        "label": "圆角"
+      },
+      "label": {
+        "label": "按钮文字"
+      }
+    }
+  }
+}

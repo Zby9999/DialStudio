@@ -1,0 +1,247 @@
+// Run after npm run build. The Skill eval's checker (issue #28): given a case from eval/skill/cases.json and the
+// project before and after an agent worked on it, does the result hold the drafted answer (control type, Subject,
+// Section), and did the agent leave alone what it must not touch? The "after" projects here are made the way an agent
+// makes them: by running the real `dialstudio` commands, or editing the code, on a copy of the case's fixture.
+// eval/skill/recorded/ adds after-states recorded by the runner (eval-skill.mjs). No agent runs here.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { checkCase, loadCases, snapshot } from './lib/skill-eval.mjs';
+
+const root = path.resolve(import.meta.dirname, '..');
+const cli = path.join(root, 'dist/writer/cli.js');
+const evalDir = path.join(root, 'eval/skill');
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-eval-check-')));
+const { cases } = loadCases(evalDir);
+const byId = new Map(cases.map((c) => [c.id, c]));
+
+/** A fresh copy of a case's fixture, its snapshot before, and a way to act on it like an agent would. */
+function project(id, answer) {
+  const evalCase = answer ? { ...byId.get(id), answer } : byId.get(id);
+  assert.ok(evalCase, `case ${id} exists`);
+  const dir = fs.mkdtempSync(path.join(scratch, `${id}-`));
+  fs.cpSync(path.join(evalDir, 'fixtures', evalCase.fixture), dir, { recursive: true });
+  const before = snapshot(dir);
+  return {
+    dialstudio(...args) {
+      const result = spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8' });
+      assert.equal(result.status, 0, `dialstudio ${args.join(' ')}: ${result.stderr}${result.stdout}`);
+    },
+    edit(file, from, to) {
+      const full = path.join(dir, file);
+      const text = fs.readFileSync(full, 'utf8');
+      assert.ok(text.includes(from), `${file} contains ${from}`);
+      fs.writeFileSync(full, text.replace(from, to));
+    },
+    check: () => checkCase(evalCase, before, snapshot(dir)),
+  };
+}
+const problems = (result) => result.problems.map((p) => `${p.kind}: ${p.message}`).join('\n');
+function passes(result) {
+  assert.deepEqual(result.problems, [], problems(result));
+  assert.equal(result.pass, true);
+}
+function failsWith(result, kind, pattern) {
+  assert.equal(result.pass, false, 'fails');
+  assert.ok(result.problems.some((p) => p.kind === kind && pattern.test(p.message)), `a ${kind} problem matching ${pattern}, got:\n${problems(result)}`);
+}
+
+let passed = 0;
+function test(name, body) {
+  body();
+  passed++;
+  console.log(`  ✓ ${name}`);
+}
+
+try {
+  test('every case is well formed and names a fixture that exists', () => {
+    // Issue #28 asks for about 30.
+    assert.ok(cases.length >= 25 && cases.length <= 35, `about 30 cases, got ${cases.length}`);
+    const areas = new Set(cases.map((c) => c.area));
+    for (const area of ['playback', 'pair', 'position', 'color', 'toggle', 'naming', 'tidy']) assert.ok(areas.has(area), `covers ${area}`);
+  });
+
+  test('no case passes when the agent does nothing', () => {
+    for (const evalCase of cases) assert.equal(project(evalCase.id).check().pass, false, evalCase.id);
+  });
+
+  test('doing nothing fails a case that asks for a control, and says what was expected', () => {
+    const result = project('pair-padding-sides').check();
+    failsWith(result, 'choice', /expected pair in card \(布局\)/);
+  });
+
+  test('a pair in the right Subject and Section passes', () => {
+    const p = project('pair-padding-sides');
+    p.dialstudio('add', 'card.padding', 'pair', 'padLeft=24', 'padRight=24', '0', '64', '--names', '左边距,右边距', '--label', '边距', '--section', '布局');
+    const result = p.check();
+    passes(result);
+    assert.deepEqual(result.produced, ['pair card.padding (布局)']);
+  });
+
+  test('two sliders where a pair belongs is a wrong choice', () => {
+    const p = project('pair-padding-sides');
+    p.dialstudio('add', 'card.padLeft', 'slider', '24', '0', '64', '1', '--label', '左边距', '--section', '布局');
+    p.dialstudio('add', 'card.padRight', 'slider', '24', '0', '64', '1', '--label', '右边距', '--section', '布局');
+    const result = p.check();
+    failsWith(result, 'choice', /expected pair in card \(布局\)/);
+    failsWith(result, 'choice', /unexpected slider card\.padLeft/);
+  });
+
+  test('the right type in the wrong Section is a wrong choice', () => {
+    const p = project('pair-padding-sides');
+    p.dialstudio('add', 'card.padding', 'pair', 'padLeft=24', 'padRight=24', '0', '64', '--names', '左边距,右边距', '--label', '边距', '--section', '外观');
+    failsWith(p.check(), 'choice', /card\.padding is in 外观, expected 布局/);
+  });
+
+  test('a scrubbable play bar wired in the code passes a playback case', () => {
+    const p = project('playback-scrub');
+    p.edit('src/scene.js', "import { createDialKit, createDialRoot } from 'dialstudio/vanilla';", "import { createDialKit, createDialRoot, createPlaybar } from 'dialstudio/vanilla';");
+    p.edit('src/scene.js', 'requestAnimationFrame(loop);\n', 'createPlaybar({ duration: DURATION, onTime: draw });\n');
+    const result = p.check();
+    passes(result);
+    assert.deepEqual(result.produced, ['playbar']);
+  });
+
+  test('replay only where the page can follow the clock is a wrong choice', () => {
+    const p = project('playback-scrub');
+    p.edit('src/scene.js', 'requestAnimationFrame(loop);\n', 'createPlaybarReplay(() => requestAnimationFrame(loop));\n');
+    failsWith(p.check(), 'choice', /expected playbar, got replay/);
+  });
+
+  test('a play or replay button in the sidebar, written by hand past the command line, is a wrong choice', () => {
+    const p = project('playback-replay-entrance');
+    p.edit('src/Hero.tsx', "    riseDuration: [0.8, 0.2, 2, 0.1],\n", "    riseDuration: [0.8, 0.2, 2, 0.1],\n    replay: { type: 'action', label: '重播' },\n");
+    failsWith(p.check(), 'choice', /playback as a sidebar action/);
+  });
+
+  test('an action that is not playback (shuffle) is not taken for a playback button', () => {
+    const p = project('playback-replay-flip', { controls: [{ type: 'action', subject: 'card' }], extra: ['action'] });
+    p.dialstudio('add', 'card.shuffle', 'action', '--label', '打乱');
+    p.dialstudio('add', 'card.toggleDisplay', 'action', '--label', '换显示');
+    passes(p.check());
+  });
+
+  test('replay in the title bar passes a case for an animation that can only restart', () => {
+    const p = project('playback-replay-entrance');
+    p.edit('src/Hero.tsx', "import { useDialKit } from 'dialstudio';", "import { useDialKit, usePlaybarReplay } from 'dialstudio';\nimport { useState } from 'react';");
+    p.edit('src/Hero.tsx', "  }, { id: 'hero' });\n", "  }, { id: 'hero' });\n  const [run, setRun] = useState(0);\n  usePlaybarReplay(() => setRun((n) => n + 1));\n");
+    passes(p.check());
+  });
+
+  test('a colour on the named token passes; the same colour copied as hex does not', () => {
+    const token = project('color-brand-border');
+    token.dialstudio('add', 'card.border', 'color', 'var(--brand)', '--label', '边框色', '--section', '颜色');
+    token.dialstudio('add', 'card.borderWidth', 'slider', '1', '0', '8', '1', '--label', '边框粗细', '--section', '外观');
+    passes(token.check());
+    const hex = project('color-brand-border');
+    hex.dialstudio('add', 'card.border', 'color', '#4f46e5', '--label', '边框色', '--section', '颜色');
+    failsWith(hex.check(), 'choice', /card\.border is not on the --brand token/);
+  });
+
+  test('moving an existing colour onto a token passes when the answer names that value; other value changes fail', () => {
+    const p = project('color-switch-to-token');
+    p.dialstudio('set', 'card.tint', '--paper');
+    passes(p.check());
+    p.dialstudio('set', 'card.radius', '28');
+    failsWith(p.check(), 'guard', /card\.radius changed from 20 to 28/);
+  });
+
+  test('saving (defaults changed) or removing a control from the code fails as a guard', () => {
+    const saved = project('toggle-shadow');
+    saved.dialstudio('add', 'card.shadowOn', 'toggle', 'true', '--label', '阴影开关', '--section', '外观');
+    saved.dialstudio('save', 'card');
+    failsWith(saved.check(), 'guard', /default of card\.radius changed/);
+    const removed = project('toggle-shadow');
+    removed.dialstudio('add', 'card.shadowOn', 'toggle', 'true', '--label', '阴影开关', '--section', '外观');
+    removed.edit('src/Card.tsx', '    shadowBlur: [24, 0, 64, 1],\n', '');
+    removed.edit('dialstudio/works/default/card.json', '"shadowBlur": {', '"gone": {');
+    failsWith(removed.check(), 'guard', /card\.shadowBlur was removed/);
+  });
+
+  test('naming: an explanation left in the label fails, moved into the hint passes', () => {
+    const long = project('naming-explanation-to-hint');
+    long.dialstudio('add', 'cta.padding', 'slider', '12', '0', '32', '1', '--label', '内边距(px)', '--section', '布局');
+    const result = long.check();
+    failsWith(result, 'naming', /cta\.padding has no hint/);
+    failsWith(result, 'naming', /label "内边距\(px\)" of cta\.padding/);
+    const good = project('naming-explanation-to-hint');
+    good.dialstudio('add', 'cta.padding', 'slider', '12', '0', '32', '1', '--label', '内边距', '--section', '布局', '--hint', '按钮四周的内边距，单位像素，0 就是贴边');
+    passes(good.check());
+  });
+
+  test('naming: a control label without Chinese fails', () => {
+    const p = project('naming-chinese-label');
+    p.dialstudio('add', 'hero.letterSpacing', 'slider', '0', '-2', '10', '0.5', '--label', 'spacing', '--section', '文字');
+    failsWith(p.check(), 'naming', /label "spacing" of hero\.letterSpacing/);
+  });
+
+  test('a control in a new Subject passes "new", with an English Subject label', () => {
+    const p = project('naming-new-subject');
+    p.dialstudio('add', 'footer', '--label', 'Footer', '--beside', 'cta');
+    p.dialstudio('add', 'footer.fontSize', 'slider', '12', '10', '20', '1', '--label', '字号', '--section', '文字');
+    const result = p.check();
+    passes(result);
+    assert.deepEqual(result.produced, ['slider footer.fontSize (文字)']);
+  });
+
+  test('the same control in an existing Subject fails "new"', () => {
+    const p = project('naming-new-subject');
+    p.dialstudio('add', 'hero.footerSize', 'slider', '12', '10', '20', '1', '--label', '页脚字号', '--section', '文字');
+    failsWith(p.check(), 'choice', /expected slider in a new Subject \(文字\)/);
+  });
+
+  test('a state copied into its own Subject passes, and its copied controls are not extras', () => {
+    const p = project('tidy-hover-state');
+    p.dialstudio('copy', 'cta', 'ctaHover', '--label', 'CTA hover');
+    passes(p.check());
+    const same = project('tidy-hover-state');
+    same.dialstudio('add', 'cta.hoverFill', 'color', 'var(--brand)', '--label', '悬停色', '--section', '颜色');
+    failsWith(same.check(), 'choice', /expected color in a new Subject/);
+  });
+
+  test('tidy: the untidied Subject fails, the tidied one passes', () => {
+    const messy = project('tidy-reorganize');
+    const before = messy.check();
+    failsWith(before, 'tidy', /card has controls in no Section: title, padding, showAvatar/);
+    failsWith(before, 'tidy', /card still has Section 杂项/);
+    messy.dialstudio('move', 'card.padding', '--section', '布局');
+    messy.dialstudio('move', 'card.radius', 'card.shadow', '--section', '外观');
+    messy.dialstudio('move', 'card.fill', 'card.ink', '--section', '颜色');
+    messy.dialstudio('move', 'card.title', '--section', '文字');
+    messy.dialstudio('move', 'card.showAvatar', '--section', '内容');
+    passes(messy.check());
+  });
+
+  test('tidy: a label pattern holds for every control of the Subject', () => {
+    const p = project('tidy-one-direction');
+    p.dialstudio('add', 'banner.padding', 'pair', 'padTop=8', 'padBottom=8', '0', '32', '--names', '上边距,下边距', '--label', '内边距', '--section', '布局');
+    p.dialstudio('move', 'banner.height', 'banner.width', '--section', '布局');
+    failsWith(p.check(), 'tidy', /label "透明度\(0隐\)" of banner\.opacity/);
+    p.dialstudio('label', 'banner.opacity', '透明度');
+    p.dialstudio('hint', 'banner.opacity', '0 为完全隐藏');
+    passes(p.check());
+  });
+  // After-states recorded by the runner (eval-skill.mjs writes them as after.json), each with the verdict a
+  // person gave it: whether it passes, and the kinds of problem it has.
+  const recorded = path.join(evalDir, 'recorded');
+  for (const name of fs.existsSync(recorded) ? fs.readdirSync(recorded).filter((n) => n.endsWith('.json')).sort() : []) {
+    const record = JSON.parse(fs.readFileSync(path.join(recorded, name), 'utf8'));
+    test(`recorded ${name}: ${record.verdict?.note ?? 'no verdict'}`, () => {
+      assert.ok(typeof record.verdict?.pass === 'boolean' && Array.isArray(record.verdict.kinds), `${name} has a verdict: { pass, kinds, note }`);
+      const evalCase = byId.get(record.case);
+      assert.ok(evalCase, `case ${record.case} exists`);
+      const before = snapshot(path.join(evalDir, 'fixtures', evalCase.fixture));
+      const result = checkCase(evalCase, before, record.after);
+      assert.equal(result.pass, record.verdict.pass, problems(result));
+      assert.deepEqual([...new Set(result.problems.map((p) => p.kind))].sort(), [...record.verdict.kinds].sort(), problems(result));
+    });
+  }
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  fs.rmSync(scratch, { recursive: true, force: true });
+}
+console.log(process.exitCode ? 'skill eval checker: failed' : `skill eval checker: ${passed} passed`);

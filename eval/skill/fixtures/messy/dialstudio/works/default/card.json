@@ -1,0 +1,118 @@
+{
+  "values": {
+    "title": "Ada Lovelace",
+    "padding": 24,
+    "showAvatar": true,
+    "radius": 18,
+    "shadow": 16,
+    "fill": "#ffffff",
+    "ink": "var(--ink)",
+    "hoverLift": 4
+  },
+  "defaults": {
+    "title": "Ada Lovelace",
+    "padding": 24,
+    "showAvatar": true,
+    "radius": 12,
+    "shadow": 16,
+    "fill": "#ffffff",
+    "ink": "var(--ink)",
+    "hoverLift": 4
+  },
+  "declared": {
+    "label": "Card",
+    "controls": {
+      "title": {
+        "type": "text"
+      },
+      "padding": {
+        "type": "slider",
+        "min": 0,
+        "max": 64,
+        "step": 1
+      },
+      "showAvatar": {
+        "type": "toggle"
+      },
+      "radius": {
+        "type": "slider",
+        "min": 0,
+        "max": 40,
+        "step": 1
+      },
+      "shadow": {
+        "type": "slider",
+        "min": 0,
+        "max": 48,
+        "step": 1
+      },
+      "fill": {
+        "type": "color",
+        "tokens": [
+          "--brand",
+          "--ink",
+          "--surface"
+        ]
+      },
+      "ink": {
+        "type": "color",
+        "tokens": [
+          "--brand",
+          "--ink",
+          "--surface"
+        ]
+      },
+      "hoverLift": {
+        "type": "slider",
+        "min": 0,
+        "max": 16,
+        "step": 1
+      }
+    }
+  },
+  "structure": {
+    "sections": [
+      {
+        "label": "杂项",
+        "controls": [
+          "radius",
+          "shadow",
+          "fill",
+          "ink"
+        ]
+      },
+      {
+        "label": "其他设置",
+        "controls": [
+          "hoverLift"
+        ]
+      }
+    ],
+    "controls": {
+      "title": {
+        "label": "标题"
+      },
+      "padding": {
+        "label": "内边距"
+      },
+      "showAvatar": {
+        "label": "显示头像"
+      },
+      "radius": {
+        "label": "圆角"
+      },
+      "shadow": {
+        "label": "阴影"
+      },
+      "fill": {
+        "label": "底色"
+      },
+      "ink": {
+        "label": "文字色"
+      },
+      "hoverLift": {
+        "label": "悬停上浮"
+      }
+    }
+  }
+}
