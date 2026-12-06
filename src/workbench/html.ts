@@ -28,7 +28,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
 .dialstudio-stage-area > .dialstudio-playbar { flex: 0 0 auto; }
 /* The sidebar has the panel's background (--dial-glass-bg: slate900, slate50 in light), so the panel sits on its own
    colour. The palette comes from styles.css, which sets it on .dialstudio-workbench as well as .dialkit-root. */
-.dialstudio-sidebar { flex: 0 0 var(--dialstudio-sidebar-width); width: var(--dialstudio-sidebar-width); height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--dial-slate-900); border-left: 1px solid var(--dialstudio-sidebar-border); color: var(--dialstudio-sidebar-text); font: 12px/1.4 system-ui, sans-serif; }
+.dialstudio-sidebar { flex: 0 0 var(--dialstudio-sidebar-width); width: var(--dialstudio-sidebar-width); height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--dial-slate-900); border-left: 1px solid var(--dialstudio-sidebar-border); color: var(--dialstudio-sidebar-text); font: 12px/1.4 'Chakra Petch', system-ui, sans-serif; }
 .dialstudio-host[data-theme="light"] .dialstudio-sidebar { background: var(--dial-slate-50); }
 .dialstudio-sidebar[hidden] { display: none; }
 .dialstudio-sidebar-header { display: flex; justify-content: flex-start; padding: 6px 8px 0; }

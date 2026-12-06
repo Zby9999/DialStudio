@@ -159,7 +159,7 @@ try {
     let stage = await fitted(bench, 3 / 4, 'dark');
     let area = await available(page);
     const surround = await hostColor(page, '--dialstudio-surround');
-    assert.deepEqual(surround, [17, 17, 17], 'dark: the surround colour is dark grey');
+    assert.deepEqual(surround, [4, 7, 14], 'dark: the surround colour is slate-950');
     const middle = area.y + area.height / 2;
     assert.deepEqual(await pixel(page, area.x + (stage.x - area.x) / 2, middle), surround, 'the surround colour left of the stage');
     assert.deepEqual(await pixel(page, (stage.x + stage.width + area.x + area.width) / 2, middle), surround, 'the surround colour right of the stage');
