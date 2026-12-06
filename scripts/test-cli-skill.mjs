@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { LABEL_LIMITS } from '../dist/store/index.js';
+import { LABEL_LIMITS, MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT } from '../dist/store/index.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const cli = path.join(root, 'dist/writer/cli.js');
@@ -117,12 +117,9 @@ try {
 
   test('the numbers the Skill quotes are the ones the command line enforces', () => {
     const skill = read(source, 'SKILL.md');
-    const rules = read(root, 'src/cli/rules.ts');
-    const constant = (text, name) => Number(text.match(new RegExp(`${name} = (\\d+)`))[1]);
     const limit = (kind) => LABEL_LIMITS[kind];
-    assert.ok(skill.includes(`at most ${constant(rules, 'MAX_CONTROLS_PER_SECTION')} controls and a Subject at most ${constant(rules, 'MAX_SECTIONS_PER_SUBJECT')} Sections`), 'capacity');
-    assert.equal(new Set(['control', 'section', 'subject', 'option'].map(limit)).size, 1, 'the Skill states one number for these four');
-    assert.ok(skill.includes(`control, Section, Subject and option ${limit('control')}; action button ${limit('button')}; a pair's value name ${limit('valueName')}`), 'label limits');
+    assert.ok(skill.includes(`at most ${MAX_CONTROLS_PER_SECTION} controls and a Subject at most ${MAX_SECTIONS_PER_SUBJECT} Sections`), 'capacity');
+    assert.ok(skill.includes(`control ${limit('control')}, option ${limit('option')}, a pair's value name ${limit('valueName')}, Subject ${limit('subject')}, action button ${limit('button')}, Section ${limit('section')}`), 'label limits');
   });
 
   console.log(`✓ install-skill: ${passed} passed`);
