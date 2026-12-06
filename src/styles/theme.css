@@ -56,27 +56,27 @@
   --dial-dropdown-bg: var(--dial-slate-800);
   --dial-backdrop-blur: 20px;
   --dial-radius: 2px;
-  --dial-radius-panel: 10px;    /* Panel, popovers, timeline dock */
+  --dial-radius-panel: 8px;    /* Panel, popovers, timeline dock */
   --dial-radius-menu: 12px;     /* Version and shortcut menus */
   --dial-radius-segment: 3px;   /* Segmented pill, menu items, clips */
   --dial-radius-swatch: 99px;   /* Colour swatch: round */
   /* The panel's icons, from IconMCP (src/dial-icon.ts): line width on screen, corner radius on IconMCP's 16-unit grid
      (0–4: which drawing shows), and how strongly the duotone tint fills under the line (0% = outline only). */
-  --dial-icon-stroke: 1.25px;
-  --dial-icon-radius: 2;
+  --dial-icon-stroke: 1px;
+  --dial-icon-radius: 1;
   --dial-icon-tint: 0%;
   --dial-row-height: 26px;
-  --dial-section-height: 32px;                  /* A Section's title row */
+  --dial-section-height: 34px;                  /* A Section's title row */
   --dial-row-gap: 6px;
   /* The workbench's initials bar buttons (src/workbench/html.ts) and play bar height (below). */
-  --dial-subject-size: 24px;
+  --dial-subject-size: 32px;
   --dial-playbar-height: 40px;
 
   /* Spacing inside the panel and its rows */
-  --dial-panel-padding-x: 4px;
+  --dial-panel-padding-x: 0px;
   --dial-panel-padding-y: 10px;
-  --dial-control-padding-x: 6px;    /* Left and right inside a control row */
-  --dial-slider-padding-left: 8px;
+  --dial-control-padding-x: 8px;    /* Left and right inside a control row */
+  --dial-slider-padding-left: 10px;
   --dial-label-gap: 8px;            /* Between a row's label and its value */
   --dial-inline-gap: 8px;           /* Between parts of a row's value side */
   --dial-segmented-padding: 2px;

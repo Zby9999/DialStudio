@@ -3,7 +3,7 @@
     "size": 72,
     "fall": {
       "type": "spring",
-      "visualDuration": 0.6,
+      "visualDuration": 0.35,
       "bounce": 0.35
     }
   },

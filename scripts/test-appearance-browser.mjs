@@ -189,7 +189,7 @@ try {
       await choose(page);
       const before = await host(page);
       assert.equal(before.sidebarWidth, 320, 'the sidebar starts at its theme.css width');
-      assert.equal(before.subjectHeight, 24);
+      assert.equal(before.subjectHeight, 32, 'the initials start at their theme.css size');
       assert.equal(before.rowHeight, '26px');
       await page.evaluate(() => { window.__notReloaded = true; });
 
