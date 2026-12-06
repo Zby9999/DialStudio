@@ -171,6 +171,7 @@ try {
     while (DialStore.undo()) {}
     changedElsewhere(id, { ...files.get(id), values: {}, retired: { size: { value: 66, default: 40, control: { type: 'slider', min: 0, max: 100, step: 1 } } } });
     assert.equal(DialStore.getValues(id).size, 66);
+    assert.equal(files.get(id).values.size, 66, 'and is written back as a value');
     assert.equal(DialStore.undo(), false);
   });
 
@@ -187,6 +188,11 @@ try {
     changedElsewhere(id, retiring);
     assert.equal(DialStore.getValues(id).size, 70);
     assert.deepEqual(files.get(id), retiring, 'the file is left to the page with the old code');
+    // That page moves on to the new code and writes the value back; a later stale page retiring it again is answered.
+    changedElsewhere(id, { ...retiring, values: { size: 70 }, defaults: { size: 40 }, retired: undefined });
+    changedElsewhere(id, retiring);
+    assert.equal(files.get(id).values.size, 70, 'a retirement after the file was clean again is written back');
+    assert.equal(files.get(id).retired, undefined);
   });
 
   test('a value retired without its declaration (a file from before declared) comes back only as the same kind of data', () => {

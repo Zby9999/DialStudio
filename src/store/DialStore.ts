@@ -1581,9 +1581,10 @@ class DialStoreClass {
     // A retired value of a control this page declares is taken back and written back as a value: the retirement may
     // come from a page that ran the old code and wrote after this page registered (#94). Once per retirement, so two
     // pages with different code open at once do not take turns forever.
-    const restoredEntries = moved.restored.length ? JSON.stringify(moved.restored.map((path) => [path, file?.retired?.[path]])) : null;
-    const restoreWrites = restoredEntries !== null && this.answeredRetirements.get(id) !== restoredEntries;
-    if (restoredEntries !== null) this.answeredRetirements.set(id, restoredEntries);
+    const retirement = retirementTakenBack(moved.restored, file?.retired);
+    const writeBack = retirement !== null && this.answeredRetirements.get(id) !== retirement;
+    if (retirement === null) this.answeredRetirements.delete(id);
+    else this.answeredRetirements.set(id, retirement);
     this.retired.set(id, moved.retired);
     // Untouched values in the file follow this page's own defaults.
     const values = this.reconcileValues(defaults, moved.values, controls, moved.defaults);
@@ -1626,7 +1627,7 @@ class DialStoreClass {
       this.notify(id);
       this.notifyGlobal();
     }
-    if (kept || retiredNow || restoreWrites) this.writeSubjectFile(id);
+    if (kept || retiredNow || writeBack) this.writeSubjectFile(id);
   }
 
   /**
@@ -1938,6 +1939,11 @@ class DialStoreClass {
     }
     return coerceControlValue(existingValue, control) ?? defaultValue;
   }
+}
+
+/** The retired entries a file change gave back (`restored` of them), as one comparable key; null when none came back. */
+function retirementTakenBack(restored: string[], retired: Retired | undefined): string | null {
+  return restored.length ? JSON.stringify(restored.map((path) => [path, retired?.[path]])) : null;
 }
 
 /** retireAndRestore against a Subject's parsed declaration. */
