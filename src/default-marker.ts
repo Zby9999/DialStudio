@@ -56,9 +56,17 @@ export function defaultFraction(defaultValue: number | undefined, min: number, m
   return (defaultValue - min) / (max - min);
 }
 
-/** The dot's `left`: where the slider handle sits for the default (see the handle's own `left`), plus half its width. */
+/**
+ * The dot's `left` (it is centred on it): the centre of the slider handle at the default. The 4px handle's `left` is
+ * `clamp(0px, calc(p% - 2px), calc(100% - 4px))` (Slider.tsx, vanilla/controls.ts), so its centre is this clamp.
+ */
 export function defaultDotLeft(fraction: number): string {
-  return `calc(max(5px, calc(${fraction * 100}% - 9px)) + 1.5px)`;
+  return `clamp(2px, ${fraction * 100}%, calc(100% - 2px))`;
+}
+
+/** Whether a slider sits exactly on its default: its handle then covers the dot and turns darker (theme.css). */
+export function atDefault(value: number, defaultValue: number | undefined): boolean {
+  return typeof defaultValue === 'number' && value === defaultValue;
 }
 
 /** Controls that show a reset button: those with a value and no track to mark the default on. */

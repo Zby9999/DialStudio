@@ -5,8 +5,7 @@
 //   node scripts/screenshot-showcase.mjs --compare <dir-a> <dir-b>
 //
 // <checkout> (default: this one) must have a built dist/. The showcase is copied to a scratch folder with its
-// committed values, so the page's own writes leave the checkout alone. Light and dark come from the emulated system scheme and
-// from the showcase's own theme switch. `--hide-subject` hides that Subject's initials button, so a page that
+// committed values, so the page's own writes leave the checkout alone. Dark only (docs/adr/0005). `--hide-subject` hides that Subject's initials button, so a page that
 // gained a Subject can be compared with one that did not. Headless; nothing opens on screen.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -98,16 +97,11 @@ await server.listen();
 const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
 
 const SHOTS = [
-  { name: 'index-system-dark', page: '/', scheme: 'dark' },
-  { name: 'index-system-light', page: '/', scheme: 'light' },
-  { name: 'index-pinned-light', page: '/', scheme: 'dark', theme: 'light' },
-  { name: 'index-pinned-dark', page: '/', scheme: 'light', theme: 'dark' },
-  { name: 'index-collapsed-dark', page: '/', scheme: 'dark', collapse: true },
-  { name: 'playbar-dark', page: '/playbar.html', scheme: 'dark' },
-  { name: 'playbar-light', page: '/playbar.html', scheme: 'light' },
-  { name: 'replay-dark', page: '/replay.html', scheme: 'dark' },
-  { name: 'replay-light', page: '/replay.html', scheme: 'light' },
-  { name: 'lone-light', page: '/lone.html', scheme: 'light' },
+  { name: 'index', page: '/', scheme: 'dark' },
+  { name: 'index-collapsed', page: '/', scheme: 'dark', collapse: true },
+  { name: 'playbar', page: '/playbar.html', scheme: 'dark' },
+  { name: 'replay', page: '/replay.html', scheme: 'dark' },
+  { name: 'lone', page: '/lone.html', scheme: 'dark' },
 ];
 
 fs.mkdirSync(out, { recursive: true });
@@ -116,7 +110,6 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 try {
   for (const shot of SHOTS) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: shot.scheme, deviceScaleFactor: 1 });
-    if (shot.theme) await context.addInitScript((theme) => localStorage.setItem('dialstudio-showcase-theme', theme), shot.theme);
     // Every animation at its end and no caret, in both documents, so two runs draw the same frame.
     await context.addInitScript(() => {
       document.addEventListener('DOMContentLoaded', () => {

@@ -8,13 +8,13 @@ import { findControl } from '../shortcut-utils';
 import { eventOrigin, eventWithin, getPopupContainer } from '../dom-root';
 import { clipAnchorRect, isFloatingControlTarget, returnFocusToClip, type AnchorRect } from '../dropdown-position';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
+import { installTooltips } from '../tooltip';
 import { clampDockHeight, isTimeInView, pressClipFromKey, resizeDockFromKey, seekFromKey, startClipDrag, startScrubGesture, wheelTimeline } from '../timeline/adapter';
-import { ICON_CHEVRON, ICON_PLAY, ICON_PAUSE, ICON_REPLAY } from '../icons';
 import { mountControlRenderer } from './ControlRenderer';
 import { mountPresetManager } from './menus';
 import { mountSourceActions } from '../source-actions';
 import { element, icon, button } from './dom';
-import type { DialTheme } from './DialRoot';
+import { iconElement } from '../dial-icon';
 const DRAG_THRESHOLD_PX = 3;
 const MAJOR_TICK_TARGET_PX = 140;
 const MILLISECOND_STEP = 0.001;
@@ -23,7 +23,6 @@ const POPOVER_WIDTH = 280;
 const ZOOM_DRAG_DISTANCE = 180;
 export interface DialTimelineOptions {
   target?: HTMLElement;
-  theme?: DialTheme;
   defaultVisible?: boolean;
   visible?: boolean;
   onVisibilityChange?: (visible: boolean) => void;
@@ -34,15 +33,15 @@ export type DialTimelineProps = DialTimelineOptions;
 export interface DialTimelineHandle {
   element: HTMLElement;
   setVisible(visible: boolean): void;
-  update(next: Pick<DialTimelineOptions, 'theme' | 'visible' | 'onVisibilityChange'>): void;
+  update(next: Pick<DialTimelineOptions, 'visible' | 'onVisibilityChange'>): void;
   destroy(): void;
 }
 /** Mount the timeline dock independently of the parameter panel. */
 export function createDialTimelineRoot(initial: DialTimelineOptions = {}): DialTimelineHandle {
+  installTooltips();
   let options = initial;
   let destroyed = false;
   const root = element('div', 'dialkit-root dialkit-timeline');
-  root.dataset.theme = options.theme ?? 'system';
   // Off means off: no subscriptions, no controller, nothing mounted.
   if (!(options.productionEnabled ?? drawsByDefault))
     return { element: root, setVisible() {}, update() {}, destroy() { root.remove(); } };
@@ -100,7 +99,7 @@ export function createDialTimelineRoot(initial: DialTimelineOptions = {}): DialT
         sections.set(meta.id, section);
       }
       else
-        section.update(meta, options.theme ?? 'system');
+        section.update(meta);
       if (root.hidden)
         section.closeEditor();
     }
@@ -120,7 +119,6 @@ export function createDialTimelineRoot(initial: DialTimelineOptions = {}): DialT
       if (destroyed)
         return;
       options = { ...options, ...next };
-      root.dataset.theme = options.theme ?? 'system';
       TimelineUiStore.updateController(visibilityId, controller());
       render();
     },
@@ -191,7 +189,6 @@ function clipControls(panelId: string, path: string, exclude?: Set<string>): Con
 }
 function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTimelineOptions) {
   let meta = initial;
-  let theme = options.theme ?? 'system';
   let open = options.defaultOpen ?? true;
   let zoom = 1, viewStart = 0, laneWidth = 0;
   const groups = new Set<string>(), tracks = new Set<string>();
@@ -207,13 +204,13 @@ function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTim
   overview.append(viewport, progress, marker);
   const actions = element('div', 'dialkit-timeline-actions');
   header.append(identity, overview, actions);
-  const play = button('Play timeline', ICON_PLAY, () => {
+  const play = button('Play timeline', 'play', () => {
     if (TimelineStore.getTransport(meta.id).playing)
       TimelineStore.pause(meta.id);
     else
       TimelineStore.play(meta.id);
   });
-  const replay = button('Replay timeline', ICON_REPLAY, () => {
+  const replay = button('Replay timeline', 'replay', () => {
     viewStart = 0;
     render();
     TimelineStore.replay(meta.id);
@@ -227,7 +224,7 @@ function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTim
   actions.append(sourceActionsHost);
   const sourceActions = mountSourceActions(sourceActionsHost, { panelId: meta.id, hookName: 'createDialTimeline', normalizeCopy: values => normalizeTimelineValuesForCopy(values, meta.clips), layout: 'dock' });
   const collapse = element('button', 'dialkit-timeline-chevron');
-  collapse.append(icon(ICON_CHEVRON));
+  collapse.append(iconElement('chevron'));
   collapse.addEventListener('click', () => {
     open = !open;
     render();
@@ -302,7 +299,7 @@ function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTim
     play.title = state.playing ? 'Pause timeline' : 'Play timeline';
     if (play.dataset.playing !== String(state.playing)) {
       play.dataset.playing = String(state.playing);
-      play.replaceChildren(icon(state.playing ? ICON_PAUSE : ICON_PLAY));
+      play.replaceChildren(iconElement(state.playing ? 'pause' : 'play'));
     }
     const percent = meta.duration > 0 ? state.time / meta.duration * 100 : 0;
     progress.style.width = marker.style.left = `${percent}%`;
@@ -604,7 +601,7 @@ function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTim
         if (spec.disclosure) {
           if (!toggle) {
             toggle = element('button', 'dialkit-timeline-group-toggle');
-            toggle.append(icon(ICON_CHEVRON));
+            toggle.append(iconElement('chevron'));
             toggle.addEventListener('click', () => onToggle());
             caption.prepend(toggle);
           }
@@ -839,7 +836,6 @@ function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTim
     const path = stepKey ? `${clip.key}.${stepKey}` : clip.key;
     const heading = stepKey ? `${clip.label} · ${formatStepLabel(stepKey)}` : clip.label;
     const root = element('div', 'dialkit-root');
-    root.dataset.theme = theme;
     const popup = element('div', 'dialkit-timeline-popover');
     popup.setAttribute('role', 'dialog');
     popup.setAttribute('aria-label', `Edit ${heading}`);
@@ -848,7 +844,7 @@ function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTim
     const close = element('button', 'dialkit-timeline-popover-close');
     close.title = 'Close editor';
     close.setAttribute('aria-label', close.title);
-    close.append(icon('M6 6l12 12M18 6 6 18'));
+    close.append(iconElement('close'));
     close.addEventListener('click', dismissEditor);
     header.append(close);
     const content = element('div', 'dialkit-timeline-popover-body');
@@ -938,7 +934,6 @@ function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTim
       stepKey,
       follow,
       update() {
-        root.dataset.theme = theme;
         const next = rendererProps();
         popup.style.display = next.controls.length ? '' : 'none';
         renderer.update(next);
@@ -962,9 +957,8 @@ function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTim
   observer.observe(ruler);
   render();
   return {
-    update(next: TimelineMeta, nextTheme: DialTheme) {
+    update(next: TimelineMeta) {
       meta = next;
-      theme = nextTheme;
       render();
     },
     closeEditor,

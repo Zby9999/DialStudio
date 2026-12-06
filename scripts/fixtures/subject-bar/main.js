@@ -31,7 +31,7 @@ function App() {
     React.Fragment,
     null,
     shown.map((key) => React.createElement(SUBJECTS[key], { key })),
-    React.createElement(DialRoot, { defaultOpen: true, theme: 'light' }),
+    React.createElement(DialRoot, { defaultOpen: true }),
   );
 }
 

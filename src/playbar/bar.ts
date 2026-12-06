@@ -22,9 +22,8 @@ const REPLAY = '↺';
 
 export function createPlaybarView(doc: Document): PlaybarView {
   const element = doc.createElement('div');
-  // `.dialkit-root` for the --dial-* variables; the bar follows the system theme like the sidebar.
+  // `.dialkit-root` for the --dial-* variables, like the sidebar.
   element.className = 'dialkit-root dialstudio-playbar';
-  element.setAttribute('data-theme', 'system');
   element.setAttribute('data-dialstudio-playbar', '');
   element.setAttribute('role', 'toolbar');
   element.setAttribute('aria-label', 'Play bar');
@@ -82,6 +81,9 @@ export function createPlaybarView(doc: Document): PlaybarView {
     fill.style.width = percent;
     thumb.style.left = percent;
     readout.textContent = `${formatPlaybarTime(state.time)} / ${formatPlaybarTime(state.duration)}`;
+    // As wide as its characters at the width of a zero: the face may have no tabular figures, and a readout that
+    // narrows as the time runs would move the track beside it.
+    readout.style.minWidth = `${readout.textContent.length}ch`;
     scrub.style.left = percent;
     scrub.textContent = formatPlaybarTime(state.time);
   };

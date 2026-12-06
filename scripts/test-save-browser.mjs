@@ -79,7 +79,7 @@ try {
   const stage = () => page.frames().find((frame) => frame !== page.mainFrame());
   const store = (fn, arg) => stage().evaluate(fn, arg);
   const values = (subject) => store((id) => globalThis[Symbol.for('dialkit.v2.DialStore')].getValues(id), subject);
-  /** Where a slider's default dot sits along its track, in percent (its `left` is `calc(max(5px, <p>% - 9px) + 1.5px)`). */
+  /** Where a slider's default dot sits along its track, in percent (its `left` is `clamp(2px, <p>%, calc(100% - 2px))`). */
   const dot = async (name) => {
     const left = await sidebar.getByRole('slider', { name, exact: true }).locator('.dialkit-slider-default').evaluate((element) => element.style.left);
     return Number(/([-\d.]+)%/.exec(left)?.[1]);
@@ -161,8 +161,11 @@ try {
   await until(async () => (await values('card')).padRight === 20, 'the values reach the page');
   assert.deepEqual(await resets(), ['强调色', '显示', '阴影'].sort());
   await saveButton.click();
-  await until(async () => (await saveButton.textContent()).includes('Saved 4 of 5'), async () => `Save reads "Saved 4 of 5": ${await saveButton.textContent()} (${await saveButton.getAttribute('title')})`);
-  assert.match(await saveButton.getAttribute('title'), /\nshadow: the value comes from SHADOW, which is exported; not changed$/, 'it says which value was not saved and why');
+  // The sidebar's Save is a square icon button: its tooltip says what was saved. The pointer stays on it, so Dialkit's
+  // tooltip holds the title in data-dial-title (src/tooltip.ts).
+  const saveTitle = async () => (await saveButton.getAttribute('title')) ?? (await saveButton.getAttribute('data-dial-title'));
+  await until(async () => (await saveButton.getAttribute('data-state')) === 'partial' && (await saveTitle())?.startsWith('Saved 4 of 5'), async () => `Save says "Saved 4 of 5": ${await saveButton.getAttribute('data-state')} (${await saveTitle()})`);
+  assert.match(await saveTitle(), /\nshadow: the value comes from SHADOW, which is exported; not changed$/, 'it says which value was not saved and why');
   await until(async () => (await dot('大小')) === 55, async () => `the dot moves to the saved value (at ${await dot('大小')})`);
   assert.equal(await dot('内边距 右边距'), 31.25, "the pair value's dot moves too (20 of 0–64)");
   await until(async () => JSON.stringify(await resets()) === JSON.stringify(['阴影']), async () => `the reset buttons are gone: ${await resets()}`);

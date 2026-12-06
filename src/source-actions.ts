@@ -12,10 +12,10 @@
 import type { DialValue } from './store/DialStore';
 import { COPY_LABEL, FACE_SWAP, SAVE_LABEL, createSourceApplyControl, getSourceWriter, subscribeSourceWriter } from './source-apply';
 import type { SourceActionIcon, SourceActionView, SourceApplyControl } from './source-apply';
-import { ICON_APPLY_SOURCE, ICON_CHECK, ICON_CLIPBOARD_PLAIN, ICON_CLOSE } from './icons';
+import { iconElement, type IconRole } from './dial-icon';
 import { morphText } from './morph-text';
 import { createSaveIcon, setSaveIconState, type SaveIconState } from './save-icon';
-import { element, icon, type Mounted } from './vanilla/dom';
+import { element, type Mounted } from './vanilla/dom';
 
 export interface SourceActionsProps {
   panelId: string;
@@ -27,11 +27,11 @@ export interface SourceActionsProps {
   layout?: 'toolbar' | 'dock';
 }
 
-const ICONS: Record<SourceActionIcon, readonly string[]> = {
-  save: ICON_APPLY_SOURCE,
-  clipboard: [ICON_CLIPBOARD_PLAIN.board, ICON_CLIPBOARD_PLAIN.body],
-  check: [ICON_CHECK],
-  close: [ICON_CLOSE],
+const ICONS: Record<SourceActionIcon, IconRole> = {
+  save: 'save',
+  clipboard: 'copy',
+  check: 'check',
+  close: 'close',
 };
 
 interface Face {
@@ -84,7 +84,7 @@ export function mountSourceActions(host: HTMLElement, initial: SourceActionsProp
   const renderFace = (view: SourceActionView, labelled: boolean, live: boolean): Face => {
     const layer = element('span', 'dialkit-action-face');
     if (!live) {
-      layer.append(icon(ICONS[view.icon], 'dialkit-action-icon'));
+      layer.append(iconElement(ICONS[view.icon], 'dialkit-action-icon'));
       if (labelled) layer.append(element('span', 'dialkit-action-label', view.label));
       return { key: labelled ? `${view.icon}|${view.label}` : view.icon, layer };
     }

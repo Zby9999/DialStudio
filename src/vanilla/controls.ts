@@ -4,11 +4,11 @@ import { observeTextSize } from '../text-autosize';
 import { createPanelSectionTransition, observePanelHeader } from '../panel-size';
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
-import { defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
-import { ICON_CHECK, ICON_CLOSE, ICON_CHEVRON, ICON_PANEL } from '../icons';
+import { atDefault, defaultDotLeft, defaultFraction, detentValue } from '../default-marker';
 import type { ShortcutConfig } from '../store/DialStore';
 import { element, icon, svg, type Mounted } from './dom';
 import { animateSpring } from './animation';
+import { iconElement, iconMarkup } from '../dial-icon';
 export interface FolderProps {
   title: string;
   defaultOpen?: boolean;
@@ -28,7 +28,7 @@ export function mountFolder(host: HTMLElement, initial: FolderProps) {
   const title = element('span', `dialkit-folder-title${props.isRoot ? ' dialkit-folder-title-root' : ''}`);
   titleRow.append(title);
   top.append(titleRow);
-  const glyph = props.isRoot ? svg('svg', { class: 'dialkit-panel-icon', viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' }) : icon(ICON_CHEVRON, 'dialkit-folder-icon');
+  const glyph = iconElement(props.isRoot ? 'panel' : 'chevron', props.isRoot ? 'dialkit-panel-icon' : 'dialkit-folder-icon');
   if (!props.inline || !props.isRoot)
     top.append(glyph);
   const toolbar = element('div', props.isRoot ? 'dialkit-panel-toolbar' : 'dialkit-panel-section-toolbar');
@@ -74,14 +74,7 @@ export function mountFolder(host: HTMLElement, initial: FolderProps) {
       toolbar.style.display = open ? '' : 'none';
     }
     if (props.isRoot) {
-      glyph.setAttribute('viewBox', open ? '0 0 24 24' : '0 0 16 16');
-      glyph.replaceChildren();
-      if (open) {
-        glyph.append(svg('path', { d: ICON_CLOSE, stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' }));
-      } else {
-        glyph.append(svg('path', { d: ICON_PANEL.path, fill: 'currentColor', opacity: 0.5 }));
-        ICON_PANEL.circles.forEach(c => glyph.append(svg('circle', { ...c, fill: 'currentColor', stroke: 'currentColor', 'stroke-width': 1.25 })));
-      }
+      glyph.innerHTML = iconMarkup(open ? 'close' : 'panel');
       titleRow.style.display = open ? '' : 'none';
       node.dataset.collapsed = String(!open);
       if (!props.inline)
@@ -91,7 +84,6 @@ export function mountFolder(host: HTMLElement, initial: FolderProps) {
     }
     else {
       glyph.style.transform = open ? 'rotate(180deg)' : '';
-      glyph.style.transition = 'transform 250ms ease';
     }
     if (changed && before.width > 0) {
       if (props.isRoot && !props.inline) {
@@ -99,20 +91,7 @@ export function mountFolder(host: HTMLElement, initial: FolderProps) {
         node.style.maxHeight = 'calc(100dvh - 32px)';
         animation = animateSpring(node, p => ({ width: `${before.width + (after.width - before.width) * p}px`, height: `${before.height + (after.height - before.height) * p}px`, borderRadius: `${(wasOpen ? 14 : 21) + (open ? -7 : 7) * p}px` }));
       }
-      else if (!props.isRoot && !props.isSection) {
-        content.style.display = '';
-        const targetHeight = open ? content.scrollHeight : 0;
-        animation = animateSpring(content, p => ({ height: `${before.height + (targetHeight - before.height) * p}px` }));
-        if (!open) {
-          if (animation)
-            animation.onfinish = () => {
-              if (!open)
-                content.style.display = 'none';
-            };
-          else
-            content.style.display = 'none';
-        }
-      }
+      // Folders open and close at once: display alone, set above.
     }
     sectionTransition?.setOpen(open);
   };
@@ -180,6 +159,8 @@ export function mountSegmentedControl<T extends string>(host: HTMLElement, initi
         b.setAttribute('role', 'radio');
         b.addEventListener('click', () => props.onChange(option.value));
         group.append(b);
+        // A button changes size on its own too (the interface font loading): the pill follows.
+        observer.observe(b);
         return b;
       });
     }
@@ -223,8 +204,7 @@ export function mountToggle(host: HTMLElement, initial: ToggleProps): Mounted<To
   const input = element('input', 'dialkit-checkbox-input');
   input.type = 'checkbox';
   input.addEventListener('change', () => props.onChange(input.checked));
-  const check = icon(ICON_CHECK, 'dialkit-checkbox-box');
-  check.setAttribute('stroke-width', '3');
+  const check = iconElement('check', 'dialkit-checkbox-box');
   box.append(input, check);
   row.append(label, box);
   host.append(row);
@@ -396,6 +376,7 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     dot.style.display = defaultAt === null ? 'none' : '';
     if (defaultAt !== null)
       dot.style.left = defaultDotLeft(defaultAt);
+    handle.toggleAttribute('data-at-default', atDefault(props.value, props.defaultValue));
     const signature = `${min}:${max}:${step}`;
     if (signature !== hashSignature) {
       hashSignature = signature;
@@ -460,8 +441,15 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
           return;
         setStretch(rubberStretch(next.clientX));
         const drag = dragValue(next.clientX);
-        stopSpring();
-        setFill(percentFromValue(drag.value));
+        const { min, max, step } = range();
+        if ((max - min) / step <= 10) {
+          // A slider of a few whole steps (hashmarked): the fill clicks from step to step instead of following the pointer.
+          const target = percentFromValue(drag.committed);
+          if (target !== fillPercent) springFillTo(target);
+        } else {
+          stopSpring();
+          setFill(percentFromValue(drag.value));
+        }
         commit(drag.committed);
       },
       end(cancelled, last) {

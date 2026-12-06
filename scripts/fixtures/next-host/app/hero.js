@@ -13,7 +13,7 @@ export default function Hero() {
       <output id="size">{String(hero.size)}</output>
       <output id="gap">{String(hero.gap)}</output>
       <div id="box" style={{ width: `${hero.size}%`, height: 20, background: '#c33' }} />
-      <DialRoot defaultOpen theme="light" />
+      <DialRoot defaultOpen />
     </>
   );
 }

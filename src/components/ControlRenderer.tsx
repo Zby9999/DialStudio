@@ -12,7 +12,7 @@ import { ImageControl } from './ImageControl';
 import { PairControl } from './PairControl';
 import { controlAttributes } from '../control-presence';
 import { RESETTABLE_ROW_CLASS, RESET_BUTTON_CLASS, resetButtonLabel, resetTarget } from '../default-marker';
-import { ICON_RESET } from '../icons';
+import { iconClass, iconMarkup } from '../dial-icon';
 
 interface ControlRendererProps {
   panelId: string;
@@ -58,7 +58,7 @@ export function ControlRenderer({ panelId, controls, values, transitionDuration 
             title={resetButtonLabel(control.label)}
             onClick={() => DialStore.updateValue(panelId, control.path, target)}
           >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={ICON_RESET} /></svg>
+            <svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('reset') }} />
           </button>
         )}
       </div>
@@ -105,6 +105,7 @@ export function ControlRenderer({ panelId, controls, values, transitionDuration 
             path={control.path}
             label={control.label}
             value={value as TransitionConfig}
+            defaultValue={defaults?.[control.path] as TransitionConfig | undefined}
             onChange={(v) => DialStore.updateValue(panelId, control.path, v)}
             durationControl={transitionDuration}
           />

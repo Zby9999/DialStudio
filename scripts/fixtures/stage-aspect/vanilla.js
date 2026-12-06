@@ -7,4 +7,4 @@ const poster = createDialKit('Poster', { size: [40, 0, 100, 1] }, { id: 'poster'
 poster.subscribe((values) => { document.getElementById('size').textContent = String(values.size); });
 window.__aspect = setStageAspect('16:9');
 window.__setStageAspect = setStageAspect;
-createDialRoot({ defaultOpen: true, theme: 'light' });
+createDialRoot({ defaultOpen: true });

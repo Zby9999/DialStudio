@@ -11,8 +11,8 @@ const out = path.resolve(
 fs.mkdirSync(out, { recursive: true });
 const config = `{ title: 'Original', amount: [10, 0, 100] }`;
 const entries = {
-  react: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DialRoot,useDialKit} from 'dialstudio'; function App(){useDialKit('Fixture',${config},{id:'fixture'});return React.createElement(DialRoot,{defaultOpen:true,theme:'light'});}createRoot(document.getElementById('app')).render(React.createElement(App));`,
-  vanilla: `import {createDialKit,createDialRoot} from 'dialstudio/vanilla';createDialKit('Fixture',${config},{id:'fixture'});createDialRoot({defaultOpen:true,theme:'light'});`,
+  react: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DialRoot,useDialKit} from 'dialstudio'; function App(){useDialKit('Fixture',${config},{id:'fixture'});return React.createElement(DialRoot,{defaultOpen:true});}createRoot(document.getElementById('app')).render(React.createElement(App));`,
+  vanilla: `import {createDialKit,createDialRoot} from 'dialstudio/vanilla';createDialKit('Fixture',${config},{id:'fixture'});createDialRoot({defaultOpen:true});`,
 };
 const timelineConfig = `{ enter: { at: 0, duration: 0.5, from: { opacity: 0 }, to: { opacity: 1 } } }`;
 for (const name of ["react", "vanilla"]) {
@@ -38,10 +38,7 @@ for (const name of ["react", "vanilla"]) {
   );
 }
 for (const [name, entry] of Object.entries(entries)) {
-  const contents = entry.replaceAll(
-    "theme:'light'",
-    "theme: new URLSearchParams(location.search).get('theme') || 'light'",
-  );
+  const contents = entry;
   await build({
     stdin: { contents, resolveDir: out, sourcefile: name + "-entry.js" },
     outfile: path.join(out, name + ".js"),

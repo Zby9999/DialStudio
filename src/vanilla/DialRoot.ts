@@ -5,23 +5,21 @@ import { TimelineUiStore } from '../store/TimelineUiStore';
 import { blockPanelDragClick, clampPanelOffset, getPanelCorner, getPanelDragHandle, getPanelDragOffset, getPanelDragStart, getPanelOriginX, getPanelOriginY, hasPanelDragMoved, type PanelDragOffset } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
 import { watchControlPresence } from '../control-presence';
-import { ICON_TIMELINE } from '../icons';
 import { mountControlRenderer } from './ControlRenderer';
 import { mountFolder } from './controls';
 import { mountShortcutListener } from './shortcuts';
+import { installTooltips } from '../tooltip';
 import { button, element, svg } from './dom';
 import { mountSourceActions } from '../source-actions';
 import { isInStage } from '../workbench/stage';
 import { mountTitleBarReplay } from '../playbar/replay';
 export type DialPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
 export type DialMode = 'popover' | 'inline';
-export type DialTheme = 'light' | 'dark' | 'system';
 export interface DialRootOptions {
   target?: HTMLElement;
   position?: DialPosition;
   defaultOpen?: boolean;
   mode?: DialMode;
-  theme?: DialTheme;
   /** Draw the panel. Default: drawn, except by the browser build on a deployed site (served over HTTP without a dev server). */
   productionEnabled?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -39,10 +37,10 @@ export function mountPanelToolbar(host: HTMLElement, id: string, hookName = 'cre
   };
 }
 export function createDialRoot(options: DialRootOptions = {}) {
+  installTooltips();
   const root = element('div', 'dialkit-root');
   const inline = options.mode === 'inline';
   root.dataset.mode = inline ? 'inline' : 'popover';
-  root.dataset.theme = options.theme ?? 'system';
   // Off means off: nothing subscribes and nothing fires. In a workbench's stage the controls are in the
   // sidebar, so the page draws no panel of its own.
   if (!(options.productionEnabled ?? drawsByDefault) || isInStage())
@@ -132,10 +130,7 @@ export function createDialRoot(options: DialRootOptions = {}) {
     children.push({ destroy: stopReplay });
     if (!timelineCount)
       return;
-    const toggle = button('Toggle timeline', [], () => TimelineUiStore.toggle());
-    const glyph = svg('svg', { viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' });
-    ICON_TIMELINE.forEach(d => glyph.append(svg('path', { d, fill: 'currentColor' })));
-    toggle.replaceChildren(glyph);
+    const toggle = button('Toggle timeline', 'timeline', () => TimelineUiStore.toggle());
     host.append(toggle);
     const sync = () => toggle.setAttribute('aria-pressed', String(TimelineUiStore.getVisible()));
     const stop = TimelineUiStore.subscribe(sync);

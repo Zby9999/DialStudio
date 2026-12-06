@@ -4,7 +4,7 @@ import 'dialstudio/vanilla/styles.css';
 
 const card = createDialKit('Card', { radius: [12, 0, 48, 1] }, { id: 'card' });
 card.subscribe((values) => { document.getElementById('radius').textContent = String(values.radius); }, true);
-createDialRoot({ defaultOpen: true, theme: 'light' });
+createDialRoot({ defaultOpen: true });
 
 window.__load = Math.random();
 window.__hmr = [];

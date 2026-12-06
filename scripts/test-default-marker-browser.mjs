@@ -84,9 +84,11 @@ async function check({ name, page, panel, store, subject }) {
   assert.equal(await dot.count(), 1, `${name}: the slider has one default dot`);
   const dotBox = await dot.boundingBox();
   assert.ok(dotBox.width > 0 && dotBox.height > 0, `${name}: the dot is visible`);
-  const expected = track.x + Math.max(5, 0.4 * track.width - 9) + 1.5;
+  // The dot is centred where the 4px handle's centre sits for the default.
+  const expected = track.x + Math.min(Math.max(2, 0.4 * track.width), track.width - 2);
   assert.ok(Math.abs(dotBox.x + dotBox.width / 2 - expected) < 1.5, `${name}: the dot sits at the default (40 of 0–100): ${dotBox.x + dotBox.width / 2} vs ${expected}`);
   assert.equal((await values()).size, 70, `${name}: the slider starts off its default`);
+  assert.equal(await slider.locator('.dialkit-slider-handle[data-at-default]').count(), 0, `${name}: off its default, the handle keeps its usual colour`);
   assert.equal(await reset('Size').count(), 0, `${name}: a slider has no reset button`);
 
   // 2. The detent: drag right across the default one pixel at a time with a real pointer. The value climbs, holds
@@ -133,6 +135,10 @@ async function check({ name, page, panel, store, subject }) {
   await page.mouse.up();
   assert.equal((await values()).size, 40, `${name}: released inside the detent, the value is the default`);
   await until(() => subjectFile(subject).values.size === 40, `${name}: the default reached by a drag is kept in the file`);
+  const handle = slider.locator('.dialkit-slider-handle');
+  await until(async () => (await handle.getAttribute('data-at-default')) !== null, `${name}: on its default, the handle is marked`);
+  const handleBox = await handle.boundingBox();
+  assert.ok(Math.abs(handleBox.x + handleBox.width / 2 - expected) < 1, `${name}: on its default, the handle is centred on the dot`);
 
   // 4. Keys and typed values have no detent: they step straight through the default.
   await setValue('size', 38);

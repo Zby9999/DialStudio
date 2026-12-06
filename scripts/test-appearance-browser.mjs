@@ -1,7 +1,7 @@
 // Run after npm run build. The workbench tunes its own look (#50): the showcase declares an "Appearance" Subject
 // whose controls are the design variables of theme.css (`--dial-*` and the host page's `--dialstudio-*`). Drives a
 // scratch copy of the showcase in a real workbench, headless, and checks that dragging changes the sidebar, the
-// initials bar, the play bar and the stage at once, in light and dark; that the values are kept in
+// initials bar, the play bar and the stage at once; that the values are kept in
 // showcase/dialstudio/ across a reload and a restart; that at its defaults the Subject changes nothing; and that
 // after `npm run appearance:save` theme.css alone gives the look the Subject gave.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
@@ -44,7 +44,9 @@ async function test(name, body) {
 }
 
 const copies = [];
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+// Software raster, as in screenshot-showcase.mjs: the GPU path antialiases rounded corners a shade differently from run
+// to run, and the pictures below are compared pixel for pixel.
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-gpu', '--disable-gpu-rasterization', '--force-color-profile=srgb'] });
 
 /** A workbench on a fresh scratch copy of the showcase, with the Appearance Subject chosen. */
 async function open(copy, { scheme = 'dark', page: stagePage } = {}) {
@@ -63,7 +65,7 @@ async function open(copy, { scheme = 'dark', page: stagePage } = {}) {
 async function choose(page) {
   const button = page.locator('[data-dialstudio-subjects] [data-subject="appearance"]');
   await button.click();
-  await page.locator('[data-dialstudio-sidebar]').getByText('Appearance', { exact: true }).first().waitFor();
+  await page.locator('[data-dialstudio-sidebar]').getByRole('region', { name: 'Appearance', exact: true }).waitFor();
 }
 
 const host = (page) => page.evaluate(() => {
@@ -72,7 +74,8 @@ const host = (page) => page.evaluate(() => {
   const subject = document.querySelector('.dialstudio-subject');
   const playbar = document.querySelector('[data-dialstudio-playbar]');
   return {
-    sidebarWidth: sidebar.getBoundingClientRect().width,
+    // 侧栏宽度 is the sidebar without the initials rail, which widens it by its own width and the gap.
+    sidebarWidth: (sidebar.getBoundingClientRect().width - ((rail) => rail ? rail.getBoundingClientRect().width + (parseFloat(getComputedStyle(rail.parentElement).columnGap) || 0) : 0)(sidebar.querySelector('.dialstudio-subjects'))),
     sidebarBg: css(sidebar, 'background-color'),
     subjectHeight: subject?.getBoundingClientRect().height,
     playbarHeight: playbar.hidden ? null : playbar.getBoundingClientRect().height,
@@ -103,6 +106,32 @@ async function withoutOverrides(page, stage, body) {
   } finally {
     await page.evaluate(put);
     await stage.evaluate(put);
+  }
+}
+
+/** Pixels of two PNG screenshots that differ by more than `tolerance` in a channel. Antialiasing of rounded corners
+ * still moves a few channels by 1 from run to run, even in software raster; that is not a change of look. */
+async function differentPixels(a, b, tolerance = 2) {
+  const page = await browser.newPage();
+  try {
+    return await page.evaluate(async ([a, b, tolerance]) => {
+      const pixels = async (base64) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      };
+      const [pa, pb] = await Promise.all([pixels(a), pixels(b)]);
+      if (pa.length !== pb.length) return Infinity;
+      let count = 0;
+      for (let i = 0; i < pa.length; i += 4) {
+        if (Math.abs(pa[i] - pb[i]) > tolerance || Math.abs(pa[i + 1] - pb[i + 1]) > tolerance || Math.abs(pa[i + 2] - pb[i + 2]) > tolerance) count++;
+      }
+      return count;
+    }, [a.toString('base64'), b.toString('base64'), tolerance]);
+  } finally {
+    await page.close();
   }
 }
 
@@ -139,10 +168,10 @@ try {
     try {
       await choose(page);
       const sidebar = page.locator('[data-dialstudio-sidebar]');
-      for (const section of ['灰阶', '字体', '字号字重', '尺寸', '圆角', '阴影与遮罩', '工作台深色', '工作台浅色']) {
+      for (const section of ['灰阶', '字体', '字号字重', '尺寸', '圆角', '图标', '阴影与遮罩', '工作台']) {
         await sidebar.getByText(section, { exact: true }).first().waitFor();
       }
-      for (const label of ['900', '界面字体', '标签字号', '侧栏宽度', '首字母钮', '播放条高', '行高', '控件圆角', '深色阴影', '四周底色']) {
+      for (const label of ['900', '界面字体', '标签字号', '侧栏宽度', '首字母钮', '播放条高', '行高', '控件圆角', '面板阴影', '四周底色']) {
         await sidebar.getByText(label, { exact: true }).first().waitFor();
       }
       assert.deepEqual(errors, [], 'no errors (a label over its limit is one)');
@@ -152,7 +181,7 @@ try {
     }
   });
 
-  await test('dragging a control changes the host page at once; agent changes do too, in dark and light', async () => {
+  await test('dragging a control changes the host page at once; agent changes do too', async () => {
     const copy = copyShowcase();
     copies.push(copy);
     const { served, context, page, errors } = await open(copy);
@@ -160,7 +189,7 @@ try {
       await choose(page);
       const before = await host(page);
       assert.equal(before.sidebarWidth, 320, 'the sidebar starts at its theme.css width');
-      assert.equal(before.subjectHeight, 24);
+      assert.equal(before.subjectHeight, 32, 'the initials start at their theme.css size');
       assert.equal(before.rowHeight, '26px');
       await page.evaluate(() => { window.__notReloaded = true; });
 
@@ -180,20 +209,15 @@ try {
       }, 'the initials bar, the rows, the surround, the stage and the sidebar (palette 900) follow the values');
       assert.equal(await page.evaluate(() => window.__notReloaded), true, 'without a reload');
 
+      // Dark only (docs/adr/0005): a light system setting changes nothing.
       await page.emulateMedia({ colorScheme: 'light' });
-      await until(async () => (await host(page)).sidebarBg === 'rgb(0, 255, 0)', 'light takes the light values (palette 50)');
-      // The showcase's own switch overrides the system, both ways.
-      const stage = page.frameLocator('iframe[data-dialstudio-stage]');
-      await stage.getByRole('radio', { name: 'Dark' }).click();
-      await until(async () => (await host(page)).sidebarBg === 'rgb(0, 0, 255)', 'dark chosen in the showcase, system light: the dark values');
-      await page.emulateMedia({ colorScheme: 'dark' });
-      await stage.getByRole('radio', { name: 'Light' }).click();
-      await until(async () => (await host(page)).sidebarBg === 'rgb(0, 255, 0)', 'light chosen in the showcase, system dark: the light values');
+      await page.waitForTimeout(200);
+      assert.equal((await host(page)).sidebarBg, 'rgb(0, 0, 255)', 'a light system setting keeps the dark values');
 
       // The play bar is on another page of the showcase: it takes the kept values too.
       await page.frameLocator('iframe[data-dialstudio-stage]').getByRole('link', { name: 'Play bar: scrub' }).click();
       await until(async () => (await host(page)).playbarHeight === 52, 'the play bar takes its height');
-      await until(async () => (await host(page)).sidebarBg === 'rgb(0, 255, 0)', 'and the host keeps the look on that page');
+      await until(async () => (await host(page)).sidebarBg === 'rgb(0, 0, 255)', 'and the host keeps the look on that page');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -230,8 +254,8 @@ try {
     }
   });
 
-  await test('at its defaults the Subject changes nothing, light and dark', async () => {
-    for (const scheme of ['dark', 'light']) {
+  await test('at its defaults the Subject changes nothing', async () => {
+    for (const scheme of ['dark']) {
       const copy = copyShowcase();
       copies.push(copy);
       const { served, context, page, stage } = await open(copy, { scheme });
@@ -241,7 +265,7 @@ try {
         assert.ok(await page.evaluate(() => document.getElementById('dialstudio-showcase-appearance') !== null), 'the Subject lays its stylesheet over the host page');
         const shot = await still(page, stage());
         const plain = await withoutOverrides(page, stage(), () => still(page, stage()));
-        assert.ok(shot.equals(plain), `${scheme}: the same picture with and without the Subject's stylesheet`);
+        assert.equal(await differentPixels(shot, plain), 0, `${scheme}: the same picture with and without the Subject's stylesheet`);
       } finally {
         await context.close();
         await served.close();
@@ -269,7 +293,7 @@ try {
     opened = await open(copy);
     try {
       const plain = await withoutOverrides(opened.page, opened.stage(), () => still(opened.page, opened.stage()));
-      assert.ok(plain.equals(tuned), 'theme.css alone gives the tuned look');
+      assert.equal(await differentPixels(plain, tuned), 0, 'theme.css alone gives the tuned look');
     } finally {
       await opened.context.close();
       await opened.served.close();

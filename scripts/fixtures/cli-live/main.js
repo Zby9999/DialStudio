@@ -11,7 +11,7 @@ function App() {
     null,
     React.createElement('output', { id: 'size' }, String(hero.size)),
     React.createElement('output', { id: 'gap' }, String(hero.gap)),
-    React.createElement(DialRoot, { defaultOpen: true, theme: 'light' }),
+    React.createElement(DialRoot, { defaultOpen: true }),
   );
 }
 

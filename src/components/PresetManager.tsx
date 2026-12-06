@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { eventWithin, getPopupContainer } from '../dom-root';
 import { motion, AnimatePresence } from 'motion/react';
 import { DialStore, Preset } from '../store/DialStore';
-import { ICON_CHEVRON, ICON_TRASH, ICON_PLUS, ICON_CHECK } from '../icons';
+import { iconClass, iconMarkup } from '../dial-icon';
 
 interface PresetManagerProps {
   panelId: string;
@@ -82,19 +82,7 @@ export function PresetManager({ panelId, presets, activePresetId, onAdd }: Prese
         <span className="dialkit-preset-label">
           {activePreset ? activePreset.name : DialStore.getBaseName(panelId)}
         </span>
-        <motion.svg
-          className="dialkit-select-chevron"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          animate={{ rotate: isOpen ? 180 : 0, opacity: 0.6 }}
-          transition={{ type: 'spring', visualDuration: 0.2, bounce: 0.15 }}
-        >
-          <path d={ICON_CHEVRON} />
-        </motion.svg>
+        <motion.svg className={iconClass('dialkit-select-chevron')} viewBox="0 0 16 16" aria-hidden="true" animate={{ rotate: isOpen ? 180 : 0, opacity: 0.6 }} transition={{ type: 'spring', visualDuration: 0.2, bounce: 0.15 }} dangerouslySetInnerHTML={{ __html: iconMarkup('chevron') }} />
       </button>
 
       {createPortal(
@@ -114,7 +102,7 @@ export function PresetManager({ panelId, presets, activePresetId, onAdd }: Prese
                 data-active={String(!activePresetId)}
                 onClick={() => handleSelect(null)}
               >
-                <svg className="dialkit-preset-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">{!activePresetId && <path d={ICON_CHECK} />}</svg>
+                <svg className={iconClass('dialkit-preset-check')} viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: !activePresetId ? iconMarkup('check') : '' }} />
                 <button type="button" className="dialkit-preset-name">{DialStore.getBaseName(panelId)}</button>
               </div>
 
@@ -125,24 +113,20 @@ export function PresetManager({ panelId, presets, activePresetId, onAdd }: Prese
                   data-active={String(preset.id === activePresetId)}
                   onClick={() => handleSelect(preset.id)}
                 >
-                  <svg className="dialkit-preset-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">{preset.id === activePresetId && <path d={ICON_CHECK} />}</svg>
+                  <svg className={iconClass('dialkit-preset-check')} viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: preset.id === activePresetId ? iconMarkup('check') : '' }} />
                   <button type="button" className="dialkit-preset-name">{preset.name}</button>
                   <button
                     className="dialkit-preset-delete"
                     onClick={(e) => handleDelete(e, preset.id)}
                     type="button" title={`Delete ${preset.name}`}
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      {ICON_TRASH.map((d, i) => (
-                        <path key={i} d={d} />
-                      ))}
-                    </svg>
+                    <svg className="dialkit-icon" viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('trash') }} />
                   </button>
                 </div>
               ))}
               <div className="dialkit-preset-divider" role="separator" />
               <button type="button" className="dialkit-preset-create" onClick={() => { if (onAdd) onAdd(); else DialStore.saveNewPreset(panelId); close(); triggerRef.current?.focus(); }}>
-                <svg className="dialkit-preset-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d={ICON_PLUS[0]} /></svg>
+                <svg className={iconClass('dialkit-preset-check')} viewBox="0 0 16 16" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconMarkup('plus') }} />
                 New version
               </button>
             </motion.div>

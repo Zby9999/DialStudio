@@ -1,24 +1,11 @@
 /* The stage's own look. Kept plain on purpose: what is being tuned is the controls, not this page. */
 :root {
-  --sc-bg: #f4f5f7;
-  --sc-fg: #1d2330;
-  --sc-muted: #6b7385;
-  --sc-line: rgba(15, 23, 42, 0.1);
-  color-scheme: light dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --sc-bg: #0f1218;
-    --sc-fg: #e4e7ee;
-    --sc-muted: #8a93a6;
-    --sc-line: rgba(226, 232, 240, 0.1);
-  }
-}
-:root[data-theme="dark"] {
+  /* Dark only, like the panel (docs/adr/0005). */
   --sc-bg: #0f1218;
   --sc-fg: #e4e7ee;
   --sc-muted: #8a93a6;
   --sc-line: rgba(226, 232, 240, 0.1);
+  color-scheme: dark;
 }
 
 html, body { margin: 0; min-height: 100%; background: var(--sc-bg); color: var(--sc-fg); }
@@ -33,8 +20,7 @@ body { font: 13px/1.5 system-ui, -apple-system, sans-serif; }
   padding: 10px 16px;
   border-bottom: 1px solid var(--sc-line);
 }
-.showcase-themes { display: flex; gap: 4px; }
-.showcase-theme {
+.showcase-button {
   padding: 4px 10px;
   border: 1px solid var(--sc-line);
   border-radius: 6px;
@@ -43,7 +29,6 @@ body { font: 13px/1.5 system-ui, -apple-system, sans-serif; }
   font: inherit;
   cursor: pointer;
 }
-.showcase-theme[aria-checked="true"] { color: var(--sc-fg); border-color: var(--sc-fg); }
 .showcase-link { margin-left: auto; color: var(--sc-muted); }
 
 .showcase-stage {

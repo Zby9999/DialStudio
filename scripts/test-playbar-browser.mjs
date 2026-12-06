@@ -99,12 +99,14 @@ try {
     const replay = bar.locator('[data-playbar="replay"]');
     await until(async () => (await pageTime()) > 0.2, 'the clock plays on its own once declared');
     assert.equal(await toggle.getAttribute('aria-label'), 'Pause', 'while playing the button pauses');
-    assert.equal(await toggle.getAttribute('title'), 'Pause (Space)');
+    // The pointer may rest on the button: Dialkit's tooltip then holds the title in data-dial-title (src/tooltip.ts).
+    const title = async () => (await toggle.getAttribute('title')) ?? (await toggle.getAttribute('data-dial-title'));
+    assert.equal(await title(), 'Pause (Space)');
     assert.equal(await bar.getAttribute('aria-label'), 'Play bar');
     assert.equal(await replay.getAttribute('aria-label'), 'Replay');
     await toggle.click();
     assert.equal(await toggle.getAttribute('aria-label'), 'Play');
-    assert.equal(await toggle.getAttribute('title'), 'Play (Space)');
+    assert.equal(await title(), 'Play (Space)');
     const paused = await pageTime();
     await page.waitForTimeout(150);
     assert.equal(await pageTime(), paused, 'paused: the time stands still');
@@ -211,7 +213,7 @@ try {
     assert.deepEqual((await pageKeys()).filter((code) => /Space|Arrow/.test(code)), [], 'the page does not also get the play bar\'s keys');
 
     // Focus in the sidebar, on no control.
-    await page.locator('.dialstudio-sidebar-header').click({ position: { x: 200, y: 10 } });
+    await page.locator('[data-dialstudio-sidebar] .dialkit-panel-toolbar').click({ position: { x: 150, y: 13 } });
     await keysCheck('focus in the sidebar');
 
     // Space with the bar's own play button focused toggles once, not twice (the shortcut and the button's click).
@@ -223,7 +225,7 @@ try {
     if ((await toggle.getAttribute('aria-label')) === 'Pause') await page.keyboard.press('Space');
     // Holding → steps a frame per key repeat.
     await page.mouse.click(box.x + box.width / 2, y);
-    await page.locator('.dialstudio-sidebar-header').click({ position: { x: 200, y: 10 } });
+    await page.locator('[data-dialstudio-sidebar] .dialkit-panel-toolbar').click({ position: { x: 150, y: 13 } });
     const held = Math.round((await drawnNextFrame()).time / FRAME);
     await page.keyboard.down('ArrowRight');
     await page.keyboard.down('ArrowRight');
@@ -283,7 +285,7 @@ try {
     await until(async () => (await runs()) === 2, `${adapter}: the title bar's replay calls the page's callback`);
     const where = await replay.boundingBox();
     await sidebar.locator('[data-subject="card"]').click();
-    await until(async () => (await sidebar.locator('.dialkit-panel-header').innerText()).includes('Card'), `${adapter}: Card is shown`);
+    await until(async () => (await sidebar.getByRole('region', { name: 'Card', exact: true }).count()) === 1, `${adapter}: Card is shown`);
     const there = await replay.boundingBox();
     near(there.x, where.x, 0.5, `${adapter}: the replay button keeps its place across Subjects (x)`);
     near(there.y, where.y, 0.5, `${adapter}: the replay button keeps its place across Subjects (y)`);

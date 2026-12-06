@@ -22,7 +22,7 @@ function App() {
     React.Fragment,
     null,
     React.createElement('output', { id: 'values' }, `${hero.angle} ${poster.size} ${banner.height}`),
-    React.createElement(DialRoot, { defaultOpen: true, theme: 'light' }),
+    React.createElement(DialRoot, { defaultOpen: true }),
   );
 }
 

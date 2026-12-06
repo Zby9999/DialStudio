@@ -83,7 +83,7 @@ try {
   await page.getByRole('button', { name: 'Close panel', exact: true }).click();
   await page.getByRole('button', { name: 'Open panel', exact: true }).click();
   // Return the panel to its original corner before using the canvas.
-  await page.evaluate(() => { window.demo.root.destroy(); window.demo.root = DialKit.createDialRoot({ theme: 'dark' }); });
+  await page.evaluate(() => { window.demo.root.destroy(); window.demo.root = DialKit.createDialRoot(); });
   // Every control of the flat example is in view at once, which covers the dock: collapse the panel while using it.
   await page.getByRole('button', { name: 'Close panel', exact: true }).click();
   // Timeline transport, clip editing, dragging, and resizing use the same store.
@@ -141,8 +141,8 @@ try {
   assert.equal(await page.locator('.dialkit-root').count(), 0);
   assert.equal(await page.evaluate(() => DialKit.DialStore.getPanels().length + DialKit.TimelineStore.getTimelines().length), 0);
   await page.keyboard.down('r'); await page.mouse.wheel(0, -100); await page.keyboard.up('r');
-  // Root membership and inline/light rendering tolerate dynamic registration.
-  await page.goto(url + '&inline&theme=light'); await page.waitForFunction(() => window.demo);
+  // Root membership and inline rendering tolerate dynamic registration.
+  await page.goto(url + '&inline'); await page.waitForFunction(() => window.demo);
   await page.evaluate(() => { window.second = DialKit.createDialKit('Second', { speed: 1 }, { id: 'second' }); });
   assert.equal(await page.locator('.dialkit-panel').getAttribute('data-multiple'), 'true');
   await page.getByRole('button', { name: 'Second', exact: true }).click();

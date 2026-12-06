@@ -1,10 +1,10 @@
 // The paired control on the vanilla renderer: the same row as src/components/PairControl.tsx.
 import { DialStore, type ControlMeta, type DialValue } from '../store/DialStore';
 import { controlAttributes } from '../control-presence';
-import { ICON_LOCK_CLOSED, ICON_LOCK_OPEN } from '../icons';
 import { lockButtonLabel, pairValueLabel } from '../pair';
 import { mountSlider } from './controls';
 import { element, icon, type Mounted } from './dom';
+import { iconElement } from '../dial-icon';
 
 export interface PairControlProps {
   panelId: string;
@@ -55,7 +55,7 @@ export function mountPairControl(host: HTMLElement, initial: PairControlProps): 
       lock.title = lockButtonLabel(props.control.label);
       lock.setAttribute('aria-pressed', String(locked));
       glyph?.remove();
-      glyph = icon(locked ? ICON_LOCK_CLOSED : ICON_LOCK_OPEN);
+      glyph = iconElement(locked ? 'lock' : 'unlock');
       lock.append(glyph);
     }
   }

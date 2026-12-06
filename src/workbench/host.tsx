@@ -9,14 +9,16 @@ import { listenForShortcuts } from '../shortcut-utils';
 import { SOURCE_WRITER_EVENT } from '../writer/protocol';
 import { createWorkbenchKeys, isRedo, isToggleSidebar, isUndo } from './keys';
 import { DialStore } from '../store/DialStore';
-import { PLAYBAR_STORE_KEY, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE } from './protocol';
+import { PLAYBAR_STORE_KEY, SIDEBAR_CLOSED_ATTRIBUTE, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE } from './protocol';
 import { notAnAspect, parseStageAspect } from './aspect';
 import { warnOnce } from '../store/shared';
 import { createPlaybarView } from '../playbar/bar';
+import { installTooltips } from '../tooltip';
 import { playbarShortcuts } from '../playbar/keys';
 import { PLAYBAR_READY_EVENT, type PlaybarStoreType } from '../playbar/store';
 import type { PlaybarSource } from '../playbar/replay';
 import { WorkbenchSidebar } from './Sidebar';
+import { iconElement } from '../dial-icon';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const TOGGLE_KEYS = isMac ? '⌘\\' : 'Ctrl+\\';
@@ -31,13 +33,15 @@ function pagePath(requested: string | null, base: string): string {
   return requested && requested.startsWith('/') && !requested.startsWith('//') ? requested : base;
 }
 
-function button(doc: Document, className: string, label: string, glyph: string): HTMLButtonElement {
+function button(doc: Document, className: string, label: string, role: 'collapse' | 'expand'): HTMLButtonElement {
   const el = doc.createElement('button');
   el.type = 'button';
-  el.className = className;
+  // A Dialkit root of its own: outside the panel, it would otherwise miss the theme's variables (icon stroke, corner
+  // and tint, row height, radius) and draw with their fallbacks.
+  el.className = `dialkit-root ${className}`;
   el.setAttribute('aria-label', label);
   el.title = `${label} (${TOGGLE_KEYS})`;
-  el.textContent = glyph;
+  el.append(iconElement(role, undefined, doc));
   return el;
 }
 
@@ -64,13 +68,13 @@ function buildLayout(container: HTMLElement) {
   sidebar.setAttribute('aria-label', 'Sidebar');
   const header = doc.createElement('div');
   header.className = 'dialstudio-sidebar-header';
-  const collapse = button(doc, 'dialstudio-sidebar-toggle', 'Collapse sidebar', '⟩');
+  const collapse = button(doc, 'dialstudio-sidebar-toggle', 'Collapse sidebar', 'collapse');
   header.append(collapse);
   const content = doc.createElement('div');
   content.className = 'dialstudio-sidebar-content';
   sidebar.append(header, content);
 
-  const expand = button(doc, 'dialstudio-sidebar-expand', 'Expand sidebar', '⟨');
+  const expand = button(doc, 'dialstudio-sidebar-expand', 'Expand sidebar', 'expand');
   container.classList.add('dialstudio-workbench');
   container.append(stageArea, sidebar, expand);
   return { stage, stageArea, sidebar, content, collapse, expand, playbar };
@@ -78,12 +82,20 @@ function buildLayout(container: HTMLElement) {
 
 export function mountWorkbench(container: HTMLElement): void {
   const base = container.dataset.base || '/';
+  installTooltips(container.ownerDocument);
   const { stage, stageArea, sidebar, content, collapse, expand, playbar } = buildLayout(container);
 
+  // The timeline dock in the stage collapses away with the sidebar (theme.css), told at each change and stage load.
+  const markStage = () => {
+    try {
+      stage.contentDocument?.documentElement.toggleAttribute(SIDEBAR_CLOSED_ATTRIBUTE, sidebar.hidden);
+    } catch {}
+  };
   const setOpen = (open: boolean) => {
     container.dataset.sidebar = open ? 'open' : 'closed';
     sidebar.hidden = !open;
     expand.hidden = open;
+    markStage();
   };
   setOpen(true);
   collapse.addEventListener('click', () => setOpen(false));
@@ -137,6 +149,7 @@ export function mountWorkbench(container: HTMLElement): void {
     unbind();
     const win = stage.contentWindow;
     if (!win) return;
+    markStage();
     keys.attach(win);
     // The page is leaving: drop what is bound to its store before it can reach the next document.
     win.addEventListener('pagehide', () => {
@@ -166,7 +179,7 @@ export function mountWorkbench(container: HTMLElement): void {
       // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
       stopShortcuts = listenForShortcuts(win);
       root = createRoot(content);
-      root.render(<WorkbenchSidebar playbar={stagePlaybar} />);
+      root.render(<WorkbenchSidebar playbar={stagePlaybar} collapse={collapse} />);
     };
     relayWriter();
     bind();

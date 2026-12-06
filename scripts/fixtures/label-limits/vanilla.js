@@ -5,4 +5,4 @@ import 'dialstudio/vanilla/styles.css';
 
 createDialKit('Card', { radius: [12, 0, 48, 1] }, { id: 'card' });
 createDialKit('背景', { blur: [4, 0, 20, 1] }, { id: 'backdrop' });
-createDialRoot({ defaultOpen: true, theme: 'light' });
+createDialRoot({ defaultOpen: true });

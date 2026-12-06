@@ -12,7 +12,7 @@ function App() {
     null,
     React.createElement('output', { id: 'size' }, String(hero.size)),
     React.createElement('div', { id: 'box', style: { width: hero.size * 4 } }),
-    React.createElement(DialRoot, { defaultOpen: true, theme: 'light' }),
+    React.createElement(DialRoot, { defaultOpen: true }),
   );
 }
 

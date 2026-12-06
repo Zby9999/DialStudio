@@ -1,4 +1,4 @@
-import { DialStore, SPRING_DEFAULTS, transitionModeOf, type SpringConfig, type EasingConfig, type TransitionConfig } from '../store/DialStore';
+import { DialStore, SPRING_DEFAULTS, transitionFieldDefault, transitionModeOf, type SpringConfig, type EasingConfig, type TransitionConfig } from '../store/DialStore';
 import { mountEasingVisualization } from '../easing-control';
 import { formatEase, parseEase } from '../easing-geometry';
 import { springParams, springProgress } from '../transition-math';
@@ -36,6 +36,8 @@ export interface TransitionControlProps {
   path: string;
   label: string;
   value: TransitionConfig;
+  /** The transition's default, which marks each of its sliders' defaults. */
+  defaultValue?: TransitionConfig;
   onChange: (value: TransitionConfig) => void;
   hideDuration?: boolean;
   durationControl?: {
@@ -114,6 +116,7 @@ export function mountTransitionControl(host: HTMLElement, initial: TransitionCon
         const external = duration ? props.durationControl : undefined;
         return {
           label, value: external?.value ?? value[key] ?? fallback, min: external?.min ?? min, max: external?.max ?? max, step: external?.step ?? step, unit: duration ? 's' : undefined,
+          defaultValue: external ? undefined : transitionFieldDefault(props.defaultValue, mode, key),
           onChange: external?.onChange ?? (v => {
             const next = { ...cache[mode], [key]: v };
             if (mode === 'simple') {

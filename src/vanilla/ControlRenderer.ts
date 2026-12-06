@@ -9,7 +9,7 @@ import { subscribeShortcut, type ActiveShortcut } from './shortcuts';
 import { element, svg, type Mounted } from './dom';
 import { controlAttributes } from '../control-presence';
 import { RESETTABLE_ROW_CLASS, RESET_BUTTON_CLASS, resetButtonLabel, resetTarget } from '../default-marker';
-import { ICON_RESET } from '../icons';
+import { iconElement } from '../dial-icon';
 export interface ControlRendererProps {
   panelId: string;
   controls: ControlMeta[];
@@ -56,9 +56,7 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           button = element('button', RESET_BUTTON_CLASS);
           button.setAttribute('aria-label', resetButtonLabel(control.label));
           button.title = resetButtonLabel(control.label);
-          const glyph = svg('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' });
-          glyph.append(svg('path', { d: ICON_RESET }));
-          button.append(glyph);
+          button.append(iconElement('reset'));
           button.addEventListener('click', () => {
             const value = target();
             if (value !== undefined) DialStore.updateValue(props.panelId, control.path, value);
@@ -112,7 +110,7 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           mount(mountPairControl, () => ({ panelId: props.panelId, control, values: props.values }));
           break;
         case 'transition':
-          mount(mountTransitionControl, () => ({ panelId: props.panelId, path: control.path, label: control.label, value: value() as TransitionConfig, durationControl: props.transitionDuration, onChange: change }));
+          mount(mountTransitionControl, () => ({ panelId: props.panelId, path: control.path, label: control.label, value: value() as TransitionConfig, defaultValue: DialStore.getDefaults(props.panelId)?.[control.path] as TransitionConfig | undefined, durationControl: props.transitionDuration, onChange: change }));
           break;
         case 'action': {
           const wrapper = row();

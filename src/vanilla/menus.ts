@@ -3,9 +3,16 @@ import { observeDropdownKeyboard } from '../dropdown-keyboard';
 import { openDropdownOnKey } from '../control-keyboard';
 import { getDialKitPortalRoot, getDropdownPosition, observeDropdownPosition } from '../dropdown-position';
 import { findControl, formatToggleShortcut } from '../shortcut-utils';
-import { ICON_CHEVRON, ICON_TRASH, ICON_PLUS, ICON_CHECK } from '../icons';
 import { element, icon, type Mounted } from './dom';
 import { eventWithin } from '../dom-root';
+import { iconElement } from '../dial-icon';
+
+/** The active version's check, or the same box empty, so the names stay aligned. */
+function presetCheck(active: boolean): SVGSVGElement {
+  const check = iconElement('check', 'dialkit-preset-check');
+  if (!active) check.replaceChildren();
+  return check;
+}
 export function popupMenu(trigger: HTMLButtonElement, className: string, kind: 'select' | 'presets' | 'help', populate: (popup: HTMLElement) => void) {
   let popup: HTMLDivElement | undefined;
   let stopKeyboard: (() => void) | undefined, stopPosition: (() => void) | undefined;
@@ -84,7 +91,7 @@ export function mountSelectControl(host: HTMLElement, initial: SelectControlProp
   const label = element('span', 'dialkit-select-label');
   const right = element('div', 'dialkit-select-right');
   const value = element('span', 'dialkit-select-value');
-  right.append(value, icon(ICON_CHEVRON, 'dialkit-select-chevron'));
+  right.append(value, iconElement('chevron', 'dialkit-select-chevron'));
   trigger.append(label, right);
   row.append(trigger);
   host.append(row);
@@ -129,7 +136,7 @@ export function mountPresetManager(host: HTMLElement, initial: PresetManagerProp
   const trigger = element('button', 'dialkit-preset-trigger');
   const label = element('span', 'dialkit-preset-label');
   trigger.setAttribute('aria-label', 'Versions');
-  trigger.append(label, icon(ICON_CHEVRON, 'dialkit-select-chevron'));
+  trigger.append(label, iconElement('chevron', 'dialkit-select-chevron'));
   row.append(trigger);
   host.append(row);
   const menu = popupMenu(trigger, 'dialkit-preset-dropdown', 'presets', popup => {
@@ -145,12 +152,12 @@ export function mountPresetManager(host: HTMLElement, initial: PresetManagerProp
           DialStore.clearActivePreset(props.panelId);
         menu.close();
       });
-      item.append(icon(preset.id === props.activePresetId ? ICON_CHECK : [], 'dialkit-preset-check'), name);
+      item.append(presetCheck(preset.id === props.activePresetId), name);
       if (preset.id) {
         const del = element('button', 'dialkit-preset-delete');
         del.title = `Delete ${preset.name}`;
         del.setAttribute('aria-label', del.title);
-        del.append(icon(ICON_TRASH));
+        del.append(iconElement('trash'));
         del.addEventListener('click', (event) => { event.stopPropagation(); DialStore.deletePreset(props.panelId, preset.id!); });
         item.append(del);
       }
@@ -159,7 +166,7 @@ export function mountPresetManager(host: HTMLElement, initial: PresetManagerProp
     const divider = element('div', 'dialkit-preset-divider');
     divider.setAttribute('role', 'separator');
     const create = element('button', 'dialkit-preset-create');
-    create.append(icon(ICON_PLUS, 'dialkit-preset-check'), document.createTextNode('New version'));
+    create.append(iconElement('plus', 'dialkit-preset-check'), document.createTextNode('New version'));
     create.addEventListener('click', () => {
       if (props.onAdd) props.onAdd(); else DialStore.saveNewPreset(props.panelId);
       menu.close();
@@ -193,7 +200,7 @@ export function mountShortcutsMenu(host: HTMLElement, initial: {
   const trigger = element('button', 'dialkit-shortcuts-trigger');
   trigger.title = 'Keyboard shortcuts';
   trigger.setAttribute('aria-label', trigger.title);
-  trigger.append(icon(['M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z', 'M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8']));
+  trigger.append(iconElement('keyboard'));
   host.append(trigger);
   const menu = popupMenu(trigger, 'dialkit-shortcuts-dropdown', 'help', popup => {
     const panel = DialStore.getPanel(props.panelId);

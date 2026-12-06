@@ -4,8 +4,8 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { getDialKitPortalRoot, getDropdownPosition, observeDropdownPosition, type DropdownPosition } from '../dropdown-position';
-import { ICON_CHEVRON } from '../icons';
 import { eventWithin } from '../dom-root';
+import { iconClass, iconMarkup } from '../dial-icon';
 
 type SelectOption = string | { value: string; label: string };
 
@@ -34,14 +34,17 @@ export function SelectControl({ label, value, options, onChange }: SelectControl
   const [pos, setPos] = useState<DropdownPosition | null>(null);
   const normalized = normalizeOptions(options);
   const selectedOption = normalized.find((o) => o.value === value);
+  const latest = useRef({ count: 0 });
+  latest.current = { count: normalized.length };
 
   const updatePos = useCallback(() => {
     const el = triggerRef.current;
     if (!el || !portalTarget) return;
-    // Estimate dropdown height: 8px padding + 36px per option
-    const dropdownHeight = dropdownRef.current ? dropdownRef.current.scrollHeight + 2 : 10 + normalized.length * 36;
+    // Before the popup is drawn, estimate it: 4px padding and a row per option.
+    const row = el.getBoundingClientRect().height;
+    const dropdownHeight = dropdownRef.current ? dropdownRef.current.scrollHeight + 2 : 10 + latest.current.count * row;
     setPos(getDropdownPosition(el, portalTarget, { dropdownHeight, fixed: true }));
-  }, [normalized.length, portalTarget]);
+  }, [portalTarget]);
 
   // Resolve portal target (closest .dialkit-root)
   useEffect(() => {
@@ -87,19 +90,7 @@ export function SelectControl({ label, value, options, onChange }: SelectControl
         <span className="dialkit-select-label">{label}</span>
         <div className="dialkit-select-right">
           <span className="dialkit-select-value">{selectedOption?.label ?? value}</span>
-          <motion.svg
-            className="dialkit-select-chevron"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            animate={{ rotate: isOpen ? 180 : 0 }}
-            transition={{ type: 'spring', visualDuration: 0.2, bounce: 0.15 }}
-          >
-            <path d={ICON_CHEVRON} />
-          </motion.svg>
+          <motion.svg className={iconClass('dialkit-select-chevron')} viewBox="0 0 16 16" aria-hidden="true" animate={{ rotate: isOpen ? 180 : 0 }} transition={{ type: 'spring', visualDuration: 0.2, bounce: 0.15 }} dangerouslySetInnerHTML={{ __html: iconMarkup('chevron') }} />
         </div>
       </button>
 

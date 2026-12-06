@@ -23,7 +23,7 @@ function App() {
     null,
     clock ? React.createElement(Clock) : null,
     React.createElement('output', { id: 'size' }, String(poster.size)),
-    React.createElement(DialRoot, { defaultOpen: true, theme: 'light' }),
+    React.createElement(DialRoot, { defaultOpen: true }),
   );
 }
 createRoot(document.getElementById('app')).render(React.createElement(App));
