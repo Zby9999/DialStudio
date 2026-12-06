@@ -166,7 +166,7 @@ export function mountPresetManager(host: HTMLElement, initial: PresetManagerProp
     const divider = element('div', 'dialkit-preset-divider');
     divider.setAttribute('role', 'separator');
     const create = element('button', 'dialkit-preset-create');
-    create.append(iconElement('plus', 'dialkit-preset-check'), document.createTextNode('New version'));
+    create.append(iconElement('plus', 'dialkit-preset-check'), document.createTextNode('New'));
     create.addEventListener('click', () => {
       if (props.onAdd) props.onAdd(); else DialStore.saveNewPreset(props.panelId);
       menu.close();

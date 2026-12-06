@@ -2846,6 +2846,7 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
   padding: 0 8px;
   border: 0;
   border-radius: var(--dial-radius-segment);
+  white-space: nowrap;
   background: transparent;
   color: var(--dial-text-label);
   font: inherit;
