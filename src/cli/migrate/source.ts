@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import MagicString from 'magic-string';
 import { children, keyName, lineOf, lookupBinding, memberPathOf, parseModule, refIndex, unwrap, type Binding, type Mod, type N } from '../../source/module';
+import { KEY } from './plan';
 
 /** The entries Dialstudio has under the same name. */
 const ENTRIES = new Set(['', '/styles.css', '/vanilla', '/vanilla/styles.css', '/store', '/timeline']);
@@ -28,6 +29,8 @@ export type Site = {
   callee: string;
   /** The `id` option, when the code gives it as a literal. */
   id: string | null;
+  /** The `id` option built at run time from a template (`state-${id}`): what it starts and ends with. */
+  idPattern: { prefix: string; suffix: string } | null;
   name: string | null;
   /** The config object when it is a literal (inline, or a const of the same file); null when built at run time. */
   config: N | null;
@@ -81,22 +84,29 @@ export type Scan = {
    */
   mentions: { file: string; line: number; text: string }[];
   /** Strings that name a `dialkit:` localStorage key: code reading the values DialKit kept in the browser. */
-  storage: { file: string; line: number; key: string; op: 'reads' | 'writes' | 'removes' }[];
+  /** `open`: the start of keys, their end built at run time (`dialkit:state-${id}`) or matched (`'dialkit:state-'`). */
+  storage: { file: string; line: number; key: string; op: 'reads' | 'writes' | 'removes'; open?: boolean }[];
   pages: Page[];
   /** Copies of DialKit's build kept in the project: a folder named dialkit, or a file named dialkit…. */
   copies: string[];
+  /** Symbolic links to files or folders outside the project that use DialKit: not read, not changed. */
+  links: { file: string; target: string; text: string }[];
 };
 
 /** Every source file of the project (not node_modules, build output, dot-folders or symbolic links). */
-function sourceFiles(root: string): string[] {
+function sourceFiles(root: string, links: string[] = [], pattern: RegExp = SOURCE_FILE): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
+      if (entry.name.startsWith('.')) continue;
       const file = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        links.push(file);
+        continue;
+      }
       if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name)) walk(file);
-      } else if (entry.isFile() && SOURCE_FILE.test(entry.name) && !/\.d\.(m|c)?ts$/.test(entry.name)) out.push(file);
+      } else if (entry.isFile() && pattern.test(entry.name) && !/\.d\.(m|c)?ts$/.test(entry.name)) out.push(file);
     }
   };
   walk(root);
@@ -116,7 +126,8 @@ export function scan(root: string): Scan {
   const storage: Scan['storage'] = [];
   const pages: Page[] = [];
   const copies = new Set<string>();
-  for (const file of sourceFiles(root)) {
+  const linked: string[] = [];
+  for (const file of sourceFiles(root, linked)) {
     const text = fs.readFileSync(file, 'utf8');
     if (!/dialkit/i.test(text)) continue;
     const copy = copyOf(file);
@@ -147,7 +158,39 @@ export function scan(root: string): Scan {
     sites.push(...declared);
   }
   for (const page of pages) for (const tag of page.tags) if (tag.copy) copies.add(tag.copy);
-  return { mods, sites, mentions, storage, pages, copies: [...copies].sort() };
+  // Stylesheets of the project's own (not a copy of DialKit's) that restyle the panel.
+  for (const file of sourceFiles(root, [], /\.(css|scss|sass|less)$/i)) {
+    if (copyOf(file)) continue;
+    const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')); // not in comments
+    const classes = panelClasses(text);
+    if (!classes.length) continue;
+    mentions.push({ file, line: lineOf(text, text.search(PANEL_CLASS)), text: `styles DialKit's panel (${listed(classes)}): ${IN_SIDEBAR} these rules do not reach it there; remove them, or keep them only for the page on its own` });
+  }
+  return { mods, sites, mentions, storage, pages, copies: [...copies].sort(), links: outsideLinks(root, linked) };
+}
+
+/**
+ * The links among `files` whose target is outside `root` and uses DialKit (a file that mentions it, or a folder with
+ * one). Following them would read, and --write change, another project's files, so the command does neither; it
+ * keeps only the text of the target's files that use DialKit, to tell which exported panels they declare.
+ */
+function outsideLinks(root: string, files: string[]): Scan['links'] {
+  const inside = (target: string) => !path.relative(fs.realpathSync(root), target).startsWith('..');
+  const mentions = (file: string) => SOURCE_FILE.test(file) && /dialkit/i.test(fs.readFileSync(file, 'utf8'));
+  const out: Scan['links'] = [];
+  for (const file of files) {
+    let target: string;
+    try {
+      target = fs.realpathSync(file);
+    } catch {
+      continue; // points nowhere
+    }
+    if (inside(target)) continue;
+    const stat = fs.statSync(target);
+    const using = stat.isDirectory() ? sourceFiles(target).filter(mentions) : stat.isFile() && mentions(target) ? [target] : [];
+    if (using.length || (stat.isDirectory() && /(^|[\\/])dialkit$/i.test(target))) out.push({ file, target, text: using.map((f) => fs.readFileSync(f, 'utf8')).join('\n') });
+  }
+  return out;
 }
 
 /** The copy of DialKit `file` is part of: its folder named dialkit, or the file itself when it is named dialkit…. */
@@ -215,16 +258,30 @@ function imported(files: string[]): string[] {
   return [...seen].filter((f) => !/\.html?$/i.test(f));
 }
 
+/** A class of DialKit's panel in a selector (`.dialkit-color-popover`). */
+const PANEL_CLASS = /(?<![\w-])\.(dialkit-[a-z0-9-]+)/g;
+const panelClasses = (text: string) => [...new Set([...text.matchAll(PANEL_CLASS)].map((m) => `.${m[1]}`))];
+/** Why code or styles that reach into the panel stop working in the workbench (docs/adr/0004). */
+const IN_SIDEBAR = "in the workbench the controls are drawn in its sidebar, outside this page's document, so";
+const listed = (items: string[]) => `${items.slice(0, 4).join(', ')}${items.length > 4 ? `, … ${items.length} in all` : ''}`;
+
 /** Strings in the code that name DialKit, other than the module names the command rewrites. */
 function stringMentions(mod: Mod): (Scan['mentions'][number] | Scan['storage'][number])[] {
   const sources = new Set(sourceNodes(mod));
   const out: (Scan['mentions'][number] | Scan['storage'][number])[] = [];
   const visit = (n: N) => {
     const value = n.type === 'StringLiteral' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : null;
+    // A selector or class list naming the panel's elements (`.dialkit-color-host, .dialkit-color-popover`).
+    if (typeof value === 'string' && /(?<![\w-])\.dialkit-[a-z0-9]/.test(value) && /^[\s\w.#,>+~:\-[\]="'()*]+$/.test(value) && !sources.has(n)) {
+      const classes = panelClasses(value);
+      out.push({ file: mod.file, line: lineOf(mod.text, n.start), text: `reaches into DialKit's panel (${listed(classes)}): ${IN_SIDEBAR} this finds nothing there (the page opened on its own still has its panel); remove it, or keep it only for the page on its own` });
+      for (const c of children(n)) visit(c);
+      return;
+    }
     // A name or a key (no spaces) that says dialkit; prose that mentions it is not code that uses it.
     if (typeof value === 'string' && /dialkit/.test(value) && !/\s/.test(value) && !sources.has(n)) {
       const line = lineOf(mod.text, n.start);
-      if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value, op: storageOp(mod, n) });
+      if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value, op: storageOp(mod, n), ...((n.type === 'TemplateElement' && !n.tail) || /[-_:./]$/.test(value) ? { open: true } : {}) });
       else out.push({ file: mod.file, line, text: `mentions ${JSON.stringify(value.length > 60 ? `${value.slice(0, 57)}...` : value)}; check it by hand` });
     }
     for (const c of children(n)) visit(c);
@@ -304,6 +361,10 @@ function findSites(mod: Mod, imports: Map<string, string>): Site[] {
         sites.push({
           mod, call: n, callee,
           id: idValue?.type === 'StringLiteral' ? idValue.value : null,
+          // A template with a fixed start or end (`state-${id}`); `${id}` alone tells nothing apart.
+          idPattern: idValue?.type === 'TemplateLiteral' && idValue.expressions.length && (idValue.quasis[0].value.cooked || idValue.quasis[idValue.quasis.length - 1].value.cooked)
+            ? { prefix: idValue.quasis[0].value.cooked ?? '', suffix: idValue.quasis[idValue.quasis.length - 1].value.cooked ?? '' }
+            : null,
           name: nameNode?.type === 'StringLiteral' ? nameNode.value : null,
           config: literalConfig(mod, configArg),
           configBinding: unwrap(configArg)?.type === 'Identifier' ? lookupBinding(mod, unwrap(configArg)!) : null,
@@ -519,6 +580,61 @@ export function suggestedKeys(site: Site, found: Read[]): Map<string, string> {
   return out;
 }
 
+/**
+ * English keys the project's code writes beside each label, by DialKit path: a spec that lists every control once,
+ * `light: ['灯光', { power: ['亮度', 0.5, 0, 1] }]` (`灯光.亮度` → `lightPower`), or `power: ['亮度', …]` for a control
+ * outside a folder. Read from every source file whose text has one of the labels, since such a spec is often in a file
+ * that does not mention DialKit. A path written under two different keys gets none.
+ */
+export function writtenKeys(root: string, paths: string[]): Map<string, string> {
+  const wanted = new Set(paths);
+  const labels = [...new Set(paths.map((p) => p.split('.').pop()!))];
+  const seen = new Map<string, Set<string>>();
+  const str = (n: N | undefined | null): string | null => (n && unwrap(n)?.type === 'StringLiteral' ? unwrap(n)!.value : null);
+  /** `['Label', …]`: the label of an entry written as an array that starts with it. */
+  const labelOf = (value: N | undefined): string | null => (value && unwrap(value)?.type === 'ArrayExpression' ? str(unwrap(value)!.elements[0]) : null);
+  const note = (p: string, key: string) => {
+    if (!wanted.has(p) || !KEY.test(key)) return;
+    seen.set(p, (seen.get(p) ?? new Set()).add(key));
+  };
+  for (const file of sourceFiles(root)) {
+    const text = fs.readFileSync(file, 'utf8');
+    // Written as is, or escaped as a bundler writes it (`\u4EAE`): an escaped file is read whole.
+    if (!/\\u[0-9a-fA-F]{4}/.test(text) && !labels.some((label) => text.includes(label))) continue;
+    let mod: Mod;
+    try {
+      mod = parseModule(file, text);
+    } catch {
+      continue;
+    }
+    const visit = (n: N, folder: { label: string; key: string } | null) => {
+      if (n.type === 'ObjectProperty' && !n.computed) {
+        const key = keyName(n);
+        const value = unwrap(n.value);
+        const label = value ? labelOf(value) : null;
+        if (key && value && label !== null) {
+          const items = unwrap(value.elements[1]);
+          // A folder: its controls are the entries of the object after its label. An object with a `type` is one
+          // control's config (`['模式', { type: 'select', options: […] }]`), not a folder.
+          const isConfig = items?.type === 'ObjectExpression' && items.properties.some((q: N) => q.type === 'ObjectProperty' && keyName(q) === 'type' && unwrap(q.value)?.type === 'StringLiteral');
+          if (items?.type === 'ObjectExpression' && !isConfig) {
+            for (const c of children(items)) visit(c, { label, key });
+            return;
+          }
+          if (folder) note(`${folder.label}.${label}`, folder.key + key.charAt(0).toUpperCase() + key.slice(1));
+          else note(label, key);
+          return;
+        }
+      }
+      for (const c of children(n)) visit(c, n.type === 'ObjectExpression' ? folder : null);
+    };
+    visit(mod.ast.program, null);
+  }
+  const out = new Map<string, string>();
+  for (const [p, keys] of seen) if (keys.size === 1) out.set(p, [...keys][0]);
+  return out;
+}
+
 /** What a value is applied to: a name to compare (`robot`), and how a reason shows it (`<Robot>`). */
 export type Target = { name: string; shown: string };
 
@@ -720,6 +836,7 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
     if (ENTRIES.has(sub)) s.overwrite(node.start + 1, node.end - 1, `dialstudio${sub}`);
     else manual(lineOf(mod.text, node.start), `imports dialkit${sub}, which Dialstudio does not have: use dialstudio (React) or dialstudio/vanilla`);
   }
+  dropRootOptions(mod, s);
   let needsReplay: string | null = null;
   for (const [site, edit] of edits) {
     if (!site.config) continue;
@@ -802,6 +919,42 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
   }
   if (needsReplay) addImport(s, mod, needsReplay, str);
   return s.toString();
+}
+
+/** DialRoot options DialKit had and Dialstudio does not: it is dark only (docs/adr/0005) and has no saved versions. */
+const GONE_ROOT_OPTIONS = new Set(['theme', 'versions']);
+
+/**
+ * Removes `theme` and `versions` from `<DialRoot>` and from `createDialRoot({ … })` (imported, or `DialKit.` from a
+ * script tag's build), which would not type-check or would mean nothing in Dialstudio.
+ */
+function dropRootOptions(mod: Mod, s: MagicString): void {
+  const imported = dialkitImports(mod);
+  const isNamed = (local: string, name: string) => imported.get(local) === name;
+  const visit = (n: N) => {
+    if (n.type === 'JSXOpeningElement' && n.name.type === 'JSXIdentifier' && isNamed(n.name.name, 'DialRoot')) {
+      const attrs = n.attributes as N[];
+      attrs.forEach((attr, i) => {
+        if (attr.type !== 'JSXAttribute' || !GONE_ROOT_OPTIONS.has(attr.name.name)) return;
+        s.remove(i ? attrs[i - 1].end : n.name.end, attr.end);
+      });
+    }
+    if (n.type === 'CallExpression') {
+      const callee = n.callee;
+      const isRoot = (callee.type === 'Identifier' && isNamed(callee.name, 'createDialRoot'))
+        || (callee.type === 'MemberExpression' && !callee.computed && callee.object.type === 'Identifier' && callee.object.name === 'DialKit' && callee.property.name === 'createDialRoot');
+      const options = isRoot ? unwrap(n.arguments[0]) : null;
+      if (options?.type === 'ObjectExpression') {
+        const props = options.properties as N[];
+        const gone = props.filter((p) => GONE_ROOT_OPTIONS.has(keyName(p) ?? ''));
+        // Every property going: the object is emptied in one piece, so no commas are left over.
+        if (gone.length === props.length && gone.length) s.overwrite(options.start, options.end, '{}');
+        else for (const prop of gone) removeProperty(s, mod, props, prop, options);
+      }
+    }
+    for (const c of children(n)) visit(c);
+  };
+  visit(mod.ast.program);
 }
 
 /** Strings written the way the module writes its imports: in single quotes when it does. */

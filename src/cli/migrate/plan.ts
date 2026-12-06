@@ -193,6 +193,9 @@ export function checkPlan(plan: Plan, panels: ExportedPanel[]): string[] {
       if (entry.subject !== UNDECIDED && !subjectKeys.includes(entry.subject)) problems.push(`${id} ${p}: Subject ${JSON.stringify(entry.subject)} is not one of ${subjectKeys.join(', ')}`);
       if (!entry.key) problems.push(`${id} ${p}: needs an English key`);
       else if (!KEY.test(entry.key)) problems.push(`${id} ${p}: ${JSON.stringify(entry.key)} is not a key (letters, digits and _, starting with a letter)`);
+      // The page refuses such a button (src/playbar/names.ts): the plan says so before anything is written.
+      const playback = buttons.has(p) ? [entry.key, entry.label].find((name) => name && isPlaybackName(name)) : undefined;
+      if (playback) problems.push(`${id} ${p}: the ${playback === entry.key ? 'key' : 'label'} ${JSON.stringify(playback)} names playback, which Dialstudio refuses for a button in the sidebar: make the entry { "replay": true } so the title bar's replay calls it, or give it another ${playback === entry.key ? 'key' : 'label'}`);
       if (entry.subject === UNDECIDED) continue;
       if (entry.key && KEY.test(entry.key)) {
         const inSubject = keys.get(entry.subject) ?? new Set();
