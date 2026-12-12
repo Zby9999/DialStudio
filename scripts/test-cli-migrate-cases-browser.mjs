@@ -1,4 +1,4 @@
-// Run after npm run build. After `dialstudio migrate --write` (issue #99) on scripts/fixtures/migrate-cases, the pages
+// Run after npm run build. After `dialstudio migrate --write` (#99, #121) on scripts/fixtures/migrate-cases, the pages
 // it changed open and draw every control: a React page (Vite) whose values are handed on whole (kept in DialKit's
 // shape) and read under another name and taken apart (followed to the new keys), and a page without a bundler that
 // loaded a DialKit build kept in the project (now Dialstudio's). Headless. DIALKIT_PLAYWRIGHT may point to an
@@ -38,7 +38,7 @@ assert.equal(written.status, 0, written.stdout + written.stderr);
 const dist = (entry) => path.join(root, 'dist', entry);
 const server = await createServer({
   root: project,
-  configFile: false,
+  configFile: path.join(project, 'vite.config.mjs'),
   logLevel: 'warn',
   clearScreen: false,
   server: { host: '127.0.0.1', port: 0, strictPort: false },
