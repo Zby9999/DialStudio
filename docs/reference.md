@@ -83,7 +83,9 @@ Drag a track or Tab to it and use the arrow keys. One step is 0.01° for hue and
 
 #### Color tokens
 
-A color control also offers the page's own colors: its **color tokens**, the CSS variables declared for the page's root element (`:root`, `html`, `:root[data-theme="dark"]` and the like, in any style sheet, including inside `@media`, `@supports` and `@layer`, or in the root's `style`) whose value there is a color. They are listed at the top of the picker, each a swatch and its name, in the order the page declares them. Variables whose value is not a color (`--space: 12px`) and Dialstudio's own (`--dial-*`) are not offered. In the workbench they are read from the page in the stage, not from the workbench. A page without color variables gets the picker only, as before.
+A color control offers the page's **color tokens**, the CSS variables whose value on the root element is a color. They can be declared on `:root`, `html`, `:root[data-theme="dark"]` and similar selectors in any style sheet (including inside `@media`, `@supports` and `@layer`), or in the root's `style`. The workbench reads them from the page in the stage. It skips non-color values such as `--space: 12px` and Dialstudio's own `--dial-*` variables.
+
+The swatches appear at the bottom of the picker in declaration order. Hover over a swatch or press Tab from the CSS field to see its variable name. A page without color tokens gets the picker alone.
 
 ```ts
 const config = {

@@ -1605,11 +1605,13 @@
 .dialkit-color-format:hover { color: var(--dial-text-primary); }
 .dialkit-color-css-input { display: block; width: 100%; height: var(--dial-row-height); padding: 0 var(--dial-control-padding-x); border: 0; border-radius: var(--dial-radius); background: var(--dial-surface); outline: none; color: var(--dial-text-label); font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value); }
 .dialkit-color-css-input:focus { color: var(--dial-text-focus); }
-/* Color tokens (Ticket #23): the page's own colors, a swatch and a name each. Plain styles; the look is the visual line's. */
-/* Figma's document colours: a wrap of small swatches at the bottom, each named on hover. */
-.dialkit-color-tokens { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Keep the CSS field above the token hit areas even when the row gap is tuned to zero. */
+.dialkit-color-popover > .dialkit-color-css-input { z-index: 1; }
+/* Color tokens at the bottom of the picker. Each button's hit area extends halfway into the gap. */
+.dialkit-color-tokens { --dial-token-gap: 6px; display: flex; flex-wrap: wrap; gap: var(--dial-token-gap); }
 .dialkit-color-tokens[hidden] { display: none; }
-.dialkit-color-token { display: block; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; cursor: pointer; }
+.dialkit-color-token { position: relative; display: block; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; cursor: pointer; }
+.dialkit-color-token::after { content: ''; position: absolute; inset: calc(var(--dial-token-gap) / -2); }
 .dialkit-color-token:hover .dialkit-color-token-swatch { border-color: var(--dial-text-tertiary); }
 .dialkit-color-popover .dialkit-color-token[aria-pressed="true"] { outline: 2px solid var(--dial-text-primary); outline-offset: 1px; }
 .dialkit-color-token:focus-visible { outline: 1px solid var(--dial-focus-ring); outline-offset: 1px; }
@@ -3422,11 +3424,12 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
 /* Dark, beside its control, in place of the browser's own title tooltip. */
 .dialkit-root.dialkit-tooltip {
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: auto;
+  margin: 0;
   z-index: 2147483000;
   box-sizing: border-box;
-  max-width: 240px;
+  width: max-content;
+  max-width: min(240px, 100vw - 8px);
   padding: 4px 8px;
   border: 1px solid var(--dial-slate-800);
   border-radius: var(--dial-radius, 6px);
