@@ -342,7 +342,7 @@ Individual controls and `DialStore` are exported for building your own layout. A
 
 ## Migrating from DialKit
 
-`npx dialstudio migrate --export-script` prints a script for the DialKit page's console that saves its panels and stored values. `npx dialstudio migrate dialkit-export.json` turns them into a plan (`dialstudio/migrate-plan.json`) with Subjects, Sections, short labels and replay. Running it again with `--write` writes the Subject files, changes the code it can follow, and lists what is left to do by hand. See [migrating from DialKit](docs/reference.md#migrating-from-dialkit) and [how to check a migrated page](docs/reference.md#check-a-migrated-page).
+`npx dialstudio migrate --export-script` prints a script for the DialKit page's console that saves its panels and stored values. `npx dialstudio migrate dialkit-export.json` turns them into a plan (`dialstudio/migrate-plan.json`) with Subjects, Sections, short labels and replay. Running it again with `--write` writes the Subject files, changes the code it can follow, and lists what is left to do by hand. For Next.js and Vite, the report names the DialKit aliases it finds in the exported config, shows which ones `--write` can remove and explains how to handle the rest. See [migrating from DialKit](docs/reference.md#migrating-from-dialkit) and [how to check a migrated page](docs/reference.md#check-a-migrated-page).
 
 ## Agent Skill
 

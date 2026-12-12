@@ -26,6 +26,7 @@ import { parse } from '@babel/parser';
 import MagicString from 'magic-string';
 import { STUDIO_DIR, DEFAULT_WORK } from '../writer/protocol';
 import { CommandError } from './subjects';
+import { findConfig } from './config-files';
 import { WORKBENCH_SCRIPT } from '../workbench/html';
 
 export const INIT_USAGE = `  dialstudio init [<dir>] [--package <spec>] [--no-start]
@@ -116,19 +117,8 @@ function dependencies(pkg: Record<string, any> | null): Record<string, string> {
   return { ...pkg?.devDependencies, ...pkg?.dependencies };
 }
 
-function findFile(dir: string, base: string, extensions: string[]): string | null {
-  for (const ext of extensions) {
-    const file = path.join(dir, `${base}.${ext}`);
-    if (fs.existsSync(file)) return file;
-  }
-  return null;
-}
-
 /** Bundlers init does not set up: a project with one of them and an index.html is not a site without a bundler. */
 const OTHER_BUNDLERS = ['webpack', '@rspack/core', 'parcel', 'react-scripts', 'astro', '@sveltejs/kit', 'nuxt', '@remix-run/dev', 'esbuild', 'rollup'];
-
-const VITE_CONFIG_EXTENSIONS = ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'];
-const NEXT_CONFIG_EXTENSIONS = ['ts', 'mts', 'js', 'mjs', 'cjs'];
 
 function detect(dir: string): Project {
   const pkgFile = path.join(dir, 'package.json');
@@ -147,7 +137,7 @@ function detect(dir: string): Project {
     throw new StepError('detect', `this project builds with ${other}; init sets up Vite, Next.js and sites without a bundler: add the plugin by hand (README, Quick start)`);
   }
   const kind: Kind | null = deps.next ? 'next'
-    : deps.vite || findFile(dir, 'vite.config', VITE_CONFIG_EXTENSIONS) ? 'vite'
+    : deps.vite || findConfig(dir, 'vite') ? 'vite'
     : fs.existsSync(path.join(dir, 'index.html')) ? 'plain'
     : null;
   if (!kind) throw new StepError('detect', `${dir} is not a Vite or Next.js project and has no index.html`);
@@ -276,7 +266,7 @@ function viteObject(program: N, node: N | null, depth = 0): N | null {
 }
 
 function wireVite(project: Project): StepResult {
-  const file = findFile(project.dir, 'vite.config', VITE_CONFIG_EXTENSIONS);
+  const file = findConfig(project.dir, 'vite');
   if (!file) {
     const created = path.join(project.dir, project.pkg?.type === 'module' ? 'vite.config.js' : 'vite.config.mjs');
     // A React project keeps Fast Refresh when it has the React plugin installed.
@@ -316,7 +306,7 @@ function wireVite(project: Project): StepResult {
 }
 
 function wireNext(project: Project): StepResult {
-  const file = findFile(project.dir, 'next.config', NEXT_CONFIG_EXTENSIONS);
+  const file = findConfig(project.dir, 'next');
   if (!file) {
     const created = path.join(project.dir, 'next.config.mjs');
     fs.writeFileSync(created, `import { withDialKit } from 'dialstudio/next';\n\n/** @type {import('next').NextConfig} */\nconst nextConfig = {};\n\nexport default withDialKit(nextConfig);\n`);
