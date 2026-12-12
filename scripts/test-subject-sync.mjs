@@ -196,4 +196,35 @@ function page(subjects) {
   }
 }
 
+// A page may send the exact value the CLI just set. Another page must still undo the entire command in one step,
+// even when one Subject reaches it through the acknowledgement and the other through the watcher.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-sync-undo-'));
+  try {
+    fs.cpSync(path.join(root, 'scripts/fixtures/cli-organize'), dir, { recursive: true });
+    const files = createSubjectFiles(dir);
+    const initial = files.read();
+    const viewer = page({ hero: JSON.parse(initial.hero), card: JSON.parse(initial.card) });
+    globalThis[Symbol.for('dialstudio.subjectFiles')] = viewer.bridge;
+    const { DialStore } = await import('../dist/store/index.js');
+    DialStore.registerPanel('hero', 'Hero', { size: [40, 0, 100], gap: [8, 0, 32], tint: '#ff0000', visible: true }, undefined, { retainOnUnmount: true });
+    DialStore.registerPanel('card', 'Card', { radius: [12, 0, 48] }, undefined, { retainOnUnmount: true });
+    const shown = () => [DialStore.getValues('hero').size, DialStore.getValues('card').radius];
+    assert.deepEqual(shown(), [60, 20]);
+    execFileSync(process.execPath, [path.join(root, 'dist/writer/cli.js'), 'set', 'hero.size', '70', 'card.radius', '30'], { cwd: dir });
+    const card = path.join(files.dir, 'card.json');
+    const hero = path.join(files.dir, 'hero.json');
+    const text = JSON.stringify(JSON.parse(fs.readFileSync(card, 'utf8')));
+    keepSubjectWrite(files, { subject: 'card', from: 'other-page', text, base: initial.card }, viewer.changed, assert.fail);
+    await files.snapshot();
+    viewer.changed(files.changed(hero));
+    assert.deepEqual(shown(), [70, 30]);
+    assert.equal(DialStore.undo(), true);
+    assert.deepEqual(shown(), [60, 20], 'one undo reverts both Subjects from the same CLI command');
+  } finally {
+    delete globalThis[Symbol.for('dialstudio.subjectFiles')];
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 console.log('Subject sync: the page asks on connect, takes the disk\'s files, keeps its own changes; the server answers after queued writes and reports a change back to the original file');
