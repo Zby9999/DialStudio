@@ -260,7 +260,15 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     }
   }
   for (const [mod, edits] of editsByMod) {
-    const text = rewriteModule(mod, edits, (line, message) => manual.push(`${rel(mod.file)}:${line}: ${message}`), tagEdits.get(mod.file));
+    const extra = tagEdits.get(mod.file) ?? [];
+    for (const { key, description, edit } of found.aliases.get(mod) ?? []) {
+      const where = `${rel(mod.file)}:${lineOf(mod.text, key.start)}`;
+      if (edit) {
+        extra.push(edit);
+        lines.push(`  ${where}: ${write ? 'removed' : 'will remove'} ${description}`);
+      } else manual.push(`${where}: ${description}`);
+    }
+    const text = rewriteModule(mod, edits, (line, message) => manual.push(`${rel(mod.file)}:${line}: ${message}`), extra);
     tagEdits.delete(mod.file);
     if (text !== mod.text) writes.push({ file: mod.file, text });
   }

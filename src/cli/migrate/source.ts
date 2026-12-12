@@ -20,6 +20,7 @@ import { KEY } from './plan';
 const ENTRIES = new Set(['', '/styles.css', '/vanilla', '/vanilla/styles.css', '/store', '/timeline']);
 const DECLARE = new Set(['useDialKit', 'useDialKitController', 'createDialKit', 'createDialKitController']);
 const SOURCE_FILE = /\.((m|c)?(j|t)sx?|html?)$/;
+const CONFIG_FILE = /^(next|vite)\.config\.[cm]?[jt]s$/;
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'dialstudio', 'storybook-static']);
 
 /** One place the code declares a panel. */
@@ -77,6 +78,8 @@ export type Read = { path: string; node: N; via: N; alias?: Binding; /** `{ 显�
 
 export type Scan = {
   mods: Mod[];
+  /** Local stubs that would bypass Dialstudio's production entry if the alias followed the package rename. */
+  aliases: Map<Mod, Alias[]>;
   sites: Site[];
   /**
    * Code that names DialKit and that the command does not change, for the report: a string such as a localStorage
@@ -119,8 +122,123 @@ function dialkitSource(source: unknown): string | null {
   return m ? m[1] ?? '' : null;
 }
 
+type Alias = { key: N; target: N; description: string; edit: TextEdit | null };
+type AliasEntry = { name: string; key: N; target: N; removable: N | null };
+
+/** Only in the bundler's alias table. An array entry with a custom resolver or a spread can run code. */
+function aliasEntries(table: N, vite: boolean): AliasEntry[] {
+  const entries: AliasEntry[] = [];
+  if (table.type === 'ObjectExpression') {
+    for (const prop of table.properties as N[]) {
+      const name = keyName(prop);
+      if (prop.type === 'ObjectProperty' && name) entries.push({ name, key: prop.key, target: unwrap(prop.value)!, removable: prop });
+    }
+  }
+  if (vite && table.type === 'ArrayExpression') {
+    for (const entry of table.elements as N[]) {
+      if (entry?.type !== 'ObjectExpression') continue;
+      const props = entry.properties as N[];
+      const key = unwrap(props.find((p) => keyName(p) === 'find')?.value);
+      const target = unwrap(props.find((p) => keyName(p) === 'replacement')?.value);
+      if (!key || !target) continue;
+      if (key.type === 'StringLiteral') entries.push({ name: key.value, key, target, removable: props.length === 2 ? entry : null });
+      // An anchored literal such as /^dialkit\/styles\.css$/. Never run a config's regular expression.
+      if (key.type === 'RegExpLiteral' && !key.flags && /^\^[\w-]+(?:\\[./][\w-]+)*\$$/.test(key.pattern)) {
+        entries.push({ name: key.pattern.slice(1, -1).replace(/\\/g, ''), key, target, removable: null });
+      }
+    }
+  }
+  return entries;
+}
+
+/** Only a literal path to a file of this project is safe to remove from the alias table. */
+function localStub(root: string, file: string, target: N): boolean {
+  if (target.type !== 'StringLiteral' || (!/^\.{1,2}\//.test(target.value) && !path.isAbsolute(target.value))) return false;
+  const local = (base: string, name: string) => {
+    const rel = path.relative(base, name);
+    return !rel.startsWith('..') && !path.isAbsolute(rel) && !rel.split(path.sep).includes('node_modules');
+  };
+  const name = path.resolve(path.dirname(file), target.value);
+  if (!local(root, name)) return false;
+  try {
+    return local(fs.realpathSync(root), fs.realpathSync(name)) && fs.statSync(name).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Remove only the entry and its own comma. Keep comments and the condition that selects the alias table. */
+function removeAlias(text: string, entry: N): TextEdit | null {
+  const end = afterComma(text, entry.end);
+  if (end === entry.end && !/^\s*[}\]]/.test(text.slice(end))) return null;
+  const newline = /^[ \t]*\r?\n/.exec(text.slice(end));
+  const start = lineStartIfOwnLine(text, entry.start);
+  if (newline && start !== entry.start) return { start, end: end + newline[0].length, text: '' };
+  return { start: entry.start, end, text: '' };
+}
+
+function configAliases(root: string, mod: Mod): Alias[] {
+  const config = CONFIG_FILE.exec(path.basename(mod.file));
+  if (!config) return [];
+  const vite = config[1] === 'vite';
+  const [section, field] = vite ? ['resolve', 'alias'] : ['turbopack', 'resolveAlias'];
+  const out: Alias[] = [];
+  const alias = ({ name, key, target, removable }: AliasEntry, entries: AliasEntry[]) => {
+    const sub = dialkitSource(name);
+    if (sub === null) return;
+    const to = mod.text.slice(target.start, target.end).replace(/\s+/g, ' ');
+    const label = `alias for ${name} to ${to}`;
+    const existing = entries.find((other) => other.name === 'dialstudio' || other.name === `dialstudio${sub}`);
+    const edit = removable && !existing && ENTRIES.has(sub) && localStub(root, mod.file, target) ? removeAlias(mod.text, removable) : null;
+    let description: string;
+    if (!ENTRIES.has(sub)) description = `${label} has no matching entry in dialstudio. Replace those imports with dialstudio or dialstudio/vanilla before removing the alias`;
+    else if (existing) description = `${label} was left in place. Check the existing alias for ${existing.name}, then remove the old alias and let dialstudio${sub} resolve directly`;
+    else if (edit) description = `${label} so imports use dialstudio${sub} directly`;
+    else description = `${label} was left in place. After moving the imports, remove this alias and let dialstudio${sub} resolve directly`;
+    out.push({ key, target, description, edit });
+  };
+  const table = (value: N) => {
+    const node = unwrap(value);
+    if (!node) return;
+    if (node.type === 'ConditionalExpression') {
+      table(node.consequent);
+      table(node.alternate);
+      return;
+    }
+    const entries = aliasEntries(node, vite);
+    for (const entry of entries) alias(entry, entries);
+  };
+  const visit = (n: N, webpack?: N) => {
+    // Next's webpack hook can mutate the incoming aliases. Report assignments without dropping their effects.
+    if (!vite && keyName(n) === 'webpack') {
+      const hook = n.type === 'ObjectMethod' ? n : unwrap(n.value);
+      webpack = hook?.params?.[0];
+    }
+    if (webpack?.type === 'Identifier' && n.type === 'AssignmentExpression' && n.operator === '=') {
+      let base = n.left;
+      while (base.type === 'MemberExpression') base = base.object;
+      if (base.type === 'Identifier' && lookupBinding(mod, base)?.id === webpack) {
+        const keys = memberPathOf(mod, base);
+        if (keys.length === 3 && keys[0] === 'resolve' && keys[1] === 'alias') {
+          alias({ name: keys[2], key: n.left.property, target: n.right, removable: null }, []);
+        }
+      }
+    }
+    if (n.type === 'ObjectProperty' && keyName(n) === section) {
+      const options = unwrap(n.value);
+      if (options?.type === 'ObjectExpression') {
+        for (const prop of options.properties as N[]) if (prop.type === 'ObjectProperty' && keyName(prop) === field) table(prop.value);
+      }
+    }
+    for (const c of children(n)) visit(c, webpack);
+  };
+  visit(mod.ast.program);
+  return out;
+}
+
 export function scan(root: string): Scan {
   const mods: Mod[] = [];
+  const aliases: Scan['aliases'] = new Map();
   const sites: Site[] = [];
   const mentions: Scan['mentions'] = [];
   const storage: Scan['storage'] = [];
@@ -143,17 +261,22 @@ export function scan(root: string): Scan {
     let mod: Mod;
     try {
       mod = parseModule(file, text);
-    } catch {
-      mentions.push({ file, line: 0, text: 'mentions dialkit and could not be read; check it by hand' });
+    } catch (error) {
+      if (CONFIG_FILE.test(path.basename(file))) {
+        const line = (error as { loc?: { line: number } }).loc?.line ?? 0;
+        mentions.push({ file, line, text: 'could not parse the config. First fix the syntax, then remove any dialkit stub aliases so the new imports resolve to dialstudio' });
+      } else mentions.push({ file, line: 0, text: 'mentions dialkit and could not be read; check it by hand' });
       continue;
     }
-    for (const mention of stringMentions(mod)) {
+    const stubs = configAliases(root, mod);
+    if (stubs.length) aliases.set(mod, stubs);
+    for (const mention of stringMentions(mod, stubs)) {
       if ('key' in mention) storage.push(mention);
       else mentions.push(mention);
     }
     const imports = dialkitImports(mod);
     const declared = findSites(mod, imports);
-    if (!imports.size && !hasDialkitSource(mod) && !declared.length) continue;
+    if (!imports.size && !hasDialkitSource(mod) && !declared.length && !stubs.length) continue;
     mods.push(mod);
     sites.push(...declared);
   }
@@ -166,7 +289,7 @@ export function scan(root: string): Scan {
     if (!classes.length) continue;
     mentions.push({ file, line: lineOf(text, text.search(PANEL_CLASS)), text: `styles DialKit's panel (${listed(classes)}): ${IN_SIDEBAR} these rules do not reach it there; remove them, or keep them only for the page on its own` });
   }
-  return { mods, sites, mentions, storage, pages, copies: [...copies].sort(), links: outsideLinks(root, linked) };
+  return { mods, aliases, sites, mentions, storage, pages, copies: [...copies].sort(), links: outsideLinks(root, linked) };
 }
 
 /**
@@ -266,8 +389,20 @@ const IN_SIDEBAR = "in the workbench the controls are drawn in its sidebar, outs
 const listed = (items: string[]) => `${items.slice(0, 4).join(', ')}${items.length > 4 ? `, … ${items.length} in all` : ''}`;
 
 /** Strings in the code that name DialKit, other than the module names the command rewrites. */
-function stringMentions(mod: Mod): (Scan['mentions'][number] | Scan['storage'][number])[] {
-  const sources = new Set(sourceNodes(mod));
+function stringMentions(mod: Mod, aliases: Alias[]): (Scan['mentions'][number] | Scan['storage'][number])[] {
+  const sources = new Set([...sourceNodes(mod), ...aliases.flatMap(({ key, target }) => [key, target])]);
+  // The alias report already quotes the whole path expression. Other arguments (e.g. a storage read) still count.
+  for (const { target } of aliases) {
+    if (target.type !== 'CallExpression') continue;
+    const callee = target.callee;
+    if (callee.type === 'MemberExpression' && !callee.computed && callee.object.name === 'path' && ['resolve', 'join'].includes(callee.property.name)) {
+      for (const arg of target.arguments) if (arg.type === 'StringLiteral' && !arg.value.startsWith('dialkit:')) sources.add(arg);
+    }
+    const url = target.arguments[0];
+    if (callee.name === 'fileURLToPath' && url?.type === 'NewExpression' && url.callee.name === 'URL' && url.arguments[0]?.type === 'StringLiteral') {
+      sources.add(url.arguments[0]);
+    }
+  }
   const out: (Scan['mentions'][number] | Scan['storage'][number])[] = [];
   const visit = (n: N) => {
     const value = n.type === 'StringLiteral' ? n.value : n.type === 'TemplateElement' ? n.value.cooked : null;
@@ -281,8 +416,11 @@ function stringMentions(mod: Mod): (Scan['mentions'][number] | Scan['storage'][n
     // A name or a key (no spaces) that says dialkit; prose that mentions it is not code that uses it.
     if (typeof value === 'string' && /dialkit/.test(value) && !/\s/.test(value) && !sources.has(n)) {
       const line = lineOf(mod.text, n.start);
+      const parent = mod.parents.get(n);
       if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value, op: storageOp(mod, n), ...((n.type === 'TemplateElement' && !n.tail) || /[-_:./]$/.test(value) ? { open: true } : {}) });
-      else out.push({ file: mod.file, line, text: `mentions ${JSON.stringify(value.length > 60 ? `${value.slice(0, 57)}...` : value)}; check it by hand` });
+      else if (parent?.type === 'ImportDeclaration' && parent.source === n && /^(?:\.{1,2}|@)\//.test(value)) {
+        out.push({ file: mod.file, line, text: `imports from ${JSON.stringify(value)}: keep this path for project code such as a feature flag. Import any DialKit APIs directly from dialstudio` });
+      } else out.push({ file: mod.file, line, text: `mentions ${JSON.stringify(value.length > 60 ? `${value.slice(0, 57)}...` : value)}; check it by hand` });
     }
     for (const c of children(n)) visit(c);
   };
@@ -824,12 +962,12 @@ export function applyEdits(text: string, edits: TextEdit[]): string {
 }
 
 /**
- * Edits to one module: imports, each site given an edit, and `tags` (a page's tags that load a DialKit build). Returns
+ * Edits to one module: imports, each site given an edit, and extra edits (build tags or stub aliases). Returns
  * the new text, and reports through `manual` what it could not do.
  */
-export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (line: number, text: string) => void, tags: TextEdit[] = []): string {
+export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (line: number, text: string) => void, extra: TextEdit[] = []): string {
   const s = new MagicString(mod.text);
-  for (const edit of tags) s.overwrite(edit.start, edit.end, edit.text);
+  for (const edit of extra) s.overwrite(edit.start, edit.end, edit.text);
   const str = quoter(mod);
   for (const node of sourceNodes(mod)) {
     const sub = dialkitSource(node.value)!;
