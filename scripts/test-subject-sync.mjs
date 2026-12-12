@@ -20,6 +20,81 @@ const load = async (entry, platform) => {
 const { subjectBridgeCode } = await load('src/vite/client.ts', 'neutral');
 const { createSubjectFiles, answerSubjectSync, keepSubjectWrite, watchReplacements } = await load('src/vite/subject-files.ts', 'node');
 
+// A busy server receives a single notification after several successful
+// commands. Both running hosts must see each command, with no extra undo
+// step from a duplicate event. A new connection starts at the current file.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-busy-'));
+  try {
+    fs.cpSync(path.join(root, 'scripts/fixtures/undo'), dir, { recursive: true });
+    const set = (...args) => execFileSync(process.execPath, [path.join(root, 'dist/writer/cli.js'), 'set', ...args], { cwd: dir });
+    const host = () => {
+      const files = createSubjectFiles(dir);
+      files.baseline();
+      const events = [];
+      const watcher = watchReplacements(files, change => {
+        if (!change) return;
+        const values = JSON.parse(change.text).values;
+        events.push([change.subject, values.gap ?? values.padLeft, change.writtenAt]);
+      });
+      const close = watcher.connect();
+      const report = name => watcher.report(path.join(files.dir, name + '.json'));
+      return { events, report, close };
+    };
+    const a = host();
+    const b = host();
+    try {
+      set('hero.gap', '4');
+      set('hero.gap', '15', 'box.padLeft', '30');
+      set('hero.gap', '8');
+      for (const listener of [a, b]) {
+        listener.report('hero');
+        listener.report('box');
+        listener.report('hero');
+        assert.deepEqual(listener.events.map(row => row.slice(0, 2)), [
+          ['hero', 4], ['hero', 15], ['box', 30], ['hero', 8],
+        ], 'every command reaches each host in order, even a return to the original value');
+        const stamps = listener.events.map(row => row[2]);
+        assert.equal(stamps[1], stamps[2]);
+        assert.equal(new Set(stamps).size, 3);
+      }
+      set('hero.gap', '10');
+    } finally {
+      a.close();
+      b.close();
+    }
+    set('hero.gap', '12');
+    // No file notification at all, as when the host cannot follow a new
+    // inode. A new command should still wake the connected host.
+    const watch = fs.watch;
+    let c;
+    try {
+      fs.watch = (file, ...args) => {
+        if (String(file).endsWith('.json')) throw new Error('file watches unavailable');
+        return watch(file, ...args);
+      };
+      c = host();
+    } finally {
+      fs.watch = watch;
+    }
+    try {
+      c.report('hero');
+      assert.deepEqual(c.events, [], 'closed sessions leave no undo history for a new page');
+      set('hero.gap', '19');
+      const deadline = Date.now() + 1500;
+      while (!c.events.length && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+      assert.deepEqual(c.events.map(row => row.slice(0, 2)), [['hero', 19]], 'a command also wakes the host');
+      c.report('hero');
+      assert.equal(c.events.length, 1, 'a late directory notification cannot duplicate the command');
+    } finally {
+      c.close();
+    }
+    console.log('Each live host receives rapid commands exactly once, including a return to the original value');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // Keep the filesystem real but deliver individual file events explicitly. Prove
 // that a delayed directory event or an old inode cannot duplicate an edit.
 if (process.platform === 'darwin') {
@@ -31,7 +106,7 @@ if (process.platform === 'darwin') {
   const seen = [];
   try {
     fs.watch = (target, opts, notify) => {
-      assert.equal(target, file);
+      if (target !== file) return original(target, opts, notify);
       fs.statSync(target); // Like watch(), refuse a path that has disappeared.
       const watcher = new EventEmitter();
       watcher.close = () => active.delete(watcher);
@@ -39,8 +114,7 @@ if (process.platform === 'darwin') {
       active.add(watcher);
       return watcher;
     };
-    const watcher = watchReplacements(files, name => {
-      const change = files.changed(name);
+    const watcher = watchReplacements(files, change => {
       if (change) seen.push(change.text === null ? null : JSON.parse(change.text).values.size);
     });
     const replace = size => {
@@ -361,6 +435,50 @@ function page(subjects) {
     console.log('A page and a multi-Subject CLI command keep both edits at the last rename');
   } finally {
     fs.promises.writeFile = write;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// Pause after publishing the first Subject. A failed second rename restores
+// it and must not create two spurious history entries in a connected page.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-rollback-'));
+  const files = createSubjectFiles(dir);
+  const events = [];
+  const changes = watchReplacements(files, change => { if (change) events.push(change); });
+  const gate = path.join(dir, 'continue');
+  let close;
+  try {
+    fs.cpSync(path.join(root, 'scripts/fixtures/undo'), dir, { recursive: true });
+    files.baseline();
+    close = changes.connect();
+    const fail = path.join(dir, 'fail.cjs');
+    fs.writeFileSync(fail, `
+      const fs = require('node:fs');
+      const rename = fs.renameSync;
+      fs.renameSync = function (from, to) {
+        if (!to.endsWith('box.json')) return rename(from, to);
+        fs.writeFileSync('ready', '');
+        const deadline = Date.now() + 5000;
+        while (!fs.existsSync('continue') && Date.now() < deadline) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2);
+        throw new Error('second rename failed');
+      };
+    `);
+    const command = promisify(execFile)(process.execPath, ['--require', fail,
+      path.join(root, 'dist/writer/cli.js'), 'set', 'hero.gap', '4', 'box.padLeft', '20'], { cwd: dir });
+    const deadline = Date.now() + 4000;
+    while (!fs.existsSync(path.join(dir, 'ready')) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+    const hero = path.join(files.dir, 'hero.json');
+    assert.equal(JSON.parse(fs.readFileSync(hero)).values.gap, 4, 'the first rename has happened');
+    changes.report(hero);
+    fs.writeFileSync(gate, '');
+    await assert.rejects(command, /second rename failed/);
+    assert.equal(JSON.parse(fs.readFileSync(hero)).values.gap, 8);
+    changes.report(hero);
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.deepEqual(events, [], 'a failed rename never reaches a live page');
+  } finally {
+    close?.();
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }

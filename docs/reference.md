@@ -413,6 +413,8 @@ The second step sees the new label and the third sees the new value. Text replie
 
 Validation happens in memory. A rejected step reports its position, starting at 1, without publishing earlier edits or replies. The CLI checks for intervening edits to the files it is about to replace, then publishes at most one file per changed Subject. If a running page writes during staging, the CLI rechecks the affected files and stops on a conflict. A page waiting for a CLI write merges its own pending values with the result. A net no-op leaves the file intact. Undo restores the previous values in one step and leaves the new structure in place. Use separate commands if the user needs intermediate states or separate undo steps. Source edits, Save, archive, restore and discard use their own commands.
 
+When the CLI and the running dev server share the same OS temporary directory, [short-lived notifications](adr/0002-sidecar-json-as-only-persistence.md#rapid-cli-edits-31) preserve the order of rapid value changes even while the server is busy. If those notifications are unavailable, the page follows the files and may miss intermediate values overwritten before it can read them.
+
 #### Preset interfaces
 
 For custom preset interfaces (the timeline's Versions menu uses these), use `DialStore.savePreset`, `loadPreset`, `deletePreset`, `renamePreset`, `getPresets`, `getActivePresetId`, and `clearActivePreset`. `renamePreset(id, null, name)` renames V1. `hasEdits(id)` says whether the visible values differ from what the selected version holds, and `keepEdits(id)` makes them part of it. Presets last for the page's lifetime.

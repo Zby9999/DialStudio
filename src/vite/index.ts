@@ -207,9 +207,8 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
         let queue = Promise.resolve();
         // A Subject file changed: the next page load must read it, and a page already open hears about changes it
         // did not make. Vite sees these files too but does nothing with them: they are in no module graph.
-        const changes = watchReplacements(subjects, (file) => {
+        const changes = watchReplacements(subjects, (change) => {
           invalidateClient(server);
-          const change = subjects.changed(file);
           if (change) server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: { work: DEFAULT_WORK, from: null, ...change } });
         });
         server.watcher.add(subjects.dir);

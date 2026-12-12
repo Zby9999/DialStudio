@@ -8,6 +8,7 @@
 // - What one command wrote to Subject files: one `set` or `batch` stamps all its files with the same mtime.
 //   Watcher delivery can be much later. An intervening step on top still separates the changes.
 import type { DialValue } from './DialStore';
+import { VALUE_HISTORY_LIMIT } from '../writer/protocol';
 
 export type HistoryChange = { panelId: string; path: string; before: DialValue; after: DialValue };
 /** A value to put back: `before` of each change on undo, `after` on redo. */
@@ -15,8 +16,6 @@ export type HistoryApply = { panelId: string; path: string; value: DialValue };
 
 type Step = Map<string, HistoryChange>;
 
-/** Oldest steps fall off past this many. */
-const LIMIT = 200;
 // The CLI timestamps the staged files with one Date (whole milliseconds). Some file systems truncate
 // the seconds passed to utimes to microseconds. Only unstamped writes, such as a git checkout,
 // still need the 50 ms grouping window. A second CLI process can start well inside that window.
@@ -74,7 +73,7 @@ export class ValueHistory {
     } else {
       step = new Map();
       this.done.push(step);
-      if (this.done.length > LIMIT) this.done.shift();
+      if (this.done.length > VALUE_HISTORY_LIMIT) this.done.shift();
       if (key) this.open = { step, key };
       else if (this.open?.key !== 'gesture') this.open = null;
     }

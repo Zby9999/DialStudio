@@ -12,6 +12,7 @@ import { parseRetired } from '../store/retired';
 import { arrange, isArchived, sectionByKey, type SectionData } from '../store/structure';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 import { publishSubjects } from '../writer/subject-publication';
+import { notifyCommand } from '../writer/live-commands';
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -340,6 +341,7 @@ export function planEdits(batchSubjects?: Subject[]) {
   };
   async function commit() {
     const writes: { file: string; text: string }[] = [];
+    const values: FileEdit[] = [];
     for (const { original, file } of applied.values()) {
       const initial = original.file.structure;
       if (initial !== file.structure && isDeepStrictEqual(comparableStructure(initial), comparableStructure(file.structure))) {
@@ -347,11 +349,13 @@ export function planEdits(batchSubjects?: Subject[]) {
         else file.structure = initial;
       }
       if (sameJson(file, original.file)) continue;
-      writes.push({ file: original.filePath, text: JSON.stringify(file, null, 2) + '\n' });
+      const edit = { file: original.filePath, text: JSON.stringify(file, null, 2) + '\n' };
+      writes.push(edit);
+      if (!sameJson(file.values, original.file.values)) values.push(edit);
     }
     await writeSubjectChanges(writes, () => {
       for (const { original, what } of applied.values()) checkUnchanged(original, what);
-    });
+    }, values);
   }
   return { stage, commit };
 }
@@ -360,11 +364,15 @@ export type FileEdit = { file: string; text: string };
 
 /** Subject files go first, followed by any source edits. Keep the same guard
  * through the last rename and use one timestamp for the command's values. */
-export async function writeSubjectChanges(writes: FileEdit[], beforePublish: () => void) {
+export async function writeSubjectChanges(writes: FileEdit[], beforePublish: () => void, values: FileEdit[] = []) {
   if (!writes.length) return;
   const dir = path.dirname(writes[0].file);
   fs.mkdirSync(dir, { recursive: true });
-  await publishSubjects(dir, () => writeFiles(writes, { dir, writtenAt: new Date(), beforePublish }));
+  await publishSubjects(dir, () => {
+    const writtenAt = new Date();
+    writeFiles(writes, { dir, writtenAt, beforePublish });
+    if (values.length) notifyCommand(dir, values, writtenAt.getTime());
+  });
 }
 
 /** Refuse to write a Subject's file that a running page (a drag) wrote since the command read it. */

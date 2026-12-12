@@ -47,6 +47,8 @@ export function isLoopbackHostname(hostname: string): boolean {
 
 /** `globalThis[Symbol.for(SUBJECT_FILES_KEY)]` holds the page's bridge to its Subject files (SubjectFileBridge in the store). */
 export const SUBJECT_FILES_KEY = 'dialstudio.subjectFiles';
+/** A live page can undo this many previous value changes. */
+export const VALUE_HISTORY_LIMIT = 200;
 /**
  * Page → dev server: keep a Subject's file. Data: `{ work, from, subject, text, base }`, `from` naming the page and
  * `base` the text the page expects the file to hold (null: no file); a write whose base is out of date is refused.

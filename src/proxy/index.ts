@@ -88,8 +88,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     const line = `data: ${JSON.stringify({ event, data })}\n\n`;
     for (const stream of streams) stream.write(line);
   };
-  const changes = watchReplacements(files, file => {
-    const change = files.changed(file);
+  const changes = watchReplacements(files, change => {
     if (change) broadcast(SUBJECT_CHANGED_EVENT, { work: DEFAULT_WORK, from: null, ...change });
   });
   const stopWatching = watchSubjectFiles(files, changes.report);

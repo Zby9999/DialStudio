@@ -251,6 +251,17 @@ try {
   console.log('A mixed batch has one value history step across Subjects. The new label stays in place.');
   await checkSuccessiveSets({ bench: page, project, cli, gap: async () => (await values('hero')).gap, original: 10 });
 
+  // Keep the server busy until these separate commands have finished. The
+  // watcher can now read only the last file, but every command is undoable.
+  for (const gap of [4, 15, 21, 9, 17]) dialstudio('set', 'hero.gap', String(gap));
+  await until(() => matches(17, 18), 'the last value reaches the page after the server catches up');
+  for (const gap of [9, 21, 15, 4, 10]) {
+    await undo();
+    await until(async () => (await matches(gap, 18)) && fileValues('hero').gap === gap,
+      `undo reaches gap ${gap} even when the watcher sees only the final file`);
+  }
+  console.log('A busy server preserves every command in order, even on the same Subject.');
+
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');
 } finally {

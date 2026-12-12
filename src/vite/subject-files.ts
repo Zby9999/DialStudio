@@ -7,11 +7,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_WORK, FILE_KEY, MAX_SUBJECT_FILE, STUDIO_DIR } from '../writer/protocol';
-import { publishSubjects } from '../writer/subject-publication';
+import { publicationPending, publishSubjects } from '../writer/subject-publication';
+import { listenForCommands } from '../writer/live-commands';
 
 export type SubjectTexts = Record<string, string>;
 /** Every Subject file by Subject: its compact text, or null when the file is there but not a Subject file (half-saved by an editor), and its mtime. */
 export type SubjectSnapshot = Record<string, { text: string | null; writtenAt: number | null }>;
+type SubjectChange = { subject: string; text: string | null; writtenAt: number | null };
 
 export interface SubjectFiles {
   /** `dialstudio/works/<work>`. */
@@ -44,7 +46,9 @@ export interface SubjectFiles {
    * (its mtime, null when deleted): files one set or batch wrote share a timestamp, so the page's undo
    * history makes them one step whenever the watcher reports them.
    */
-  changed(file: string): { subject: string; text: string | null; writtenAt: number | null } | null;
+  changed(file: string): SubjectChange | null;
+  /** Keep command notifications only while this host has pages. */
+  listen(hear: (change: SubjectChange) => void): () => void;
 }
 
 /** Compact JSON of a Subject file's contents, or null when they are not one. */
@@ -61,11 +65,13 @@ export function compactSubjectText(text: string): string | null {
 /** On macOS a directory event can cover two completed CLI commands. By then
  * only the last value is on disk. Watch the files themselves while a page is
  * connected. Directory events still discover new files and cover watch errors. */
-export function watchReplacements(files: SubjectFiles, onFile: (file: string) => void) {
+export function watchReplacements(files: SubjectFiles, notify: (change: SubjectChange | null) => void) {
   const active = new Map<string, fs.FSWatcher>();
+  const deferred = new Set<string>();
   let clients = 0;
+  let stop: (() => void) | undefined;
   function follow(file: string) {
-    if (!clients || active.has(file)) return;
+    if (!clients || process.platform !== 'darwin' || active.has(file)) return;
     try {
       const watcher = fs.watch(file, { persistent: false }, () => {
         if (active.get(file) !== watcher) return;
@@ -86,11 +92,22 @@ export function watchReplacements(files: SubjectFiles, onFile: (file: string) =>
   function report(file: string) {
     if (!files.owns(file)) return;
     follow(file);
-    onFile(file);
+    // A watcher can run between two renames, even when the second rename
+    // will fail and the first will be rolled back. Read the committed state.
+    if (deferred.has(file)) return;
+    if (clients && publicationPending(files.dir)) {
+      deferred.add(file);
+      setTimeout(() => {
+        deferred.delete(file);
+        report(file);
+      }, 5).unref();
+      return;
+    }
+    notify(files.changed(file));
   }
   function connect() {
-    if (process.platform !== 'darwin') return () => {};
-    if (++clients === 1) {
+    if (++clients === 1) stop = files.listen(notify);
+    if (clients === 1 && process.platform === 'darwin') {
       let names: string[] = [];
       try { names = fs.readdirSync(files.dir); } catch { /* the first file may not exist yet */ }
       for (const name of names) {
@@ -100,6 +117,7 @@ export function watchReplacements(files: SubjectFiles, onFile: (file: string) =>
     }
     return () => {
       if (--clients) return;
+      stop?.();
       for (const watcher of active.values()) watcher.close();
       active.clear();
     };
@@ -119,6 +137,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
   const dir = path.join(root, STUDIO_DIR, 'works', DEFAULT_WORK);
   // A watcher event can be skipped only if every page already knows this text (null for a missing file).
   const known = new Map<string, string | null>();
+  let commands: ReturnType<typeof listenForCommands>;
   // A page can load or sync between two edits before the watcher sees either (#122). If it saw a different
   // file, even a change back to the last broadcast must reach it. Never mark the page's own read as broadcast.
   const forgetDifferences = (seen: (subject: string) => string | null | undefined) => {
@@ -160,7 +179,20 @@ export function createSubjectFiles(root: string): SubjectFiles {
 
   return {
     dir,
+    listen(hear) {
+      commands = listenForCommands(dir, (subject, raw, writtenAt) => {
+        const text = compactSubjectText(raw);
+        if (text === null || known.get(subject) === text) return;
+        known.set(subject, text);
+        hear({ subject, text, writtenAt });
+      });
+      return () => {
+        commands?.close();
+        commands = undefined;
+      };
+    },
     read() {
+      commands?.drain();
       const texts: SubjectTexts = {};
       for (const [subject, text] of readAll()) if (text !== null) texts[subject] = text;
       forgetDifferences((subject) => (Object.hasOwn(texts, subject) ? texts[subject] : null));
@@ -185,6 +217,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
           return { text, external: text !== compact, writtenAt: text === null ? null : fileTime(file) };
         };
         const currentFile = () => {
+          commands?.drain();
           const value = readCompact(file);
           if (value === null && fs.existsSync(file)) throw new Error('the Subject file is unreadable');
           return value;
@@ -229,6 +262,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
     },
     snapshot() {
       return enqueue(() => {
+        commands?.drain();
         const files: SubjectSnapshot = {};
         let names: string[] = [];
         try {
@@ -256,6 +290,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
       return path.dirname(resolved) === dir && resolved.endsWith('.json') && FILE_KEY.test(path.basename(resolved, '.json'));
     },
     changed(file) {
+      commands?.drain();
       const subject = path.basename(file, '.json');
       // While this process writes the file, events are its own; the write itself tells the pages.
       if (!this.owns(file) || writing.has(subject)) return null;

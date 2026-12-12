@@ -6,15 +6,23 @@ const prefix = '.dialstudio-publish-';
 
 // An interrupted writer can leave its empty directory behind. Signal zero
 // checks whether its process still exists without delivering a signal.
-function liveWriter(name: string): boolean {
-  if (!name.startsWith(prefix)) return false;
-  const pid = Number(name.slice(prefix.length).split('-', 1)[0]);
+export function processExists(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0 || pid > 0x7fffffff) return false;
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
     return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+export function publicationPending(dir: string, own?: string): boolean {
+  try {
+    return fs.readdirSync(dir).some(name =>
+      name !== own && name.startsWith(prefix) && processExists(Number(name.slice(prefix.length).split('-', 1)[0])));
+  } catch (error) {
+    if (own) throw error;
+    return false; // A watcher can outlive the directory.
   }
 }
 
@@ -29,7 +37,7 @@ export async function publishSubjects<T>(dir: string, publish: () => T): Promise
     const marker = fs.mkdtempSync(path.join(dir, prefix + process.pid + '-'));
     const own = path.basename(marker);
     try {
-      if (!fs.readdirSync(dir).some(name => name !== own && liveWriter(name))) return publish();
+      if (!publicationPending(dir, own)) return publish();
     } finally {
       fs.rmdirSync(marker);
     }

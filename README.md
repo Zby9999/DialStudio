@@ -187,7 +187,7 @@ Controls in no Section come first, in the order the code declares them; then eac
 
 Use `dialstudio set card:圆角 20 hero.titleSize 68` to change two values in one undo step. A label must match exactly one control in the named Subject. To inspect the layout, run `dialstudio list --brief card`. In `dialstudio move card.shadow tint --section 外观` the second key inherits the first Subject. Add `--brief` right after `move` for a short success reply.
 
-For several changes in one request, use `dialstudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"]]'`. Each step sees earlier edits. All steps must pass before any file changes. See the [CLI examples](docs/reference.md#from-the-command-line).
+For several changes in one request, use `dialstudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"]]'`. Each step sees earlier edits. All steps must pass before any file changes. Use separate commands for separate undo steps, even when editing the same control quickly. See the [CLI examples](docs/reference.md#from-the-command-line).
 
 ### The workbench
 
