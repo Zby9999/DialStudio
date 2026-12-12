@@ -24,20 +24,22 @@ export interface Mod {
 export const UNKNOWN: unique symbol = Symbol('unknown');
 export type Static = unknown | typeof UNKNOWN;
 
-const META = new Set(['loc', 'start', 'end', 'extra', 'leadingComments', 'trailingComments', 'innerComments', 'comments', 'tokens', 'range',
+const NOT_A_NODE_KEY = new Set(['loc', 'start', 'end', 'extra', 'leadingComments', 'trailingComments', 'innerComments', 'comments', 'tokens', 'range', 'errors']);
+const META = new Set([...NOT_A_NODE_KEY,
   'typeAnnotation', 'typeParameters', 'returnType', 'typeArguments', 'superTypeParameters', 'superTypeArguments', 'implements', 'decorators']);
 const KEEP_TS = new Set(['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression', 'TSTypeAssertion', 'TSInstantiationExpression']);
 const WRAPPERS = new Set([...KEEP_TS, 'ParenthesizedExpression']);
 
-export function children(node: N): N[] {
+/** Include type-only imports and annotations when scanning module specifiers. */
+export function children(node: N, includeTypes = false): N[] {
   const out: N[] = [];
   for (const key of Object.keys(node)) {
-    if (META.has(key)) continue;
+    if ((includeTypes ? NOT_A_NODE_KEY : META).has(key)) continue;
     const v = node[key];
     if (Array.isArray(v)) { for (const c of v) if (c && typeof c.type === 'string') out.push(c); }
     else if (v && typeof v === 'object' && typeof v.type === 'string') out.push(v);
   }
-  return out.filter((c) => !c.type.startsWith('TS') || KEEP_TS.has(c.type));
+  return includeTypes ? out : out.filter((c) => !c.type.startsWith('TS') || KEEP_TS.has(c.type));
 }
 
 export function unwrap(n: N | null | undefined): N | null {
@@ -537,7 +539,6 @@ export interface RefIndex {
 
 const TYPE_ONLY_KEYS = new Set(['typeAnnotation', 'typeParameters', 'returnType', 'typeArguments', 'superTypeParameters', 'superTypeArguments', 'implements']);
 const TYPE_ONLY_NODES = new Set(['TSInterfaceDeclaration', 'TSTypeAliasDeclaration', 'TSDeclareFunction', 'TSDeclareMethod', 'TSTypeAnnotation', 'TSTypeReference', 'TSTypeQuery']);
-const NOT_A_NODE_KEY = new Set(['loc', 'start', 'end', 'extra', 'leadingComments', 'trailingComments', 'innerComments', 'comments', 'tokens', 'range', 'errors']);
 const indexes = new WeakMap<Mod, RefIndex>();
 
 /** Is an identifier held in `parent[key]` a read of a variable (rather than a key, label, or declaration)? */

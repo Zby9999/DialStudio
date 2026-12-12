@@ -296,7 +296,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
   for (const { file, target } of found.links) manual.push(`${rel(file)}: a link to ${target}, outside the project, so it was not read or changed; it uses DialKit: migrate it in the project it belongs to`);
   for (const { file, line, text } of found.mentions) manual.push(`${rel(file)}${line ? `:${line}` : ''}: ${text}`);
   for (const { file, line, key, op, open } of found.storage) manual.push(`${rel(file)}:${line}: ${storageFix(root, file, key, op, open ?? false, panels, plan, elsewhere)}`);
-  manual.push(...projectSteps(root));
+  manual.push(...projectSteps(root, found.needsDialKit));
 
   if (!write) {
     lines.push('ready: nothing needs deciding. Run again with --write to write these Subjects and change the code:');
@@ -437,19 +437,21 @@ function declare(meta: ExportedControl): DeclaredControl | null {
 }
 
 /** The steps outside the code: the dependency, and the dev server's plugin. */
-function projectSteps(root: string): string[] {
+function projectSteps(root: string, needsDialKit: boolean): string[] {
   const steps: string[] = [];
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     for (const field of ['dependencies', 'devDependencies']) {
-      if (pkg[field]?.dialkit) steps.push(`package.json: replace the dialkit dependency (${field}) with dialstudio, and install`);
+      if (pkg[field]?.dialkit) steps.push(needsDialKit
+        ? `package.json: install dialstudio and keep dialkit (${field}) until the remaining imports have moved`
+        : `package.json: replace the dialkit dependency (${field}) with dialstudio, and install`);
     }
   } catch {
     // no package.json: a site without a bundler
   }
   const has = (pattern: RegExp) => fs.readdirSync(root).some((name) => pattern.test(name));
   if (has(/^next\.config\.(js|mjs|cjs|ts|mts)$/)) steps.push('next.config: wrap the config in withDialKit from dialstudio/next, so the workbench and the Subject files are served');
-  else if (has(/^vite\.config\.(js|mjs|cjs|ts|mts)$/)) steps.push('vite.config: add dialstudio() from dialstudio/vite to the plugins');
+  else if (has(/^vite\.config\.(js|mjs|cjs|ts|mts)$/)) steps.push('vite.config: add dialkit() from dialstudio/vite to the plugins');
   else if (!fs.existsSync(path.join(root, 'package.json'))) steps.push('serve the site with: dialstudio serve');
   return steps;
 }

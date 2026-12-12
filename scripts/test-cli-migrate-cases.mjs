@@ -47,7 +47,239 @@ function test(name, body) {
   console.log(`  ✓ ${name}`);
 }
 
+function migrateProject() {
+  planned();
+  const result = run(['dialkit-export.json', '--write']);
+  assert.equal(result.code, 0, result.err);
+  return result.out;
+}
+
+function keptConfig(file, config = read(file)) {
+  fs.writeFileSync(path.join(project, file), config);
+  const out = migrateProject();
+  assert.equal(read(file), config);
+  return out;
+}
+
 try {
+  test('keep comments inside an alias entry along with the mapping', () => {
+    const out = keptConfig('vite.config.mjs', "export default { resolve: { alias: { dialkit: /* release builds */ './src/standin.ts' } } };");
+    assert.match(out, /vite\.config\.mjs:1: alias for dialkit .*remove.*dialstudio/);
+  });
+
+  test('only a single, unmodified CommonJS export can authorize an edit', () => {
+    const exportConfig = "module.exports = { turbopack: { resolveAlias: { dialkit: './src/standin.ts' } } };";
+    for (const mutation of ['module.exports = other;', 'module.exports.turbopack.resolveAlias.dialstudio = other;']) {
+      fresh();
+      const out = keptConfig('next.config.cjs', `${exportConfig}\n${mutation}\n`);
+      assert.match(out, /next\.config\.cjs:1: alias for dialkit .*Check .*dialstudio.*remove/);
+    }
+  });
+
+  test('mutable key expressions cannot establish that an exported table is conflict-free', () => {
+    const out = keptConfig('vite.config.mjs', `const names = { entry: 'icons' };
+names.entry = 'dialstudio';
+export default { resolve: { alias: {
+  ['dialkit']: './src/standin.ts',
+  [names.entry]: './custom.ts',
+} } };
+`);
+    assert.match(out, /vite\.config\.mjs:4: alias for dialkit .*Check .*dialstudio.*remove/);
+  });
+
+  test('an unreadable module may still import DialKit, so keep the aliases pending a syntax fix', () => {
+    fs.writeFileSync(path.join(project, 'src/unfinished.ts'), "import 'dialkit/styles.css';\nconst broken = ;\n");
+    const out = keptConfig('vite.config.mjs');
+    assert.match(out, /unfinished\.ts:2: .*fix.*imports.*dialstudio/);
+    assert.match(out, /package\.json: .*keep dialkit.*until/);
+  });
+
+  test('a local JavaScript alias target is not reported as a vendored build to delete', () => {
+    const code = 'export const useDialKit = () => ({});\n';
+    fs.writeFileSync(path.join(project, 'src/dialkit-local.js'), code);
+    fs.writeFileSync(path.join(project, 'vite.config.mjs'), "export default { resolve: { alias: { dialkit: './src/dialkit-local.js' } } };");
+    const out = migrateProject();
+    assert.match(out, /vite\.config\.mjs:1: .*dialkit-local\.js.*dialstudio/);
+    assert.doesNotMatch(out, /dialkit-local\.js: a copy|delete .*dialkit-local\.js/);
+    assert.equal(read('src/dialkit-local.js'), code);
+  });
+
+  test('duplicate keys and conflicting parent aliases are not removed', () => {
+    const out = keptConfig('vite.config.mjs', `export default { resolve: { alias: {
+  'dialkit/vanilla/styles.css': './blank.css',
+  'dialstudio/vanilla': other,
+  'dialkit/store': './src/standin.ts',
+  ['dialkit/store']: chooseFile(),
+} } };
+`);
+    assert.match(out, /vite\.config\.mjs:2: .*existing alias for dialstudio\/vanilla/);
+    assert.match(out, /vite\.config\.mjs:4: .*Check .*dialstudio\/store.*remove/);
+  });
+
+  test('overrides above the table and shared objects make the exported aliases report-only', () => {
+    const table = "{ dialkit: './src/standin.ts' }";
+    for (const config of [
+      `export default { resolve: { alias: ${table} }, ...settings };`,
+      `export default { resolve: { alias: ${table}, [field]: other } };`,
+      `export default { resolve: { alias: ${table}, alias: other } };`,
+      `export default { ...(enabled && { resolve: { alias: ${table} } }) };`,
+      `const rules = ${table}; useElsewhere(rules); export default { resolve: { alias: rules } };`,
+      `export const rules = ${table}; export default { resolve: { alias: rules } };`,
+      `const config = { resolve: { alias: ${table} } }; config.resolve.alias.dialstudio = file; export default config;`,
+    ]) {
+      fresh();
+      const out = keptConfig('vite.config.mjs', config);
+      assert.match(out, /vite\.config\.mjs:1: alias for dialkit .*Check .*dialstudio.*remove/);
+    }
+  });
+
+  test('imports built at run time retain the aliases they may still use', () => {
+    const source = [
+      'export const load = (name) => import(`dialkit/${name}`);',
+      "export const find = (name) => require.resolve('dialkit/' + name);",
+      "const entry = 'dialkit';",
+      'export const open = () => import(entry);',
+    ].join('\n');
+    fs.writeFileSync(path.join(project, 'src/lazy.js'), source);
+    const out = keptConfig('vite.config.mjs');
+    assert.equal(read('src/lazy.js'), source);
+    for (const line of [1, 2, 4]) assert.match(out, new RegExp(`lazy.js:${line}: .*import.*dialstudio`));
+    assert.doesNotMatch(out, /check it by hand|replace the dialkit dependency/);
+  });
+
+  test('literal package imports move, including templates, resolvers and types, but project loaders stay intact', () => {
+    const source = [
+      'const lazy = () => import(`dialkit/vanilla`);',
+      "const css = require.resolve('dialkit/styles.css');",
+      "const path = import.meta.resolve('dialkit');",
+      "type Store = typeof import('dialkit/store');",
+      "import kit = require('dialkit');",
+      "function local(require: (id: string) => unknown) { return require('dialkit'); }",
+    ];
+    fs.writeFileSync(path.join(project, 'src/imports.ts'), source.join('\n'));
+    const out = migrateProject();
+    assert.equal(read('src/imports.ts'), [...source.slice(0, -1).map((line) => line.replace('dialkit', 'dialstudio')), source.at(-1)].join('\n'));
+    assert.doesNotMatch(out, /src\/imports\.ts:[1-5]:/);
+  });
+
+  test('an unsupported subpath imported after the config file in scan order still needs its parent alias', () => {
+    const source = "export { custom } from 'dialkit/custom';\n";
+    fs.writeFileSync(path.join(project, 'z.ts'), source);
+    const out = keptConfig('vite.config.mjs', "export default { resolve: { alias: { dialkit: './src/standin.ts' } } };\n");
+    assert.equal(read('z.ts'), source);
+    assert.match(out, /z\.ts:1: .*dialkit\/custom.*project/);
+    assert.match(out, /vite\.config\.mjs:1: alias for dialkit .*dialkit\/custom.*remove/);
+    assert.match(out, /package\.json: .*keep dialkit.*until/);
+  });
+
+  test('a stylesheet still importing DialKit keeps its alias and dependency until that import moves', () => {
+    const css = `/* @import 'dialkit/ignore.css'; */
+@import 'dialkit/styles.css' screen;
+@import url("dialkit/vanilla/styles.css");@import"dialkit/styles.css";
+.message::before { content: "@import 'dialkit/styles.css'" }
+`;
+    fs.writeFileSync(path.join(project, 'src/theme.css'), css);
+    const out = keptConfig('vite.config.mjs');
+    assert.equal(read('src/theme.css'), css);
+    assert.match(out, /src\/theme\.css:2: .*dialkit\/styles\.css.*dialstudio\/styles\.css/);
+    assert.match(out, /src\/theme\.css:3: .*dialkit\/vanilla\/styles\.css.*dialstudio\/vanilla\/styles\.css/);
+    assert.match(out, /src\/theme\.css:3: .*dialkit\/styles\.css.*dialstudio\/styles\.css/);
+    assert.doesNotMatch(out, /src\/theme\.css:[14]:|replace the dialkit dependency/);
+    assert.match(out, /vite\.config\.mjs:6: alias for dialkit\/styles\.css .*remove.*dialstudio\/styles\.css/);
+    assert.match(out, /package\.json: .*keep dialkit.*until/);
+  });
+
+  test('alias advice and rewritten imports agree with the published host and browser entries', () => {
+    const entries = ['vite', 'next', 'writer', 'webpack', 'vanilla/browser.js'];
+    const imports = entries.map((name) => `import 'dialkit/${name}';\n`).join('');
+    fs.writeFileSync(path.join(project, 'src/hosts.ts'), imports);
+    const out = keptConfig('vite.config.mjs', `export default { resolve: { alias: {
+${entries.map((name) => `  'dialkit/${name}': chooseFile(),`).join('\n')}
+} } };
+`);
+    for (const name of entries) {
+      assert.ok(out.split('\n').some((line) => line.includes(`alias for dialkit/${name} `) && line.includes(`dialstudio/${name} `)), out);
+    }
+    assert.equal(read('src/hosts.ts'), imports.replaceAll('dialkit/', 'dialstudio/'));
+    assert.match(out, /vite\.config: add dialkit\(\) from dialstudio\/vite/);
+  });
+
+  test('replacing all aliases in a webpack hook reports only writes to its own options', () => {
+    const out = keptConfig('next.config.cjs', `module.exports = {
+  webpack: (options) => {
+    other.resolve.alias = { dialkit: './unrelated.ts' };
+    options.resolve.alias = {
+      ...options.resolve.alias,
+      dialkit: './src/standin.ts',
+      'dialkit/styles.css': './blank.css',
+    };
+    return options;
+  },
+};
+`);
+    assert.match(out, /next\.config\.cjs:6: alias for dialkit .*standin\.ts.*dialstudio.*remove/);
+    assert.match(out, /next\.config\.cjs:7: alias for dialkit\/styles\.css .*blank\.css.*dialstudio\/styles\.css.*remove/);
+    assert.doesNotMatch(out, /next\.config\.cjs:3:|check it by hand/);
+  });
+
+  test('conditional spreads in a named Next config get locations and fixes without evaluating the conditions', () => {
+    const out = keptConfig('next.config.ts', `const config = {
+  turbopack: { resolveAlias: {
+    ...(enabled && { dialkit: './src/standin.ts' }),
+    ...(enabled ? { 'dialkit/styles.css': './blank.css' } : {}),
+  } },
+} satisfies NextConfig;
+export default config;
+`);
+    assert.match(out, /next\.config\.ts:3: alias for dialkit .*standin\.ts.*dialstudio.*remove/);
+    assert.match(out, /next\.config\.ts:4: alias for dialkit\/styles\.css .*blank\.css.*dialstudio\/styles\.css.*remove/);
+    assert.doesNotMatch(out, /check it by hand/);
+  });
+
+  test('an unknown key, spread or matcher can override alias resolution, so --write defers to the owner', () => {
+    for (const table of [
+      "{ dialkit: './src/standin.ts', [name]: file }",
+      "{ ...other, dialkit: './src/standin.ts' }",
+      "[...other, { find: 'dialkit', replacement: './src/standin.ts' }]",
+      "[{ find: /studio/, replacement: file }, { find: 'dialkit', replacement: './src/standin.ts' }]",
+    ]) {
+      fresh();
+      const out = keptConfig('vite.config.mjs', `export default { resolve: { alias: ${table} } };\n`);
+      assert.match(out, /vite\.config\.mjs:1: alias for dialkit .*Check .*dialstudio.*remove/);
+    }
+  });
+
+  test('computed keys participate in Dialstudio alias conflicts', () => {
+    const out = keptConfig('vite.config.mjs', `const oldName = 'dialkit';
+export default { resolve: { alias: {
+  [oldName]: './src/standin.ts',
+  [\`dialkit/styles.css\`]: './blank.css',
+  ['dialstudio']: './custom.ts',
+} } };
+`);
+    assert.match(out, /vite\.config\.mjs:3: alias for dialkit .*existing alias for dialstudio.*remove/);
+    assert.match(out, /vite\.config\.mjs:4: alias for dialkit\/styles\.css .*existing alias for dialstudio.*remove/);
+    assert.doesNotMatch(out, /check it by hand/);
+  });
+
+  test('only the exported Vite config owns aliases, even with matching objects beside it or inside a plugin', () => {
+    const config = `import { defineConfig as vite } from 'vite';
+const example = { resolve: { alias: { dialkit: './src/standin.ts' } } };
+const config = vite(() => ({
+  plugins: [{ resolve: { alias: { dialkit: './src/standin.ts' } } }],
+  resolve: { alias: {
+    dialkit: './src/standin.ts',
+  } },
+}));
+export default config;
+`;
+    fs.writeFileSync(path.join(project, 'vite.config.mjs'), config);
+    const out = migrateProject();
+    assert.equal(read('vite.config.mjs'), config.replace("    dialkit: './src/standin.ts',\n", ''));
+    assert.match(out, /vite\.config\.mjs:6: removed.*alias for dialkit/);
+    assert.doesNotMatch(out, /vite\.config\.mjs:[24]:/);
+  });
+
   test('Vite alias arrays keep unrelated entries when the DialKit stubs are removed', () => {
     planned();
     const config = read('vite.config.mjs');
@@ -100,14 +332,10 @@ export default {
   }
 };
 `;
-    fs.writeFileSync(path.join(project, 'next.config.js'), config);
-    planned();
-    const result = run(['dialkit-export.json', '--write']);
-    assert.equal(result.code, 0, result.err);
-    assert.equal(read('next.config.js'), config);
-    assert.match(result.out, /next\.config\.js:3: alias for dialkit.*standin\.ts.*remove.*dialstudio/);
-    assert.match(result.out, /next\.config\.js:4: alias for dialkit\/styles\.css.*blank\.css.*remove.*dialstudio\/styles\.css/);
-    assert.doesNotMatch(result.out, /check it by hand/);
+    const out = keptConfig('next.config.js', config);
+    assert.match(out, /next\.config\.js:3: alias for dialkit.*standin\.ts.*remove.*dialstudio/);
+    assert.match(out, /next\.config\.js:4: alias for dialkit\/styles\.css.*blank\.css.*remove.*dialstudio\/styles\.css/);
+    assert.doesNotMatch(out, /check it by hand/);
   });
 
   test('Vite removes local aliases in resolve.alias, leaving other uses of the same strings visible', () => {
@@ -119,11 +347,9 @@ export default { resolve: { alias: {
 `;
     fs.writeFileSync(path.join(project, 'vite.config.mjs'), config);
     fs.writeFileSync(path.join(project, 'src/empty.ts'), 'export {};\n');
-    planned();
-    const result = run(['dialkit-export.json', '--write']);
-    assert.equal(result.code, 0, result.err);
-    assert.match(result.out, /vite\.config\.mjs:3: removed.*alias.*dialkit\/vanilla.*empty\.ts.*dialstudio\/vanilla/);
-    assert.match(result.out, /vite\.config\.mjs:1: mentions "dialkit"; check it by hand/);
+    const out = migrateProject();
+    assert.match(out, /vite\.config\.mjs:3: removed.*alias.*dialkit\/vanilla.*empty\.ts.*dialstudio\/vanilla/);
+    assert.match(out, /vite\.config\.mjs:1: mentions "dialkit"; check it by hand/);
     assert.equal(read('vite.config.mjs'), config.replace("  'dialkit/vanilla': './src/empty.ts',\n", ''));
   });
 
@@ -134,15 +360,11 @@ export default { resolve: { alias: {
   { find: 'dialkit/other', replacement: './src/standin.ts' },
 ] } };
 `;
-    fs.writeFileSync(path.join(project, 'vite.config.mjs'), config);
-    planned();
-    const result = run(['dialkit-export.json', '--write']);
-    assert.equal(result.code, 0, result.err);
-    assert.equal(read('vite.config.mjs'), config);
-    assert.match(result.out, /vite\.config\.mjs:2: alias for dialkit.*chooseStub\(\).*remove.*dialstudio/);
-    assert.match(result.out, /vite\.config\.mjs:3: alias for dialkit\/styles\.css.*blank\.css.*remove.*dialstudio\/styles\.css/);
-    assert.match(result.out, /vite\.config\.mjs:4: alias for dialkit\/other.*standin\.ts.*no matching.*dialstudio/);
-    assert.doesNotMatch(result.out, /check it by hand/);
+    const out = keptConfig('vite.config.mjs', config);
+    assert.match(out, /vite\.config\.mjs:2: alias for dialkit.*chooseStub\(\).*remove.*dialstudio/);
+    assert.match(out, /vite\.config\.mjs:3: alias for dialkit\/styles\.css.*blank\.css.*remove.*dialstudio\/styles\.css/);
+    assert.match(out, /vite\.config\.mjs:4: alias for dialkit\/other.*standin\.ts.*no matching.*dialstudio/);
+    assert.doesNotMatch(out, /check it by hand/);
   });
 
   test('Vite reports a path expression without running it or treating its path as a second task', () => {
@@ -151,13 +373,9 @@ export default { resolve: { alias: {
   dialkit: path.resolve(__dirname, 'src/dialkit-stub.ts'),
 } } };
 `;
-    fs.writeFileSync(path.join(project, 'vite.config.mjs'), config);
-    planned();
-    const result = run(['dialkit-export.json', '--write']);
-    assert.equal(result.code, 0, result.err);
-    assert.equal(read('vite.config.mjs'), config);
-    assert.match(result.out, /vite\.config\.mjs:3: alias for dialkit.*path\.resolve.*dialkit-stub\.ts.*remove.*dialstudio/);
-    assert.doesNotMatch(result.out, /check it by hand/);
+    const out = keptConfig('vite.config.mjs', config);
+    assert.match(out, /vite\.config\.mjs:3: alias for dialkit.*path\.resolve.*dialkit-stub\.ts.*remove.*dialstudio/);
+    assert.doesNotMatch(out, /check it by hand/);
   });
 
   test('an exact Vite regular expression with a URL target gets one action and stays unchanged', () => {
@@ -166,13 +384,9 @@ export default { resolve: { alias: [
   { find: /^dialkit$/, replacement: fileURLToPath(new URL('./dialkit-stub.ts', import.meta.url)) },
 ] } };
 `;
-    fs.writeFileSync(path.join(project, 'vite.config.mjs'), config);
-    planned();
-    const result = run(['dialkit-export.json', '--write']);
-    assert.equal(result.code, 0, result.err);
-    assert.equal(read('vite.config.mjs'), config);
-    assert.match(result.out, /vite\.config\.mjs:3: alias for dialkit.*fileURLToPath.*dialkit-stub\.ts.*remove.*dialstudio/);
-    assert.doesNotMatch(result.out, /check it by hand/);
+    const out = keptConfig('vite.config.mjs', config);
+    assert.match(out, /vite\.config\.mjs:3: alias for dialkit.*fileURLToPath.*dialkit-stub\.ts.*remove.*dialstudio/);
+    assert.doesNotMatch(out, /check it by hand/);
   });
 
   test('an existing Dialstudio alias is reported and neither mapping is overwritten', () => {
@@ -181,12 +395,8 @@ export default { resolve: { alias: [
   dialstudio: './src/implementation.ts',
 } } };
 `;
-    fs.writeFileSync(path.join(project, 'vite.config.mjs'), config);
-    planned();
-    const result = run(['dialkit-export.json', '--write']);
-    assert.equal(result.code, 0, result.err);
-    assert.equal(read('vite.config.mjs'), config);
-    assert.match(result.out, /vite\.config\.mjs:2: alias for dialkit.*existing.*dialstudio.*remove/);
+    const out = keptConfig('vite.config.mjs', config);
+    assert.match(out, /vite\.config\.mjs:2: alias for dialkit.*existing.*dialstudio.*remove/);
   });
 
   test('an alias pointing outside the project through a link is left to the owner', () => {
@@ -194,22 +404,14 @@ export default { resolve: { alias: [
     fs.writeFileSync(outside, 'export const value = 1;\n');
     fs.symlinkSync(outside, path.join(project, 'src/linked.ts'));
     const config = "export default { turbopack: { resolveAlias: { dialkit: './src/linked.ts' } } };\n";
-    fs.writeFileSync(path.join(project, 'next.config.ts'), config);
-    planned();
-    const result = run(['dialkit-export.json', '--write']);
-    assert.equal(result.code, 0, result.err);
-    assert.equal(read('next.config.ts'), config);
-    assert.match(result.out, /next\.config\.ts:1: alias for dialkit.*linked\.ts.*remove.*dialstudio/);
+    const out = keptConfig('next.config.ts', config);
+    assert.match(out, /next\.config\.ts:1: alias for dialkit.*linked\.ts.*remove.*dialstudio/);
   });
 
   test('a config that cannot be parsed stays untouched with the location and how to fix the aliases', () => {
     const config = "export default { resolve: { alias: { dialkit: './src/standin.ts' } },\n  bad: ,\n};\n";
-    fs.writeFileSync(path.join(project, 'vite.config.mjs'), config);
-    planned();
-    const result = run(['dialkit-export.json', '--write']);
-    assert.equal(result.code, 0, result.err);
-    assert.equal(read('vite.config.mjs'), config);
-    assert.match(result.out, /vite\.config\.mjs:2: .*parse.*fix.*remove.*alias.*dialstudio/);
+    const out = keptConfig('vite.config.mjs', config);
+    assert.match(out, /vite\.config\.mjs:2: .*parse.*fix.*remove.*alias.*dialstudio/);
   });
 
   test('project imports for a feature flag keep their paths while imports of the package move', () => {
@@ -218,12 +420,10 @@ export default { resolve: { alias: [
     fs.writeFileSync(path.join(project, 'src/dialkit.ts'), 'export const SHOW_DIALKIT = true;\n');
     fs.writeFileSync(path.join(project, 'next.config.ts'), config);
     fs.writeFileSync(path.join(project, 'src/Panel.tsx'), component);
-    planned();
-    const result = run(['dialkit-export.json', '--write']);
-    assert.equal(result.code, 0, result.err);
-    assert.match(result.out, /next\.config\.ts:1: .*\.\/src\/dialkit.*keep.*project/);
-    assert.match(result.out, /src\/Panel\.tsx:1: .*@\/dialkit.*keep.*project/);
-    assert.doesNotMatch(result.out, /check it by hand/);
+    const out = migrateProject();
+    assert.match(out, /next\.config\.ts:1: .*\.\/src\/dialkit.*keep.*project/);
+    assert.match(out, /src\/Panel\.tsx:1: .*@\/dialkit.*keep.*project/);
+    assert.doesNotMatch(out, /check it by hand/);
     assert.equal(read('next.config.ts'), config);
     assert.equal(read('src/Panel.tsx'), component.replace("from 'dialkit'", "from 'dialstudio'"));
   });
