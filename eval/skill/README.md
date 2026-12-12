@@ -9,6 +9,8 @@ npm run eval:skill -- pair-padding-sides toggle-shadow      # some cases
 npm run eval:skill -- --model sonnet --jobs 4
 ```
 
+The [v1 results](results-v1.md) include all four runs, the Skill revision and every failed case.
+
 ## Verifying v1
 
 The checker test and the runner both call `loadCases` before selecting any cases or starting an agent. It verifies the version, frozen status, count and SHA-256 against v1. Changes to the cases require user review and a new version.
