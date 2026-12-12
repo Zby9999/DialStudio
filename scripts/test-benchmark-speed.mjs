@@ -100,6 +100,12 @@ for (const version of ['2.2.1', '2.3.0']) {
 }
 
 assert.deepEqual(report.persistence, { changesVerified: 10, extraCalls: 0 });
+const { native } = report.probes;
+assert.deepEqual(native.trace.map(t => t.request.args?.[0] ?? t.request.tool), ['add', 'edit', 'set', 'move']);
+assert.match(native.trace[0].response, /app.js:3[\s\S]*in code: hero.values.blur/);
+assert.equal(native.trace[1].request.file, 'app.js');
+assert.match(native.trace[2].response, /hero.blur 2 → 4/);
+assert.match(native.trace[3].response, /"效果"/);
 // A separate page-wide request. Never count these six changes as independent cases in the score.
 const page = report.pageChange;
 assert.equal(page.dialstudio.calls, 1);

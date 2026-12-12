@@ -142,6 +142,45 @@ function persistence(rows) {
   return { changesVerified: changes.length, extraCalls };
 }
 
+// A plain script uses a global controller rather than a package import. Use the
+// same site and vendored build as the live test, with its last declaration on disk.
+function nativeSite(scratch) {
+  const site = fs.mkdtempSync(path.join(scratch, 'native-'));
+  fs.cpSync(path.join(root, 'scripts/fixtures/vanilla-host'), site, { recursive: true });
+  const vendor = path.join(site, 'vendor/dialstudio');
+  fs.mkdirSync(vendor, { recursive: true });
+  for (const name of ['browser.global.js', 'styles.css']) {
+    fs.copyFileSync(path.join(root, 'dist/vanilla', name), path.join(vendor, name));
+  }
+  const file = path.join(site, 'dialstudio/works/default/hero.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const defaults = { size: 40, gap: 8 };
+  const slider = { type: 'slider', min: 0, max: 100, step: 1 };
+  const controls = { size: slider, gap: { ...slider, max: 32 } };
+  const values = { ...defaults, size: 55 };
+  fs.writeFileSync(file, JSON.stringify({ defaults, values, declared: { label: 'Hero', controls } }));
+  const script = path.join(site, 'app.js');
+  const original = fs.readFileSync(script, 'utf8');
+  const anchor = "document.getElementById('box').style.width";
+  const bind = access => `document.getElementById('box').style.filter = 'blur(' + ${access} + 'px)';\n  ${anchor}`;
+  const run = measure(site, ({ dialstudio, edit }) => {
+    const result = dialstudio('add', 'hero.blur', 'slider', '2', '0', '10', '0.1', '--label', '模糊');
+    edit('app.js', [[anchor, bind(result.match(/in code: (.+)/)[1])]]);
+    dialstudio('set', 'hero:模糊', '4');
+    dialstudio('move', 'hero.blur', '--section', '效果');
+  });
+  const after = fs.readFileSync(script, 'utf8');
+  assert.match(after, /DialKit\.createDialKit/);
+  assert.equal(after, original.replace('gap: [8, 0, 32, 1]', 'gap: [8, 0, 32, 1], blur: [2, 0, 10, 0.1]')
+    .replace(anchor, bind('hero.values.blur')));
+  const hero = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(hero.defaults, { ...defaults, blur: 2 });
+  assert.deepEqual(hero.values, { ...values, blur: 4 });
+  assert.deepEqual(hero.declared.controls, { ...controls, blur: { ...slider, max: 10, step: 0.1 } });
+  assert.deepEqual(hero.structure, { sections: [{ label: '效果', controls: ['blur'] }], controls: { blur: { label: '模糊' } } });
+  return run;
+}
+
 // No upstream scores for distinct capabilities. These checks fail the run on a wrong outcome.
 function probes(scratch) {
   const dir = fixture(scratch, 'landing');
@@ -177,7 +216,7 @@ function probes(scratch) {
   assert.equal(saved.subjects.hero.defaults.titleSize, 64);
   assert.deepEqual(saved.subjects.hero.values, before.subjects.hero.values);
   assert.equal(saved.sources['src/Hero.tsx'], before.sources['src/Hero.tsx'].replace('titleSize: [56,', 'titleSize: [64,'));
-  return { pair, archive, outOfRange, save };
+  return { pair, archive, outOfRange, save, native: nativeSite(scratch) };
 }
 
 // Compare the CLI with itself. Alternate the order, always from separate copies.
@@ -258,7 +297,7 @@ function print(report) {
   }
   const { changesVerified, extraCalls } = report.persistence;
   console.log(`\n${changesVerified} changes persisted with ${extraCalls} extra calls. Explicit Save took ${report.probes.save.calls} call.`);
-  console.log('Locked pair, archived Subject and out-of-range refusal verified separately.');
+  console.log('Locked pair, archived Subject, out-of-range refusal and bundler-free site verified separately.');
   const page = report.pageChange;
   console.log(`\nOrganization with full replies: ${stats(report.fullOutput)}.`);
   console.log('Separate page request across six files (excluded from the 30 tasks):');
