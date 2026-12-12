@@ -1,6 +1,6 @@
 // npm run eval:skill [-- <case id>... --model <model> --jobs <n> --keep]
 // The Skill eval (issue #28): a fresh agent that has only the Dialstudio Skill works each case of eval/skill/cases.json
-// on its own copy of the case's fixture; the checker (scripts/lib/skill-eval.mjs) compares the result with the drafted
+// on its own copy of the case's fixture; the checker (scripts/lib/skill-eval.mjs) compares the result with the reviewed
 // answer. Prints one line per case, then a summary with what the runs cost. Not part of npm test: it calls a model.
 //
 // The agent is Claude Code run headless (`claude -p`) with:

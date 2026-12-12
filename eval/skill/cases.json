@@ -1,6 +1,8 @@
 {
-  "version": "draft-2",
-  "status": "Drafted answers, not yet reviewed by the user (#29). Requests are rewritten and synthetic; no real session text. Cases marked hard are ones where the literal reading of the request leads to the wrong control.",
+  "version": "v1",
+  "status": "frozen",
+  "review": "The user approved all 48 answers, including the 18 hard cases (#29).",
+  "casesSha256": "d55a2227ac95eba5cbc17da732f5bebe1544485153a46a0e3e28d75a73685579",
   "cases": [
     {
       "id": "playback-scrub",

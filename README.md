@@ -346,6 +346,8 @@ Individual controls and `DialStore` are exported for building your own layout. A
 
 `npx dialstudio install-skill` installs the Skill that teaches agents to pick the right control, group by meaning, tidy before adding and leave defaults alone until you say save. See [agent Skill](docs/reference.md#agent-skill).
 
+The [Skill evaluation guide](eval/skill/README.md#verifying-v1) explains how to verify the 48 reviewed cases. The runner checks the frozen set before starting an agent.
+
 ## Contributing
 
 Issues and specs live in this fork's [GitHub Issues](https://github.com/Zby9999/DialStudio/issues). Run `npm run typecheck` and `npm test` before submitting; `npm test` builds the package and runs every browser test headlessly. See [CONTRIBUTING.md](CONTRIBUTING.md).
