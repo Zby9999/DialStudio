@@ -8,6 +8,8 @@ Thanks for contributing.
 2. Install dependencies with `npm i`.
 3. Run `npm run typecheck` and `npm test` before opening a PR.
 
+Before publishing, follow the [release checklist](docs/releasing.md). Run `node scripts/test-init-packed-browser.mjs /absolute/path/to/dialstudio-<version>.tgz` to check the exact release archive against the build and open all three hosts in Chrome. With no argument the test packs the current build.
+
 ## Tests
 
 `npm test` is the single entry point. It builds the package, builds the browser fixtures into `.toolbar-fixtures`, serves them on a free local port, and runs every `scripts/test-*.mjs` script headlessly in Chrome. It needs Google Chrome installed; Playwright comes with the dev dependencies and uses that Chrome. Set `DIALKIT_SKIP_BUILD=1` to reuse an existing `dist/`.
