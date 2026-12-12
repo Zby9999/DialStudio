@@ -60,9 +60,18 @@ export function colorFormat(value: string): ColorFormat {
   return /^oklch\(/i.test(value.trim()) ? 'oklch' : /^color\(display-p3\s/i.test(value.trim()) ? 'p3' : 'hex';
 }
 const round = (v: number, digits = 4) => Number(v.toFixed(digits));
+/** Round a conversion once. Edits within OKLCH must keep the other channels at their supplied precision. */
+export function roundedOklch({ l, c, h, a }: Color): Color {
+  return { l: round(l), c: round(c), h: round(h, 2), a: round(a) };
+}
 export function formatColor(color: Color, format: ColorFormat): string {
+  if (format === 'oklch') {
+    // Drop floating-point noise from percentages and angles (90.43% / 100, for example).
+    const clean = (n: number) => Number(n.toPrecision(15));
+    const { l, c, h, a } = color;
+    return `oklch(${clean(l)} ${clean(c)} ${clean(h)}${a < 1 ? ` / ${clean(a)}` : ''})`;
+  }
   const alpha = color.a < 1 ? ` / ${round(color.a)}` : '';
-  if (format === 'oklch') return `oklch(${round(color.l)} ${round(color.c)} ${round(color.h, 2)}${alpha})`;
   const rgb = colorToRgb(fitGamut(color, format === 'p3' ? 'p3' : 'srgb'), format === 'p3' ? 'p3' : 'srgb');
   if (format === 'p3') return `color(display-p3 ${rgb.map(n => round(clamp(n), 5)).join(' ')}${alpha})`;
   const bytes = rgb.map(n => Math.round(clamp(n) * 255));
@@ -114,7 +123,7 @@ export function parseColor(value: string): Color | null {
     const l = number(channels[0]);
     const c = number(channels[1], 0.4);
     const h = number(channels[2], 1, true);
-    return l === null || c === null || h === null ? null : { l: clamp(l), c: Math.max(0, c), h: wrapHue(h), a: clamp(alpha) };
+    return l === null || c === null || h === null ? null : { l: clamp(l), c: Math.max(0, c), h: h >= 0 && h <= 360 ? h : wrapHue(h), a: clamp(alpha) };
   }
   if (kind.startsWith('hsl')) {
     const h = number(channels[0], 1, true);

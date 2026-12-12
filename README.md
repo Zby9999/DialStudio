@@ -113,7 +113,11 @@ Define controls with a flat object: one key per control. A value's path is the S
 | Easing | `motion: { type: "easing", duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }` | `TransitionConfig` |
 | Action | `shuffle: { type: "action" }` | Calls `onAction(path)` |
 
-A nested group (`shadow: { blur: [12, 0, 40] }`) or a key with a `.` throws in development: put the controls side by side (`shadowBlur`) and group them in a Section. Colors accept hex, RGB, HSL, OKLCH, and Display P3, and offer the page's color tokens (the color CSS variables on its root); a chosen token is kept as `var(--name)`. Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
+A nested group (`shadow: { blur: [12, 0, 40] }`) or a key with a `.` throws in development. Put the controls side by side (`shadowBlur`) and group them in a Section.
+
+Colors accept hex, RGB, HSL, OKLCH, and Display P3. Choose **OKLCH** in the [color picker](docs/reference.md#colors) to adjust lightness (L), chroma (C), hue (H), and opacity (A) independently. Drag a slider, use the arrow keys, or click a number to type a value. Choosing a color token from the page keeps its CSS reference, `var(--name)`.
+
+Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
 
 ## Panel API
 
