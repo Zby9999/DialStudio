@@ -113,7 +113,7 @@ Define controls with a flat object: one key per control. A value's path is the S
 | Easing | `motion: { type: "easing", duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }` | `TransitionConfig` |
 | Action | `shuffle: { type: "action" }` | Calls `onAction(path)` |
 
-A nested group (`shadow: { blur: [12, 0, 40] }`) or a key with a `.` throws in development: put the controls side by side (`shadowBlur`) and group them in a Section. Colors accept hex, RGB, HSL, OKLCH, and Display P3, and offer the page's color tokens (the color CSS variables on its root); a chosen token is kept as `var(--name)`. Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
+A nested group (`shadow: { blur: [12, 0, 40] }`) or a key with a `.` throws in development: put the controls side by side (`shadowBlur`) and group them in a Section. Colors accept hex, RGB, HSL, OKLCH, and Display P3, and offer the page's color tokens (the color CSS variables on its root). Hover over a swatch or Tab to it to see its name. Picking it keeps the reference as `var(--name)`. Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
 
 ## Panel API
 
@@ -192,6 +192,8 @@ Open the address the dev server prints as `Workbench`:
 | No bundler | `npx dialstudio serve [<folder>]` serves the folder's files and prints `Page:` and `Workbench:` addresses; current values go in `<folder>/dialstudio/` |
 
 Your page runs in the stage, an iframe that is its real viewport, and its controls sit in a sidebar beside it instead of floating over it, so viewport units, `position: fixed`, breakpoints and scrolling follow the stage. `Cmd+\` (`Ctrl+\`) or the arrow button collapses the sidebar and gives the stage the whole window. `Cmd+Z` (`Ctrl+Z`) undoes the last change of values and `Cmd+Shift+Z` (`Ctrl+Shift+Z` or `Ctrl+Y`) redoes it: your drags and clicks and an agent's `dialstudio set` alike, across every Subject on the page; a whole drag is one step, and values put back are kept like any change. The history lasts until the page in the stage fully reloads, and a text field keeps its own undo. Control shortcuts work whether focus is in the stage or the sidebar. Opened directly, the page keeps its floating panel. React and vanilla pages both work.
+
+Click anywhere on the stage to close a sidebar color picker, image picker or dropdown. The same click still activates a button or focuses a field on your page.
 
 ## Panel layout
 

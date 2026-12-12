@@ -1,7 +1,7 @@
 import { clamp, colorFormat, colorToRgb, fitGamut, formatColor, maxChroma, parseColor, type Color } from './color';
 import { getDialKitPortalRoot, getDropdownPosition, observeDropdownPosition } from './dropdown-position';
 import { handleSegmentKey } from './control-keyboard';
-import { eventWithin, getActiveElement, onFocusOutside } from './dom-root';
+import { getActiveElement, onPickerOutside } from './dom-root';
 import type { ColorToken } from './color-tokens';
 import { referencedToken, tokenNameOf, tokenReference } from './color-reference';
 
@@ -138,15 +138,11 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     updatePicker = () => {};
     delete row.dataset.open;
     swatch.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('pointerdown', outside);
-    stopFocus?.();
-    stopFocus = undefined;
+    stopOutside?.();
+    stopOutside = undefined;
     if (restoreFocus) swatch.focus({ preventScroll: true });
   };
-  let stopFocus: (() => void) | undefined;
-  const outside = (e: PointerEvent) => {
-    if (!eventWithin(e, popup, row)) close();
-  };
+  let stopOutside: (() => void) | undefined;
 
   const open = () => {
     if (popup) { if (!inline) close(); return; }
@@ -334,9 +330,10 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       if (inline) return;
       if (e.key === 'Escape') { e.preventDefault(); close(true); }
       if (e.key === 'Tab') {
-        const first = tokenButtons[0] ?? formatButtons.find(button => button.tabIndex === 0);
+        const first = formatButtons.find(button => button.tabIndex === 0);
+        const last = tokenButtons[tokenButtons.length - 1] ?? output;
         const active = getActiveElement(output);
-        if ((e.shiftKey && active === first) || (!e.shiftKey && active === output)) {
+        if (active === (e.shiftKey ? first : last)) {
           swatch.focus({ preventScroll: true });
           close();
         }
@@ -356,8 +353,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     stopPosition = observeDropdownPosition(row, updatePosition, () => popup);
     row.dataset.open = 'true';
     swatch.setAttribute('aria-expanded', 'true');
-    document.addEventListener('pointerdown', outside);
-    stopFocus = onFocusOutside([popup, row], () => close());
+    stopOutside = onPickerOutside([popup, row], () => close());
     formatButtons.find(button => button.getAttribute('aria-checked') === 'true')?.focus({ preventScroll: true });
   };
   swatch.addEventListener('click', open);

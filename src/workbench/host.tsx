@@ -19,6 +19,7 @@ import { PLAYBAR_READY_EVENT, type PlaybarStoreType } from '../playbar/store';
 import type { PlaybarSource } from '../playbar/replay';
 import { WorkbenchSidebar } from './Sidebar';
 import { iconElement } from '../dial-icon';
+import { registerPopupStage } from '../dom-root';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const TOGGLE_KEYS = isMac ? '⌘\\' : 'Ctrl+\\';
@@ -84,6 +85,7 @@ export function mountWorkbench(container: HTMLElement): void {
   const base = container.dataset.base || '/';
   installTooltips(container.ownerDocument);
   const { stage, stageArea, sidebar, content, collapse, expand, playbar } = buildLayout(container);
+  registerPopupStage(stage);
 
   // The timeline dock in the stage collapses away with the sidebar (theme.css), told at each change and stage load.
   const markStage = () => {

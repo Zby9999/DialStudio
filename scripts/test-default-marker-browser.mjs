@@ -6,7 +6,7 @@
 // the detent (a drag crossing the default holds there for a stretch of pointer travel, then
 // carries on and still reaches the end; releasing inside it leaves the default exactly); no detent for keys or
 // typed values; a reset button on each control without a track only while it is off its default; and a reset
-// is kept in the Subject file like any other change.
+// is kept in the Subject file like any other change. Also checks outside presses in the stage (#130).
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -218,6 +218,84 @@ async function check({ name, page, panel, store, subject }) {
   }, `${name}: the reset values are kept in the Subject file`);
 }
 
+/** A press in the stage is outside a sidebar popup, even on blank space (issue #130). */
+async function checkStagePress(page, stage) {
+  const swatch = page.getByRole('button', { name: 'Pick accent color' });
+  const picker = page.getByRole('dialog', { name: 'Accent color picker' });
+  await swatch.click();
+  await picker.waitFor();
+  const box = await stage.owner().boundingBox();
+  const blank = { x: box.x + box.width / 4, y: box.y + box.height / 2 };
+  await page.mouse.move(blank.x, blank.y);
+  await page.mouse.down();
+  assert.equal(await picker.isVisible(), false, 'the first press on blank stage space closes the color picker before release');
+  await page.mouse.up();
+
+  await swatch.click();
+  await picker.getByRole('textbox', { name: 'CSS color' }).fill('#123456');
+  const caption = stage.getByRole('textbox', { name: 'Caption' });
+  await caption.click();
+  assert.equal(await picker.isVisible(), false, 'clicking a stage input closes the picker');
+  await page.keyboard.type('Hello');
+  assert.equal(await caption.inputValue(), 'Hello', 'the stage input keeps focus');
+  assert.equal(await page.getByRole('textbox', { name: 'Accent color value' }).inputValue(), '#123456', 'closing keeps the CSS color edit');
+
+  const image = page.getByRole('dialog', { name: 'Cover image picker' });
+  await page.getByRole('button', { name: /^Choose cover image/ }).click();
+  await image.waitFor();
+  await stage.getByRole('button', { name: 'Run' }).click();
+  assert.equal(await image.isVisible(), false, 'the picker closes even when the page stops propagation at the window');
+  assert.equal(await stage.locator('#runs').innerText(), '1', 'the page gets exactly one trusted click');
+
+  // Leave a picker open as the stage reloads. The new sidebar must follow the new document.
+  await swatch.click();
+  await picker.waitFor();
+  await Promise.all([
+    page.waitForEvent('framenavigated', frame => frame !== page.mainFrame()),
+    stage.owner().evaluate(iframe => iframe.contentWindow.location.reload()),
+  ]);
+  await stage.locator('#size').waitFor();
+  const shape = page.getByRole('button', { name: /^Shape/ });
+  // Hold the host's first animation frame so the press reliably precedes keyboard setup.
+  await shape.focus();
+  const resume = await page.evaluateHandle(() => {
+    const request = window.requestAnimationFrame;
+    const cancel = window.cancelAnimationFrame;
+    const pending = new Map();
+    let id = 0;
+    window.requestAnimationFrame = callback => { pending.set(--id, callback); return id; };
+    window.cancelAnimationFrame = handle => handle < 0 ? pending.delete(handle) : cancel.call(window, handle);
+    return () => {
+      window.requestAnimationFrame = request;
+      window.cancelAnimationFrame = cancel;
+      for (const callback of pending.values()) requestAnimationFrame(callback);
+    };
+  });
+  try {
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await shape.getAttribute('aria-expanded'), 'true');
+    const options = page.locator('.dialkit-select-dropdown');
+    await until(async () => await options.count() === 1, 'the portal mounted before the first frame');
+    await page.mouse.click(blank.x, blank.y);
+    await until(async () => await shape.getAttribute('aria-expanded') === 'false', 'an immediate press closes the dropdown');
+    assert.ok(await options.evaluateAll(items => items.every(el => el.inert && el.getAttribute('aria-hidden') === 'true')),
+      'an exiting dropdown is neither interactive nor accessible');
+  } finally {
+    await resume.evaluate(run => run());
+    await resume.dispose();
+  }
+  await page.locator('.dialkit-select-dropdown').waitFor({ state: 'detached' });
+  assert.ok(await stage.owner().evaluate(frame => document.activeElement === frame), 'the first press left focus in the stage');
+
+  await shape.press('ArrowDown');
+  const list = page.getByRole('listbox', { name: 'Shape' });
+  await list.waitFor();
+  await caption.click();
+  await until(async () => !(await list.isVisible()), 'the dropdown closes on a press in the reloaded stage');
+  await page.keyboard.type('After reload');
+  assert.equal(await caption.inputValue(), 'After reload', 'closing the dropdown leaves focus in the stage');
+}
+
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -237,6 +315,7 @@ try {
     store: (fn, arg) => frame().evaluate(fn, arg),
     subject: 'card',
   });
+  await checkStagePress(page, stage);
 
   // Vanilla, its own floating panel on the page.
   await page.goto(`${origin}/vanilla.html`);
@@ -250,6 +329,7 @@ try {
   });
 
   assert.deepEqual(errors, [], 'no page errors');
+  console.log('Stage presses dismiss sidebar pickers and dropdowns without losing page clicks, focus or color edits.');
   console.log('Default marker: dot at the default, detent on drag (held, crossed, ends reachable, exact on release), none for keys or typing, reset buttons shown off default only, resets kept in the file — React and vanilla passed');
 } finally {
   await browser.close();
