@@ -54,7 +54,7 @@ export const VALUE_HISTORY_LIMIT = 200;
  * `base` the text the page expects the file to hold (null: no file); a write whose base is out of date is refused.
  */
 export const SUBJECT_WRITE_EVENT = 'dialstudio:subject-write';
-/** Dev server → pages: a Subject's file changed. Data: `{ work, from, subject, text }`: `from` the page that wrote it, null for a change made outside any page; text null when it was deleted. */
+/** Dev server → pages: a Subject's file changed. Data: `{ work, from, subject, text }`: `from` names the page that wrote it, or null for an external change. A deletion has null text. Live CLI changes also carry a shared `commandId` and the file modification time `writtenAt`. */
 export const SUBJECT_CHANGED_EVENT = 'dialstudio:subject-changed';
 /**
  * Page → dev server, each time the page's change channel connects: send me every Subject file as it is now. Data:

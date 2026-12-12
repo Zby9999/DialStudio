@@ -594,8 +594,8 @@ function variableName(key: string, text: string): string {
 
 // ---------- the source, as the command sees it ----------
 
-// An imported config may pass through a re-export. Remember the modules
-// actually used to resolve it so a retargeted import cancels a stale edit.
+// Subject IDs and configs can both come from imports and re-exports. Track
+// the modules followed to resolve them, including IDs read during discovery.
 class ConfigLoader extends Loader {
   readonly configFiles = new Set<string>();
   override target(importer: string, source: string) {
@@ -622,7 +622,6 @@ async function scanSource(project: string) {
       sites.push({ key: site.id, site, rel: rel(project, file), line: lineOf(mod.text, site.node.start) });
     }
   }
-  loader.configFiles.clear(); // Discovery visited other Subjects too.
   // Two Subjects can share a source module. Check the host's original text
   // before staging and again under the publication guard, after any wait.
   function publish(writes: FileEdit[], what: string, original?: Subject) {

@@ -262,6 +262,21 @@ try {
   }
   console.log('A busy server preserves every command in order, even on the same Subject.');
 
+  // Simulate a clock with coarser precision than two successful writes.
+  const clock = path.join(project, 'clock.cjs');
+  fs.writeFileSync(clock, 'global.Date = class extends Date { constructor(...args) { super(...(args.length ? args : [1700000000000])); } };');
+  for (const gap of [11, 13]) {
+    const result = spawnSync(process.execPath, ['--require', clock, cli, 'set', 'hero.gap', String(gap)],
+      { cwd: project, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  }
+  await until(() => matches(13, 18), 'two commands have reached the page');
+  for (const gap of [11, 10]) {
+    await undo();
+    await until(async () => (await matches(gap, 18)) && fileValues('hero').gap === gap,
+      `separate commands with one timestamp still undo separately to ${gap}`);
+  }
+
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');
 } finally {

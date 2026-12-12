@@ -165,16 +165,20 @@ try {
   });
 
   test('add: retargeting an import or re-export during staging leaves its old config untouched', () => {
-    for (const entry of ['Title.tsx', 'reexport.ts']) {
+    for (const entry of ['Title.tsx', 'reexport.ts', 'subject-id.ts']) {
       const copy = path.join(scratch, 'retargeted-' + entry);
       fs.cpSync(project, copy, { recursive: true });
       const sourceDir = path.join(copy, 'src');
-      const change = entry === 'Title.tsx'
-        ? source('Title.tsx').replace("'Title', TITLE,", "'Title', { size: 24 },")
-        : 'export const TITLE = { size: 24 };';
+      let change = source('Title.tsx').replace("'Title', TITLE,", "'Title', { size: 24 },");
       if (entry === 'reexport.ts') {
+        change = 'export const TITLE = { size: 24 };';
         fs.writeFileSync(path.join(sourceDir, 'Title.tsx'), source('Title.tsx').replace("'./config'", "'./reexport'"));
         fs.writeFileSync(path.join(sourceDir, entry), "export { TITLE } from './config';");
+      } else if (entry === 'subject-id.ts') {
+        change = "export const id = 'other';";
+        fs.writeFileSync(path.join(sourceDir, 'Title.tsx'), "import { id } from './subject-id';\n" +
+          source('Title.tsx').replace("id: 'title'", "id"));
+        fs.writeFileSync(path.join(sourceDir, entry), "export const id = 'title';");
       }
       const inject = path.join(scratch, 'switch-import.cjs');
       fs.writeFileSync(inject, `

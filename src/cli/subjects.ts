@@ -340,7 +340,7 @@ export function planEdits(batchSubjects?: Subject[]) {
     if (batchSubjects) batchSubjects[batchSubjects.indexOf(subject)] = toSubject(subject.key, file, subject.filePath);
   };
   async function commit() {
-    const writes: { file: string; text: string }[] = [];
+    const writes: FileEdit[] = [];
     const values: FileEdit[] = [];
     for (const { original, file } of applied.values()) {
       const initial = original.file.structure;

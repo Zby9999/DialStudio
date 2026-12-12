@@ -28,7 +28,7 @@ const { createSubjectFiles, answerSubjectSync, keepSubjectWrite, watchReplacemen
   try {
     fs.cpSync(path.join(root, 'scripts/fixtures/undo'), dir, { recursive: true });
     const set = (...args) => execFileSync(process.execPath, [path.join(root, 'dist/writer/cli.js'), 'set', ...args], { cwd: dir });
-    const host = () => {
+    const host = (afterChange = () => {}) => {
       const files = createSubjectFiles(dir);
       files.baseline();
       const events = [];
@@ -36,6 +36,7 @@ const { createSubjectFiles, answerSubjectSync, keepSubjectWrite, watchReplacemen
         if (!change) return;
         const values = JSON.parse(change.text).values;
         events.push([change.subject, values.gap ?? values.padLeft, change.writtenAt]);
+        afterChange(events.length);
       });
       const close = watcher.connect();
       const report = name => watcher.report(path.join(files.dir, name + '.json'));
@@ -88,6 +89,21 @@ const { createSubjectFiles, answerSubjectSync, keepSubjectWrite, watchReplacemen
       assert.equal(c.events.length, 1, 'a late directory notification cannot duplicate the command');
     } finally {
       c.close();
+    }
+    const busy = host(count => {
+      if (count === 1) {
+        set('hero.gap', '9');
+        set('hero.gap', '14');
+      }
+    });
+    try {
+      set('hero.gap', '5');
+      busy.report('hero');
+      busy.report('hero');
+      assert.deepEqual(busy.events.map(row => row[1]), [5, 9, 14],
+        'commands arriving during delivery still precede the final disk observation');
+    } finally {
+      busy.close();
     }
     console.log('Each live host receives rapid commands exactly once, including a return to the original value');
   } finally {
@@ -211,6 +227,63 @@ function page(subjects) {
   assert.deepEqual(p.heard.map(([subject]) => subject), ['hero', 'other', 'other'], 'an unchanged file is not heard again');
   p.flush();
   assert.deepEqual(p.sent('dialstudio:subject-write'), [], 'taking the disk\'s files writes nothing back');
+}
+
+// Reconnecting after a lost write to an existing file reports the previous
+// confirmed text. The next drag must use that base, not the lost edit.
+{
+  const before = { values: { size: 8 } };
+  const p = page({ hero: before });
+  p.bridge.write('hero', { values: { size: 4 } });
+  p.flush();
+  const first = p.sent('dialstudio:subject-write')[0];
+  p.connect();
+  p.answer(first.from, { hero: before });
+  p.flush();
+  const retry = p.sent('dialstudio:subject-write')[1];
+  assert.equal(retry?.base, first.base, 'reconnect retries an unconfirmed change against the actual file');
+  assert.equal(retry.text, first.text);
+  p.changed({ ...retry });
+  p.bridge.write('hero', { values: { size: 10 } });
+  p.flush();
+  assert.equal(p.sent('dialstudio:subject-write').at(-1).base, retry.text);
+}
+
+// A page has sent a drag while its server was busy. The CLI changed
+// the same value to match the drag and then returned to the original base.
+{
+  const v = size => ({ values: { size } });
+  const p = page({ hero: v(8) });
+  const cli = size => p.changed({ subject: 'hero', from: null, text: JSON.stringify(v(size)) });
+  p.bridge.write('hero', v(4));
+  p.flush();
+  const sent = p.sent('dialstudio:subject-write')[0];
+  cli(4);
+  cli(8);
+  p.changed(sent);
+  assert.deepEqual(p.bridge.read('hero'), v(4), 'the page agrees with the drag the server just published');
+  cli(15);
+  assert.deepEqual(p.bridge.read('hero'), v(15), 'no phantom local change can overwrite the next command');
+  p.flush();
+  assert.equal(p.sent('dialstudio:subject-write').length, 1);
+}
+
+for (const flushLater of [true, false]) {
+  const v = size => ({ values: { size } });
+  const p = page({ hero: v(8) });
+  p.bridge.write('hero', v(4));
+  p.flush();
+  const first = p.sent('dialstudio:subject-write')[0];
+  p.bridge.write('hero', v(8));
+  if (flushLater) p.flush();
+  p.changed(first);
+  assert.deepEqual(p.bridge.read('hero'), v(8), 'an old acknowledgement cannot undo a newer drag back to the original');
+  p.flush();
+  const last = p.sent('dialstudio:subject-write').at(-1);
+  assert.equal(last.base, first.text);
+  p.changed(last);
+  p.changed({ subject: 'hero', from: null, text: JSON.stringify(v(15)) });
+  assert.deepEqual(p.bridge.read('hero'), v(15));
 }
 
 // The page's own change, not on disk yet, stays over the answer; the disk's other changes are taken; the merged file
@@ -471,9 +544,14 @@ function page(subjects) {
     const hero = path.join(files.dir, 'hero.json');
     assert.equal(JSON.parse(fs.readFileSync(hero)).values.gap, 4, 'the first rename has happened');
     changes.report(hero);
+    const snapshot = files.snapshot();
+    const pending = files.write('hero', '{"values":{"gap":20}}', '{"values":{"gap":3}}');
+    await new Promise(resolve => setTimeout(resolve, 15));
     fs.writeFileSync(gate, '');
     await assert.rejects(command, /second rename failed/);
     assert.equal(JSON.parse(fs.readFileSync(hero)).values.gap, 8);
+    assert.equal(JSON.parse((await snapshot).hero.text).values.gap, 8, 'reconnect sees the committed file');
+    assert.equal(JSON.parse((await pending).text).values.gap, 8, 'a stale write receives the committed base');
     changes.report(hero);
     await new Promise(resolve => setTimeout(resolve, 25));
     assert.deepEqual(events, [], 'a failed rename never reaches a live page');
@@ -485,7 +563,7 @@ function page(subjects) {
 
 // A first write can fail before the page has a confirmed base. Its next edit
 // must still create a file. A reconnect must recover a lost first request too.
-for (const failure of ['staging', 'disconnect']) {
+for (const failure of ['staging', 'after deletion', 'disconnect']) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-initial-write-'));
   const files = createSubjectFiles(dir);
   const target = path.join(files.dir, 'hero.json');
@@ -499,7 +577,8 @@ for (const failure of ['staging', 'disconnect']) {
     };
     const first = send(40);
     assert.equal(first.base, null);
-    if (failure === 'staging') {
+    if (failure !== 'disconnect') {
+      if (failure === 'after deletion') assert.equal(files.changed(target).text, null);
       const errors = [];
       fs.promises.writeFile = async () => { throw new Error('temporary write failure'); };
       keepSubjectWrite(files, first, p.changed, message => errors.push(message));
@@ -511,6 +590,18 @@ for (const failure of ['staging', 'disconnect']) {
       p.answer(first.from, {});
     }
     assert.ok(!fs.existsSync(target));
+    if (failure === 'after deletion') {
+      p.flush();
+      const retry = p.sent('dialstudio:subject-write').at(-1);
+      assert.equal(retry.base, null);
+      assert.equal(p.sent('dialstudio:subject-write').length, 2, 'the failed creation is retried');
+      fs.promises.writeFile = async () => { throw new Error('disk still unavailable'); };
+      keepSubjectWrite(files, retry, p.changed, () => {});
+      await files.snapshot();
+      fs.promises.writeFile = write;
+      p.flush();
+      assert.equal(p.sent('dialstudio:subject-write').length, 2, 'persistent failure does not loop');
+    }
     const drag = send(52);
     assert.equal(drag.base, null, 'a failed initial write never established a base');
     keepSubjectWrite(files, drag, p.changed, assert.fail);
@@ -518,7 +609,7 @@ for (const failure of ['staging', 'disconnect']) {
     assert.deepEqual(JSON.parse(state.hero.text).values, { size: 52 });
     assert.deepEqual(page({ hero: JSON.parse(state.hero.text) }).bridge.read('hero').values, { size: 52 });
     p.flush();
-    assert.equal(p.sent('dialstudio:subject-write').length, 2, 'no retry after success');
+    assert.equal(p.sent('dialstudio:subject-write').length, failure === 'after deletion' ? 3 : 2, 'no retry after success');
   } finally {
     fs.promises.writeFile = write;
     fs.rmSync(dir, { recursive: true, force: true });

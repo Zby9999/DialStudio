@@ -13,7 +13,7 @@ import { listenForCommands } from '../writer/live-commands';
 export type SubjectTexts = Record<string, string>;
 /** Every Subject file by Subject: its compact text, or null when the file is there but not a Subject file (half-saved by an editor), and its mtime. */
 export type SubjectSnapshot = Record<string, { text: string | null; writtenAt: number | null }>;
-type SubjectChange = { subject: string; text: string | null; writtenAt: number | null };
+type SubjectChange = { subject: string; text: string | null; writtenAt: number | null; commandId?: string };
 
 export interface SubjectFiles {
   /** `dialstudio/works/<work>`. */
@@ -180,11 +180,11 @@ export function createSubjectFiles(root: string): SubjectFiles {
   return {
     dir,
     listen(hear) {
-      commands = listenForCommands(dir, (subject, raw, writtenAt) => {
+      commands = listenForCommands(dir, (subject, raw, writtenAt, commandId) => {
         const text = compactSubjectText(raw);
         if (text === null || known.get(subject) === text) return;
         known.set(subject, text);
-        hear({ subject, text, writtenAt });
+        hear({ subject, text, writtenAt, commandId });
       });
       return () => {
         commands?.close();
@@ -224,7 +224,12 @@ export function createSubjectFiles(root: string): SubjectFiles {
         };
         // A queued page write can outlive the file it read. Only the initial
         // registration has no base and may create a missing file.
-        const onDisk = currentFile();
+        let onDisk = currentFile();
+        // A conflict reply is itself a broadcast. Do not send the first
+        // rename of a command while another rename can still roll it back.
+        if ((onDisk === compact || (base !== undefined && base !== onDisk)) && publicationPending(dir)) {
+          onDisk = await publishSubjects(dir, currentFile);
+        }
         if (base !== undefined && base !== onDisk) return observed(onDisk);
         if (onDisk === compact) {
           // An identical write tells us what this page saw, but sends nothing to the other pages.
@@ -261,7 +266,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
       return run;
     },
     snapshot() {
-      return enqueue(() => {
+      const take = () => {
         commands?.drain();
         const files: SubjectSnapshot = {};
         let names: string[] = [];
@@ -283,7 +288,8 @@ export function createSubjectFiles(root: string): SubjectFiles {
         // Missing means the page drops the file (null). An incomplete file leaves its old contents unknown.
         forgetDifferences((subject) => (Object.hasOwn(files, subject) ? files[subject].text ?? undefined : null));
         return files;
-      });
+      };
+      return enqueue(() => publicationPending(dir) ? publishSubjects(dir, take) : take());
     },
     owns(file) {
       const resolved = path.resolve(file);
@@ -332,8 +338,14 @@ export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broad
     // The file watcher ignored events while this write was pending. A failed
     // write has no acknowledgement to carry that edit to the other pages.
     if (FILE_KEY.test(write.subject)) {
-      const change = files.changed(path.join(files.dir, write.subject + '.json'));
+      const file = path.join(files.dir, write.subject + '.json');
+      const change = files.changed(file);
       if (change) broadcast({ work: DEFAULT_WORK, from: null, ...change });
+      else if (write.base === null && !fs.existsSync(file)) {
+        // A deletion previously announced to other pages doesn't confirm
+        // the absence to the page that just tried to create this file.
+        broadcast({ work: DEFAULT_WORK, from: null, subject: write.subject, text: null });
+      }
     }
     onError(`couldn't keep the values of "${write.subject}": ${error instanceof Error ? error.message : error}`);
   });

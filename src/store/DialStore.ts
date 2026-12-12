@@ -233,7 +233,7 @@ export interface SubjectFileBridge {
   /** Keep a Subject's file. The bridge coalesces writes and skips ones that change nothing. */
   write(subject: string, file: SubjectFile): void;
   /** A Subject's file changed on disk, not through `write` (an agent or a person edited it). Null: it was deleted. */
-  subscribe(listener: (subject: string, file: SubjectFile | null, writtenAt?: number | null) => void): () => void;
+  subscribe(listener: (subject: string, file: SubjectFile | null, writtenAt?: number | null, commandId?: string) => void): () => void;
 }
 
 function subjectFileBridge(): SubjectFileBridge | null {
@@ -1555,7 +1555,8 @@ class DialStoreClass {
     if (this.followedBridge === bridge) return;
     this.stopFollowing?.();
     this.followedBridge = bridge;
-    this.stopFollowing = bridge.subscribe((subject, file, writtenAt) => this.adoptSubjectFile(subject, parseSubjectFile(file), writtenAt ?? null));
+    this.stopFollowing = bridge.subscribe((subject, file, writtenAt, commandId) =>
+      this.adoptSubjectFile(subject, parseSubjectFile(file), commandId ?? writtenAt ?? null));
   }
 
   /**
@@ -1563,7 +1564,7 @@ class DialStoreClass {
    * control. A control the user is holding keeps the user's value, which then goes back to the file. A deleted
    * file returns the Subject to its defaults. Listeners of `subscribeExternalChanges` hear which controls moved.
    */
-  private adoptSubjectFile(id: string, file: SubjectFile | null, writtenAt: number | null = null): void {
+  private adoptSubjectFile(id: string, file: SubjectFile | null, revision: string | number | null = null): void {
     if (!this.explicitIds.has(id)) return;
     const panel = this.panels.get(id);
     const defaults = this.defaultValues.get(id);
@@ -1617,7 +1618,7 @@ class DialStoreClass {
       // A value coming back from `retired` is not a change of anyone's: no undo step.
       const recorded = { ...values };
       for (const path of moved.restored) recorded[path] = panel.values[path];
-      this.history.record(changesBetween(id, panel.values, recorded), { from: 'file', writtenAt });
+      this.history.record(changesBetween(id, panel.values, recorded), { from: 'file', revision });
       panel.values = values;
       this.snapshots.set(id, { ...values });
       this.notify(id);
