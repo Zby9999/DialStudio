@@ -164,7 +164,39 @@ try {
     });
   });
 
-  test('add: a config imported from another module is changed in that module', () => {
+  test('add: retargeting an import or re-export during staging leaves its old config untouched', () => {
+    for (const entry of ['Title.tsx', 'reexport.ts']) {
+      const copy = path.join(scratch, 'retargeted-' + entry);
+      fs.cpSync(project, copy, { recursive: true });
+      const sourceDir = path.join(copy, 'src');
+      const change = entry === 'Title.tsx'
+        ? source('Title.tsx').replace("'Title', TITLE,", "'Title', { size: 24 },")
+        : 'export const TITLE = { size: 24 };';
+      if (entry === 'reexport.ts') {
+        fs.writeFileSync(path.join(sourceDir, 'Title.tsx'), source('Title.tsx').replace("'./config'", "'./reexport'"));
+        fs.writeFileSync(path.join(sourceDir, entry), "export { TITLE } from './config';");
+      }
+      const inject = path.join(scratch, 'switch-import.cjs');
+      fs.writeFileSync(inject, `
+        const fs = require('node:fs');
+        const write = fs.writeFileSync;
+        fs.writeFileSync = function (name, ...args) {
+          write(name, ...args);
+          if (name.endsWith('.tmp') && name.includes('config.ts.')) write('src/${entry}', ${JSON.stringify(change)});
+        };
+      `);
+      const changed = spawnSync(process.execPath, ['--require', inject, cli, 'add', 'title.weight', 'slider', '400',
+        '100', '900', '100', '--label', '字重'], { cwd: copy, encoding: 'utf8' });
+      assert.equal(changed.status, 1, 'a change of config must cancel the edit to the old import');
+      assert.ok(changed.stderr.includes(entry), changed.stderr);
+      assert.match(changed.stderr, /changed on disk/);
+      assert.equal(fs.readFileSync(path.join(sourceDir, entry), 'utf8'), change);
+      assert.equal(fs.readFileSync(path.join(sourceDir, 'config.ts'), 'utf8'), source('config.ts'));
+      assert.ok(!fs.existsSync(path.join(copy, 'dialstudio/works/default/title.json')));
+    }
+  });
+
+  test('add: an unchanged importing module uses the edited declaration', () => {
     assert.equal(ok(['add', 'title.weight', 'slider', '400', '100', '900', '100', '--label', '字重']), 'added title.weight slider 400 (100..900 step 100) "字重" (src/config.ts:3)\nin code: title.weight\n');
     assert.equal(source('config.ts'), 'export const TITLE = {\n  size: [40, 0, 100],\n  weight: [400, 100, 900, 100],\n};\n');
   });

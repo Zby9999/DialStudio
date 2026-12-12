@@ -132,6 +132,14 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
   // A change made elsewhere (an agent's \`dialstudio set\`, another page): it wins over this page's writes in
   // flight, which the server refuses, but this page's changes not yet on disk are kept and written again.
   const adopt = (subject, text, writtenAt) => {
+    // Before the first acknowledgement the page can have a value with no
+    // file yet. A failed or lost creation never established the expected base.
+    // Retry the latest edit from an absent base, including after reconnect.
+    if (text === null && !disk.has(subject) && expected.has(subject)) {
+      expected.delete(subject);
+      if (texts.has(subject)) schedule(subject, texts.get(subject));
+      return;
+    }
     if ((disk.has(subject) ? disk.get(subject) : null) === text) return;
     let file = null;
     if (text === null) {
@@ -171,7 +179,7 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
     const files = snapshot.files;
     if (!files || typeof files !== 'object') return;
     const entry = (subject) => (Object.hasOwn(files, subject) ? files[subject] : null);
-    for (const subject of new Set([...disk.keys(), ...Object.keys(files)])) {
+    for (const subject of new Set([...disk.keys(), ...expected.keys(), ...Object.keys(files)])) {
       const file = entry(subject);
       // There but not a Subject file (half-saved by an editor): keep what this page has until the next save.
       if (file && typeof file.text !== 'string') continue;

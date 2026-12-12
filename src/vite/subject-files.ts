@@ -184,10 +184,14 @@ export function createSubjectFiles(root: string): SubjectFiles {
           // in one step, even if this page happened to write the same values.
           return { text, external: text !== compact, writtenAt: text === null ? null : fileTime(file) };
         };
-        const onDisk = readCompact(file);
+        const currentFile = () => {
+          const value = readCompact(file);
+          if (value === null && fs.existsSync(file)) throw new Error('the Subject file is unreadable');
+          return value;
+        };
         // A queued page write can outlive the file it read. Only the initial
         // registration has no base and may create a missing file.
-        if (onDisk === null && fs.existsSync(file)) throw new Error('the Subject file is unreadable');
+        const onDisk = currentFile();
         if (base !== undefined && base !== onDisk) return observed(onDisk);
         if (onDisk === compact) {
           // An identical write tells us what this page saw, but sends nothing to the other pages.
@@ -204,11 +208,8 @@ export function createSubjectFiles(root: string): SubjectFiles {
           // Recheck under the same guard as the CLI. Let the page merge any
           // change that landed during staging, including a deletion.
           return await publishSubjects(dir, () => {
-            const current = readCompact(file);
-            if (current !== onDisk) {
-              if (current === null && fs.existsSync(file)) throw new Error('the Subject file became unreadable during the write');
-              return observed(current);
-            }
+            const current = currentFile();
+            if (current !== onDisk) return observed(current);
             fs.renameSync(temp, file);
             published = true;
             known.set(subject, compact);

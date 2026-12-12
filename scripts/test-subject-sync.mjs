@@ -365,6 +365,48 @@ function page(subjects) {
   }
 }
 
+// A first write can fail before the page has a confirmed base. Its next edit
+// must still create a file. A reconnect must recover a lost first request too.
+for (const failure of ['staging', 'disconnect']) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-initial-write-'));
+  const files = createSubjectFiles(dir);
+  const target = path.join(files.dir, 'hero.json');
+  const write = fs.promises.writeFile;
+  try {
+    const p = page({});
+    const send = size => {
+      p.bridge.write('hero', { values: { size } });
+      p.flush();
+      return p.sent('dialstudio:subject-write').at(-1);
+    };
+    const first = send(40);
+    assert.equal(first.base, null);
+    if (failure === 'staging') {
+      const errors = [];
+      fs.promises.writeFile = async () => { throw new Error('temporary write failure'); };
+      keepSubjectWrite(files, first, p.changed, message => errors.push(message));
+      await files.snapshot();
+      fs.promises.writeFile = write;
+      assert.match(errors[0], /temporary write failure/);
+    } else {
+      p.connect();
+      p.answer(first.from, {});
+    }
+    assert.ok(!fs.existsSync(target));
+    const drag = send(52);
+    assert.equal(drag.base, null, 'a failed initial write never established a base');
+    keepSubjectWrite(files, drag, p.changed, assert.fail);
+    const state = await files.snapshot();
+    assert.deepEqual(JSON.parse(state.hero.text).values, { size: 52 });
+    assert.deepEqual(page({ hero: JSON.parse(state.hero.text) }).bridge.read('hero').values, { size: 52 });
+    p.flush();
+    assert.equal(p.sent('dialstudio:subject-write').length, 2, 'no retry after success');
+  } finally {
+    fs.promises.writeFile = write;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // The watcher is already suppressed while a stale request waits in the queue.
 // Only a page with no previous base can create a missing Subject.
 {
@@ -387,6 +429,18 @@ function page(subjects) {
     fs.writeFileSync(target, '{"values":');
     await assert.rejects(files.write('hero', JSON.stringify(before), null), /unreadable/);
     assert.equal(fs.readFileSync(target, 'utf8'), '{"values":', 'a partial save is not an invitation to create the file');
+    fs.unlinkSync(target);
+    const write = fs.promises.writeFile;
+    try {
+      fs.promises.writeFile = async (...args) => {
+        await write(...args);
+        fs.writeFileSync(target, '{"values":');
+      };
+      await assert.rejects(files.write('hero', JSON.stringify(before), null), /unreadable/);
+      assert.equal(fs.readFileSync(target, 'utf8'), '{"values":', 'preserve an incomplete file that appeared during staging');
+    } finally {
+      fs.promises.writeFile = write;
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

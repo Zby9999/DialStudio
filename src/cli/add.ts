@@ -137,6 +137,7 @@ async function addControl(project: string, target: string, type: string | undefi
   // The key must be new: in every config object of the Subject, and in the declaration the page last wrote.
   const configs: { mod: Mod; obj: N; site: Site }[] = [];
   for (const site of sites) {
+    scan.loader.configFiles.add(site.site.mod.file);
     const node = site.site.configNode;
     const found = node ? derefNode(scan.loader, site.site.mod, node) : null;
     if (!found?.ok || found.node.type !== 'ObjectExpression') {
@@ -593,10 +594,21 @@ function variableName(key: string, text: string): string {
 
 // ---------- the source, as the command sees it ----------
 
+// An imported config may pass through a re-export. Remember the modules
+// actually used to resolve it so a retargeted import cancels a stale edit.
+class ConfigLoader extends Loader {
+  readonly configFiles = new Set<string>();
+  override target(importer: string, source: string) {
+    const mod = super.target(importer, source);
+    if (mod) this.configFiles.add(mod.file);
+    return mod;
+  }
+}
+
 /** Every Subject declaration in the project's source (useDialKit, createDialKit and the controllers, with an `id`). */
 async function scanSource(project: string) {
   const host = createFsHost(project);
-  const loader = new Loader(host);
+  const loader = new ConfigLoader(host);
   const sites: Site[] = [];
   for (const file of await host.candidates()) {
     // A preceding import may have loaded this module already. Keep the text
@@ -610,12 +622,14 @@ async function scanSource(project: string) {
       sites.push({ key: site.id, site, rel: rel(project, file), line: lineOf(mod.text, site.node.start) });
     }
   }
+  loader.configFiles.clear(); // Discovery visited other Subjects too.
   // Two Subjects can share a source module. Check the host's original text
   // before staging and again under the publication guard, after any wait.
   function publish(writes: FileEdit[], what: string, original?: Subject) {
     const [target, ...sources] = writes;
+    const files = new Set([...loader.configFiles, ...sources.map(source => source.file)]);
     function checkSources() {
-      for (const { file } of sources) {
+      for (const file of files) {
         const why = host.writable(file);
         if (why) throw new CommandError(`${rel(project, file)} can't be written: ${why}`);
       }
