@@ -5,10 +5,8 @@
 // What makes one step:
 // - Everything that changes while a control is in hand (pointer down on it until pointer up): a whole drag, both
 //   values of a locked pair, a click on a reset button.
-// - What one command wrote to Subject files: one `dialstudio set`, however many Subjects it changes (or one git
-//   checkout). The files it writes share their write time (mtime) to within ONE_WRITE_MS, so changes whose files
-//   were written that close together, with no other step on top in between, are one step, however late the watcher
-//   reports them. A command run after it, even straight after (`&&`), wrote later and is a step of its own.
+// - What one command wrote to Subject files: one `dialstudio set` stamps all its files with the same mtime.
+//   Watcher delivery can be much later. An intervening step on top still separates the changes.
 import type { DialValue } from './DialStore';
 
 export type HistoryChange = { panelId: string; path: string; before: DialValue; after: DialValue };
@@ -19,9 +17,14 @@ type Step = Map<string, HistoryChange>;
 
 /** Oldest steps fall off past this many. */
 const LIMIT = 200;
-/** Files written this close together are one command's: it writes them back to back, and the next command takes
- * far longer than this to start (about 100ms for node alone). */
-const ONE_WRITE_MS = 50;
+// set timestamps the staged files with one Date (whole milliseconds). Some file systems truncate
+// the seconds passed to utimes to microseconds. Only unstamped writes, such as a git checkout,
+// still need the 50 ms grouping window. A second CLI process can start well inside that window.
+function sameWrite(first: number, next: number): boolean {
+  if (first === next) return true;
+  const stamped = (ms: number) => Math.abs(ms - Math.round(ms)) <= 0.001;
+  return !stamped(first) && !stamped(next) && Math.abs(first - next) <= 50;
+}
 
 const keyOf = (change: { panelId: string; path: string }) => `${change.panelId}\0${change.path}`;
 
@@ -64,7 +67,7 @@ export class ValueHistory {
     const writtenAt = options.from === 'file' ? options.writtenAt ?? null : null;
     // Only while the command's step is on top: a step pushed since (a click, a key) parts them. A drag going on
     // underneath (its step stays open below) does not.
-    if (writtenAt !== null && this.fromFiles && this.fromFiles.step === top && Math.abs(writtenAt - this.fromFiles.writtenAt) <= ONE_WRITE_MS) {
+    if (writtenAt !== null && this.fromFiles && this.fromFiles.step === top && sameWrite(this.fromFiles.writtenAt, writtenAt)) {
       step = this.fromFiles.step;
     } else if (key && this.open?.key === key && (key === 'gesture' ? this.done.includes(this.open.step) : top === this.open.step)) {
       step = this.open.step;

@@ -214,6 +214,7 @@ function page(subjects) {
     execFileSync(process.execPath, [path.join(root, 'dist/writer/cli.js'), 'set', 'hero.size', '70', 'card.radius', '30'], { cwd: dir });
     const card = path.join(files.dir, 'card.json');
     const hero = path.join(files.dir, 'hero.json');
+    assert.equal(fs.statSync(hero).mtimeMs, fs.statSync(card).mtimeMs, 'one set stamps both files together');
     const text = JSON.stringify(JSON.parse(fs.readFileSync(card, 'utf8')));
     keepSubjectWrite(files, { subject: 'card', from: 'other-page', text, base: initial.card }, viewer.changed, assert.fail);
     await files.snapshot();
@@ -221,6 +222,40 @@ function page(subjects) {
     assert.deepEqual(shown(), [70, 30]);
     assert.equal(DialStore.undo(), true);
     assert.deepEqual(shown(), [60, 20], 'one undo reverts both Subjects from the same CLI command');
+    assert.equal(DialStore.redo(), true);
+    assert.deepEqual(shown(), [70, 30]);
+
+    // Simulate adjacent commands one millisecond apart without depending on how long Node took to start.
+    const set = (subject, value, ms) => {
+      execFileSync(process.execPath, [path.join(root, 'dist/writer/cli.js'), 'set', subject, value], { cwd: dir });
+      const file = subject.startsWith('hero.') ? hero : card;
+      const time = new Date(ms);
+      fs.utimesSync(file, time, time);
+      viewer.changed(files.changed(file));
+    };
+    set('hero.size', '71', 1700000000000);
+    set('card.radius', '31', 1700000000001);
+    assert.deepEqual(shown(), [71, 31]);
+    assert.equal(DialStore.undo(), true);
+    assert.deepEqual(shown(), [71, 30], 'one undo takes back only the later set');
+    assert.equal(DialStore.undo(), true);
+    assert.deepEqual(shown(), [70, 30]);
+    assert.equal(DialStore.redo(), true);
+    assert.deepEqual(shown(), [71, 30], 'the earlier command redoes on its own');
+    assert.equal(DialStore.redo(), true);
+    assert.deepEqual(shown(), [71, 31]);
+
+    // External tools still write files in quick succession, without a shared timestamp.
+    const checkout = (subject, key, value, writtenAt) => {
+      const file = JSON.parse(fs.readFileSync(path.join(files.dir, subject + '.json'), 'utf8'));
+      file.values[key] = value;
+      viewer.changed({ subject, text: JSON.stringify(file), writtenAt });
+    };
+    checkout('hero', 'size', 74, 1700000000100.25);
+    checkout('card', 'radius', 34, 1700000000120.75);
+    assert.deepEqual(shown(), [74, 34]);
+    assert.equal(DialStore.undo(), true);
+    assert.deepEqual(shown(), [71, 31], 'one checkout still undoes in one step');
   } finally {
     delete globalThis[Symbol.for('dialstudio.subjectFiles')];
     fs.rmSync(dir, { recursive: true, force: true });

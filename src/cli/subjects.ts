@@ -324,7 +324,9 @@ export function isTransition(value: unknown): boolean {
  */
 export function writeValues(changes: Map<Subject, Record<string, Json>>): void {
   const files = [...changes].map(([subject, values]) => ({ subject, file: { ...subject.file, values: { ...subject.file.values, ...values } } }));
-  writeFiles(files.map(({ subject, file }) => ({ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' })));
+  // A single set can span several Subjects. Stamp every staged file before
+  // renaming it so undo can identify this command even with a delayed watcher.
+  writeFiles(files.map(({ subject, file }) => ({ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' })), new Date());
   for (const { subject, file } of files) subject.file = file;
 }
 
@@ -352,7 +354,7 @@ export function isRecord(value: unknown): value is Record<string, Json> {
  * writing aside leaves every file as it was; a failure while renaming puts back the ones already renamed. Each file
  * keeps its permissions. Used when one command changes source and a Subject file together.
  */
-export function writeFiles(writes: { file: string; text: string }[]): void {
+export function writeFiles(writes: { file: string; text: string }[], writtenAt?: Date): void {
   const staged: { file: string; temp: string; before: string | null }[] = [];
   try {
     for (const { file, text } of writes) {
@@ -361,6 +363,7 @@ export function writeFiles(writes: { file: string; text: string }[]): void {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(temp, text);
       staged.push({ file, temp, before });
+      if (writtenAt) fs.utimesSync(temp, writtenAt, writtenAt);
       if (before !== null) fs.chmodSync(temp, fs.statSync(file).mode & 0o7777);
     }
   } catch (error) {
