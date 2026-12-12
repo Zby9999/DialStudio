@@ -16,23 +16,23 @@ export interface SubjectFiles {
   /** `dialstudio/works/<work>`. */
   readonly dir: string;
   /**
-   * Every Subject file of the work as compact JSON text, keyed by Subject. Unreadable files are left out. Changes
-   * nothing: a page load reading a file someone just edited does not keep the watcher from telling the open pages.
+   * Every Subject file of the work as compact JSON text, keyed by Subject. Unreadable files are left out.
+   * Reading an edit for one page never counts as telling all the other pages about it.
    */
   read(): SubjectTexts;
   /** Take every Subject file as it is now as already known, so `changed` reports only what changes after. */
   baseline(): void;
   /**
-   * Keep a Subject's file. Resolves once it is on disk with its compact text, or null when nothing changed.
+   * Keep a Subject's file. Resolves once it is on disk with its compact text, or null when no page needs an update.
    * `base` is what the page believes the file holds (compact text, null for no file). When the file holds
-   * something else, someone wrote it in between (`dialstudio set` mid-drag): the page's text is not written,
-   * and the file's text comes back with `external` so every page adopts it and merges its own changes.
+   * something else, someone wrote it in between (`dialstudio set` mid-drag). If the file already matches the
+   * request, confirm it so the sender can advance its base. Otherwise return the file with `external` for merging.
    */
   write(subject: string, text: string, base?: string | null): Promise<{ text: string; external: boolean } | null>;
   /**
    * Every Subject file of the work as it is now, with its mtime, for a page catching up (SUBJECT_SYNC_EVENT). Read
    * once the writes queued before the call have landed, so it is never older than what they told their pages.
-   * Leaves alone what this process knows of the files: the watcher must still report a change to the other pages.
+   * Like `read`, leaves the watcher to report any change to the other pages.
    */
   snapshot(): Promise<SubjectSnapshot>;
   /** Whether a watcher event's path is one of the work's Subject files. */
@@ -59,9 +59,13 @@ export function compactSubjectText(text: string): string | null {
 
 export function createSubjectFiles(root: string): SubjectFiles {
   const dir = path.join(root, STUDIO_DIR, 'works', DEFAULT_WORK);
-  // Compact text of each file as this process last wrote it or reported it changed, to tell its own writes from
-  // others'. Never what a page load read: that would hide an edit from the pages already open.
+  // A watcher event can be skipped only if every page already knows this text (null for a missing file).
   const known = new Map<string, string | null>();
+  // A page can load or sync between two edits before the watcher sees either (#122). If it saw a different
+  // file, even a change back to the last broadcast must reach it. Never mark the page's own read as broadcast.
+  const forgetDifferences = (seen: (subject: string) => string | null | undefined) => {
+    for (const [subject, text] of known) if (seen(subject) !== text) known.delete(subject);
+  };
   // Writes queued or under way, per Subject: what the disk holds meanwhile is this process's own, half way.
   const writing = new Map<string, number>();
   let queue = Promise.resolve();
@@ -101,6 +105,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
     read() {
       const texts: SubjectTexts = {};
       for (const [subject, text] of readAll()) if (text !== null) texts[subject] = text;
+        forgetDifferences((subject) => (Object.hasOwn(texts, subject) ? texts[subject] : null));
       return texts;
     },
     baseline() {
@@ -116,13 +121,14 @@ export function createSubjectFiles(root: string): SubjectFiles {
       const run = enqueue(async () => {
         const file = fileOf(subject);
         const onDisk = readCompact(file);
-        if (onDisk === compact) {
-          known.set(subject, compact);
-          return null;
-        }
         if (onDisk !== null && base !== undefined && base !== onDisk) {
           known.set(subject, onDisk);
-          return { text: onDisk, external: true };
+          return { text: onDisk, external: onDisk !== compact };
+        }
+        if (onDisk === compact) {
+          // An identical write tells us what this page saw, but sends nothing to the other pages.
+          if (known.get(subject) !== compact) known.delete(subject);
+          return null;
         }
         await fs.promises.mkdir(dir, { recursive: true });
         // Pretty, with a trailing newline, for readable diffs; written whole and renamed into place, so a reader
@@ -149,8 +155,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
           names = fs.readdirSync(dir);
         } catch (error) {
           // No folder: no Subject has a file yet. Anything else is not an answer the page could trust.
-          if ((error as NodeJS.ErrnoException).code === 'ENOENT') return files;
-          throw error;
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         }
         for (const name of names.sort()) {
           const subject = name.endsWith('.json') ? name.slice(0, -5) : '';
@@ -165,6 +170,8 @@ export function createSubjectFiles(root: string): SubjectFiles {
           // Half-saved by an editor is still there: the page keeps what it has, as the watcher does.
           files[subject] = { text: readCompact(file), writtenAt };
         }
+        // Missing means the page drops the file (null). An incomplete file leaves its old contents unknown.
+        forgetDifferences((subject) => (Object.hasOwn(files, subject) ? files[subject].text ?? undefined : null));
         return files;
       });
     },

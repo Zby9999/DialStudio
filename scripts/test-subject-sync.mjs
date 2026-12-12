@@ -3,6 +3,7 @@
 // src/vite/client.ts, all hosts) runs in a sandbox with a fake channel; the server half (createSubjectFiles in
 // src/vite/subject-files.ts) runs on a scratch folder.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,7 +16,7 @@ const load = async (entry, platform) => {
   return import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 };
 const { subjectBridgeCode } = await load('src/vite/client.ts', 'neutral');
-const { createSubjectFiles, answerSubjectSync } = await load('src/vite/subject-files.ts', 'node');
+const { createSubjectFiles, answerSubjectSync, keepSubjectWrite } = await load('src/vite/subject-files.ts', 'node');
 
 function page(subjects) {
   const sent = [];
@@ -32,6 +33,7 @@ function page(subjects) {
   bridge.subscribe((subject, file) => heard.push([subject, JSON.parse(JSON.stringify(file))]));
   return {
     bridge, heard,
+    changed(change) { handlers.get('dialstudio:subject-changed')({ work: 'default', ...change }); },
     connect() { for (const listener of ready) listener(); },
     sent: (event) => sent.filter((m) => m.event === event).map((m) => m.data),
     flush() { for (const run of timers.splice(0)) run(); },
@@ -95,6 +97,34 @@ function page(subjects) {
   assert.deepEqual(JSON.parse(p.sent('dialstudio:subject-write')[0].text), { values: { size: 41 } }, 'its change still goes to disk');
 }
 
+// Issue #122: round ten's --expanded and the live --collapsed can both finish before the watcher runs.
+// A page saw the intermediate state, so it needs the last change even though the file is back where it started.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-live-organize-'));
+  try {
+    fs.cpSync(path.join(root, 'scripts/fixtures/structure'), dir, { recursive: true });
+    const files = createSubjectFiles(dir);
+    const card = path.join(files.dir, 'card.json');
+    const hero = path.join(files.dir, 'hero.json');
+    files.baseline();
+    const section = (flag) => execFileSync(process.execPath, [path.join(root, 'dist/writer/cli.js'), 'section', 'card', '外观', flag], { cwd: dir });
+    section('--collapsed');
+    const collapsed = files.changed(card).text;
+    assert.equal(JSON.parse(collapsed).structure.sections[0].collapsed, true);
+    for (const source of ['snapshot', 'read']) {
+      section('--expanded');
+      const seen = source === 'snapshot' ? (await files.snapshot()).card.text : files.read().card;
+      assert.equal(JSON.parse(seen).structure.sections[0].collapsed, undefined, `${source} saw the Section open`);
+      section('--collapsed');
+      assert.equal(files.changed(card)?.text, collapsed, `the watcher reports the collapse after ${source} saw the Section open`);
+      assert.equal(files.changed(card), null, 'a second event for the same file is still ignored');
+      assert.equal(files.changed(hero), null, 'an unchanged Subject is still ignored');
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // The server answers only after the writes queued before the question have landed, and the answer does not hide
 // the change from the watcher (other pages still hear about it).
 {
@@ -121,9 +151,49 @@ function page(subjects) {
     fs.writeFileSync(file, JSON.stringify({ values: { size: 8 } }));
     assert.deepEqual(files.read(), { hero: '{"values":{"size":8}}' });
     assert.deepEqual(files.changed(file)?.text, '{"values":{"size":8}}', 'the watcher still reports a change a page load already read');
+    const edited = JSON.stringify({ values: { size: 9 } });
+    fs.writeFileSync(file, edited);
+    assert.equal(await files.write('hero', edited), null, 'an identical write makes no broadcast');
+    assert.equal(files.changed(file)?.text, edited, 'the watcher still reports the edit after a no-op write');
+    const other = JSON.stringify({ values: { size: 10 } });
+    fs.writeFileSync(file, other);
+    assert.equal(await files.write('hero', other), null);
+    fs.writeFileSync(file, edited);
+    assert.equal(files.changed(file)?.text, edited, 'a no-op write cannot hide a return to the last broadcast');
+    assert.equal(await files.write('hero', edited), null);
+    assert.equal(files.changed(file), null, 'a write matching the broadcast needs no new event');
+
+    // If a page sent the new value too, it needs an acknowledgement before it can see a return to its old base.
+    const p = page({ hero: JSON.parse(edited) });
+    p.bridge.write('hero', JSON.parse(other));
+    p.flush();
+    const [sent] = p.sent('dialstudio:subject-write');
+    fs.writeFileSync(file, other);
+    keepSubjectWrite(files, sent, p.changed, assert.fail);
+    await files.snapshot(); // Queued after the write and its acknowledgement.
+    fs.writeFileSync(file, edited);
+    p.changed(files.changed(file));
+    assert.deepEqual(p.bridge.read('hero'), JSON.parse(edited), 'the sender follows a revert after its write matched the file');
+
+    // A page can also see the file disappear and need to hear when the same file comes back.
+    fs.rmSync(files.dir, { recursive: true });
+    assert.deepEqual(await files.snapshot(), {});
+    fs.mkdirSync(files.dir);
+    fs.writeFileSync(file, edited);
+    assert.equal(files.changed(file)?.text, edited, 'the recreated file reaches the page that saw it gone');
+
+    // A reconnect during a partial save keeps the page's old file, even if it missed the preceding deletion.
+    fs.unlinkSync(file);
+    assert.equal(files.changed(file)?.text, null);
+    fs.writeFileSync(file, '{"values":');
+    assert.equal((await files.snapshot()).hero.text, null);
+    assert.equal(files.changed(file), null, 'the watcher still ignores an incomplete file');
+    fs.unlinkSync(file);
+    assert.equal(files.changed(file)?.text, null, 'a page that kept its old file hears about the final deletion');
+    assert.equal(files.changed(file), null, 'the deletion is reported once');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
-console.log('Subject sync: the page asks on connect, takes the disk\'s files, keeps its own changes; the server answers after queued writes');
+console.log('Subject sync: the page asks on connect, takes the disk\'s files, keeps its own changes; the server answers after queued writes and reports a change back to the original file');
