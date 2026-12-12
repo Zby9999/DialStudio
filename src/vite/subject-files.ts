@@ -185,7 +185,10 @@ export function createSubjectFiles(root: string): SubjectFiles {
           return { text, external: text !== compact, writtenAt: text === null ? null : fileTime(file) };
         };
         const onDisk = readCompact(file);
-        if (onDisk !== null && base !== undefined && base !== onDisk) return observed(onDisk);
+        // A queued page write can outlive the file it read. Only the initial
+        // registration has no base and may create a missing file.
+        if (onDisk === null && fs.existsSync(file)) throw new Error('the Subject file is unreadable');
+        if (base !== undefined && base !== onDisk) return observed(onDisk);
         if (onDisk === compact) {
           // An identical write tells us what this page saw, but sends nothing to the other pages.
           if (known.get(subject) !== compact) known.delete(subject);

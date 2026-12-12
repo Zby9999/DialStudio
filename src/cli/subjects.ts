@@ -356,7 +356,7 @@ export function planEdits(batchSubjects?: Subject[]) {
   return { stage, commit };
 }
 
-type FileEdit = { file: string; text: string };
+export type FileEdit = { file: string; text: string };
 
 /** Subject files go first, followed by any source edits. Keep the same guard
  * through the last rename and use one timestamp for the command's values. */
@@ -375,11 +375,12 @@ export function checkUnchanged(subject: Subject, what: string): void {
   } catch {
     // Gone or unreadable: it changed.
   }
-  if (!sameJson(now, subject.file)) throw new CommandError(`${STUDIO_DIR}/works/${DEFAULT_WORK}/${subject.key}.json changed while ${what}; nothing was written, run the command again`);
+  // Key order in a declaration can affect the sidebar. Preserve any such edits.
+  if (JSON.stringify(now) !== JSON.stringify(subject.file)) throw new CommandError(`${STUDIO_DIR}/works/${DEFAULT_WORK}/${subject.key}.json changed while ${what}; nothing was written, run the command again`);
 }
 
 export function sameJson(a: Json, b: Json): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return a === b || (a !== null && typeof a === 'object' && isDeepStrictEqual(a, b));
 }
 
 export function isRecord(value: unknown): value is Record<string, Json> {

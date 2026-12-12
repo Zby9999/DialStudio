@@ -219,6 +219,9 @@ try {
   });
 
   test('set: addressing a control twice cannot report a value the file never held', () => {
+    const equivalent = '{"duration":0.4,"ease":[0.2,0,0,1],"type":"easing"}';
+    const both = JSON.parse(ok(['set', 'hero.enter', JSON.stringify(file('hero').values.enter), 'hero:入场', equivalent, '--json']));
+    assert.equal(both.length, 1, 'object field order is irrelevant for duplicate values');
     fails(['set', 'backdrop.blur', '6', 'hero:大小', '72', 'hero.size', '60'], 'error: conflicting values for hero.size; give one value per control');
     fails(['set', 'hero.size', '72', 'hero:大小', '60', '--json'], 'error: conflicting values for hero.size; give one value per control');
     const same = JSON.parse(ok(['set', 'hero.size', '72', 'hero:大小', '72.0', '--json']));

@@ -57,6 +57,37 @@ function test(name, body) {
 }
 
 try {
+  test('add: two Subjects sharing a module cannot overwrite each other’s declarations', () => {
+    const target = path.join(scratch, 'shared-source');
+    fs.cpSync(project, target, { recursive: true });
+    const inject = path.join(scratch, 'second-add.cjs');
+    fs.writeFileSync(inject, `
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const { execFileSync } = require('node:child_process');
+      const mkdir = fs.mkdirSync;
+      let added = false;
+      fs.mkdirSync = function (dir, ...args) {
+        // The first CLI has read App.tsx. Let the second finish before the first can publish.
+        if (!added && dir === path.resolve('dialstudio/works/default')) {
+          added = true;
+          execFileSync(process.execPath, [process.argv[1], 'add', 'card.pad', 'slider', '8', '0', '32', '1', '--label', '内边距']);
+        }
+        return mkdir(dir, ...args);
+      };
+    `);
+    const result = spawnSync(process.execPath, ['--require', inject, cli, 'add', 'hero.gap', 'slider', '8', '0', '32',
+      '--label', '间距', '--section', '布局'], { cwd: target, encoding: 'utf8' });
+    const dir = path.join(target, 'dialstudio/works/default');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'card.json'), 'utf8')).values.pad, 8);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /App\.tsx.*changed on disk/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'hero.json'), 'utf8')), file('hero'));
+    const after = fs.readFileSync(path.join(target, 'src/App.tsx'), 'utf8');
+    assert.match(after, /pad: \[8, 0, 32, 1\]/);
+    assert.doesNotMatch(after, /gap:/);
+  });
+
   test('add: a page edit while staging preserves the drag and cancels the source edit', () => {
     const target = path.join(scratch, 'concurrent');
     fs.cpSync(project, target, { recursive: true });

@@ -365,6 +365,33 @@ function page(subjects) {
   }
 }
 
+// The watcher is already suppressed while a stale request waits in the queue.
+// Only a page with no previous base can create a missing Subject.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-queued-'));
+  const files = createSubjectFiles(dir);
+  const target = path.join(files.dir, 'hero.json');
+  try {
+    const before = { values: { size: 40 } };
+    await files.write('hero', JSON.stringify(before), null);
+    const p = page({ hero: before });
+    p.bridge.write('hero', { values: { size: 41 } });
+    p.flush();
+    keepSubjectWrite(files, p.sent('dialstudio:subject-write')[0], p.changed, assert.fail);
+    fs.unlinkSync(target);
+    assert.equal(files.changed(target), null, 'the page write has been queued');
+    await files.snapshot();
+    assert.ok(!fs.existsSync(target), 'a queued write cannot resurrect a deleted file');
+    assert.deepEqual(p.heard, [['hero', null]]);
+    assert.equal(p.bridge.read('hero'), null);
+    fs.writeFileSync(target, '{"values":');
+    await assert.rejects(files.write('hero', JSON.stringify(before), null), /unreadable/);
+    assert.equal(fs.readFileSync(target, 'utf8'), '{"values":', 'a partial save is not an invitation to create the file');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // The only deletion event can arrive during a page write, when this file's
 // watcher is suppressed. Tell all pages even if staging itself fails.
 for (const failure of [false, true]) {

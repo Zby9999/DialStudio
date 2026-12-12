@@ -86,6 +86,13 @@ try {
   console.log('✓ Paired values follow their lock across steps. A net no-op keeps the file untouched');
 
   const old = path.join(project, works, 'legacy.json');
+  const heroPath = path.join(project, works, 'hero.json');
+  const previousHero = fs.statSync(heroPath, { bigint: true });
+  ok(project, 'batch', JSON.stringify([
+    ['set', 'hero.enter', '{"type":"spring","bounce":0.4}'],
+    ['set', 'hero.enter', '{"bounce":0.2,"type":"spring","visualDuration":0.3}'],
+  ]));
+  assert.equal(fs.statSync(heroPath, { bigint: true }).ino, previousHero.ino, 'restoring a Transition in another key order is a no-op');
   const legacy = fs.statSync(old, { bigint: true });
   ok(project, 'batch', JSON.stringify([['hint', 'legacy.speed', 'Temporary'], ['hint', 'legacy.speed']]));
   assert.equal(fs.statSync(old, { bigint: true }).ino, legacy.ino, 'a temporary hint must not create an empty structure');
