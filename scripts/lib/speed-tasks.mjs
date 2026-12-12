@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { parse } from '@babel/parser';
 import { receiverFor, sourceFile } from './speed-upstream.mjs';
 
-function add(id, fixture, path, type, args, section, label, from, to) {
+function add(id, fixture, { path, type, args, section, label }, [from, to]) {
   const [subject, key] = path.split('.');
   const file = sourceFile(subject);
   const [value, min, max, step] = args;
@@ -38,13 +38,17 @@ function add(id, fixture, path, type, args, section, label, from, to) {
       const group = data.structure.sections.find(item => item.label === section);
       if (group) group.controls.push(key);
       else data.structure.sections.push({ label: section, controls: [key] });
-      assert.deepEqual(after.subjects, expected.subjects);
       parse(after.sources[file], { sourceType: 'module', plugins: ['jsx', 'typescript'] });
       let literal = typeof value === 'string' ? `'${value}'` : String(value);
       if (type === 'slider') literal = `[${args.join(', ')}]`;
       if (type === 'color' && value.startsWith('var(')) literal = `{ type: 'color', default: ${literal} }`;
-      assert.ok(after.sources[file].includes(`${key}: ${literal},`));
-      assert.ok(after.sources[file].includes(binding(`${receiver}.${key}`)[1]));
+      // Translation replaces the declaration. Check the original defaults and the
+      // rest of the source here, before the two upstream stores see it.
+      const [target, replacement] = binding(`${receiver}.${key}`);
+      const end = new RegExp(`^( *)}, { id: '${subject}'`, 'm');
+      expected.sources[file] = before.sources[file].replace(target, () => replacement)
+        .replace(end, (line, indent) => `${indent}  ${key}: ${literal},\n${line}`);
+      assert.deepEqual(after, expected);
     },
   };
 }
@@ -86,11 +90,13 @@ function organize(id, fixture, command, edits) {
     id, fixture, subject, category: 'organize', edits,
     run: ({ dialstudio }) => dialstudio(...args),
     check(before, after) {
-      // The independently edited DialKit declaration checks the new structure.
+      // The independent upstream edits check grouping, order and collapse state.
+      // Keep Dialstudio-only metadata, including hints and archive state, intact.
       const expected = structuredClone(before);
-      const structure = after.subjects[subject].structure;
-      assert.notDeepEqual(structure, expected.subjects[subject].structure);
-      expected.subjects[subject].structure = structure;
+      const structure = expected.subjects[subject].structure;
+      assert.notDeepEqual(after.subjects[subject].structure, structure);
+      if (args[0] === 'label') structure.controls[args[1].split('.')[1]].label = args[2];
+      else structure.sections = after.subjects[subject].structure.sections;
       assert.deepEqual(after, expected);
     },
   };
@@ -105,27 +111,38 @@ function rows(group, labels = Object.keys(group)) {
   return labels.map(label => `"${label}": ${JSON.stringify(group[label])}`).join(', ');
 }
 
+function splitSection(subject, from, to, labels) {
+  return config => {
+    const moved = rows(config[from], labels);
+    const span = Object.keys(config[from]).at(-1) === labels.at(-1) ? ', ' + moved : moved + ', ';
+    return [
+      [span, ''], appendSection(subject, to, moved),
+      ...labels.map(label => [`["${from}"]["${label}"]`, `["${to}"]["${label}"]`]),
+    ];
+  };
+}
+
 export const tasks = [
-  add('title-spacing', 'landing', 'hero.tracking', 'slider', [0, -4, 8, 1], '文字', '字距',
-    'fontSize: ', 'letterSpacing: @, fontSize: '),
-  add('title-text', 'landing', 'hero.headline', 'text', ['Make it yours'], '文字', '标题',
-    'Make it yours\n      </h1>', '{@}\n      </h1>'),
-  add('card-padding', 'landing', 'card.padding', 'slider', [12, 0, 48, 1], '布局', '内边距',
-    "margin: '0 auto'", "padding: @, margin: '0 auto'"),
-  add('card-opacity', 'landing', 'card.opacity', 'slider', [1, 0, 1, 0.01], '外观', '不透明度',
-    "margin: '0 auto'", "opacity: @, margin: '0 auto'"),
-  add('cta-ink', 'landing', 'cta.ink', 'color', ['var(--ink)'], '颜色', '文字色',
-    'border: 0', 'color: @, border: 0'),
-  add('cta-disable', 'landing', 'cta.disabled', 'toggle', [false], '交互', '禁用',
-    '<button style=', '<button disabled={@} style='),
-  add('glow-opacity', 'landing', 'background.glowOpacity', 'slider', [1, 0, 1, 0.05], '外观', '光斑浓度',
-    "top: '30%'", "opacity: @, top: '30%'"),
-  add('panel-margin', 'dense', 'panel.marginY', 'slider', [40, 0, 96, 1], '布局', '垂直边距',
-    "margin: '40px auto'", 'margin: `${@}px auto`'),
-  add('particle-color', 'scene', 'particles.color', 'color', ['#7dd3fc'], '颜色', '粒子色',
-    "ctx.fillStyle = '#7dd3fc'", 'ctx.fillStyle = @'),
-  add('camera-rotation', 'scene', 'camera.rotation', 'slider', [0, -3, 3, 0.1], '布局', '旋转',
-    'ctx.scale(', 'ctx.rotate(@);\n  ctx.scale('),
+  add('title-spacing', 'landing', { path: 'hero.tracking', type: 'slider', args: [0, -4, 8, 1], section: '文字', label: '字距' },
+    ['fontSize: ', 'letterSpacing: @, fontSize: ']),
+  add('title-text', 'landing', { path: 'hero.headline', type: 'text', args: ['Make it yours'], section: '文字', label: '标题' },
+    ['Make it yours\n      </h1>', '{@}\n      </h1>']),
+  add('card-padding', 'landing', { path: 'card.padding', type: 'slider', args: [12, 0, 48, 1], section: '布局', label: '内边距' },
+    ["margin: '0 auto'", "padding: @, margin: '0 auto'"]),
+  add('card-opacity', 'landing', { path: 'card.opacity', type: 'slider', args: [1, 0, 1, 0.01], section: '外观', label: '不透明度' },
+    ["margin: '0 auto'", "opacity: @, margin: '0 auto'"]),
+  add('cta-ink', 'landing', { path: 'cta.ink', type: 'color', args: ['var(--ink)'], section: '颜色', label: '文字色' },
+    ['border: 0', 'color: @, border: 0']),
+  add('cta-disable', 'landing', { path: 'cta.disabled', type: 'toggle', args: [false], section: '交互', label: '禁用' },
+    ['<button style=', '<button disabled={@} style=']),
+  add('glow-opacity', 'landing', { path: 'background.glowOpacity', type: 'slider', args: [1, 0, 1, 0.05], section: '外观', label: '光斑浓度' },
+    ["top: '30%'", "opacity: @, top: '30%'"]),
+  add('panel-margin', 'dense', { path: 'panel.marginY', type: 'slider', args: [40, 0, 96, 1], section: '布局', label: '垂直边距' },
+    ["margin: '40px auto'", 'margin: `${@}px auto`']),
+  add('particle-color', 'scene', { path: 'particles.color', type: 'color', args: ['#7dd3fc'], section: '颜色', label: '粒子色' },
+    ["ctx.fillStyle = '#7dd3fc'", 'ctx.fillStyle = @']),
+  add('camera-rotation', 'scene', { path: 'camera.rotation', type: 'slider', args: [0, -3, 3, 0.1], section: '布局', label: '旋转' },
+    ['ctx.scale(', 'ctx.rotate(@);\n  ctx.scale(']),
 
   change('card-width', 'landing', 'card.width', '宽度', 400),
   change('cta-radius', 'landing', 'cta.radius', '圆角', 14, true),
@@ -160,19 +177,8 @@ export const tasks = [
     const sizes = rows(config['尺寸']);
     return [[`"尺寸": {${sizes}},\n    "布局": {`, `"布局": {${sizes}, `], ['["尺寸"]', '["布局"]']];
   }),
-  organize('split-colors', 'messy', 'move card.fill card.ink --section 颜色', config => {
-    const colors = rows(config['杂项'], ['底色', '文字色']);
-    return [
-      [', ' + colors, ''], appendSection('card', '颜色', colors),
-      ['["杂项"]["底色"]', '["颜色"]["底色"]'], ['["杂项"]["文字色"]', '["颜色"]["文字色"]'],
-    ];
-  }),
-  organize('split-shadow', 'dense', 'move panel.shadowBlur panel.shadowSpread panel.shadowOpacity --section 阴影', config => {
-    const labels = ['阴影模糊', '阴影扩散', '阴影浓度'];
-    const shadows = rows(config['外观'], labels);
-    return [
-      [shadows + ', ', ''], appendSection('panel', '阴影', shadows),
-      ...labels.map(label => [`["外观"]["${label}"]`, `["阴影"]["${label}"]`]),
-    ];
-  }),
+  organize('split-colors', 'messy', 'move card.fill card.ink --section 颜色',
+    splitSection('card', '杂项', '颜色', ['底色', '文字色'])),
+  organize('split-shadow', 'dense', 'move panel.shadowBlur panel.shadowSpread panel.shadowOpacity --section 阴影',
+    splitSection('panel', '外观', '阴影', ['阴影模糊', '阴影扩散', '阴影浓度'])),
 ];
