@@ -3,6 +3,19 @@
   <head><meta charset="utf-8"><link rel="icon" href="data:,"><title>Default marker fixture (React)</title></head>
   <body>
     <div id="app"></div>
+    <input aria-label="Caption">
+    <button id="run">Run</button>
+    <output id="runs">0</output>
+    <script>
+      const run = document.getElementById('run');
+      const runs = document.getElementById('runs');
+      window.addEventListener('pointerdown', event => {
+        if (event.target === run) event.stopPropagation();
+      }, true);
+      run.addEventListener('click', event => {
+        runs.value = event.isTrusted ? Number(runs.value) + 1 : 'Untrusted';
+      });
+    </script>
     <script type="module" src="/main.js"></script>
   </body>
 </html>

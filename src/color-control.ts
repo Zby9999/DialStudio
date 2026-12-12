@@ -1,7 +1,7 @@
 import { clamp, colorFormat, colorToRgb, fitGamut, formatColor, maxChroma, parseColor, roundedOklch, type Color } from './color';
 import { getDialKitPortalRoot, getDropdownPosition, observeDropdownPosition } from './dropdown-position';
 import { handleSegmentKey, handleSliderKey, sliderKeyValue } from './control-keyboard';
-import { eventWithin, getActiveElement, onFocusOutside } from './dom-root';
+import { getActiveElement, onPickerOutside } from './dom-root';
 import type { ColorToken } from './color-tokens';
 import { referencedToken, tokenNameOf, tokenReference } from './color-reference';
 
@@ -139,15 +139,11 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     updatePicker = () => {};
     delete row.dataset.open;
     swatch.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('pointerdown', outside);
-    stopFocus?.();
-    stopFocus = undefined;
+    stopOutside?.();
+    stopOutside = undefined;
     if (restoreFocus) swatch.focus({ preventScroll: true });
   };
-  let stopFocus: (() => void) | undefined;
-  const outside = (e: PointerEvent) => {
-    if (!eventWithin(e, popup, row)) close();
-  };
+  let stopOutside: (() => void) | undefined;
 
   const open = () => {
     if (popup) { if (!inline) close(); return; }
@@ -447,8 +443,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     stopPosition = observeDropdownPosition(row, updatePosition, () => popup);
     row.dataset.open = 'true';
     swatch.setAttribute('aria-expanded', 'true');
-    document.addEventListener('pointerdown', outside);
-    stopFocus = onFocusOutside([popup, row], () => close());
+    stopOutside = onPickerOutside([popup, row], () => close());
     formatButtons.find(button => button.getAttribute('aria-checked') === 'true')?.focus({ preventScroll: true });
   };
   swatch.addEventListener('click', open);

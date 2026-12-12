@@ -1,7 +1,7 @@
 import type { ImageOption } from './store/DialStore';
 import { adjacentTabStop } from './control-keyboard';
 import { getDialKitPortalRoot, getDropdownPosition, observeDropdownPosition } from './dropdown-position';
-import { eventWithin, getActiveElement, onFocusOutside } from './dom-root';
+import { getActiveElement, onPickerOutside } from './dom-root';
 import { iconElement } from './dial-icon';
 
 export type ImageControlProps = {
@@ -125,17 +125,13 @@ export function mountImageControl(host: HTMLElement, initial: ImageControlProps,
     delete trigger.dataset.open;
     trigger.setAttribute('aria-expanded', 'false');
     trigger.removeAttribute('aria-controls');
-    document.removeEventListener('pointerdown', outside);
-    stopFocus?.();
-    stopFocus = undefined;
+    stopOutside?.();
+    stopOutside = undefined;
     if (restoreFocus) trigger.focus({ preventScroll: true });
   };
   // Only this control's own parts count as inside: the vanilla renderer shares one host
   // across controls, so focusing a sibling control has to close the picker.
-  let stopFocus: (() => void) | undefined;
-  const outside = (event: PointerEvent) => {
-    if (!eventWithin(event, popup, trigger, fileInput)) close();
-  };
+  let stopOutside: (() => void) | undefined;
 
   const open = () => {
     if (popup) { if (!inline) close(); return; }
@@ -312,8 +308,7 @@ export function mountImageControl(host: HTMLElement, initial: ImageControlProps,
     trigger.dataset.open = 'true';
     trigger.setAttribute('aria-expanded', 'true');
     trigger.setAttribute('aria-controls', popupId);
-    document.addEventListener('pointerdown', outside);
-    stopFocus = onFocusOutside([popup, trigger, fileInput], () => close());
+    stopOutside = onPickerOutside([popup, trigger, fileInput], () => close());
     (buttons.find(button => button.tabIndex === 0) ?? upload).focus({ preventScroll: true });
   };
   trigger.addEventListener('click', open);

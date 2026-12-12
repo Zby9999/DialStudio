@@ -21,6 +21,20 @@ export function eventOrigin(event: Event): Element | null {
   return origin instanceof Element ? origin : null;
 }
 
+const stages = new WeakMap<Document, HTMLIFrameElement>();
+
+/** Only the workbench has a stage. Each load replaces its document and remounts the sidebar. */
+export function registerPopupStage(stage: HTMLIFrameElement): void {
+  stages.set(stage.ownerDocument, stage);
+}
+
+/** A press in the stage never bubbles to the sidebar. Capture it without taking it from the page. */
+export function onStagePress(outside: () => void): () => void {
+  const stage = stages.get(document)?.contentDocument?.defaultView;
+  stage?.addEventListener('pointerdown', outside, true);
+  return () => stage?.removeEventListener('pointerdown', outside, true);
+}
+
 /** Calls `outside` when focus lands outside `nodes`. Focus moving within one shadow root never
  * reaches document, so this also listens on every shadow root enclosing them. */
 export function onFocusOutside(nodes: Array<Node | null | undefined>, outside: () => void): () => void {
@@ -37,6 +51,21 @@ export function onFocusOutside(nodes: Array<Node | null | undefined>, outside: (
   };
   roots.forEach(root => root.addEventListener('focusin', focusin));
   return () => roots.forEach(root => root.removeEventListener('focusin', focusin));
+}
+
+/** A picker closes on an outside press in either document or when focus moves to another control. */
+export function onPickerOutside(nodes: Node[], outside: () => void): () => void {
+  const stopFocus = onFocusOutside(nodes, outside);
+  const stopStage = onStagePress(outside);
+  const press = (event: PointerEvent) => {
+    if (!eventWithin(event, ...nodes)) outside();
+  };
+  document.addEventListener('pointerdown', press);
+  return () => {
+    document.removeEventListener('pointerdown', press);
+    stopStage();
+    stopFocus();
+  };
 }
 
 /** Where a page-level popup mounts: the trigger's shadow root, so it keeps that root's styles, else body. */
