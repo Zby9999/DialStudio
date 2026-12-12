@@ -2,10 +2,14 @@
 // a new Node process, just like a call to the installed CLI.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { declaration } from './speed-source.mjs';
 
 const request = JSON.parse(fs.readFileSync(0, 'utf8'));
 const { tool, file, files } = request;
-const read = name => fs.readFileSync(name, 'utf8');
+const read = name => {
+  const source = fs.readFileSync(name, 'utf8');
+  return request.subject ? source.match(declaration(request.subject))[0] : source;
+};
 if (tool === 'read') {
   process.stdout.write(files ? JSON.stringify(files.map(read)) : read(file));
 } else {

@@ -8,7 +8,8 @@ import { parseArgs } from 'node:util';
 import { getEncoding } from 'js-tiktoken';
 import { snapshot } from './lib/skill-eval.mjs';
 import { pageChange, tasks, tidy } from './lib/speed-tasks.mjs';
-import { prepareUpstream, readConfig, sourceFile, upstream } from './lib/speed-upstream.mjs';
+import { readConfig, sourceFile } from './lib/speed-source.mjs';
+import { prepareUpstream, upstream } from './lib/speed-upstream.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const cli = path.join(root, 'dist/writer/cli.js');
@@ -54,7 +55,7 @@ function measure(dir, work) {
   work({
     dialstudio: (...args) => call({ tool: 'dialstudio', args }),
     reject: (...args) => call({ tool: 'dialstudio', args }, 1),
-    read: file => call({ tool: 'read', file }),
+    read: (file, subject) => call({ tool: 'read', file, subject }),
     edit: (file, edits) => call({ tool: 'edit', file, edits }),
     readMany: files => JSON.parse(call({ tool: 'read', files })),
     editMany: files => call({ tool: 'edit', files }),
@@ -70,11 +71,11 @@ function measure(dir, work) {
 const versions = ['2.2.1', '2.3.0'];
 const verifiers = Object.fromEntries(versions.map(version => [version, upstream(version)]));
 
-function upstreamEdits(task, { read, edit }) {
+function upstreamEdits(task, { read, edit }, { declarationOnly = false } = {}) {
   for (const part of task.components ?? [task]) {
     const file = sourceFile(part.subject);
     // Read only when the edit needs the existing value, group members or insertion point.
-    const edits = Array.isArray(part.edits) ? part.edits : part.edits(readConfig(read(file), part.subject));
+    const edits = Array.isArray(part.edits) ? part.edits : part.edits(readConfig(read(file, declarationOnly ? part.subject : undefined), part.subject));
     edit(file, edits);
   }
 }
@@ -93,14 +94,17 @@ function benchmark(scratch, task, run) {
   const before = snapshot(dir);
   const arms = [{ name: 'dialstudio', dir, run: task.run }];
   if (task.full) arms.push({ name: 'full', dir: fixture(scratch, name), run: task.full });
+  const variants = task.components
+    ? { grouped: groupedEdits }
+    : { declaration: (task, tools) => upstreamEdits(task, tools, { declarationOnly: true }) };
   for (const version of versions) {
-    for (const recipe of task.components ? [upstreamEdits, groupedEdits] : [upstreamEdits]) {
+    for (const [variant, recipe] of Object.entries({ standard: upstreamEdits, ...variants })) {
       const project = fixture(scratch, name);
       prepareUpstream(project, before);
       const verify = verifiers[version];
       verify(snapshot(project).sources, before, subject);
       arms.push({
-        name: recipe === groupedEdits ? version + '-grouped' : version,
+        name: variant === 'standard' ? version : version + '-' + variant,
         dir: project, run: tools => recipe(task, tools), verify,
       });
     }
@@ -207,16 +211,17 @@ function repeat(id, run) {
 }
 
 const metrics = ['calls', 'tokens', 'ms'];
-function summary(rows) {
+function summary(rows, suffix = '') {
   const result = {};
   for (const category of ['add', 'change', 'organize']) {
     const group = rows.filter(row => row.category === category);
     assert.equal(group.length, 10);
     const totals = { tasks: group.length };
     for (const name of ['dialstudio', ...versions]) {
+      const key = name === 'dialstudio' ? name : name + suffix;
       totals[name] = {};
       for (const metric of metrics) {
-        totals[name][metric] = group.reduce((sum, row) => sum + row[name][metric], 0);
+        totals[name][metric] = group.reduce((sum, row) => sum + row[key][metric], 0);
       }
     }
     for (const version of versions) {
@@ -242,11 +247,13 @@ function print(report) {
   }
   console.log('\n| Category | Version | Dialstudio | Upstream | Ratios | Below 10× |');
   console.log('| --- | --- | ---: | ---: | ---: | --- |');
-  for (const [category, group] of Object.entries(report.summary)) {
-    for (const version of versions) {
-      const base = group[version];
-      const ratios = metrics.map(key => +base.ratios[key].toPrecision(4) + '×').join(' / ');
-      console.log(`| ${category} | ${version} | ${stats(group.dialstudio)} | ${stats(base)} | ${ratios} | ${base.gaps.join(', ') || 'none'} |`);
+  for (const [label, table] of [['', report.summary], [' declaration', report.declarationReads]]) {
+    for (const [category, group] of Object.entries(table)) {
+      for (const version of versions) {
+        const base = group[version];
+        const ratios = metrics.map(key => +base.ratios[key].toPrecision(4) + '×').join(' / ');
+        console.log(`| ${category} | ${version}${label} | ${stats(group.dialstudio)} | ${stats(base)} | ${ratios} | ${base.gaps.join(', ') || 'none'} |`);
+      }
     }
   }
   const { changesVerified, extraCalls } = report.persistence;
@@ -279,7 +286,8 @@ try {
   const fullOutput = Object.fromEntries(metrics.map(metric =>
     [metric, rows.reduce((total, row) => total + (row.full?.[metric] ?? 0), 0)]));
   const report = { host, encoding, runs, tasks: rows, persistence: persistence(rows), probes: probes(scratch),
-    summary: summary(rows), fullOutput, pageChange: repeat(pageChange.id, run => benchmark(scratch, pageChange, run)),
+    summary: summary(rows), declarationReads: summary(rows, '-declaration'), fullOutput,
+    pageChange: repeat(pageChange.id, run => benchmark(scratch, pageChange, run)),
     tidyBatch: repeat('tidy', index => tidyBatch(scratch, index)) };
   if (values.json) console.log(JSON.stringify(report));
   else print(report);

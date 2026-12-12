@@ -2,7 +2,7 @@
 // on the translated fixture. Never derive a patch from the other workflow's result.
 import assert from 'node:assert/strict';
 import { parse } from '@babel/parser';
-import { configValue, receiverFor, sourceFile } from './speed-upstream.mjs';
+import { configValue, receiverFor, sourceFile } from './speed-source.mjs';
 
 function add(id, fixture, { path, type, args, section, label }, [from, to]) {
   const [subject, key] = path.split('.');

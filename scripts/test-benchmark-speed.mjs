@@ -27,6 +27,11 @@ for (const version of ['2.2.1', '2.3.0']) {
   assert.ok(baseline.trace[1].request.edits.some(([, to]) => to.includes('400')));
   assert.equal(baseline.panel.values['布局.宽度'], 400);
   assert.equal(baseline.panel.values['外观.圆角'], 20);
+  const focused = width[version + '-declaration'];
+  assert.equal(focused.trace[0].request.subject, 'card');
+  assert.ok(focused.trace[0].response.startsWith('const card = '));
+  assert.ok(baseline.trace[0].response.includes(focused.trace[0].response));
+  assert.ok(focused.tokens < baseline.tokens, 'asking for only the declaration can cut token use');
 }
 
 const changes = report.tasks.filter(task => task.category === 'change');
@@ -142,6 +147,19 @@ for (const [category, calls] of [['add', 30], ['change', 10], ['organize', 10]])
     const expected = category === 'organize' ? 16 : 20;
     assert.equal(baseline.calls, expected);
     assert.equal(baseline.ratios.calls, expected / calls);
+    const focused = report.declarationReads[category][version];
+    const measured = report.tasks.filter(row => row.category === category);
+    const runs = measured.map(row => row[version + '-declaration']);
+    assert.equal(focused.calls, expected);
+    for (const [i, run] of runs.entries()) {
+      const full = measured[i][version];
+      assert.deepEqual(run.trace.at(-1), full.trace.at(-1), 'the file tool applies exactly the same edits');
+      assert.deepEqual(run.panel, full.panel);
+    }
+    for (const key of ['tokens', 'ms']) {
+      assert.equal(focused[key], runs.reduce((sum, run) => sum + run[key], 0));
+      assert.equal(focused.ratios[key], focused[key] / group.dialstudio[key]);
+    }
     assert.ok(baseline.gaps.includes('calls'));
     for (const metric of ['tokens', 'ms']) {
       assert.ok(baseline.ratios[metric] > 0);
