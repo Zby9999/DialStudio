@@ -382,7 +382,7 @@ dialstudio set card:圆角 40             # the same control by its exact label 
 dialstudio set card.radius 40 card.visible false   # several at once, all or none
 ```
 
-`set` accepts an exact `<subject>:<label>` as well as a key. Quote the whole argument when the label contains spaces. The label must identify exactly one live control in that Subject. Ambiguous labels list the candidate keys. Missing or retired-only labels stop the entire command. Output uses the canonical key in either case.
+`set` accepts an exact `<subject>:<label>` as well as a key. Quote the whole argument when the label contains spaces. The label must identify exactly one live control in that Subject. Ambiguous labels list the candidate keys. Missing or retired-only labels stop the entire command. Output uses the canonical key in either case. Naming the same control by label and key with conflicting values rejects the whole command. Repeating the same parsed value reports it once.
 
 When one request changes several Subjects, put the key/value pairs in one `set`. All values are checked before writing any files. The Workbench undoes the command in one step. A second `set` has its own step even if it runs immediately after the first.
 
@@ -411,7 +411,7 @@ dialstudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"],[
 
 The second step sees the new label and the third sees the new value. Text replies appear in order after success. Put `--root` and `--json` on `batch` itself. JSON output is an array of the individual JSON replies. A text step may use `--brief` on `list` or an organizing command.
 
-Validation happens in memory. A rejected step reports its position, starting at 1, without publishing earlier edits or replies. The CLI checks for intervening edits to the files it is about to replace, then publishes at most one file per changed Subject. A net no-op leaves the file intact. Undo restores the previous values in one step and leaves the new structure in place. Use separate commands if the user needs intermediate states or separate undo steps. Source edits, Save, archive, restore and discard use their own commands.
+Validation happens in memory. A rejected step reports its position, starting at 1, without publishing earlier edits or replies. The CLI checks for intervening edits to the files it is about to replace, then publishes at most one file per changed Subject. If a running page writes during staging, the CLI rechecks the affected files and stops on a conflict. A page waiting for a CLI write merges its own pending values with the result. A net no-op leaves the file intact. Undo restores the previous values in one step and leaves the new structure in place. Use separate commands if the user needs intermediate states or separate undo steps. Source edits, Save, archive, restore and discard use their own commands.
 
 #### Preset interfaces
 
