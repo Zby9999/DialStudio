@@ -356,6 +356,8 @@ The [Skill evaluation guide](eval/skill/README.md#verifying-v1) explains how to 
 
 ## Contributing
 
+Run `npm run benchmark:speed` to compare 30 offline tasks against DialKit 2.2.1 and 2.3.0. The [speed benchmark](docs/speed-benchmark.md) records calls, tool input and output tokens, elapsed time and the remaining gaps.
+
 Issues and specs live in this fork's [GitHub Issues](https://github.com/Zby9999/DialStudio/issues). Run `npm run typecheck` and `npm test` before submitting; `npm test` builds the package and runs every browser test headlessly. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Based on [DialKit](https://github.com/joshpuckett/dialkit), created by [Josh Puckett](https://joshpuckett.me), author of [Interface Craft](https://interfacecraft.dev/). [MIT License](LICENSE).
