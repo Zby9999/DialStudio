@@ -5,7 +5,7 @@
 // What makes one step:
 // - Everything that changes while a control is in hand (pointer down on it until pointer up): a whole drag, both
 //   values of a locked pair, a click on a reset button.
-// - What one command wrote to Subject files: one `dialstudio set` stamps all its files with the same mtime.
+// - What one command wrote to Subject files: one `set` or `batch` stamps all its files with the same mtime.
 //   Watcher delivery can be much later. An intervening step on top still separates the changes.
 import type { DialValue } from './DialStore';
 
@@ -17,7 +17,7 @@ type Step = Map<string, HistoryChange>;
 
 /** Oldest steps fall off past this many. */
 const LIMIT = 200;
-// set timestamps the staged files with one Date (whole milliseconds). Some file systems truncate
+// The CLI timestamps the staged files with one Date (whole milliseconds). Some file systems truncate
 // the seconds passed to utimes to microseconds. Only unstamped writes, such as a git checkout,
 // still need the 50 ms grouping window. A second CLI process can start well inside that window.
 function sameWrite(first: number, next: number): boolean {

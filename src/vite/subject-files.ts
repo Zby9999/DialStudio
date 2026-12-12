@@ -40,7 +40,7 @@ export interface SubjectFiles {
   /**
    * A file event under `dir`. Returns the Subject and its compact text (null when deleted) when the change did not
    * come from `write`, so the page should hear about it; null otherwise. `writtenAt` is when the file was written
-   * (its mtime, null when deleted): files one command wrote share it to within milliseconds, so the page's undo
+   * (its mtime, null when deleted): files one set or batch wrote share a timestamp, so the page's undo
    * history makes them one step whenever the watcher reports them.
    */
   changed(file: string): { subject: string; text: string | null; writtenAt: number | null } | null;
@@ -162,7 +162,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
     read() {
       const texts: SubjectTexts = {};
       for (const [subject, text] of readAll()) if (text !== null) texts[subject] = text;
-        forgetDifferences((subject) => (Object.hasOwn(texts, subject) ? texts[subject] : null));
+      forgetDifferences((subject) => (Object.hasOwn(texts, subject) ? texts[subject] : null));
       return texts;
     },
     baseline() {

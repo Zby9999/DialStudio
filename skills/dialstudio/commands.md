@@ -13,6 +13,7 @@ dialstudio init                     # Vite, Next.js or no bundler: install, wire
 ```sh
 dialstudio list                     # every Subject, Section and control: key "label" = value (default …) type
 dialstudio list 圆角                 # only what matches a label, key or Section: finds the key behind a Chinese label
+dialstudio list --brief card        # check grouping, labels, hints and room without reading every value
 dialstudio get card.radius          # card.radius = 32 (default 24)
 ```
 
@@ -63,6 +64,14 @@ dialstudio section card 外观 --before 布局 --collapsed          # --expanded
 dialstudio archive card                                       # out of the sidebar, values still apply; when the user is done with it
 dialstudio restore card
 ```
+
+## Combine steps in one request
+
+```sh
+dialstudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"],["get","card.radius"]]'
+```
+
+Use `batch` when one request needs several known steps. Each step is an array of strings starting with `list`, `get`, `set`, `move`, `label`, `hint` or `section`. Steps see earlier results. A rejected step leaves every file alone. Only the final values reach the page, in one undo step. Structure changes stay outside undo. Put `--root` and `--json` on the outer command. For shorter text replies, put `--brief` immediately after each organizing command that only needs to confirm success.
 
 ## Ask the user first
 

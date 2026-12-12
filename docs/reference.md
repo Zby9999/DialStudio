@@ -375,6 +375,7 @@ card "Card"
 
 ```sh
 dialstudio list [<text>]                # every Subject, Section and control; <text> keeps the ones whose label, key or Section contains it
+dialstudio list --brief card             # inspect structure, labels and capacity without values
 dialstudio get card.radius              # card.radius = 32 (default 24)
 dialstudio set card.radius 40           # card.radius 32 → 40
 dialstudio set card:圆角 40             # the same control by its exact label in Card
@@ -397,6 +398,22 @@ card "Card"
 `--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Transitions take JSON; text and image controls take any string. A color takes a color, or one of the page's color tokens by name, `dialstudio set card.tint --brand` (or `var(--brand)`), which is kept as the reference `var(--brand)`; `list` shows a color's tokens (`color tokens --brand|--ink`). The tokens are the names the page last listed in the Subject file: a name it does not have is refused with the nearest name or the list, and so is a token for a file the page has not listed tokens in yet (open the page once). A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
 
 When the page is running with the Vite plugin or through the dev proxy (Next.js, a site without a bundler), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
+
+`list --brief [<text>]` keeps keys, labels, types, Sections, hints, pairs, color token names, capacity warnings and archive and retirement markers. It omits current values, defaults and individual slider ranges. Use `get` or the ordinary listing to check values and limits.
+
+#### Combining commands
+
+Use `batch` for one request that mixes value and layout edits, or a known sequence of organizing commands. Supply one JSON array. Each step is an array of strings beginning with `list`, `get`, `set`, `move`, `label`, `hint` or `section`. Quote numeric values too.
+
+```sh
+dialstudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"],["get","card.radius"]]'
+```
+
+The second step sees the new label and the third sees the new value. Text replies appear in order after success. Put `--root` and `--json` on `batch` itself. JSON output is an array of the individual JSON replies. A text step may use `--brief` on `list` or an organizing command.
+
+Validation happens in memory. A rejected step reports its position, starting at 1, without publishing earlier edits or replies. The CLI checks for intervening edits to the files it is about to replace, then publishes at most one file per changed Subject. A net no-op leaves the file intact. Undo restores the previous values in one step and leaves the new structure in place. Use separate commands if the user needs intermediate states or separate undo steps. Source edits, Save, archive, restore and discard use their own commands.
+
+#### Preset interfaces
 
 For custom preset interfaces (the timeline's Versions menu uses these), use `DialStore.savePreset`, `loadPreset`, `deletePreset`, `renamePreset`, `getPresets`, `getActivePresetId`, and `clearActivePreset`. `renamePreset(id, null, name)` renames V1. `hasEdits(id)` says whether the visible values differ from what the selected version holds, and `keepEdits(id)` makes them part of it. Presets last for the page's lifetime.
 
