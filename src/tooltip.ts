@@ -79,14 +79,17 @@ export function installTooltips(doc: Document | undefined = typeof document === 
     tip.className = 'dialkit-root dialkit-tooltip';
     tip.setAttribute('role', 'tooltip');
     tip.setAttribute('aria-hidden', 'true');
+    // Pickers open in the browser's top layer, above every z-index in the document.
+    if (typeof tip.showPopover === 'function') tip.popover = 'manual';
     doc.body.appendChild(tip);
     return tip;
   };
 
   // A title the control sets while its tooltip is up moves aside too, and becomes the tooltip's text.
   const watcher = new view.MutationObserver(() => {
-    const title = target?.getAttribute('title');
-    if (!target || !title) return;
+    if (!target?.isConnected) return hide();
+    const title = target.getAttribute('title');
+    if (!title) return;
     text = title;
     target.setAttribute('data-dial-title', title);
     target.removeAttribute('title');
@@ -104,6 +107,7 @@ export function installTooltips(doc: Document | undefined = typeof document === 
     }
     if (tip?.dataset.open !== undefined) {
       delete tip.dataset.open;
+      if (tip.isConnected && tip.popover) tip.hidePopover();
       hiddenAt = view.performance.now();
     }
   };
@@ -112,6 +116,7 @@ export function installTooltips(doc: Document | undefined = typeof document === 
     if (!target || !text) return;
     const node = element();
     node.textContent = text;
+    if (node.popover && node.dataset.open === undefined) node.showPopover();
     node.dataset.open = '';
     place(node, target, view);
   };
@@ -126,6 +131,10 @@ export function installTooltips(doc: Document | undefined = typeof document === 
     next.setAttribute('data-dial-title', title);
     next.removeAttribute('title');
     watcher.observe(next, { attributes: true, attributeFilter: ['title'] });
+    // Removing a picker or rebuilding its tokens need not fire pointerout. Watch only this branch.
+    for (let parent = next.parentNode; parent; parent = parent.parentNode) {
+      watcher.observe(parent, { childList: true });
+    }
     const warm = view.performance.now() - hiddenAt < WARM_MS;
     if (immediate || warm) show();
     else timer = view.setTimeout(show, SHOW_DELAY_MS);
