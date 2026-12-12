@@ -1,0 +1,217 @@
+// Offline tool-workflow benchmark (#31). Only fresh scratch copies see a write.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { getEncoding } from 'js-tiktoken';
+import { snapshot } from './lib/skill-eval.mjs';
+import { tasks } from './lib/speed-tasks.mjs';
+import { prepareUpstream, readConfig, sourceFile, upstream } from './lib/speed-upstream.mjs';
+
+const root = path.resolve(import.meta.dirname, '..');
+const cli = path.join(root, 'dist/writer/cli.js');
+const encoding = 'o200k_base';
+const tokenizer = getEncoding(encoding);
+
+function fixture(scratch, name) {
+  const dir = fs.mkdtempSync(path.join(scratch, name));
+  fs.cpSync(path.join(root, 'eval/skill/fixtures', name), dir, { recursive: true });
+  return dir;
+}
+
+function measure(dir, work) {
+  const trace = [];
+  function command(code, args) {
+    const result = spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, code, result.stderr || result.stdout);
+    const response = result.stdout + result.stderr;
+    trace.push({ request: { tool: 'dialstudio', args }, response, code });
+    return response;
+  }
+  function read(file) {
+    const response = fs.readFileSync(path.join(dir, file), 'utf8');
+    trace.push({ request: { tool: 'read', file }, response });
+    return response;
+  }
+  function edit(file, edits) {
+    const target = path.join(dir, file);
+    let text = fs.readFileSync(target, 'utf8');
+    for (const [from, to] of edits) {
+      assert.ok(text.includes(from), `missing edit target in ${file}: ${from}`);
+      text = text.replaceAll(from, to);
+    }
+    fs.writeFileSync(target, text);
+    trace.push({ request: { tool: 'edit', file, edits }, response: 'ok' });
+  }
+  const start = performance.now();
+  work({ dialstudio: (...args) => command(0, args), reject: (...args) => command(1, args), read, edit });
+  const ms = performance.now() - start;
+  let tokens = 0;
+  for (const { request, response } of trace) {
+    tokens += tokenizer.encode(JSON.stringify(request)).length + tokenizer.encode(response).length;
+  }
+  return { calls: trace.length, tokens, ms, trace };
+}
+
+const versions = ['2.2.1', '2.3.0'];
+const verifiers = Object.fromEntries(versions.map(version => [version, upstream(version)]));
+
+function benchmark(scratch, task) {
+  const { id, fixture: name, category, subject } = task;
+  const dir = fixture(scratch, name);
+  const before = snapshot(dir);
+  const dialstudio = measure(dir, task.run);
+  const after = snapshot(dir);
+  task.check(before, after);
+  const row = { id, fixture: name, category, dialstudio };
+  for (const version of versions) {
+    const project = fixture(scratch, name);
+    prepareUpstream(project, before);
+    const verify = verifiers[version];
+    verify(snapshot(project).sources, before, subject);
+    const baseline = measure(project, ({ read, edit }) => {
+      const file = sourceFile(subject);
+      const config = readConfig(read(file), subject);
+      edit(file, task.edits(config));
+    });
+    const panel = verify(snapshot(project).sources, after, subject);
+    row[version] = { ...baseline, panel };
+  }
+  return row;
+}
+
+// The change checks reopened the files after each process exited, including all
+// defaults and source. Count any agent calls following set in those same traces.
+function persistence(rows) {
+  const changes = rows.filter(row => row.category === 'change');
+  let extraCalls = 0;
+  for (const { dialstudio: { trace } } of changes) {
+    const set = trace.findIndex(call => call.request.args?.[0] === 'set');
+    assert.ok(set >= 0);
+    extraCalls += trace.length - set - 1;
+  }
+  assert.equal(extraCalls, 0);
+  return { changesVerified: changes.length, extraCalls };
+}
+
+// No upstream scores for distinct capabilities. These checks fail the run on a wrong outcome.
+function probes(scratch) {
+  const dir = fixture(scratch, 'landing');
+  const before = snapshot(dir);
+  const outOfRange = measure(dir, ({ reject }) => {
+    assert.match(reject('set', 'card.radius', '42'), /outside 0\.\.40/);
+  });
+  assert.deepEqual(snapshot(dir), before);
+
+  const archive = measure(dir, ({ dialstudio }) => {
+    dialstudio('archive', 'card');
+    dialstudio('set', 'card.radius', '26');
+  });
+  const expected = structuredClone(before);
+  expected.subjects.card.structure.archived = true;
+  expected.subjects.card.values.radius = 26;
+  assert.deepEqual(snapshot(dir), expected);
+
+  const pairDir = fixture(scratch, 'landing');
+  const pair = measure(pairDir, ({ dialstudio }) => {
+    dialstudio('add', 'card.padding', 'pair', 'padLeft=16', 'padRight=16', '0', '64',
+      '--names', '左边距,右边距', '--label', '内边距', '--section', '布局', '--locked');
+    dialstudio('set', 'card.padRight', '24');
+  });
+  const card = snapshot(pairDir).subjects.card;
+  assert.deepEqual(card.declared.controls.padding.keys, ['padLeft', 'padRight']);
+  assert.deepEqual(card.values, { ...before.subjects.card.values, padding: true, padLeft: 24, padRight: 24 });
+  assert.deepEqual(card.defaults, { ...before.subjects.card.defaults, padding: true, padLeft: 16, padRight: 16 });
+
+  const saveDir = fixture(scratch, 'landing');
+  const save = measure(saveDir, ({ dialstudio }) => dialstudio('save', 'hero'));
+  const saved = snapshot(saveDir);
+  assert.equal(saved.subjects.hero.defaults.titleSize, 64);
+  assert.deepEqual(saved.subjects.hero.values, before.subjects.hero.values);
+  assert.equal(saved.sources['src/Hero.tsx'], before.sources['src/Hero.tsx'].replace('titleSize: [56,', 'titleSize: [64,'));
+  return { pair, archive, outOfRange, save };
+}
+
+function repeat(scratch, task) {
+  const results = Array.from({ length: runs }, () => benchmark(scratch, task));
+  const first = results[0];
+  for (const name of ['dialstudio', ...versions]) {
+    const samples = results.map(row => {
+      assert.deepEqual(row[name].trace, first[name].trace, `${task.id}: inconsistent ${name} traces`);
+      return row[name].ms;
+    });
+    first[name].samples = samples;
+    first[name].ms = [...samples].sort((a, b) => a - b)[Math.floor(runs / 2)];
+  }
+  return first;
+}
+
+const metrics = ['calls', 'tokens', 'ms'];
+function summary(rows) {
+  const result = {};
+  for (const category of ['add', 'change', 'organize']) {
+    const group = rows.filter(row => row.category === category);
+    assert.equal(group.length, 10);
+    const totals = { tasks: group.length };
+    for (const name of ['dialstudio', ...versions]) {
+      totals[name] = {};
+      for (const metric of metrics) {
+        totals[name][metric] = group.reduce((sum, row) => sum + row[name][metric], 0);
+      }
+    }
+    for (const version of versions) {
+      const baseline = totals[version];
+      baseline.ratios = Object.fromEntries(metrics.map(key => [key, baseline[key] / totals.dialstudio[key]]));
+      baseline.gaps = metrics.filter(key => baseline.ratios[key] < 10);
+    }
+    result[category] = totals;
+  }
+  return result;
+}
+
+function print(report) {
+  function stats({ calls, tokens, ms }) {
+    return `${calls} / ${tokens} / ${ms.toFixed(3)}`;
+  }
+  console.log(`Offline tool execution · ${runs} runs · ${report.host} · ${encoding}\n`);
+  console.log('Each cell gives calls / tokens / ms. Ratios are upstream divided by Dialstudio.\n');
+  console.log('| Task | Fixture | Dialstudio | DialKit 2.2.1 | DialKit 2.3.0 |');
+  console.log('| --- | --- | ---: | ---: | ---: |');
+  for (const row of report.tasks) {
+    console.log(`| ${row.category} / ${row.id} | ${row.fixture} | ${stats(row.dialstudio)} | ${stats(row['2.2.1'])} | ${stats(row['2.3.0'])} |`);
+  }
+  console.log('\n| Category | Version | Dialstudio | Upstream | Ratios | Below 10× |');
+  console.log('| --- | --- | ---: | ---: | ---: | --- |');
+  for (const [category, group] of Object.entries(report.summary)) {
+    for (const version of versions) {
+      const base = group[version];
+      const ratios = metrics.map(key => +base.ratios[key].toPrecision(4) + '×').join(' / ');
+      console.log(`| ${category} | ${version} | ${stats(group.dialstudio)} | ${stats(base)} | ${ratios} | ${base.gaps.join(', ') || 'none'} |`);
+    }
+  }
+  const { changesVerified, extraCalls } = report.persistence;
+  console.log(`\n${changesVerified} changes persisted with ${extraCalls} extra calls. Explicit Save took ${report.probes.save.calls} call.`);
+  console.log('Locked pair, archived Subject and out-of-range refusal verified separately.');
+}
+
+const { values } = parseArgs({ options: { json: { type: 'boolean' }, runs: { type: 'string', default: '3' } } });
+const runs = Number(values.runs);
+assert.ok(Number.isSafeInteger(runs) && runs > 0 && runs % 2 === 1, '--runs must be a positive odd number');
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-speed-'));
+try {
+  const rows = tasks.map(task => {
+    try {
+      return repeat(scratch, task);
+    } catch (cause) {
+      throw new Error(`Benchmark task ${task.id} failed on ${task.fixture}`, { cause });
+    }
+  });
+  const host = `Node ${process.version} on ${process.platform} ${process.arch} (${os.cpus()[0].model})`;
+  const report = { host, encoding, runs, tasks: rows, persistence: persistence(rows), probes: probes(scratch), summary: summary(rows) };
+  if (values.json) console.log(JSON.stringify(report));
+  else print(report);
+} finally {
+  fs.rmSync(scratch, { recursive: true, force: true });
+}
