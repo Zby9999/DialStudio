@@ -354,11 +354,13 @@ Individual controls and `DialStore` are exported for building your own layout. A
 
 `npx dialstudio install-skill` installs the Skill that teaches agents to pick the right control, group by meaning, tidy before adding and leave defaults alone until you say save. See [agent Skill](docs/reference.md#agent-skill).
 
-The [Skill evaluation guide](eval/skill/README.md#verifying-v1) explains how to verify the 48 reviewed cases. The runner checks the frozen set before starting an agent.
+The [Skill evaluation guide](eval/skill/README.md#verifying-v1) explains how to verify the 48 reviewed cases. The runner checks the frozen set before starting an agent. The [v1 results](eval/skill/results-v1.md) cover three consecutive runs of the revised Skill, including the two replies that failed a removal check.
 
 ## Contributing
 
 Run `npm run benchmark:speed` to compare 30 offline tasks against DialKit 2.2.1 and 2.3.0. The [speed benchmark](docs/speed-benchmark.md) records calls, tool input and output tokens, elapsed time and the remaining gaps.
+
+Maintainers can use the [release checklist](docs/releasing.md) to test one package archive and verify the public installation.
 
 Issues and specs live in this fork's [GitHub Issues](https://github.com/Zby9999/DialStudio/issues). Run `npm run typecheck` and `npm test` before submitting; `npm test` builds the package and runs every browser test headlessly. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
