@@ -11,7 +11,7 @@
 import { arrange, type SectionData } from '../store/structure';
 import { checkCapacity, checkLabel } from './rules';
 import { labelKindOf } from '../label-limits';
-import { CommandError, checkUnchanged, findSubject, isRecord, resolveControl, writeFiles, type Control, type Json, type Subject } from './subjects';
+import { CommandError, findSubject, isRecord, resolveControl, type StageSubjectEdit, type Control, type Json, type Subject } from './subjects';
 
 export const ORGANIZE_COMMANDS = ['move', 'label', 'hint', 'section'] as const;
 export type OrganizeCommand = (typeof ORGANIZE_COMMANDS)[number];
@@ -26,16 +26,16 @@ export const ORGANIZE_USAGE = `  dialstudio move <subject.control> [<control>...
                                                     rename or reorder a Section, or have it start collapsed
                                                     (--expanded: start open again, the default)`;
 
-export function organize(command: OrganizeCommand, subjects: Subject[], args: string[], json: boolean): string {
+export function organize(command: OrganizeCommand, subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
   switch (command) {
     case 'move':
-      return move(subjects, args, json);
+      return move(subjects, args, json, stage);
     case 'label':
-      return label(subjects, args, json);
+      return label(subjects, args, json, stage);
     case 'hint':
-      return hint(subjects, args, json);
+      return hint(subjects, args, json, stage);
     case 'section':
-      return section(subjects, args, json);
+      return section(subjects, args, json, stage);
   }
 }
 
@@ -65,7 +65,7 @@ type RawSection = Record<string, Json> & { label: Json; controls: Json[] };
 
 /** A copy of the Subject's file and its `structure`, with `sections` a list and `controls` an object, or a refusal. */
 function editable(subject: Subject) {
-  const file = structuredClone(subject.file) as Record<string, Json>;
+  const file = structuredClone(subject.file);
   const where = `dialstudio/works/default/${subject.key}.json`;
   const structure = file.structure ?? {};
   if (!isRecord(structure)) throw new CommandError(`"structure" in ${where} is not an object; fix it first`);
@@ -91,13 +91,6 @@ function shown(subject: Subject, structure: Json): SectionData[] {
   return arrange(subject.keys, structure).sections;
 }
 
-/** Write the Subject's file, unless a running page wrote it since it was read: then nothing is written. */
-function save(subject: Subject, file: Record<string, Json>, what: string): void {
-  checkUnchanged(subject, what);
-  writeFiles([{ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' }]);
-  subject.file = file as Subject['file'];
-}
-
 /** A pair's values are placed with it (src/pair.ts): moving one, or placing beside one, means the pair. */
 function refuseValueOfPair(control: Control): void {
   if (control.pair === null) return;
@@ -109,7 +102,7 @@ function refuseValueOfPair(control: Control): void {
 
 const MOVE_USAGE = 'dialstudio move <subject.control>... (--section <Section> | --no-section) [--before|--after <control>]';
 
-function move(subjects: Subject[], args: string[], json: boolean): string {
+function move(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
   const { positional, values, flags } = parseFlags(args, ['--section', '--before', '--after'], ['--no-section'], MOVE_USAGE);
   if (!positional.length) throw new CommandError(`usage: ${MOVE_USAGE}`, 2);
   const first = resolveControl(subjects, positional[0]);
@@ -175,7 +168,7 @@ function move(subjects: Subject[], args: string[], json: boolean): string {
   structure.sections = kept;
   const result = shown(subject, structure);
   checkCapacity(subject.key, subject.sections, result, names, moved.length);
-  save(subject, file, `moving ${names}`);
+  stage(subject, file, `moving ${names}`);
 
   if (json) return JSON.stringify({ subject: subject.key, moved, section: target, sections: result }) + '\n';
   if (target === null) return `moved ${names} out of ${moved.length === 1 ? 'its section' : 'their sections'}\n`;
@@ -185,7 +178,7 @@ function move(subjects: Subject[], args: string[], json: boolean): string {
 
 // ---------- label, hint ----------
 
-function label(subjects: Subject[], args: string[], json: boolean): string {
+function label(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
   const usage = 'dialstudio label <subject.control> <label>';
   const { positional } = parseFlags(args, [], [], usage);
   if (positional.length === 2 && !positional[0].includes('.')) {
@@ -198,25 +191,25 @@ function label(subjects: Subject[], args: string[], json: boolean): string {
   const { subject, control } = resolveControl(subjects, positional[0]);
   // One value of a pair shows its name in a short track: the limit of a value's name.
   const text = checkLabel(control.pair === null ? labelKindOf(control.type) : 'valueName', positional[1], control.path, (said) => `dialstudio hint ${control.path} ${JSON.stringify(said)}`);
-  setWords(subject, control, { label: text }, `relabelling ${control.path}`);
+  setWords(stage, subject, control, { label: text }, `relabelling ${control.path}`);
   if (json) return JSON.stringify({ path: control.path, label: text, from: control.label }) + '\n';
   return `${control.path} ${control.label === null ? '(no label)' : JSON.stringify(control.label)} → ${JSON.stringify(text)}\n`;
 }
 
-function hint(subjects: Subject[], args: string[], json: boolean): string {
+function hint(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
   const usage = 'dialstudio hint <subject.control> [<hint>]';
   const { positional } = parseFlags(args, [], [], usage);
   if (positional.length < 1 || positional.length > 2) throw new CommandError(`usage: ${usage} (quote a hint with spaces)`, 2);
   const { subject, control } = resolveControl(subjects, positional[0]);
   const text = positional[1]?.trim() || null;
   if (text !== null && /[\r\n]/.test(text)) throw new CommandError(`${control.path}: the hint is on more than one line`);
-  setWords(subject, control, { hint: text }, `changing the hint of ${control.path}`);
+  setWords(stage, subject, control, { hint: text }, `changing the hint of ${control.path}`);
   if (json) return JSON.stringify({ path: control.path, hint: text, from: control.hint }) + '\n';
   return text === null ? `${control.path} hint removed\n` : `${control.path} hint ${JSON.stringify(text)}\n`;
 }
 
 /** Set (a string) or remove (null) a control's label or hint in `structure.controls`. */
-function setWords(subject: Subject, control: Control, change: { label?: string; hint?: string | null }, what: string): void {
+function setWords(stage: StageSubjectEdit, subject: Subject, control: Control, change: { label?: string; hint?: string | null }, what: string): void {
   const { file, controls } = editable(subject);
   const entry = isRecord(controls[control.key]) ? controls[control.key] as Record<string, Json> : {};
   for (const [field, value] of Object.entries(change)) {
@@ -228,14 +221,14 @@ function setWords(subject: Subject, control: Control, change: { label?: string; 
   for (const field of ['label', 'hint']) if (entry[field] !== undefined) ordered[field] = entry[field];
   if (Object.keys(entry).length) controls[control.key] = { ...ordered, ...entry };
   else delete controls[control.key];
-  save(subject, file, what);
+  stage(subject, file, what);
 }
 
 // ---------- section ----------
 
 const SECTION_USAGE = 'dialstudio section <subject> <Section> [--rename <label>] [--before|--after <Section>] [--collapsed|--expanded]';
 
-function section(subjects: Subject[], args: string[], json: boolean): string {
+function section(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
   const { positional, values, flags } = parseFlags(args, ['--rename', '--before', '--after'], ['--collapsed', '--expanded'], SECTION_USAGE);
   if (positional.length !== 2) throw new CommandError(`usage: ${SECTION_USAGE}`, 2);
   const subject = findSubject(subjects, positional[0]);
@@ -276,7 +269,7 @@ function section(subjects: Subject[], args: string[], json: boolean): string {
   if (collapse !== null) said.push(collapse ? 'starts collapsed' : 'starts open');
   const result = shown(subject, structure);
   checkCapacity(subject.key, subject.sections, result, `${subject.key} section ${JSON.stringify(name)}`, 0);
-  save(subject, file, `changing section ${JSON.stringify(name)} of ${subject.key}`);
+  stage(subject, file, `changing section ${JSON.stringify(name)} of ${subject.key}`);
 
   if (json) return JSON.stringify({ subject: subject.key, section: renamed ?? name, from: name, sections: result }) + '\n';
   const head = `${subject.key} section ${JSON.stringify(name)}`;

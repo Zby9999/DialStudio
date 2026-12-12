@@ -319,17 +319,32 @@ export function isTransition(value: unknown): boolean {
   return value.type === 'spring' && ['stiffness', 'damping', 'mass', 'visualDuration', 'bounce'].every((part) => value[part] === undefined || finite(value[part]));
 }
 
-/**
- * Write Subjects' files with new values, each whole and renamed into place (as the dev server does), so a running
- * page's watcher sees one change and a reader never sees half a file. Every file is written aside before any is
- * renamed, so a failure to write leaves them all as they were.
- */
-export function writeValues(changes: Map<Subject, Record<string, Json>>): void {
-  const files = [...changes].map(([subject, values]) => ({ subject, file: { ...subject.file, values: { ...subject.file.values, ...values } } }));
-  // A single set can span several Subjects. Stamp every staged file before
-  // renaming it so undo can identify this command even with a delayed watcher.
-  writeFiles(files.map(({ subject, file }) => ({ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' })), new Date());
-  for (const { subject, file } of files) subject.file = file;
+export type StageSubjectEdit = (subject: Subject, file: Subject['file'], what: string) => void;
+
+/** Validate every step against the previous step's result. Publish only the last
+ * file per Subject, after checking that no page edited a touched file meanwhile. */
+export function planEdits(batchSubjects?: Subject[]) {
+  const applied = new Map<string, { original: Subject; file: Subject['file']; what: string }>();
+  const stage: StageSubjectEdit = (subject, file, what) => {
+    const original = applied.get(subject.key)?.original ?? subject;
+    applied.set(subject.key, { original, file, what });
+    if (batchSubjects) batchSubjects[batchSubjects.indexOf(subject)] = toSubject(subject.key, file, subject.filePath);
+  };
+  function commit() {
+    const writes = [];
+    for (const { original, file } of applied.values()) {
+      if (sameJson(file, original.file)) continue;
+      writes.push({ file: original.filePath, text: JSON.stringify(file, null, 2) + '\n' });
+    }
+    // One request can span several Subjects. Use one timestamp for undo.
+    if (writes.length) writeFiles(writes, {
+      writtenAt: new Date(),
+      beforePublish() {
+        for (const { original, what } of applied.values()) checkUnchanged(original, what);
+      },
+    });
+  }
+  return { stage, commit };
 }
 
 /** Refuse to write a Subject's file that a running page (a drag) wrote since the command read it. */
@@ -356,7 +371,7 @@ export function isRecord(value: unknown): value is Record<string, Json> {
  * writing aside leaves every file as it was; a failure while renaming puts back the ones already renamed. Each file
  * keeps its permissions. Used when one command changes source and a Subject file together.
  */
-export function writeFiles(writes: { file: string; text: string }[], writtenAt?: Date): void {
+export function writeFiles(writes: { file: string; text: string }[], options?: { writtenAt: Date; beforePublish(): void }): void {
   const staged: { file: string; temp: string; before: string | null }[] = [];
   try {
     for (const { file, text } of writes) {
@@ -366,9 +381,10 @@ export function writeFiles(writes: { file: string; text: string }[], writtenAt?:
       if (!existing) fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(temp, text);
       staged.push({ file, temp, before });
-      if (writtenAt) fs.utimesSync(temp, writtenAt, writtenAt);
+      if (options) fs.utimesSync(temp, options.writtenAt, options.writtenAt);
       if (existing) fs.chmodSync(temp, existing.mode & 0o7777);
     }
+    options?.beforePublish();
   } catch (error) {
     for (const { temp } of staged) fs.rmSync(temp, { force: true });
     throw error;

@@ -225,6 +225,30 @@ try {
   await undo();
   await until(async () => (await values('hero')).gap === 12, 'the next Cmd+Z takes back the earlier command');
 
+  // 11. One batch publishes the final values together. Its Section labels stay outside value history.
+  await until(() => fileValues('hero').gap === 12 && fileValues('box').padLeft === 30, 'both undos persisted');
+  dialstudio('batch', JSON.stringify([
+    ['set', 'hero.gap', '4'],
+    ['label', 'hero.gap', '新间距'],
+    ['set', 'box.padRight', '18'],
+    ['set', 'hero:新间距', '10'],
+  ]));
+  const updated = sidebar.getByRole('slider', { name: '新间距', exact: true });
+  const matches = async (gap, pad) => {
+    const box = await values('box');
+    return (await values('hero')).gap === gap && box.padLeft === pad && box.padRight === pad;
+  };
+  await until(() => matches(10, 18), 'batch applies the last value and both sides of the locked pair');
+  await updated.waitFor();
+  await undo();
+  await until(() => matches(12, 30), 'one undo takes the whole batch back without visiting intermediate values');
+  assert.ok(await updated.isVisible(), 'undo keeps the new label');
+  await until(() => fileValues('hero').gap === 12 && fileValues('box').padLeft === 30, 'undo kept on disk');
+  await redo();
+  await until(() => matches(10, 18), 'one redo reapplies the batch');
+  await until(() => fileValues('hero').gap === 10 && fileValues('box').padLeft === 18, 'redo kept on disk');
+  console.log('A mixed batch has one value history step across Subjects. The new label stays in place.');
+
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');
 } finally {

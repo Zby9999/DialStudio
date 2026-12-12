@@ -8,11 +8,13 @@
 // simply there for the next page load.
 import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
 import { DISCARD_USAGE, discard } from './discard';
-import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize, type OrganizeCommand } from './organize';
+import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize } from './organize';
 import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT, capacity } from './rules';
-import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
+import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, planEdits, type StageSubjectEdit, type Control, type Subject } from './subjects';
 
-export const COMMANDS = ['list', 'get', 'set', 'add', ...ORGANIZE_COMMANDS, 'copy', ...ARCHIVE_COMMANDS, 'save', 'discard'] as const;
+const FILE_COMMANDS = ['list', 'get', 'set', ...ORGANIZE_COMMANDS] as const;
+type FileCommand = (typeof FILE_COMMANDS)[number];
+export const COMMANDS = [...FILE_COMMANDS, 'batch', 'add', 'copy', ...ARCHIVE_COMMANDS, 'save', 'discard'] as const;
 
 // File-only commands do not need the source parser or writer.
 export async function commandUsage() {
@@ -22,6 +24,8 @@ export async function commandUsage() {
                                                     <text> keeps the ones whose label, key or Section contains it
   dialstudio get <subject[.control]>... [--json]    current and default values
   dialstudio set <subject.control> <value>...       change values (all or none) by key or exact <subject:label>
+  dialstudio batch '<JSON array of commands>'       list, get, set, move, label, hint and section together. Each command
+                                                    is an array of strings. Check all steps before writing any file.
 ${ADD_USAGE}
 ${ORGANIZE_USAGE}
   move, label, hint, section: put --brief immediately after the command for just "ok" on success
@@ -57,6 +61,7 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
     if (brief && json) throw new CommandError('give --brief or --json, not both', 2);
     if (brief) args.shift();
     const project = findProject(cwd, root);
+    if (command === 'batch') return { code: 0, out: batch(project, args, json), err: '' };
     const subjects = readSubjects(project, requestedSubjects(command, args));
     if (command === 'save') {
       const { save, notSavedError } = await import('./save');
@@ -69,17 +74,54 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
       const out = command === 'add' ? await add(project, cwd, args, json, subjects) : await copy(project, args, json, subjects);
       return { code: 0, out, err: '' };
     }
-    const out = command === 'list' ? list(subjects, args, json)
-      : command === 'get' ? get(subjects, args, json)
-      : command === 'set' ? set(subjects, args, json)
-      : command === 'discard' ? discard(subjects, args, json, (control) => valueText(control, false))
-      : (ARCHIVE_COMMANDS as readonly string[]).includes(command) ? archive(command as ArchiveCommand, subjects, args, json)
-      : organize(command as OrganizeCommand, subjects, args, json);
+    if (command === 'discard') return { code: 0, out: discard(subjects, args, json, control => valueText(control, false)), err: '' };
+    if ((ARCHIVE_COMMANDS as readonly string[]).includes(command)) {
+      return { code: 0, out: archive(command as ArchiveCommand, subjects, args, json), err: '' };
+    }
+    const { stage, commit } = planEdits();
+    const out = fileCommand(command as FileCommand, subjects, args, json, stage);
+    commit();
     return { code: 0, out: brief ? 'ok\n' : out, err: '' };
   } catch (error) {
     if (error instanceof CommandError) return { code: error.code, out: '', err: `error: ${error.message}\n` };
     return { code: 1, out: '', err: `error: ${error instanceof Error ? error.message : String(error)}\n` };
   }
+}
+
+function fileCommand(command: FileCommand, subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit) {
+  if (command === 'list') return list(subjects, args, json);
+  if (command === 'get') return get(subjects, args, json);
+  if (command === 'set') return set(subjects, args, json, stage);
+  return organize(command, subjects, args, json, stage);
+}
+
+function batch(project: string, args: string[], json: boolean): string {
+  const usage = new CommandError('batch needs one nonempty JSON array of commands, e.g. [["get","card.radius"]]', 2);
+  if (args.length !== 1) throw usage;
+  let steps: unknown;
+  try { steps = JSON.parse(args[0]); } catch { throw usage; }
+  if (!Array.isArray(steps) || steps.length === 0) throw usage;
+  const subjects = readSubjects(project);
+  const { stage, commit } = planEdits(subjects);
+  const replies = steps.map((step, index) => {
+    try {
+      if (!Array.isArray(step) || !step.length || !step.every(arg => typeof arg === 'string')) {
+        throw new CommandError('expected a command as an array of strings', 2);
+      }
+      const [name, ...argv] = step;
+      const command = FILE_COMMANDS.find(item => item === name);
+      if (!command) throw new CommandError(`batch accepts only ${FILE_COMMANDS.join(', ')}`, 2);
+      const options = parseOptions(argv);
+      if (options.root !== undefined || options.json) throw new CommandError('put --root and --json on batch itself', 2);
+      return fileCommand(command, subjects, options.args, json, stage);
+    } catch (error) {
+      if (error instanceof CommandError) throw new CommandError(`batch step ${index + 1}: ${error.message}`, error.code);
+      throw error;
+    }
+  });
+  const out = json ? JSON.stringify(replies.map(reply => JSON.parse(reply))) + '\n' : replies.join('');
+  commit();
+  return out;
 }
 
 function parseOptions(argv: string[]) {
@@ -149,7 +191,7 @@ function resolveSetControl(subjects: Subject[], name: string): { subject: Subjec
   throw new CommandError(`${subject.key} has ${reason} labelled ${JSON.stringify(label)} (see: dialstudio list ${subject.key})`);
 }
 
-function set(subjects: Subject[], args: string[], json: boolean): string {
+function set(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
   const usage = 'usage: dialstudio set <subject.control> <value> [<subject.control> <value>...]';
   if (!args.length) throw new CommandError(usage, 2);
   if (args.length % 2) throw new CommandError(`${args[args.length - 1]} has no value; ${usage}`, 2);
@@ -173,9 +215,9 @@ function set(subjects: Subject[], args: string[], json: boolean): string {
     }
   }
   for (const [subject, values] of bySubject) {
-    if (!Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) bySubject.delete(subject);
+    if (!Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) continue;
+    stage(subject, { ...subject.file, values: { ...subject.file.values, ...values } }, `setting values of ${subject.key}`);
   }
-  writeValues(bySubject);
   if (json) return JSON.stringify(changes.map(({ control, value }) => ({ path: control.path, from: control.value, to: value }))) + '\n';
   return changes.map(({ control, value, note }) => sameJson(control.value, value)
     ? `${control.path} = ${show(value)} (unchanged)\n`
