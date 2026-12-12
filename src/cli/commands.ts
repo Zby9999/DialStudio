@@ -33,12 +33,27 @@ ${DISCARD_USAGE}
 
 export type CommandResult = { code: number; out: string; err: string };
 
+/** Most commands name every Subject they need. Keep full discovery for searches,
+ * source edits and moves whose Subject cannot be inferred from the first argument. */
+function requestedSubjects(command: (typeof COMMANDS)[number], args: string[]): Set<string> | undefined {
+  const owner = (name: string) => name.split(/[.:]/, 1)[0];
+  if (command === 'get') return new Set(args.map(owner));
+  if (command === 'set') return new Set(args.filter((_, i) => i % 2 === 0).map(owner));
+  if (!args[0] || args[0].startsWith('--')) return;
+  if (command === 'section' || command === 'hint' || command === 'label') return new Set([owner(args[0])]);
+  if (command === 'move') {
+    const subject = owner(args[0]);
+    // An explicit cross-Subject move or anchor must keep the usual refusal.
+    if (args.every(arg => !arg.includes('.') || owner(arg) === subject)) return new Set([subject]);
+  }
+}
+
 /** Run one of COMMANDS. Never throws: failures come back as one `error: …` line and a non-zero code. */
 export async function runCommand(command: (typeof COMMANDS)[number], argv: string[], cwd: string): Promise<CommandResult> {
   try {
     const { args, json, root } = parseOptions(argv);
     const project = findProject(cwd, root);
-    const subjects = readSubjects(project);
+    const subjects = readSubjects(project, requestedSubjects(command, args));
     if (command === 'save') {
       const { save, notSavedError } = await import('./save');
       // Saving can partly succeed: the report says what was saved and what was not, and exits 1 when anything was not.

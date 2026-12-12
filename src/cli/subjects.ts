@@ -82,8 +82,9 @@ export function subjectFilePath(project: string, key: string): string {
   return path.join(project, STUDIO_DIR, 'works', DEFAULT_WORK, `${key}.json`);
 }
 
-/** Every Subject of the default work, by key. Files that are not Subject files are skipped. */
-export function readSubjects(project: string): Subject[] {
+/** Read only requested Subjects on the common path. Keep exact directory spelling even on
+ * case-insensitive disks. When a key is missing, discover all valid Subjects for suggestions. */
+export function readSubjects(project: string, requested?: ReadonlySet<string>): Subject[] {
   const dir = path.dirname(subjectFilePath(project, 'x'));
   let names: string[] = [];
   try {
@@ -92,6 +93,7 @@ export function readSubjects(project: string): Subject[] {
     return [];
   }
   const subjects: Subject[] = [];
+  if (requested) names = names.filter(name => name.endsWith('.json') && requested.has(name.slice(0, -5)));
   for (const name of names.sort()) {
     const key = name.endsWith('.json') ? name.slice(0, -5) : '';
     if (!FILE_KEY.test(key)) continue;
@@ -105,7 +107,7 @@ export function readSubjects(project: string): Subject[] {
     if (!isRecord(file) || !isRecord(file.values)) continue;
     subjects.push(toSubject(key, file as Subject['file'], filePath));
   }
-  return subjects;
+  return requested && subjects.length !== requested.size ? readSubjects(project) : subjects;
 }
 
 function toSubject(key: string, file: Subject['file'], filePath: string): Subject {
