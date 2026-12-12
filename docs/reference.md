@@ -375,10 +375,16 @@ card "Card"
 
 ```sh
 dialstudio list [<text>]                # every Subject, Section and control; <text> keeps the ones whose label, key or Section contains it
+dialstudio list --brief card             # inspect structure, labels and capacity without values
 dialstudio get card.radius              # card.radius = 32 (default 24)
 dialstudio set card.radius 40           # card.radius 32 → 40
+dialstudio set card:圆角 40             # the same control by its exact label in Card
 dialstudio set card.radius 40 card.visible false   # several at once, all or none
 ```
+
+`set` accepts an exact `<subject>:<label>` as well as a key. Quote the whole argument when the label contains spaces. The label must identify exactly one live control in that Subject. Ambiguous labels list the candidate keys. Missing or retired-only labels stop the entire command. Output uses the canonical key in either case. Naming the same control by label and key with conflicting values rejects the whole command. Repeating the same parsed value reports it once.
+
+When one request changes several Subjects, put the key/value pairs in one `set`. All values are checked before writing any files. The Workbench undoes the command in one step. A second `set` has its own step even if it runs immediately after the first.
 
 `list` prints one line per Subject, `key "label"`, then one line per control, `key "label" = value (default …) type and range`, ending with `hint "…"` when it has one; a control without a label shows `(no label)`. Controls come in the order the sidebar shows them, and those in a Section follow a `section "<label>"` line, indented:
 
@@ -393,11 +399,29 @@ card "Card"
 
 When the page is running with the Vite plugin or through the dev proxy (Next.js, a site without a bundler), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
 
+`list --brief [<text>]` keeps keys, labels, types, Sections, hints, pairs, color token names, capacity warnings and archive and retirement markers. It omits current values, defaults and individual slider ranges. Use `get` or the ordinary listing to check values and limits.
+
+#### Combining commands
+
+Use `batch` for one request that mixes value and layout edits, or a known sequence of organizing commands. Supply one JSON array. Each step is an array of strings beginning with `list`, `get`, `set`, `move`, `label`, `hint` or `section`. Quote numeric values too.
+
+```sh
+dialstudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"],["get","card.radius"]]'
+```
+
+The second step sees the new label and the third sees the new value. Text replies appear in order after success. Put `--root` and `--json` on `batch` itself. JSON output is an array of the individual JSON replies. A text step may use `--brief` on `list` or an organizing command.
+
+Validation happens in memory. A rejected step reports its position, starting at 1, without publishing earlier edits or replies. The CLI checks for intervening edits to the files it is about to replace, then publishes at most one file per changed Subject. If a running page writes during staging, the CLI rechecks the affected files and stops on a conflict. A page waiting for a CLI write merges its own pending values with the result. A net no-op leaves the file intact. Undo restores the previous values in one step and leaves the new structure in place. Use separate commands if the user needs intermediate states or separate undo steps. Source edits, Save, archive, restore and discard use their own commands.
+
+When the CLI and the running dev server share the same OS temporary directory, [short-lived notifications](adr/0002-sidecar-json-as-only-persistence.md#rapid-cli-edits-31) preserve the order of rapid value changes even while the server is busy. Each command has its own ID, so two commands can share a timestamp and still undo separately. If those notifications are unavailable, the page follows the files and may miss intermediate values overwritten before it can read them.
+
+#### Preset interfaces
+
 For custom preset interfaces (the timeline's Versions menu uses these), use `DialStore.savePreset`, `loadPreset`, `deletePreset`, `renamePreset`, `getPresets`, `getActivePresetId`, and `clearActivePreset`. `renamePreset(id, null, name)` renames V1. `hasEdits(id)` says whether the visible values differ from what the selected version holds, and `keepEdits(id)` makes them part of it. Presets last for the page's lifetime.
 
 ### Adding controls and Subjects
 
-`dialstudio add` adds a control in one step: it puts the declaration into the config of the Subject with that key in the source (found by key, in `.js`, `.jsx`, `.ts`, `.tsx` and inline `<script>`, never by line), writes the label, hint and Section into the Subject's file with its value, default and declaration, and prints the path to read the value by. What is left is wiring the value into the component.
+`dialstudio add` adds a control in one step: it puts the declaration into the config of the Subject with that key in the source (found by key, in `.js`, `.jsx`, `.ts`, `.tsx` and inline `<script>`, never by line), writes the label, hint and Section into the Subject's file with its value, default and declaration, and prints the path to read the value by. What is left is wiring the value into the component. If the source or Subject changes before publication, the command stops so the next attempt can use the new contents.
 
 ```sh
 dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint 卡片投影的模糊半径
@@ -435,6 +459,10 @@ A React file with no Subject yet is refused with the line to put in the componen
 The running page follows: the Subject file reaches it as with `set`, and the source change as a hot update (React Fast Refresh, Next.js) or a reload (a module that accepts no hot update). `dialstudio serve` reloads its pages when any of the site's files changes (not `dialstudio/`, dot-files or `node_modules`), since a site without a bundler has no hot update; where the system cannot watch a folder tree it says so once and pages must be reloaded by hand.
 
 ### Organizing
+
+In `move`, give the Subject on the first key. Later bare keys refer to that Subject, including the anchor for `--before` or `--after`. For example, `dialstudio move card.shadow tint --section 外观` has the same effect as spelling out both paths. A move across Subjects is refused.
+
+For scripted changes, place `--brief` immediately after `move`, `label`, `hint` or `section`. The command prints `ok` on success and keeps the usual exit code and full error message on refusal. Use the normal reply to see the change or `--json` for structured output. Combining `--brief` and `--json` is an error.
 
 Moving, ordering, relabelling and Sections are data (docs/adr/0003): these commands change only `structure` in the Subject's file, never the source, so a running page's sidebar follows at once with no reload or hot update, and no value changes.
 

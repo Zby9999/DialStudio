@@ -3,7 +3,8 @@
 //   hero "Hero": size [40, 0, 100, 1], gap [8, 0, 32, 1]
 // with the page showing them in #size and #gap, and `window.__load` set once per full load.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -39,6 +40,26 @@ export function dialstudio(cli, cwd, ...args) {
   const result = spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
   assert.equal(result.status, 0, `dialstudio ${args.join(' ')} succeeds (${result.stderr})`);
   return result.stdout;
+}
+
+/** Adjacent CLI processes can finish inside one directory notification on macOS.
+ * Leave the server's event loop free just as it is for commands from a shell. */
+export async function checkSuccessiveSets({ bench, project, cli, gap, original }) {
+  const key = /Mac/.test(await bench.evaluate(() => navigator.platform)) ? 'Meta' : 'Control';
+  const values = [4, 15, 21, 9, 17];
+  const file = path.join(project, 'dialstudio/works/default/hero.json');
+  const reached = value => until(async () =>
+    (await gap()) === value && JSON.parse(fs.readFileSync(file, 'utf8')).values.gap === value,
+    `separate commands must reach gap ${value} in order`);
+  await reached(original);
+  for (const value of values) {
+    await promisify(execFile)(process.execPath, [cli, 'set', 'hero.gap', String(value)], { cwd: project });
+  }
+  await reached(values.at(-1));
+  for (const value of [original, ...values.slice(0, -1)].reverse()) {
+    await bench.keyboard.press(`${key}+z`);
+    await reached(value);
+  }
 }
 
 /**
@@ -103,6 +124,7 @@ export async function checkHost({ browser, origin, project, cli, host }) {
   // Give the page a moment: it must not write anything back over the command's values.
   await bench.waitForTimeout(400);
   assert.equal(text(), heroFileText({ size: 70, gap: 20 }), `${host}: the file's text, as on every host`);
+  await checkSuccessiveSets({ bench, project, cli, gap: () => shown('gap'), original: 20 });
 
   // A reload of the workbench brings the kept values back.
   await bench.reload();

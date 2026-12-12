@@ -47,12 +47,14 @@ export function isLoopbackHostname(hostname: string): boolean {
 
 /** `globalThis[Symbol.for(SUBJECT_FILES_KEY)]` holds the page's bridge to its Subject files (SubjectFileBridge in the store). */
 export const SUBJECT_FILES_KEY = 'dialstudio.subjectFiles';
+/** A live page can undo this many previous value changes. */
+export const VALUE_HISTORY_LIMIT = 200;
 /**
  * Page → dev server: keep a Subject's file. Data: `{ work, from, subject, text, base }`, `from` naming the page and
  * `base` the text the page expects the file to hold (null: no file); a write whose base is out of date is refused.
  */
 export const SUBJECT_WRITE_EVENT = 'dialstudio:subject-write';
-/** Dev server → pages: a Subject's file changed. Data: `{ work, from, subject, text }`: `from` the page that wrote it, null for a change made outside any page; text null when it was deleted. */
+/** Dev server → pages: a Subject's file changed. Data: `{ work, from, subject, text }`: `from` names the page that wrote it, or null for an external change. A deletion has null text. Live CLI changes also carry a shared `commandId` and the file modification time `writtenAt`. */
 export const SUBJECT_CHANGED_EVENT = 'dialstudio:subject-changed';
 /**
  * Page → dev server, each time the page's change channel connects: send me every Subject file as it is now. Data:

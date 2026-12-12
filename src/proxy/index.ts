@@ -18,7 +18,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { consoleLogger, isLoopback, type Logger } from '../host/shared';
-import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from '../vite/subject-files';
+import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite, watchReplacements, type SubjectFiles } from '../vite/subject-files';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { WORKBENCH_PATH } from '../workbench/protocol';
 import { DEFAULT_WORK, MAX_SUBJECT_FILE, STUDIO_DIR, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
@@ -88,7 +88,10 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     const line = `data: ${JSON.stringify({ event, data })}\n\n`;
     for (const stream of streams) stream.write(line);
   };
-  const stopWatching = watchSubjectFiles(files, (change) => broadcast(SUBJECT_CHANGED_EVENT, { work: DEFAULT_WORK, from: null, ...change }));
+  const changes = watchReplacements(files, change => {
+    if (change) broadcast(SUBJECT_CHANGED_EVENT, { work: DEFAULT_WORK, from: null, ...change });
+  });
+  const stopWatching = watchSubjectFiles(files, changes.report);
   const stopWatchingSite = served ? watchServedFiles(served, path.join(root, STUDIO_DIR), logger, () => broadcast(SOURCE_CHANGED_EVENT, null)) : () => {};
   const keepAlive = setInterval(() => {
     for (const stream of streams) stream.write(': keep-alive\n\n');
@@ -136,6 +139,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       res.write(': connected\n\n');
       streams.add(res);
+      res.once('close', changes.connect());
       res.on('close', () => streams.delete(res));
       return;
     }
@@ -489,7 +493,7 @@ function watchServedFiles(dir: string, studio: string, logger: Logger, onChange:
  * Follow the work's folder for changes made outside any page. The folder may not exist yet (no Subject kept so far)
  * or go away (a git checkout): it is looked for again every half second until it can be watched.
  */
-function watchSubjectFiles(files: SubjectFiles, onChange: (change: { subject: string; text: string | null }) => void): () => void {
+function watchSubjectFiles(files: SubjectFiles, report: (file: string) => void): () => void {
   let watcher: fs.FSWatcher | null = null;
   let timer: NodeJS.Timeout | null = null;
   let stopped = false;
@@ -502,10 +506,6 @@ function watchSubjectFiles(files: SubjectFiles, onChange: (change: { subject: st
       return;
     }
     for (const name of names) report(path.join(files.dir, name));
-  };
-  const report = (file: string) => {
-    const change = files.changed(file);
-    if (change) onChange(change);
   };
   const start = () => {
     if (stopped) return;

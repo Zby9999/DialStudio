@@ -57,6 +57,64 @@ function test(name, body) {
 }
 
 try {
+  test('add: two Subjects sharing a module cannot overwrite each other’s declarations', () => {
+    const target = path.join(scratch, 'shared-source');
+    fs.cpSync(project, target, { recursive: true });
+    const inject = path.join(scratch, 'second-add.cjs');
+    fs.writeFileSync(inject, `
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const { execFileSync } = require('node:child_process');
+      const mkdir = fs.mkdirSync;
+      let added = false;
+      fs.mkdirSync = function (dir, ...args) {
+        // The first CLI has read App.tsx. Let the second finish before the first can publish.
+        if (!added && dir === path.resolve('dialstudio/works/default')) {
+          added = true;
+          execFileSync(process.execPath, [process.argv[1], 'add', 'card.pad', 'slider', '8', '0', '32', '1', '--label', '内边距']);
+        }
+        return mkdir(dir, ...args);
+      };
+    `);
+    const result = spawnSync(process.execPath, ['--require', inject, cli, 'add', 'hero.gap', 'slider', '8', '0', '32',
+      '--label', '间距', '--section', '布局'], { cwd: target, encoding: 'utf8' });
+    const dir = path.join(target, 'dialstudio/works/default');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'card.json'), 'utf8')).values.pad, 8);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /App\.tsx.*changed on disk/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'hero.json'), 'utf8')), file('hero'));
+    const after = fs.readFileSync(path.join(target, 'src/App.tsx'), 'utf8');
+    assert.match(after, /pad: \[8, 0, 32, 1\]/);
+    assert.doesNotMatch(after, /gap:/);
+  });
+
+  test('add: a page edit while staging preserves the drag and cancels the source edit', () => {
+    const target = path.join(scratch, 'concurrent');
+    fs.cpSync(project, target, { recursive: true });
+    const inject = path.join(scratch, 'edit.cjs');
+    fs.writeFileSync(inject, `
+      const fs = require('node:fs');
+      const write = fs.writeFileSync;
+      fs.writeFileSync = function (name, ...args) {
+        write(name, ...args);
+        if (name.endsWith('.tmp') && name.includes('App.tsx.')) {
+          const file = 'dialstudio/works/default/hero.json';
+          const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+          data.values.size = 75;
+          write(file, JSON.stringify(data));
+        }
+      };
+    `);
+    const result = spawnSync(process.execPath, ['--require', inject, cli, 'add', 'hero.gap', 'slider', '8', '0', '32',
+      '--label', '间距', '--section', '布局'], { cwd: target, encoding: 'utf8' });
+    const dir = path.join(target, 'dialstudio/works/default');
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /hero.json changed while adding/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'hero.json'), 'utf8')), { ...file('hero'), values: { size: 75 } });
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['backdrop.json', 'hero.json']);
+    assert.equal(fs.readFileSync(path.join(target, 'src/App.tsx'), 'utf8'), source('App.tsx'));
+  });
+
   test('add: the declaration goes into the Subject\'s config in the source, found by key', () => {
     const out = ok(['add', 'hero.gap', 'slider', '8', '0', '32', '--label', '间距', '--section', '布局', '--hint', '标题与正文之间']);
     assert.equal(out, 'added hero.gap slider 8 (0..32 step 1) "间距" in section "布局" (src/App.tsx:10)\nin code: hero.gap\n');
@@ -106,7 +164,43 @@ try {
     });
   });
 
-  test('add: a config imported from another module is changed in that module', () => {
+  test('add: retargeting an import or re-export during staging leaves its old config untouched', () => {
+    for (const entry of ['Title.tsx', 'reexport.ts', 'subject-id.ts']) {
+      const copy = path.join(scratch, 'retargeted-' + entry);
+      fs.cpSync(project, copy, { recursive: true });
+      const sourceDir = path.join(copy, 'src');
+      let change = source('Title.tsx').replace("'Title', TITLE,", "'Title', { size: 24 },");
+      if (entry === 'reexport.ts') {
+        change = 'export const TITLE = { size: 24 };';
+        fs.writeFileSync(path.join(sourceDir, 'Title.tsx'), source('Title.tsx').replace("'./config'", "'./reexport'"));
+        fs.writeFileSync(path.join(sourceDir, entry), "export { TITLE } from './config';");
+      } else if (entry === 'subject-id.ts') {
+        change = "export const id = 'other';";
+        fs.writeFileSync(path.join(sourceDir, 'Title.tsx'), "import { id } from './subject-id';\n" +
+          source('Title.tsx').replace("id: 'title'", "id"));
+        fs.writeFileSync(path.join(sourceDir, entry), "export const id = 'title';");
+      }
+      const inject = path.join(scratch, 'switch-import.cjs');
+      fs.writeFileSync(inject, `
+        const fs = require('node:fs');
+        const write = fs.writeFileSync;
+        fs.writeFileSync = function (name, ...args) {
+          write(name, ...args);
+          if (name.endsWith('.tmp') && name.includes('config.ts.')) write('src/${entry}', ${JSON.stringify(change)});
+        };
+      `);
+      const changed = spawnSync(process.execPath, ['--require', inject, cli, 'add', 'title.weight', 'slider', '400',
+        '100', '900', '100', '--label', '字重'], { cwd: copy, encoding: 'utf8' });
+      assert.equal(changed.status, 1, 'a change of config must cancel the edit to the old import');
+      assert.ok(changed.stderr.includes(entry), changed.stderr);
+      assert.match(changed.stderr, /changed on disk/);
+      assert.equal(fs.readFileSync(path.join(sourceDir, entry), 'utf8'), change);
+      assert.equal(fs.readFileSync(path.join(sourceDir, 'config.ts'), 'utf8'), source('config.ts'));
+      assert.ok(!fs.existsSync(path.join(copy, 'dialstudio/works/default/title.json')));
+    }
+  });
+
+  test('add: an unchanged importing module uses the edited declaration', () => {
     assert.equal(ok(['add', 'title.weight', 'slider', '400', '100', '900', '100', '--label', '字重']), 'added title.weight slider 400 (100..900 step 100) "字重" (src/config.ts:3)\nin code: title.weight\n');
     assert.equal(source('config.ts'), 'export const TITLE = {\n  size: [40, 0, 100],\n  weight: [400, 100, 900, 100],\n};\n');
   });

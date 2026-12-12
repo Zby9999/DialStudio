@@ -66,6 +66,10 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
   // What the disk will hold once this page's writes in flight land: each write names it as its base, and the
   // server refuses a write whose base is not what the disk holds (someone else wrote in between).
   const expected = new Map(embedded);
+  // External observations can change the expected base while a real write
+  // from this page is still in flight. Remember which one was sent last.
+  const lastSent = new Map();
+  const retried = new Set();
   const pending = new Map();
   const listeners = new Set();
   let timer = null;
@@ -76,6 +80,7 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
       const base = expected.has(subject) ? expected.get(subject) : null;
       channel.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page, subject, text, base });
       expected.set(subject, text);
+      lastSent.set(subject, text);
     }
     pending.clear();
   };
@@ -122,6 +127,7 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
       const text = JSON.stringify(file);
       if (texts.get(subject) === text) return;
       texts.set(subject, text);
+      retried.delete(subject);
       schedule(subject, text);
     },
     subscribe(listener) {
@@ -131,12 +137,29 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
   };
   // A change made elsewhere (an agent's \`dialstudio set\`, another page): it wins over this page's writes in
   // flight, which the server refuses, but this page's changes not yet on disk are kept and written again.
-  const adopt = (subject, text, writtenAt) => {
-    if ((disk.has(subject) ? disk.get(subject) : null) === text) return;
+  const adopt = (subject, text, writtenAt, commandId) => {
+    // Reconnect or a refusal can report the last confirmed file, including
+    // absence. A lost write never established the expected base.
+    if ((disk.get(subject) ?? null) === text) {
+      if ((expected.get(subject) ?? null) !== text) {
+        if (text === null) expected.delete(subject);
+        else expected.set(subject, text);
+        const mine = texts.get(subject);
+        // One automatic retry per edit or reconnect. A persistent disk
+        // failure must not start a write loop.
+        if (mine !== undefined && mine !== text && !retried.has(subject)) {
+          retried.add(subject);
+          schedule(subject, mine);
+        }
+      }
+      return;
+    }
     let file = null;
     if (text === null) {
       disk.delete(subject);
       expected.delete(subject);
+      lastSent.delete(subject);
+      retried.delete(subject);
       texts.delete(subject);
       pending.delete(subject);
     } else {
@@ -149,7 +172,7 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
       else schedule(subject, merged);
     }
     for (const listener of [...listeners]) {
-      try { listener(subject, file, writtenAt); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
+      try { listener(subject, file, writtenAt, commandId); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
     }
   };
   channel.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
@@ -157,11 +180,23 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
     const subject = change.subject;
     const text = typeof change.text === 'string' ? change.text : null;
     if (change.from === page) {
-      // A write of this page's landed.
-      if (text !== null) disk.set(subject, text);
+      if (text === null) return;
+      if (lastSent.get(subject) === text) {
+        lastSent.delete(subject);
+        retried.delete(subject);
+        // A command can briefly match the drag, revert it, and leave the
+        // original base valid. The accepted write then wins on disk too.
+        if (!pending.has(subject) && texts.get(subject) === disk.get(subject) && texts.get(subject) !== text) {
+          adopt(subject, text, null);
+          return;
+        }
+        expected.set(subject, text);
+        if (pending.get(subject) === text) pending.delete(subject);
+      }
+      disk.set(subject, text);
       return;
     }
-    adopt(subject, text, typeof change.writtenAt === 'number' ? change.writtenAt : null);
+    adopt(subject, text, typeof change.writtenAt === 'number' ? change.writtenAt : null, change.commandId);
   });
   // The files as they are now, asked for each time the channel connects (issue #54): a change made after this page
   // read them and before it connected went out to the pages connected then, not to this one. Each file that differs
@@ -171,14 +206,17 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
     const files = snapshot.files;
     if (!files || typeof files !== 'object') return;
     const entry = (subject) => (Object.hasOwn(files, subject) ? files[subject] : null);
-    for (const subject of new Set([...disk.keys(), ...Object.keys(files)])) {
+    for (const subject of new Set([...disk.keys(), ...expected.keys(), ...Object.keys(files)])) {
       const file = entry(subject);
       // There but not a Subject file (half-saved by an editor): keep what this page has until the next save.
       if (file && typeof file.text !== 'string') continue;
       adopt(subject, file ? file.text : null, file && typeof file.writtenAt === 'number' ? file.writtenAt : null);
     }
   });
-  channel.ready(() => channel.send(${JSON.stringify(SUBJECT_SYNC_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page }));
+  channel.ready(() => {
+    retried.clear();
+    channel.send(${JSON.stringify(SUBJECT_SYNC_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page });
+  });
   // Leaving the page sends what is still waiting.
   window.addEventListener('pagehide', flush);
   globalThis[FILES] ??= bridge;

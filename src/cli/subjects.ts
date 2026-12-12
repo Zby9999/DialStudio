@@ -4,12 +4,15 @@
 // `structure` holds Sections, labels and hints (src/store/structure.ts, docs/adr/0003).
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { parseColor } from '../color';
 import { tokenNameOf, tokenReference } from '../color-reference';
 import { roundValue } from '../numeric';
 import { parseRetired } from '../store/retired';
 import { arrange, isArchived, sectionByKey, type SectionData } from '../store/structure';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
+import { publishSubjects } from '../writer/subject-publication';
+import { notifyCommand } from '../writer/live-commands';
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -82,8 +85,9 @@ export function subjectFilePath(project: string, key: string): string {
   return path.join(project, STUDIO_DIR, 'works', DEFAULT_WORK, `${key}.json`);
 }
 
-/** Every Subject of the default work, by key. Files that are not Subject files are skipped. */
-export function readSubjects(project: string): Subject[] {
+/** Read only requested Subjects on the common path. Keep exact directory spelling even on
+ * case-insensitive disks. When a key is missing, discover all valid Subjects for suggestions. */
+export function readSubjects(project: string, requested?: ReadonlySet<string>): Subject[] {
   const dir = path.dirname(subjectFilePath(project, 'x'));
   let names: string[] = [];
   try {
@@ -92,6 +96,7 @@ export function readSubjects(project: string): Subject[] {
     return [];
   }
   const subjects: Subject[] = [];
+  if (requested) names = names.filter(name => name.endsWith('.json') && requested.has(name.slice(0, -5)));
   for (const name of names.sort()) {
     const key = name.endsWith('.json') ? name.slice(0, -5) : '';
     if (!FILE_KEY.test(key)) continue;
@@ -105,7 +110,7 @@ export function readSubjects(project: string): Subject[] {
     if (!isRecord(file) || !isRecord(file.values)) continue;
     subjects.push(toSubject(key, file as Subject['file'], filePath));
   }
-  return subjects;
+  return requested && subjects.length !== requested.size ? readSubjects(project) : subjects;
 }
 
 function toSubject(key: string, file: Subject['file'], filePath: string): Subject {
@@ -317,15 +322,57 @@ export function isTransition(value: unknown): boolean {
   return value.type === 'spring' && ['stiffness', 'damping', 'mass', 'visualDuration', 'bounce'].every((part) => value[part] === undefined || finite(value[part]));
 }
 
-/**
- * Write Subjects' files with new values, each whole and renamed into place (as the dev server does), so a running
- * page's watcher sees one change and a reader never sees half a file. Every file is written aside before any is
- * renamed, so a failure to write leaves them all as they were.
- */
-export function writeValues(changes: Map<Subject, Record<string, Json>>): void {
-  const files = [...changes].map(([subject, values]) => ({ subject, file: { ...subject.file, values: { ...subject.file.values, ...values } } }));
-  writeFiles(files.map(({ subject, file }) => ({ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' })));
-  for (const { subject, file } of files) subject.file = file;
+export type StageSubjectEdit = (subject: Subject, file: Subject['file'], what: string) => void;
+
+// Organizing an old Subject may materialize missing sections and controls.
+// If the last step cancels the edit, keep the original shape and field order.
+function comparableStructure(structure: Json | undefined) {
+  return { sections: [], controls: {}, ...(isRecord(structure) ? structure : {}) };
+}
+
+/** Validate every step against the previous step's result. Publish only the last
+ * file per Subject, after checking that no page edited a touched file meanwhile. */
+export function planEdits(batchSubjects?: Subject[]) {
+  const applied = new Map<string, { original: Subject; file: Subject['file']; what: string }>();
+  const stage: StageSubjectEdit = (subject, file, what) => {
+    const original = applied.get(subject.key)?.original ?? subject;
+    applied.set(subject.key, { original, file, what });
+    if (batchSubjects) batchSubjects[batchSubjects.indexOf(subject)] = toSubject(subject.key, file, subject.filePath);
+  };
+  async function commit() {
+    const writes: FileEdit[] = [];
+    const values: FileEdit[] = [];
+    for (const { original, file } of applied.values()) {
+      const initial = original.file.structure;
+      if (initial !== file.structure && isDeepStrictEqual(comparableStructure(initial), comparableStructure(file.structure))) {
+        if (initial === undefined) delete file.structure;
+        else file.structure = initial;
+      }
+      if (sameJson(file, original.file)) continue;
+      const edit = { file: original.filePath, text: JSON.stringify(file, null, 2) + '\n' };
+      writes.push(edit);
+      if (!sameJson(file.values, original.file.values)) values.push(edit);
+    }
+    await writeSubjectChanges(writes, () => {
+      for (const { original, what } of applied.values()) checkUnchanged(original, what);
+    }, values);
+  }
+  return { stage, commit };
+}
+
+export type FileEdit = { file: string; text: string };
+
+/** Subject files go first, followed by any source edits. Keep the same guard
+ * through the last rename and use one timestamp for the command's values. */
+export async function writeSubjectChanges(writes: FileEdit[], beforePublish: () => void, values: FileEdit[] = []) {
+  if (!writes.length) return;
+  const dir = path.dirname(writes[0].file);
+  fs.mkdirSync(dir, { recursive: true });
+  await publishSubjects(dir, () => {
+    const writtenAt = new Date();
+    writeFiles(writes, { dir, writtenAt, beforePublish });
+    if (values.length) notifyCommand(dir, values, writtenAt.getTime());
+  });
 }
 
 /** Refuse to write a Subject's file that a running page (a drag) wrote since the command read it. */
@@ -336,11 +383,12 @@ export function checkUnchanged(subject: Subject, what: string): void {
   } catch {
     // Gone or unreadable: it changed.
   }
-  if (!sameJson(now, subject.file)) throw new CommandError(`${STUDIO_DIR}/works/${DEFAULT_WORK}/${subject.key}.json changed while ${what}; nothing was written, run the command again`);
+  // Key order in a declaration can affect the sidebar. Preserve any such edits.
+  if (JSON.stringify(now) !== JSON.stringify(subject.file)) throw new CommandError(`${STUDIO_DIR}/works/${DEFAULT_WORK}/${subject.key}.json changed while ${what}; nothing was written, run the command again`);
 }
 
 export function sameJson(a: Json, b: Json): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return a === b || (a !== null && typeof a === 'object' && isDeepStrictEqual(a, b));
 }
 
 export function isRecord(value: unknown): value is Record<string, Json> {
@@ -352,17 +400,20 @@ export function isRecord(value: unknown): value is Record<string, Json> {
  * writing aside leaves every file as it was; a failure while renaming puts back the ones already renamed. Each file
  * keeps its permissions. Used when one command changes source and a Subject file together.
  */
-export function writeFiles(writes: { file: string; text: string }[]): void {
+export function writeFiles(writes: FileEdit[], options?: { dir: string; writtenAt: Date; beforePublish(): void }): void {
   const staged: { file: string; temp: string; before: string | null }[] = [];
   try {
     for (const { file, text } of writes) {
-      const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+      const existing = fs.statSync(file, { throwIfNoEntry: false });
+      const before = existing ? fs.readFileSync(file, 'utf8') : null;
       const temp = `${file}.${process.pid}.tmp`;
-      fs.mkdirSync(path.dirname(file), { recursive: true });
+      if (!existing) fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(temp, text);
       staged.push({ file, temp, before });
-      if (before !== null) fs.chmodSync(temp, fs.statSync(file).mode & 0o7777);
+      if (options && path.dirname(file) === options.dir) fs.utimesSync(temp, options.writtenAt, options.writtenAt);
+      if (existing) fs.chmodSync(temp, existing.mode & 0o7777);
     }
+    options?.beforePublish();
   } catch (error) {
     for (const { temp } of staged) fs.rmSync(temp, { force: true });
     throw error;

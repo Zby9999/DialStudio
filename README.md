@@ -185,6 +185,10 @@ Which Section a control is in, the order, its label and its hint live next to th
 
 Controls in no Section come first, in the order the code declares them; then each Section, its controls in the order listed. Sections are one level. Editing `structure` changes the sidebar at once, with no reload or hot update, and changes no value or code: a control's path stays `card.shadowBlur` whichever Section it is in. A hint shows when the pointer rests on the control. A control with no label shows its key and warns in development. `dialstudio list` prints labels, hints and Sections. See [structure](docs/reference.md#sections-labels-and-hints).
 
+Use `dialstudio set card:圆角 20 hero.titleSize 68` to change two values in one undo step. A label must match exactly one control in the named Subject. To inspect the layout, run `dialstudio list --brief card`. In `dialstudio move card.shadow tint --section 外观` the second key inherits the first Subject. Add `--brief` right after `move` for a short success reply.
+
+For several changes in one request, use `dialstudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"]]'`. Each step sees earlier edits. All steps must pass before any file changes. Use separate commands for separate undo steps, even when editing the same control quickly. See the [CLI examples](docs/reference.md#from-the-command-line).
+
 ### The workbench
 
 Open the address the dev server prints as `Workbench`:
@@ -355,6 +359,8 @@ Individual controls and `DialStore` are exported for building your own layout. A
 The [Skill evaluation guide](eval/skill/README.md#verifying-v1) explains how to verify the 48 reviewed cases. The runner checks the frozen set before starting an agent. The [v1 results](eval/skill/results-v1.md) cover three consecutive runs of the revised Skill, including the two replies that failed a removal check.
 
 ## Contributing
+
+Run `npm run benchmark:speed` to compare 30 offline tasks against DialKit 2.2.1 and 2.3.0. The [speed benchmark](docs/speed-benchmark.md) records calls, tool input and output tokens, elapsed time and the remaining gaps.
 
 Maintainers can use the [release checklist](docs/releasing.md) to test one package archive and verify the public installation.
 

@@ -7,10 +7,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_WORK, FILE_KEY, MAX_SUBJECT_FILE, STUDIO_DIR } from '../writer/protocol';
+import { publicationPending, publishSubjects } from '../writer/subject-publication';
+import { listenForCommands } from '../writer/live-commands';
 
 export type SubjectTexts = Record<string, string>;
 /** Every Subject file by Subject: its compact text, or null when the file is there but not a Subject file (half-saved by an editor), and its mtime. */
 export type SubjectSnapshot = Record<string, { text: string | null; writtenAt: number | null }>;
+type SubjectChange = { subject: string; text: string | null; writtenAt: number | null; commandId?: string };
 
 export interface SubjectFiles {
   /** `dialstudio/works/<work>`. */
@@ -28,7 +31,7 @@ export interface SubjectFiles {
    * something else, someone wrote it in between (`dialstudio set` mid-drag). If the file already matches the
    * request, confirm it so the sender can advance its base. Otherwise return the file with `external` for merging.
    */
-  write(subject: string, text: string, base?: string | null): Promise<{ text: string; external: boolean; writtenAt?: number | null } | null>;
+  write(subject: string, text: string, base?: string | null): Promise<{ text: string | null; external: boolean; writtenAt?: number | null } | null>;
   /**
    * Every Subject file of the work as it is now, with its mtime, for a page catching up (SUBJECT_SYNC_EVENT). Read
    * once the writes queued before the call have landed, so it is never older than what they told their pages.
@@ -40,10 +43,12 @@ export interface SubjectFiles {
   /**
    * A file event under `dir`. Returns the Subject and its compact text (null when deleted) when the change did not
    * come from `write`, so the page should hear about it; null otherwise. `writtenAt` is when the file was written
-   * (its mtime, null when deleted): files one command wrote share it to within milliseconds, so the page's undo
+   * (its mtime, null when deleted): files one set or batch wrote share a timestamp, so the page's undo
    * history makes them one step whenever the watcher reports them.
    */
-  changed(file: string): { subject: string; text: string | null; writtenAt: number | null } | null;
+  changed(file: string): SubjectChange | null;
+  /** Keep command notifications only while this host has pages. */
+  listen(hear: (change: SubjectChange) => void): () => void;
 }
 
 /** Compact JSON of a Subject file's contents, or null when they are not one. */
@@ -55,6 +60,69 @@ export function compactSubjectText(text: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** On macOS a directory event can cover two completed CLI commands. By then
+ * only the last value is on disk. Watch the files themselves while a page is
+ * connected. Directory events still discover new files and cover watch errors. */
+export function watchReplacements(files: SubjectFiles, notify: (change: SubjectChange | null) => void) {
+  const active = new Map<string, fs.FSWatcher>();
+  const deferred = new Set<string>();
+  let clients = 0;
+  let stop: (() => void) | undefined;
+  function follow(file: string) {
+    if (!clients || process.platform !== 'darwin' || active.has(file)) return;
+    try {
+      const watcher = fs.watch(file, { persistent: false }, () => {
+        if (active.get(file) !== watcher) return;
+        // Atomic rename replaces the inode. Attach to the replacement first.
+        release();
+        report(file);
+      });
+      function release() {
+        if (active.get(file) === watcher) active.delete(file);
+        watcher.close();
+      }
+      active.set(file, watcher);
+      watcher.on('error', release);
+    } catch {
+      // A deletion or a file descriptor limit leaves the directory watcher in charge.
+    }
+  }
+  function report(file: string) {
+    if (!files.owns(file)) return;
+    follow(file);
+    // A watcher can run between two renames, even when the second rename
+    // will fail and the first will be rolled back. Read the committed state.
+    if (deferred.has(file)) return;
+    if (clients && publicationPending(files.dir)) {
+      deferred.add(file);
+      setTimeout(() => {
+        deferred.delete(file);
+        report(file);
+      }, 5).unref();
+      return;
+    }
+    notify(files.changed(file));
+  }
+  function connect() {
+    if (++clients === 1) stop = files.listen(notify);
+    if (clients === 1 && process.platform === 'darwin') {
+      let names: string[] = [];
+      try { names = fs.readdirSync(files.dir); } catch { /* the first file may not exist yet */ }
+      for (const name of names) {
+        const file = path.join(files.dir, name);
+        if (files.owns(file)) follow(file);
+      }
+    }
+    return () => {
+      if (--clients) return;
+      stop?.();
+      for (const watcher of active.values()) watcher.close();
+      active.clear();
+    };
+  }
+  return { report, connect };
 }
 
 function fileTime(file: string): number | null {
@@ -69,6 +137,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
   const dir = path.join(root, STUDIO_DIR, 'works', DEFAULT_WORK);
   // A watcher event can be skipped only if every page already knows this text (null for a missing file).
   const known = new Map<string, string | null>();
+  let commands: ReturnType<typeof listenForCommands>;
   // A page can load or sync between two edits before the watcher sees either (#122). If it saw a different
   // file, even a change back to the last broadcast must reach it. Never mark the page's own read as broadcast.
   const forgetDifferences = (seen: (subject: string) => string | null | undefined) => {
@@ -110,10 +179,23 @@ export function createSubjectFiles(root: string): SubjectFiles {
 
   return {
     dir,
+    listen(hear) {
+      commands = listenForCommands(dir, (subject, raw, writtenAt, commandId) => {
+        const text = compactSubjectText(raw);
+        if (text === null || known.get(subject) === text) return;
+        known.set(subject, text);
+        hear({ subject, text, writtenAt, commandId });
+      });
+      return () => {
+        commands?.close();
+        commands = undefined;
+      };
+    },
     read() {
+      commands?.drain();
       const texts: SubjectTexts = {};
       for (const [subject, text] of readAll()) if (text !== null) texts[subject] = text;
-        forgetDifferences((subject) => (Object.hasOwn(texts, subject) ? texts[subject] : null));
+      forgetDifferences((subject) => (Object.hasOwn(texts, subject) ? texts[subject] : null));
       return texts;
     },
     baseline() {
@@ -128,13 +210,27 @@ export function createSubjectFiles(root: string): SubjectFiles {
       writing.set(subject, (writing.get(subject) ?? 0) + 1);
       const run = enqueue(async () => {
         const file = fileOf(subject);
-        const onDisk = readCompact(file);
-        if (onDisk !== null && base !== undefined && base !== onDisk) {
-          known.set(subject, onDisk);
+        const observed = (text: string | null) => {
+          known.set(subject, text);
           // This broadcast replaces the watcher event. Other pages use the edit's time to undo one CLI command
           // in one step, even if this page happened to write the same values.
-          return { text: onDisk, external: onDisk !== compact, writtenAt: fileTime(file) };
+          return { text, external: text !== compact, writtenAt: text === null ? null : fileTime(file) };
+        };
+        const currentFile = () => {
+          commands?.drain();
+          const value = readCompact(file);
+          if (value === null && fs.existsSync(file)) throw new Error('the Subject file is unreadable');
+          return value;
+        };
+        // A queued page write can outlive the file it read. Only the initial
+        // registration has no base and may create a missing file.
+        let onDisk = currentFile();
+        // A conflict reply is itself a broadcast. Do not send the first
+        // rename of a command while another rename can still roll it back.
+        if ((onDisk === compact || (base !== undefined && base !== onDisk)) && publicationPending(dir)) {
+          onDisk = await publishSubjects(dir, currentFile);
         }
+        if (base !== undefined && base !== onDisk) return observed(onDisk);
         if (onDisk === compact) {
           // An identical write tells us what this page saw, but sends nothing to the other pages.
           if (known.get(subject) !== compact) known.delete(subject);
@@ -144,10 +240,22 @@ export function createSubjectFiles(root: string): SubjectFiles {
         // Pretty, with a trailing newline, for readable diffs; written whole and renamed into place, so a reader
         // (the watcher, git, an agent) never sees half a file.
         const temp = `${file}.${process.pid}.tmp`;
-        await fs.promises.writeFile(temp, JSON.stringify(JSON.parse(compact), null, 2) + '\n');
-        await fs.promises.rename(temp, file);
-        known.set(subject, compact);
-        return { text: compact, external: false };
+        let published = false;
+        try {
+          await fs.promises.writeFile(temp, JSON.stringify(JSON.parse(compact), null, 2) + '\n');
+          // Recheck under the same guard as the CLI. Let the page merge any
+          // change that landed during staging, including a deletion.
+          return await publishSubjects(dir, () => {
+            const current = currentFile();
+            if (current !== onDisk) return observed(current);
+            fs.renameSync(temp, file);
+            published = true;
+            known.set(subject, compact);
+            return { text: compact, external: false };
+          });
+        } finally {
+          if (!published) fs.rmSync(temp, { force: true });
+        }
       }).finally(() => {
         const left = (writing.get(subject) ?? 1) - 1;
         if (left > 0) writing.set(subject, left);
@@ -158,7 +266,8 @@ export function createSubjectFiles(root: string): SubjectFiles {
       return run;
     },
     snapshot() {
-      return enqueue(() => {
+      const take = () => {
+        commands?.drain();
         const files: SubjectSnapshot = {};
         let names: string[] = [];
         try {
@@ -179,13 +288,15 @@ export function createSubjectFiles(root: string): SubjectFiles {
         // Missing means the page drops the file (null). An incomplete file leaves its old contents unknown.
         forgetDifferences((subject) => (Object.hasOwn(files, subject) ? files[subject].text ?? undefined : null));
         return files;
-      });
+      };
+      return enqueue(() => publicationPending(dir) ? publishSubjects(dir, take) : take());
     },
     owns(file) {
       const resolved = path.resolve(file);
       return path.dirname(resolved) === dir && resolved.endsWith('.json') && FILE_KEY.test(path.basename(resolved, '.json'));
     },
     changed(file) {
+      commands?.drain();
       const subject = path.basename(file, '.json');
       // While this process writes the file, events are its own; the write itself tells the pages.
       if (!this.owns(file) || writing.has(subject)) return null;
@@ -220,10 +331,22 @@ export function parseSubjectWrite(data: unknown): SubjectWrite | string {
  * Keep a page's write and tell every page: the sender skips its own; a file someone else changed in between goes to
  * every page, the sender included, as a change from outside (`from: null`).
  */
-export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broadcast: (change: { work: string; from: string | null; subject: string; text: string; writtenAt?: number | null }) => void, onError: (message: string) => void): void {
+export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broadcast: (change: { work: string; from: string | null; subject: string; text: string | null; writtenAt?: number | null }) => void, onError: (message: string) => void): void {
   files.write(write.subject, write.text, write.base).then((written) => {
     if (written) broadcast({ work: DEFAULT_WORK, from: written.external ? null : write.from, subject: write.subject, text: written.text, writtenAt: written.writtenAt });
   }, (error) => {
+    // The file watcher ignored events while this write was pending. A failed
+    // write has no acknowledgement to carry that edit to the other pages.
+    if (FILE_KEY.test(write.subject)) {
+      const file = path.join(files.dir, write.subject + '.json');
+      const change = files.changed(file);
+      if (change) broadcast({ work: DEFAULT_WORK, from: null, ...change });
+      else if (write.base === null && !fs.existsSync(file)) {
+        // A deletion previously announced to other pages doesn't confirm
+        // the absence to the page that just tried to create this file.
+        broadcast({ work: DEFAULT_WORK, from: null, subject: write.subject, text: null });
+      }
+    }
     onError(`couldn't keep the values of "${write.subject}": ${error instanceof Error ? error.message : error}`);
   });
 }

@@ -55,6 +55,7 @@ try {
   });
 
   test('list: archived Subjects are listed with their controls and marked, in text and JSON', () => {
+    assert.match(ok(['list', '--brief', 'hero']), /^hero "Hero" archived\n  visible "显示" toggle/);
     const text = ok(['list']);
     assert.ok(text.includes('hero "Hero" archived\n  visible "显示" = true (default) toggle\n  section "布局"\n    size "大小" = 60'), text);
     assert.ok(text.startsWith('card "Card"\n'), `an unarchived Subject is not marked: ${text}`);

@@ -13,6 +13,7 @@ dialstudio init                     # Vite, Next.js or no bundler: install, wire
 ```sh
 dialstudio list                     # every Subject, Section and control: key "label" = value (default …) type
 dialstudio list 圆角                 # only what matches a label, key or Section: finds the key behind a Chinese label
+dialstudio list --brief card        # check grouping, labels, hints and room without reading every value
 dialstudio get card.radius          # card.radius = 32 (default 24)
 ```
 
@@ -22,11 +23,12 @@ dialstudio get card.radius          # card.radius = 32 (default 24)
 
 ```sh
 dialstudio set card.radius 40                       # card.radius 32 → 40; the running page follows
+dialstudio set card:圆角 40                         # exact label in Card, only when it identifies one control
 dialstudio set card.radius 40 card.visible false    # several, all or none
 dialstudio set card.tint --brand                    # a colour token by name, kept as var(--brand)
 ```
 
-Values outside the range, of the wrong type, or unknown options are refused.
+For a single request changing several values, pass every target and value to one `set`, even across Subjects. This validates the whole request before writing and keeps it one undo step. Use separate commands for changes the user wants to undo separately. Values outside the range, wrong types and unknown options are refused. Give one value per control. Different values for a key and its label in one command cancel the whole request. If a label is ambiguous, use the key or ask which control the user means.
 
 ## Add
 
@@ -52,6 +54,7 @@ dialstudio copy hero heroHover --label "Hero hover" # another state: same contro
 
 ```sh
 dialstudio move card.shadow card.tint --section 外观          # a new Section label makes the Section
+dialstudio move --brief card.shadow tint --section 外观       # the same move, prints ok on success
 dialstudio move card.shadow --section 外观 --before card.tint # or --after
 dialstudio move card.visible --no-section
 dialstudio label card.radius 圆角
@@ -61,6 +64,14 @@ dialstudio section card 外观 --before 布局 --collapsed          # --expanded
 dialstudio archive card                                       # out of the sidebar, values still apply; when the user is done with it
 dialstudio restore card
 ```
+
+## Combine steps in one request
+
+```sh
+dialstudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"],["get","card.radius"]]'
+```
+
+Use `batch` when one request needs several known steps. Each step is an array of strings starting with `list`, `get`, `set`, `move`, `label`, `hint` or `section`. Steps see earlier results. A rejected step leaves every file alone. Only the final values reach the page, in one undo step. Structure changes stay outside undo. Put `--root` and `--json` on the outer command. For shorter text replies, put `--brief` immediately after each organizing command that only needs to confirm success.
 
 ## Ask the user first
 

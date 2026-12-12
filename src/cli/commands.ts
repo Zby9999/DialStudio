@@ -6,54 +6,139 @@
 // it to the page, which shows the new value without a reload or a hot update and highlights the control
 // (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
 // simply there for the next page load.
-import { ADD_USAGE, COPY_USAGE, add, copy } from './add';
 import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
 import { DISCARD_USAGE, discard } from './discard';
-import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize, type OrganizeCommand } from './organize';
-import { SAVE_USAGE, notSavedError, save } from './save';
+import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize } from './organize';
 import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT, capacity } from './rules';
-import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
+import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, planEdits, type StageSubjectEdit, type Control, type Subject } from './subjects';
 
-export const COMMANDS = ['list', 'get', 'set', 'add', ...ORGANIZE_COMMANDS, 'copy', ...ARCHIVE_COMMANDS, 'save', 'discard'] as const;
+const FILE_COMMANDS = ['list', 'get', 'set', ...ORGANIZE_COMMANDS] as const;
+type FileCommand = (typeof FILE_COMMANDS)[number];
+export const COMMANDS = [...FILE_COMMANDS, 'batch', 'add', 'copy', ...ARCHIVE_COMMANDS, 'save', 'discard'] as const;
 
-export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]                 every Subject, Section and control: key "label" = value (default) type and range;
+// File-only commands do not need the source parser or writer.
+export async function commandUsage() {
+  const { ADD_USAGE, COPY_USAGE } = await import('./add');
+  const { SAVE_USAGE } = await import('./save');
+  return `  dialstudio list [--brief] [<text>] [--json]       every Subject, Section and control: key "label" = value (default) type and range;
+                                                    --brief keeps the structure for a tidy check and omits current values
                                                     <text> keeps the ones whose label, key or Section contains it
   dialstudio get <subject[.control]>... [--json]    current and default values
-  dialstudio set <subject.control> <value>...       change values (all or none); a running page follows at once
+  dialstudio set <subject.control> <value>...       change values (all or none) by key or exact <subject:label>
+  dialstudio batch '<JSON array of commands>'       list, get, set, move, label, hint and section together. Each command
+                                                    is an array of strings. Check all steps before writing any file.
 ${ADD_USAGE}
 ${ORGANIZE_USAGE}
+  move, label, hint, section: put --brief immediately after the command for just "ok" on success
 ${COPY_USAGE}
 ${ARCHIVE_USAGE}
 ${SAVE_USAGE}
 ${DISCARD_USAGE}
   options: --root <project> (default: the nearest folder with dialstudio/works)`;
+}
 
 export type CommandResult = { code: number; out: string; err: string };
+
+/** Most commands name every Subject they need. Keep full discovery for searches,
+ * source edits and moves whose Subject cannot be inferred from the first argument. */
+function requestedSubjects(command: (typeof COMMANDS)[number], args: string[]): Set<string> | undefined {
+  const owner = (name: string) => name.split(/[.:]/, 1)[0];
+  if (command === 'get') return new Set(args.map(owner));
+  if (command === 'set') return new Set(args.filter((_, i) => i % 2 === 0).map(owner));
+  if (args[0] === '--brief') args = args.slice(1);
+  if (!args[0] || args[0].startsWith('--')) return;
+  if (command === 'section' || command === 'hint' || command === 'label') return new Set([owner(args[0])]);
+  if (command === 'move') {
+    const subject = owner(args[0]);
+    // An explicit cross-Subject move or anchor must keep the usual refusal.
+    if (args.every(arg => !arg.includes('.') || owner(arg) === subject)) return new Set([subject]);
+  }
+}
 
 /** Run one of COMMANDS. Never throws: failures come back as one `error: …` line and a non-zero code. */
 export async function runCommand(command: (typeof COMMANDS)[number], argv: string[], cwd: string): Promise<CommandResult> {
   try {
     const { args, json, root } = parseOptions(argv);
     const project = findProject(cwd, root);
-    const subjects = readSubjects(project);
+    if (command === 'batch') return { code: 0, out: await batch(project, args, json), err: '' };
+    const subjects = readSubjects(project, requestedSubjects(command, args));
     if (command === 'save') {
+      const { save, notSavedError } = await import('./save');
       // Saving can partly succeed: the report says what was saved and what was not, and exits 1 when anything was not.
       const { out, notSaved } = await save(project, subjects, args, json);
       return { code: notSaved ? 1 : 0, out, err: notSaved ? notSavedError(notSaved) : '' };
     }
-    const out = command === 'list' ? list(subjects, args, json)
-      : command === 'get' ? get(subjects, args, json)
-      : command === 'set' ? set(subjects, args, json)
-      : command === 'add' ? await add(project, cwd, args, json, subjects)
-      : command === 'copy' ? await copy(project, args, json, subjects)
-      : command === 'discard' ? discard(subjects, args, json, (control) => valueText(control, false))
-      : (ARCHIVE_COMMANDS as readonly string[]).includes(command) ? archive(command as ArchiveCommand, subjects, args, json)
-      : organize(command as OrganizeCommand, subjects, args, json);
+    if (command === 'add' || command === 'copy') {
+      const { add, copy } = await import('./add');
+      const out = command === 'add' ? await add(project, cwd, args, json, subjects) : await copy(project, args, json, subjects);
+      return { code: 0, out, err: '' };
+    }
+    if (command === 'discard') return { code: 0, out: discard(subjects, args, json, control => valueText(control, false)), err: '' };
+    if ((ARCHIVE_COMMANDS as readonly string[]).includes(command)) {
+      return { code: 0, out: archive(command as ArchiveCommand, subjects, args, json), err: '' };
+    }
+    const { stage, commit } = planEdits();
+    const out = fileCommand(command as FileCommand, subjects, args, json, stage);
+    await commit();
     return { code: 0, out, err: '' };
   } catch (error) {
     if (error instanceof CommandError) return { code: error.code, out: '', err: `error: ${error.message}\n` };
     return { code: 1, out: '', err: `error: ${error instanceof Error ? error.message : String(error)}\n` };
   }
+}
+
+function fileCommand(command: FileCommand, subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit) {
+  if (command === 'get') return get(subjects, args, json);
+  if (command === 'set') return set(subjects, args, json, stage);
+  const brief = args[0] === '--brief';
+  if (brief && json) throw new CommandError('give --brief or --json, not both', 2);
+  if (brief) args.shift();
+  if (command === 'list') return list(subjects, args, json, brief);
+  const out = organize(command, { subjects, args, json, stage });
+  return brief ? 'ok\n' : out;
+}
+
+/** Keep the failing step in both syntax errors and errors from applying a valid command. */
+function atStep<T>(index: number, run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof CommandError) throw new CommandError(`batch step ${index + 1}: ${error.message}`, error.code);
+    throw error;
+  }
+}
+
+async function batch(project: string, args: string[], json: boolean): Promise<string> {
+  const usage = new CommandError('batch needs one nonempty JSON array of commands, e.g. [["get","card.radius"]]', 2);
+  if (args.length !== 1) throw usage;
+  let steps: unknown;
+  try { steps = JSON.parse(args[0]); } catch { throw usage; }
+  if (!Array.isArray(steps) || steps.length === 0) throw usage;
+  let wanted: Set<string> | undefined = new Set();
+  const commands = steps.map((step, index) => atStep(index, () => {
+    if (!Array.isArray(step) || !step.length || !step.every(arg => typeof arg === 'string')) {
+      throw new CommandError('expected a command as an array of strings', 2);
+    }
+    const [name, ...argv] = step;
+    const command = FILE_COMMANDS.find(item => item === name);
+    if (!command) throw new CommandError(`batch accepts only ${FILE_COMMANDS.join(', ')}`, 2);
+    const options = parseOptions(argv);
+    if (options.root !== undefined || options.json) throw new CommandError('put --root and --json on batch itself', 2);
+    if (wanted) {
+      const keys = requestedSubjects(command, options.args);
+      if (keys) for (const key of keys) wanted.add(key);
+      else wanted = undefined;
+    }
+    return { command, args: options.args };
+  }));
+
+  const subjects = readSubjects(project, wanted);
+  const { stage, commit } = planEdits(subjects);
+  const replies = commands.map(({ command, args }, index) =>
+    atStep(index, () => fileCommand(command, subjects, args, json, stage)));
+  const out = json ? JSON.stringify(replies.map(reply => JSON.parse(reply))) + '\n' : replies.join('');
+  await commit();
+  return out;
 }
 
 function parseOptions(argv: string[]) {
@@ -72,7 +157,7 @@ function parseOptions(argv: string[]) {
   return { args, json, root };
 }
 
-function list(subjects: Subject[], args: string[], json: boolean): string {
+function list(subjects: Subject[], args: string[], json: boolean, brief: boolean): string {
   if (args.length > 1) throw new CommandError(`list takes at most one filter text; quote it if it has spaces`, 2);
   const filter = args[0]?.toLowerCase();
   const matches = (text: string | null) => !!text && text.toLowerCase().includes(filter!);
@@ -86,7 +171,7 @@ function list(subjects: Subject[], args: string[], json: boolean): string {
   if (json) return JSON.stringify({ subjects: shown.map(({ subject, controls, retired }) => subjectJson(subject, controls, retired)) }) + '\n';
   if (!subjects.length) return 'no Subjects yet: open the page with the dev server once so they get files\n';
   if (!shown.length) return `no control matches ${JSON.stringify(args[0])}\n`;
-  return shown.map(({ subject, controls, retired }) => subjectText(subject, controls, retired)).join('');
+  return shown.map(({ subject, controls, retired }) => subjectText(subject, controls, retired, brief)).join('');
 }
 
 function get(subjects: Subject[], args: string[], json: boolean): string {
@@ -107,21 +192,42 @@ function get(subjects: Subject[], args: string[], json: boolean): string {
   return json ? JSON.stringify(items) + '\n' : lines.join('');
 }
 
-function set(subjects: Subject[], args: string[], json: boolean): string {
+function resolveSetControl(subjects: Subject[], name: string): { subject: Subject; control: Control } {
+  // Only the first separator matters. A key can contain a colon, and a label can contain dots.
+  const colon = name.indexOf(':');
+  if (colon < 0 || name.slice(0, colon).includes('.')) return resolveControl(subjects, name);
+  const subject = findSubject(subjects, name.slice(0, colon));
+  const label = name.slice(colon + 1);
+  const matches = subject.controls.filter((control) => control.label === label);
+  if (matches.length === 1) return { subject, control: matches[0] };
+  if (matches.length > 1) {
+    const paths = matches.map((control) => control.path).join(', ');
+    throw new CommandError(`${subject.key} has multiple controls labelled ${JSON.stringify(label)} (use a key: ${paths})`);
+  }
+  const reason = subject.retired.some((control) => control.label === label) ? 'only retired values' : 'no control';
+  throw new CommandError(`${subject.key} has ${reason} labelled ${JSON.stringify(label)} (see: dialstudio list ${subject.key})`);
+}
+
+function set(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
   const usage = 'usage: dialstudio set <subject.control> <value> [<subject.control> <value>...]';
   if (!args.length) throw new CommandError(usage, 2);
   if (args.length % 2) throw new CommandError(`${args[args.length - 1]} has no value; ${usage}`, 2);
   // Check everything before writing anything.
   const changes: { subject: Subject; control: Control; value: Control['value']; note?: string }[] = [];
-  for (let i = 0; i < args.length; i += 2) {
-    const { subject, control } = resolveControl(subjects, args[i]);
-    changes.push({ subject, control, ...parseValue(control, args[i + 1]) });
-  }
   const bySubject = new Map<Subject, Record<string, Control['value']>>();
-  for (const change of changes) {
-    const values = bySubject.get(change.subject) ?? {};
-    values[change.control.key] = change.value;
-    bySubject.set(change.subject, values);
+  for (let i = 0; i < args.length; i += 2) {
+    const { subject, control } = resolveSetControl(subjects, args[i]);
+    const parsed = parseValue(control, args[i + 1]);
+    const values: Record<string, Control['value']> = bySubject.get(subject) ?? Object.create(null);
+    if (Object.hasOwn(values, control.key)) {
+      if (!sameJson(values[control.key], parsed.value)) {
+        throw new CommandError(`conflicting values for ${control.path}; give one value per control`);
+      }
+      continue;
+    }
+    values[control.key] = parsed.value;
+    bySubject.set(subject, values);
+    changes.push({ subject, control, ...parsed });
   }
   // A locked pair keeps its two values equal (src/pair.ts): the value set carries the other along.
   for (const [subject, values] of bySubject) {
@@ -131,9 +237,9 @@ function set(subjects: Subject[], args: string[], json: boolean): string {
     }
   }
   for (const [subject, values] of bySubject) {
-    if (!Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) bySubject.delete(subject);
+    if (!Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) continue;
+    stage(subject, { ...subject.file, values: { ...subject.file.values, ...values } }, `setting values of ${subject.key}`);
   }
-  writeValues(bySubject);
   if (json) return JSON.stringify(changes.map(({ control, value }) => ({ path: control.path, from: control.value, to: value }))) + '\n';
   return changes.map(({ control, value, note }) => sameJson(control.value, value)
     ? `${control.path} = ${show(value)} (unchanged)\n`
@@ -174,7 +280,7 @@ function keepPairsLocked(subject: Subject, values: Record<string, Control['value
  * The Subject's line, then a line per control; controls in a Section come under a `section "<label>"` line. Retired
  * values (issue #74) come last, each on a `retired` line with the declaration its control had.
  */
-function subjectText(subject: Subject, controls: Control[], retired: Control[]): string {
+function subjectText(subject: Subject, controls: Control[], retired: Control[], brief = false): string {
   const name = subject.label === null
     ? `${subject.key} (no declaration yet: open the page once to record types and ranges)`
     : `${subject.key} ${JSON.stringify(subject.label)}`;
@@ -191,13 +297,14 @@ function subjectText(subject: Subject, controls: Control[], retired: Control[]):
     section = control.section;
     const indent = (section === null ? '  ' : '    ') + (control.pair === null ? '' : '  ');
     // A pair without a lock has no value of its own.
-    if (control.type === 'pair' && !control.declared?.lock) return `${opens}${indent}${control.key}${label} ${declarationText(control)}${hint}\n`;
-    const declaration = control.pair === null ? declarationText(control) : `value of ${control.pair}`;
-    return `${opens}${indent}${control.key}${label} = ${valueText(control)} ${declaration}${hint}\n`;
+    const value = brief || (control.type === 'pair' && !control.declared?.lock) ? '' : ` = ${valueText(control)}`;
+    const declaration = control.pair === null ? declarationText(control, brief) : `value of ${control.pair}`;
+    return `${opens}${indent}${control.key}${label}${value} ${declaration}${hint}\n`;
   }).join('') + retired.map((control) => {
     const label = control.label === null ? '' : ` ${JSON.stringify(control.label)}`;
     const pair = control.pair === null ? '' : `, value of ${control.pair}`;
-    return `  retired ${control.key}${label} = ${valueText(control)} ${declarationText(control)}${pair}\n`;
+    const value = brief ? '' : ` = ${valueText(control)}`;
+    return `  retired ${control.key}${label}${value} ${declarationText(control, brief)}${pair}\n`;
   }).join('');
 }
 
@@ -235,13 +342,13 @@ function valueText(control: Control, withDefault = true): string {
   return sameJson(control.value, control.default) ? `${text(control.value)} (default)` : `${text(control.value)} (default ${text(control.default)})`;
 }
 
-function declarationText(control: Control): string {
+function declarationText(control: Control, brief: boolean): string {
   const declared = control.declared;
   if (!declared) return control.type;
   const range = (min?: number, max?: number, step?: number) => `${min}..${max}${step === undefined ? '' : ` step ${step}`}`;
   switch (declared.type) {
     case 'slider':
-      return `slider ${range(declared.min, declared.max, declared.step)}`;
+      return brief ? 'slider' : `slider ${range(declared.min, declared.max, declared.step)}`;
     case 'select':
       return `select ${(declared.options ?? []).map((option) => (typeof option === 'string' ? option : option.value)).join('|')}`;
     case 'pair': {

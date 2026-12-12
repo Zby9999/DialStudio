@@ -68,6 +68,32 @@ try {
     ].join('\n'));
   });
 
+  test('list --brief: the tidy check keeps every key, label, Section, type, hint and pair relationship', () => {
+    assert.equal(ok(['list', '--brief', 'hero']), [
+      'hero "Hero"',
+      '  size "大小" slider hint "主标题的字号"',
+      '  mode "模式" select a|b|c',
+      '  title "标题" text',
+      '  enter "入场" transition',
+      '  section "布局"',
+      '    gap "间距" slider',
+      '    origin "原点" pair originX, originY -1..1 step 0.1',
+      '      originX "X" value of origin',
+      '      originY "Y" value of origin',
+      '  section "外观"',
+      '    tint "色调" color',
+      '    visible "显示" toggle',
+      '',
+    ].join('\n'));
+    assert.equal(ok(['list', '--brief', 'legacy']), [
+      'legacy (no declaration yet: open the page once to record types and ranges)',
+      '  speed (no label) number',
+      '  loop (no label) boolean',
+      '',
+    ].join('\n'));
+    fails(['list', '--brief', '--json'], 'error: give --brief or --json, not both', 2);
+  });
+
   test('list <text>: filters by label, key or Section, case-insensitively; a Subject or Section match keeps all its controls', () => {
     assert.equal(ok(['list', 'size']), 'hero "Hero"\n  size "大小" = 60 (default 40) slider 0..100 step 0.5 hint "主标题的字号"\n');
     assert.equal(ok(['list', '间距']), 'hero "Hero"\n  section "布局"\n    gap "间距" = 8 (default) slider 0..32 step 1\n');
@@ -169,8 +195,64 @@ try {
     fails(['set', 'hero.size'], 'error: hero.size has no value; usage: dialstudio set <subject.control> <value> [<subject.control> <value>...]', 2);
   });
 
+  test('set: an exact label changes only the named Subject and reports the control key', () => {
+    ok(['label', 'backdrop.blur', '大小']);
+    const hero = fileText('hero');
+    assert.equal(ok(['set', 'backdrop:大小', '14']), 'backdrop.blur 4 → 14\n');
+    assert.equal(file('backdrop').values.blur, 14);
+    assert.equal(file('backdrop').defaults.blur, 4);
+    assert.equal(fileText('hero'), hero);
+  });
+
+  test('set: labels with spaces and punctuation mix with keys and keep canonical JSON paths', () => {
+    fs.writeFileSync(path.join(works, 'alt.json'), JSON.stringify({ values: { 'ink:visible': false } }));
+    ok(['label', 'hero.tint', 'Ink: A.B']);
+    fails(['set', 'hero:ink: A.B', '#224466'], 'error: hero has no control labelled "ink: A.B" (see: dialstudio list hero)');
+    fails(['set', 'hero:tint', '#224466'], 'error: hero has no control labelled "tint" (see: dialstudio list hero)');
+    const out = ok(['set', 'hero:Ink: A.B', '#224466', 'alt.ink:visible', 'true', '--json']);
+    assert.deepEqual(JSON.parse(out), [
+      { path: 'hero.tint', from: 'oklch(0.7 0.1 200)', to: '#224466' },
+      { path: 'alt.ink:visible', from: false, to: true },
+    ]);
+    assert.equal(file('hero').values.tint, '#224466');
+    assert.equal(file('alt').values['ink:visible'], true);
+  });
+
+  test('set: addressing a control twice cannot report a value the file never held', () => {
+    const equivalent = '{"duration":0.4,"ease":[0.2,0,0,1],"type":"easing"}';
+    const both = JSON.parse(ok(['set', 'hero.enter', JSON.stringify(file('hero').values.enter), 'hero:入场', equivalent, '--json']));
+    assert.equal(both.length, 1, 'object field order is irrelevant for duplicate values');
+    fails(['set', 'backdrop.blur', '6', 'hero:大小', '72', 'hero.size', '60'], 'error: conflicting values for hero.size; give one value per control');
+    fails(['set', 'hero.size', '72', 'hero:大小', '60', '--json'], 'error: conflicting values for hero.size; give one value per control');
+    const same = JSON.parse(ok(['set', 'hero.size', '72', 'hero:大小', '72.0', '--json']));
+    assert.equal(same.length, 1);
+    assert.equal(same[0].path, 'hero.size');
+    assert.equal(same[0].to, file('hero').values.size);
+  });
+
+  test('set: a duplicate label in one Subject lists the keys and cancels the whole command', () => {
+    ok(['label', 'hero.gap', '大小']);
+    fails(['set', 'backdrop.blur', '6', 'hero:大小', '16'], 'error: hero has multiple controls labelled "大小" (use a key: hero.size, hero.gap)');
+  });
+
+  test('set: a retired label explains why the value cannot be changed', () => {
+    fs.writeFileSync(path.join(works, 'old.json'), JSON.stringify({
+      values: {}, retired: { size: { value: 70, default: 40 } }, structure: { controls: { size: { label: '大小' } } },
+    }));
+    fails(['set', 'old:大小', '14'], 'error: old has only retired values labelled "大小" (see: dialstudio list old)');
+  });
+
+  test('set: value names follow the same lock as keys, including refusals', () => {
+    fs.copyFileSync(path.join(root, 'scripts/fixtures/cli-save/dialstudio/works/default/paired.json'), path.join(works, 'paired.json'));
+    assert.equal(ok(['set', 'paired:左', '18']), 'paired.spaceLeft 24 → 18 (locked: paired.spaceRight too)\n');
+    assert.deepEqual(file('paired').values, { spaceLeft: 18, spaceRight: 18, spacing: true });
+    fails(['set', 'paired:左', '12', 'paired.spaceRight', '16'],
+      'error: paired.spacing is locked, so paired.spaceLeft and paired.spaceRight stay equal; give them one value, or unlock first: dialstudio set paired.spacing unlocked');
+  });
+
   test('the existing forms still work: --help lists the subcommands, and `-- <command>` runs it', () => {
     const help = ok(['--help']);
+    assert.match(help, /dialstudio set .*<subject:label>/);
     for (const form of ['dialstudio list', 'dialstudio get', 'dialstudio set', 'dialstudio [--no-save]']) assert.ok(help.includes(form), `--help mentions ${form}`);
     const wrapped = run(['--no-save', '--', process.execPath, '-e', 'process.exit(3)']);
     assert.equal(wrapped.code, 3, 'the wrapped command runs and its exit code passes through');

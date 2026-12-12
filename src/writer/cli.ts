@@ -20,26 +20,27 @@
 //
 // Options: --port <n>, --origin <url>, --root <dir> (default: the current directory), --no-save (or --save=false):
 // no writer at all; with a command, just run it. DIALKIT_SAVE=0|false|off in the environment does the same and wins.
-import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { WRITER_ENV, saveOffLine, saveOnLine, startSavedDevProxy, startSavedWriter, type Writer } from '../host';
-import { COMMANDS, COMMAND_USAGE, runCommand } from '../cli/commands';
-import { MIGRATE_USAGE, migrate } from '../cli/migrate';
-import { SKILL_USAGE, installSkill } from '../cli/skill';
-import { INIT_USAGE, init } from '../cli/init';
+import type { Writer } from '../host';
+import { COMMANDS, commandUsage, runCommand } from '../cli/commands';
 import { CommandError } from '../cli/subjects';
 
 const SERVE_USAGE = `  dialstudio serve [<dir>] [--port <n>]             serve a site without a bundler, with the workbench`;
-const USAGE = `usage:
-${COMMAND_USAGE}
+async function usage() {
+  const { SKILL_USAGE } = await import('../cli/skill');
+  const { MIGRATE_USAGE } = await import('../cli/migrate');
+  const { INIT_USAGE } = await import('../cli/init');
+  return `usage:
+${await commandUsage()}
 ${MIGRATE_USAGE}
 ${SKILL_USAGE}
 ${INIT_USAGE}
 ${SERVE_USAGE}
   dialstudio [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]
                                                     run the source writer, or a dev command with it`;
+}
 
-function parse(argv: string[]) {
+async function parse(argv: string[]) {
   const options: { port?: number; origin?: string; root: string; command: string[]; save?: boolean } = { root: process.cwd(), command: [] };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -60,9 +61,9 @@ function parse(argv: string[]) {
     else if (arg === '--save') options.save = true;
     else if (arg.startsWith('--save=')) options.save = !/^(0|false|off|no)$/i.test(arg.slice(7));
     else if (arg === '-h' || arg === '--help') {
-      console.log(USAGE);
+      console.log(await usage());
       process.exit(0);
-    } else fail(`unknown argument ${arg}\n${USAGE}`);
+    } else fail(`unknown argument ${arg}\n${await usage()}`);
   }
   return options;
 }
@@ -90,6 +91,7 @@ async function serve(argv: string[]) {
   const root = path.resolve(dir ?? process.cwd());
   let proxy;
   try {
+    const { startSavedDevProxy } = await import('../host');
     proxy = await startSavedDevProxy({ root, port, serve: root });
   } catch (error) {
     fail(`could not serve ${root}: ${error instanceof Error ? error.message : error}`);
@@ -110,6 +112,7 @@ async function main() {
     return;
   }
   if (first === 'init') {
+    const { init } = await import('../cli/init');
     const result = await init(rest, process.cwd(), (line) => process.stdout.write(`${line}\n`));
     process.stderr.write(result.err);
     process.exitCode = result.code;
@@ -117,6 +120,7 @@ async function main() {
   }
   if (first === 'install-skill') {
     try {
+      const { installSkill } = await import('../cli/skill');
       process.stdout.write(installSkill(rest));
     } catch (error) {
       process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -127,6 +131,7 @@ async function main() {
   if (first === 'migrate') {
     let result;
     try {
+      const { migrate } = await import('../cli/migrate');
       result = migrate(rest, process.cwd());
     } catch (error) {
       result = { code: error instanceof CommandError ? error.code : 1, out: '', err: `error: ${error instanceof Error ? error.message : String(error)}\n` };
@@ -138,12 +143,13 @@ async function main() {
   }
   if ((COMMANDS as readonly string[]).includes(first)) {
     const result = await runCommand(first as (typeof COMMANDS)[number], rest, process.cwd());
-    process.stdout.write(result.out);
-    process.stderr.write(result.err);
+    if (result.out) process.stdout.write(result.out);
+    if (result.err) process.stderr.write(result.err);
     process.exitCode = result.code;
     return;
   }
-  const options = parse(process.argv.slice(2));
+  const options = await parse(process.argv.slice(2));
+  const { WRITER_ENV, saveOffLine, saveOnLine, startSavedWriter } = await import('../host');
   const wrapping = options.command.length > 0;
   let writer: Writer | null = null;
   try {
@@ -170,6 +176,7 @@ async function main() {
 
   if (writer) console.log(saveOnLine(`source writer at http://127.0.0.1:${writer.port} for ${options.root}`));
   const [command, ...args] = options.command;
+  const { spawn } = await import('node:child_process');
   const child = spawn(command, args, {
     stdio: 'inherit',
     // Off means off: an inherited DIALKIT_WRITER (a wrapper around a wrapper) is dropped too.

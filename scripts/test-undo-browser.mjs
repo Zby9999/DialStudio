@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { checkSuccessiveSets } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -224,6 +225,57 @@ try {
   assert.equal((await values('hero')).gap, 3, 'and only the later one: the earlier command is a step of its own');
   await undo();
   await until(async () => (await values('hero')).gap === 12, 'the next Cmd+Z takes back the earlier command');
+
+  // 11. One batch publishes the final values together. Its control labels stay outside value history.
+  await until(() => fileValues('hero').gap === 12 && fileValues('box').padLeft === 30, 'both undos persisted');
+  dialstudio('batch', JSON.stringify([
+    ['set', 'hero.gap', '4'],
+    ['label', 'hero.gap', '新间距'],
+    ['set', 'box.padRight', '18'],
+    ['set', 'hero:新间距', '10'],
+  ]));
+  const updated = sidebar.getByRole('slider', { name: '新间距', exact: true });
+  const matches = async (gap, pad) => {
+    const box = await values('box');
+    return (await values('hero')).gap === gap && box.padLeft === pad && box.padRight === pad;
+  };
+  await until(() => matches(10, 18), 'batch applies the last value and both sides of the locked pair');
+  await updated.waitFor();
+  await undo();
+  await until(() => matches(12, 30), 'one undo takes the whole batch back without visiting intermediate values');
+  assert.ok(await updated.isVisible(), 'undo keeps the new label');
+  await until(() => fileValues('hero').gap === 12 && fileValues('box').padLeft === 30, 'undo kept on disk');
+  await redo();
+  await until(() => matches(10, 18), 'one redo reapplies the batch');
+  await until(() => fileValues('hero').gap === 10 && fileValues('box').padLeft === 18, 'redo kept on disk');
+  console.log('A mixed batch has one value history step across Subjects. The new label stays in place.');
+  await checkSuccessiveSets({ bench: page, project, cli, gap: async () => (await values('hero')).gap, original: 10 });
+
+  // Keep the server busy until these separate commands have finished. The
+  // watcher can now read only the last file, but every command is undoable.
+  for (const gap of [4, 15, 21, 9, 17]) dialstudio('set', 'hero.gap', String(gap));
+  await until(() => matches(17, 18), 'the last value reaches the page after the server catches up');
+  for (const gap of [9, 21, 15, 4, 10]) {
+    await undo();
+    await until(async () => (await matches(gap, 18)) && fileValues('hero').gap === gap,
+      `undo reaches gap ${gap} even when the watcher sees only the final file`);
+  }
+  console.log('A busy server preserves every command in order, even on the same Subject.');
+
+  // Simulate a clock with coarser precision than two successful writes.
+  const clock = path.join(project, 'clock.cjs');
+  fs.writeFileSync(clock, 'global.Date = class extends Date { constructor(...args) { super(...(args.length ? args : [1700000000000])); } };');
+  for (const gap of [11, 13]) {
+    const result = spawnSync(process.execPath, ['--require', clock, cli, 'set', 'hero.gap', String(gap)],
+      { cwd: project, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  }
+  await until(() => matches(13, 18), 'two commands have reached the page');
+  for (const gap of [11, 10]) {
+    await undo();
+    await until(async () => (await matches(gap, 18)) && fileValues('hero').gap === gap,
+      `separate commands with one timestamp still undo separately to ${gap}`);
+  }
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');

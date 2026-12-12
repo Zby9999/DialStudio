@@ -30,7 +30,7 @@ import { checkButton, checkLabel, checkPlacement } from './rules';
 import { labelKindOf } from '../label-limits';
 import { REMOVED_PAD_AXIS } from '../pair';
 import { comesBackAs, parseRetired } from '../store/retired';
-import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
+import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, subjectFilePath, writeSubjectChanges, type FileEdit, type Json, type Subject } from './subjects';
 
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>] [--json]
                                                     add a control: declared in the source, labelled and placed in the
@@ -137,6 +137,7 @@ async function addControl(project: string, target: string, type: string | undefi
   // The key must be new: in every config object of the Subject, and in the declaration the page last wrote.
   const configs: { mod: Mod; obj: N; site: Site }[] = [];
   for (const site of sites) {
+    scan.loader.configFiles.add(site.site.mod.file);
     const node = site.site.configNode;
     const found = node ? derefNode(scan.loader, site.site.mod, node) : null;
     if (!found?.ok || found.node.type !== 'ObjectExpression') {
@@ -184,10 +185,6 @@ async function addControl(project: string, target: string, type: string | undefi
       }
     }
     const files = session.finish();
-    for (const { file } of files) {
-      const why = scan.host.writable(file);
-      if (why) throw new CommandError(`${rel(project, file)} can't be written: ${why}`);
-    }
     writes.push(...files);
     const first = configs[0];
     const after = files.find((file) => file.file === first.mod.file)!.text;
@@ -198,9 +195,7 @@ async function addControl(project: string, target: string, type: string | undefi
   const subjectLabel = sites.map((site) => site.site.name).find((name): name is string => typeof name === 'string') ?? subject?.label ?? subjectKey;
   const { restored, ...subjectWrite } = subjectFileWithControl(project, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section, names);
   writes.unshift(subjectWrite);
-  // A running page may have written the Subject file (a drag) since it was read: then start over rather than lose that.
-  if (subject) checkUnchanged(subject, `adding ${subjectKey}.${key}`);
-  writeFiles(writes);
+  await scan.publish(writes, `adding ${subjectKey}.${key}`, subject);
 
   const code = spec.members
     ? spec.members.map((member) => codePath(sites[0], member.key) ?? `${subjectKey}.${member.key}`).join(', ') + (options.lock ? `; ${codePath(sites[0], key) ?? `${subjectKey}.${key}`} is true while locked` : '')
@@ -548,10 +543,8 @@ async function addSubject(project: string, cwd: string, key: string, extra: stri
   }
   const text = ms.toString();
   const line = lineOf(text, text.indexOf(statement, at));
-  const why = scan.host.writable(mod.file);
-  if (why) throw new CommandError(`${where} can't be written: ${why}`);
   const file = { values: {}, defaults: {}, declared: { label, controls: {} } };
-  writeFiles([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }]);
+  await scan.publish([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }], `adding ${key}`);
 
   if (json) return JSON.stringify({ subject: key, label, code: name, file: where, line }) + '\n';
   return `added Subject ${key} ${JSON.stringify(label)} (${where}:${line})\nadd controls: dialstudio add ${key}.<control> <type> ... --label <label>\n`;
@@ -601,13 +594,26 @@ function variableName(key: string, text: string): string {
 
 // ---------- the source, as the command sees it ----------
 
+// Subject IDs and configs can both come from imports and re-exports. Track
+// the modules followed to resolve them, including IDs read during discovery.
+class ConfigLoader extends Loader {
+  readonly configFiles = new Set<string>();
+  override target(importer: string, source: string) {
+    const mod = super.target(importer, source);
+    if (mod) this.configFiles.add(mod.file);
+    return mod;
+  }
+}
+
 /** Every Subject declaration in the project's source (useDialKit, createDialKit and the controllers, with an `id`). */
 async function scanSource(project: string) {
   const host = createFsHost(project);
-  const loader = new Loader(host);
+  const loader = new ConfigLoader(host);
   const sites: Site[] = [];
   for (const file of await host.candidates()) {
-    const text = host.read(file) as string | null;
+    // A preceding import may have loaded this module already. Keep the text
+    // the parser saw as the host's baseline for the final comparison.
+    const text = loader.loaded.get(file)?.text ?? (host.read(file) as string | null);
     if (text === null || !DECLARING.test(text)) continue;
     const mod = await loader.preload(file);
     if (!mod) continue;
@@ -616,7 +622,27 @@ async function scanSource(project: string) {
       sites.push({ key: site.id, site, rel: rel(project, file), line: lineOf(mod.text, site.node.start) });
     }
   }
-  return { host, loader, sites };
+  // Two Subjects can share a source module. Check the host's original text
+  // before staging and again under the publication guard, after any wait.
+  function publish(writes: FileEdit[], what: string, original?: Subject) {
+    const [target, ...sources] = writes;
+    const files = new Set([...loader.configFiles, ...sources.map(source => source.file)]);
+    function checkSources() {
+      for (const file of files) {
+        const why = host.writable(file);
+        if (why) throw new CommandError(`${rel(project, file)} can't be written: ${why}`);
+      }
+    }
+    checkSources();
+    return writeSubjectChanges(writes, () => {
+      if (original) checkUnchanged(original, what);
+      if (original?.filePath !== target.file && fs.existsSync(target.file)) {
+        throw new CommandError(`${rel(project, target.file)} appeared while ${what}. Run the command again.`);
+      }
+      checkSources();
+    });
+  }
+  return { host, loader, sites, publish };
 }
 
 function noSubject(key: string, sites: Site[]): CommandError {
@@ -683,14 +709,10 @@ export async function copy(project: string, args: string[], json: boolean, subje
   const text = ms.toString();
   const line = lineOf(text, text.indexOf(statement, at));
   const where = rel(project, mod.file);
-  const why = scan.host.writable(mod.file);
-  if (why) throw new CommandError(`${where} can't be written: ${why}`);
-
   const file = structuredClone(original.file) as Record<string, Json>;
   if (isRecord(file.declared)) file.declared.label = label;
   else file.declared = { label, controls: {} };
-  checkUnchanged(original, `copying ${from}`);
-  writeFiles([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }]);
+  await scan.publish([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }], `copying ${from}`, original);
 
   if (json) return JSON.stringify({ subject: key, from, label, code: name, file: where, line }) + '\n';
   return `copied ${from} to ${key} ${JSON.stringify(label)} (${where}:${line})\nin code: ${name}\n`;
