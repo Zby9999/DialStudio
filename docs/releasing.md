@@ -11,7 +11,7 @@ git status --short
 git rev-parse HEAD
 registry=https://registry.npmjs.org/
 version=$(node -p "require('./package.json').version")
-npm view dialstudio versions --json --registry="$registry"
+npm view dialstudio versions maintainers repository --json --registry="$registry"
 ```
 
 For the first release a registry 404 is expected if the name has no public package. Confirm the registry and inspect the error before continuing. A 404 alone cannot establish name availability. Stop if a different maintainer has the name or the version is already public. Published name and version pairs cannot be reused. See [npm publish](https://docs.npmjs.com/cli/v11/commands/npm-publish/).
@@ -26,6 +26,7 @@ cp scripts/fixtures/next-host/package.json "$out/next/"
 npm install --prefix "$out/next" --ignore-scripts --no-audit --no-fund
 npm ci
 npm run typecheck
+unset DIALKIT_SKIP_BUILD
 npm test
 npm pack --ignore-scripts --json --pack-destination "$out" > "$out/pack.json"
 archive="$out/dialstudio-$version.tgz"
@@ -45,11 +46,15 @@ The maintainer runs `npm login --registry=https://registry.npmjs.org/` and check
 Before the first upload, get the maintainer's explicit confirmation of the name, version, registry, public access, tag and tested archive. Use the exact tarball and verify its integrity again in the same shell.
 
 ```sh
-set -eu
-test -s "$archive"
-expected=$(node -p "require(process.argv[1])[0].integrity" "$out/pack.json")
-actual=$(node -p "'sha512-' + require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64')" "$archive")
-test "$actual" = "$expected" && npm publish "$archive" --registry="$registry" --access public --tag latest
+(
+  set -eu
+  test "$registry" = https://registry.npmjs.org/
+  test -s "$archive"
+  test "$archive" = "$out/dialstudio-$version.tgz"
+  expected=$(node -p "require(process.argv[1])[0].integrity" "$out/pack.json")
+  actual=$(node -p "'sha512-' + require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64')" "$archive")
+  test -n "${actual:-}" && test "$actual" = "${expected:-}" && npm publish "$archive" --registry="$registry" --access public --tag latest
+)
 ```
 
 If the upload is interrupted, check the registry before trying again. A successful dry run alone leaves the release pending.
@@ -68,7 +73,7 @@ cmp "$archive" "$out/published/dialstudio-$version.tgz"
 node scripts/test-init-packed-browser.mjs "$out/published/dialstudio-$version.tgz"
 ```
 
-Finally follow the [Skill installation flow](../skills/dialstudio/install.md) in a new project with an empty npm cache. This exercises public package resolution as a first-time user.
+Finally follow the [Skill installation flow](../skills/dialstudio/install.md) in a new project with an empty npm cache. Pin the first command to the published version so an older global CLI cannot silently set up the project. Run the usual Skill command again with the installed package.
 
 ```sh
 demo=$(mktemp -d)
@@ -80,7 +85,7 @@ demo=$(mktemp -d)
   npm install -D vite
   npm pkg set scripts.dev=vite
   printf '%s\n' '<!doctype html><title>Release check</title><main>Hello Dialstudio</main>' > index.html
-  npx --yes dialstudio init
+  npx --yes --package="dialstudio@$version" dialstudio init --package "dialstudio@$version"
   npm ls "dialstudio@$version" --depth=0
   npx --yes dialstudio init
   npm run dev
