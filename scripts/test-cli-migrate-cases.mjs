@@ -222,6 +222,24 @@ ${entries.map((name) => `  'dialkit/${name}': chooseFile(),`).join('\n')}
     assert.doesNotMatch(out, /next\.config\.cjs:3:|check it by hand/);
   });
 
+  test('a Next config passed through a plugin factory gets advice without rewriting its inputs', () => {
+    const out = keptConfig('next.config.ts', `const base = {
+  turbopack: { resolveAlias: useFallback ? {
+    dialkit: './src/standin.ts',
+    'dialkit/styles.css': './blank.css',
+  } : {} },
+};
+const load = addPlugin(base);
+export default async function setup(options) {
+  const config = await load(options);
+  return debug ? { ...config, logging: true } : config;
+}
+`);
+    assert.match(out, /next\.config\.ts:3: alias for dialkit .*standin\.ts.*dialstudio.*remove/);
+    assert.match(out, /next\.config\.ts:4: alias for dialkit\/styles\.css .*blank\.css.*dialstudio\/styles\.css.*remove/);
+    assert.doesNotMatch(out, /check it by hand/);
+  });
+
   test('conditional spreads in a named Next config get locations and fixes without evaluating the conditions', () => {
     const out = keptConfig('next.config.ts', `const config = {
   turbopack: { resolveAlias: {

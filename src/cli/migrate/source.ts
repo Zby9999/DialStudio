@@ -281,9 +281,17 @@ function configAliases(root: string, mod: Mod, remaining: Set<string>): Alias[] 
     } else if (node.type === 'LogicalExpression') {
       visit(node.left, depth, true);
       visit(node.right, depth, true);
-    } else if (depth === 0 && vite && node.type === 'CallExpression' && node.callee.type === 'Identifier') {
-      const fn = lookupBinding(mod, node.callee);
-      if (fn?.source === 'vite' && fn.imported === 'defineConfig') visit(node.arguments[0], depth, manual);
+    } else if (depth === 0 && node.type === 'AwaitExpression') {
+      visit(node.argument, depth, true);
+    } else if (depth === 0 && node.type === 'CallExpression') {
+      const fn = node.callee.type === 'Identifier' ? lookupBinding(mod, node.callee) : null;
+      if (vite && fn?.source === 'vite' && fn.imported === 'defineConfig') {
+        visit(node.arguments[0], depth, manual);
+      } else {
+        // A plugin may return another config function or change the aliases. Report its inputs only.
+        visit(node.callee, depth, true);
+        for (const arg of node.arguments) visit(arg, depth, true);
+      }
     } else if (depth === 0 && ['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'].includes(node.type)) {
       if (node.body.type !== 'BlockStatement') visit(node.body, depth, manual);
       else for (const st of node.body.body) if (st.type === 'ReturnStatement') visit(st.argument, depth, manual);
