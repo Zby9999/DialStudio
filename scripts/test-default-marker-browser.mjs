@@ -244,7 +244,7 @@ async function checkStagePress(page, stage) {
   await page.getByRole('button', { name: /^Choose cover image/ }).click();
   await image.waitFor();
   await stage.getByRole('button', { name: 'Run' }).click();
-  assert.equal(await image.isVisible(), false, 'the image picker closes even when the button stops propagation');
+  assert.equal(await image.isVisible(), false, 'the picker closes even when the page stops propagation at the window');
   assert.equal(await stage.locator('#runs').innerText(), '1', 'the page gets exactly one trusted click');
 
   // Leave a picker open as the stage reloads. The new sidebar must follow the new document.
@@ -256,11 +256,36 @@ async function checkStagePress(page, stage) {
   ]);
   await stage.locator('#size').waitFor();
   const shape = page.getByRole('button', { name: /^Shape/ });
-  // Press as soon as the trigger opens, without waiting for the list to receive focus.
-  await shape.press('ArrowDown');
-  assert.equal(await shape.getAttribute('aria-expanded'), 'true');
-  await page.mouse.click(blank.x, blank.y);
-  await until(async () => await shape.getAttribute('aria-expanded') === 'false', 'an immediate press closes the dropdown');
+  // Hold the host's first animation frame so the press reliably precedes keyboard setup.
+  await shape.focus();
+  const resume = await page.evaluateHandle(() => {
+    const request = window.requestAnimationFrame;
+    const cancel = window.cancelAnimationFrame;
+    const pending = new Map();
+    let id = 0;
+    window.requestAnimationFrame = callback => { pending.set(--id, callback); return id; };
+    window.cancelAnimationFrame = handle => handle < 0 ? pending.delete(handle) : cancel.call(window, handle);
+    return () => {
+      window.requestAnimationFrame = request;
+      window.cancelAnimationFrame = cancel;
+      for (const callback of pending.values()) requestAnimationFrame(callback);
+    };
+  });
+  try {
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await shape.getAttribute('aria-expanded'), 'true');
+    const options = page.locator('.dialkit-select-dropdown');
+    await until(async () => await options.count() === 1, 'the portal mounted before the first frame');
+    await page.mouse.click(blank.x, blank.y);
+    await until(async () => await shape.getAttribute('aria-expanded') === 'false', 'an immediate press closes the dropdown');
+    assert.ok(await options.evaluateAll(items => items.every(el => el.inert && el.getAttribute('aria-hidden') === 'true')),
+      'an exiting dropdown is neither interactive nor accessible');
+  } finally {
+    await resume.evaluate(run => run());
+    await resume.dispose();
+  }
+  await page.locator('.dialkit-select-dropdown').waitFor({ state: 'detached' });
+  assert.ok(await stage.owner().evaluate(frame => document.activeElement === frame), 'the first press left focus in the stage');
 
   await shape.press('ArrowDown');
   const list = page.getByRole('listbox', { name: 'Shape' });

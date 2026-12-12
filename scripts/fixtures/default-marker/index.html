@@ -9,7 +9,9 @@
     <script>
       const run = document.getElementById('run');
       const runs = document.getElementById('runs');
-      run.addEventListener('pointerdown', event => event.stopPropagation());
+      window.addEventListener('pointerdown', event => {
+        if (event.target === run) event.stopPropagation();
+      }, true);
       run.addEventListener('click', event => {
         runs.value = event.isTrusted ? Number(runs.value) + 1 : 'Untrusted';
       });

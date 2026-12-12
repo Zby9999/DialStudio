@@ -30,7 +30,7 @@ export function registerPopupStage(stage: HTMLIFrameElement): void {
 
 /** A press in the stage never bubbles to the sidebar. Capture it without taking it from the page. */
 export function onStagePress(outside: () => void): () => void {
-  const stage = stages.get(document)?.contentDocument;
+  const stage = stages.get(document)?.contentDocument?.defaultView;
   stage?.addEventListener('pointerdown', outside, true);
   return () => stage?.removeEventListener('pointerdown', outside, true);
 }
