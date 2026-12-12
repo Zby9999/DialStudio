@@ -45,6 +45,7 @@ function requestedSubjects(command: (typeof COMMANDS)[number], args: string[]): 
   const owner = (name: string) => name.split(/[.:]/, 1)[0];
   if (command === 'get') return new Set(args.map(owner));
   if (command === 'set') return new Set(args.filter((_, i) => i % 2 === 0).map(owner));
+  if (args[0] === '--brief') args = args.slice(1);
   if (!args[0] || args[0].startsWith('--')) return;
   if (command === 'section' || command === 'hint' || command === 'label') return new Set([owner(args[0])]);
   if (command === 'move') {
@@ -60,7 +61,7 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
     const { args, json, root } = parseOptions(argv);
     const project = findProject(cwd, root);
     if (command === 'batch') return { code: 0, out: batch(project, args, json), err: '' };
-    const subjects = readSubjects(project, requestedSubjects(command, args[0] === '--brief' ? args.slice(1) : args));
+    const subjects = readSubjects(project, requestedSubjects(command, args));
     if (command === 'save') {
       const { save, notSavedError } = await import('./save');
       // Saving can partly succeed: the report says what was saved and what was not, and exits 1 when anything was not.
@@ -97,30 +98,44 @@ function fileCommand(command: FileCommand, subjects: Subject[], args: string[], 
   return brief ? 'ok\n' : out;
 }
 
+/** Keep the failing step in both syntax errors and errors from applying a valid command. */
+function atStep<T>(index: number, run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof CommandError) throw new CommandError(`batch step ${index + 1}: ${error.message}`, error.code);
+    throw error;
+  }
+}
+
 function batch(project: string, args: string[], json: boolean): string {
   const usage = new CommandError('batch needs one nonempty JSON array of commands, e.g. [["get","card.radius"]]', 2);
   if (args.length !== 1) throw usage;
   let steps: unknown;
   try { steps = JSON.parse(args[0]); } catch { throw usage; }
   if (!Array.isArray(steps) || steps.length === 0) throw usage;
-  const subjects = readSubjects(project);
-  const { stage, commit } = planEdits(subjects);
-  const replies = steps.map((step, index) => {
-    try {
-      if (!Array.isArray(step) || !step.length || !step.every(arg => typeof arg === 'string')) {
-        throw new CommandError('expected a command as an array of strings', 2);
-      }
-      const [name, ...argv] = step;
-      const command = FILE_COMMANDS.find(item => item === name);
-      if (!command) throw new CommandError(`batch accepts only ${FILE_COMMANDS.join(', ')}`, 2);
-      const options = parseOptions(argv);
-      if (options.root !== undefined || options.json) throw new CommandError('put --root and --json on batch itself', 2);
-      return fileCommand(command, subjects, options.args, json, stage);
-    } catch (error) {
-      if (error instanceof CommandError) throw new CommandError(`batch step ${index + 1}: ${error.message}`, error.code);
-      throw error;
+  let wanted: Set<string> | undefined = new Set();
+  const commands = steps.map((step, index) => atStep(index, () => {
+    if (!Array.isArray(step) || !step.length || !step.every(arg => typeof arg === 'string')) {
+      throw new CommandError('expected a command as an array of strings', 2);
     }
-  });
+    const [name, ...argv] = step;
+    const command = FILE_COMMANDS.find(item => item === name);
+    if (!command) throw new CommandError(`batch accepts only ${FILE_COMMANDS.join(', ')}`, 2);
+    const options = parseOptions(argv);
+    if (options.root !== undefined || options.json) throw new CommandError('put --root and --json on batch itself', 2);
+    if (wanted) {
+      const keys = requestedSubjects(command, options.args);
+      if (keys) for (const key of keys) wanted.add(key);
+      else wanted = undefined;
+    }
+    return { command, args: options.args };
+  }));
+
+  const subjects = readSubjects(project, wanted);
+  const { stage, commit } = planEdits(subjects);
+  const replies = commands.map(({ command, args }, index) =>
+    atStep(index, () => fileCommand(command, subjects, args, json, stage)));
   const out = json ? JSON.stringify(replies.map(reply => JSON.parse(reply))) + '\n' : replies.join('');
   commit();
   return out;

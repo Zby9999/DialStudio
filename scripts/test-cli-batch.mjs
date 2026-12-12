@@ -113,6 +113,30 @@ try {
   assert.match(changed.stderr, /hero.json changed while/);
   assert.deepEqual(files(concurrent), live, 'preserve the page edit, leave no temporary or partially written files');
   console.log('✓ A page edit during staging aborts publication of the whole batch');
+
+  const audit = path.join(scratch, 'audit-reads.cjs');
+  fs.writeFileSync(audit, `
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const read = fs.readFileSync;
+    fs.readFileSync = function (file, ...args) {
+      if (typeof file === 'string' && path.dirname(file) === path.resolve('${works}')) {
+        fs.appendFileSync('reads', path.basename(file) + '\\n');
+      }
+      return read(file, ...args);
+    };
+  `);
+  const inspected = fixture();
+  function readBy(steps) {
+    fs.writeFileSync(path.join(inspected, 'reads'), '');
+    const result = spawnSync(process.execPath, ['--require', audit, cli, 'batch', JSON.stringify(steps)], { cwd: inspected, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return [...new Set(fs.readFileSync(path.join(inspected, 'reads'), 'utf8').trim().split('\n'))].sort();
+  }
+  assert.deepEqual(readBy([['label', '--brief', 'hero.size', '字号'], ['set', 'hero:字号', '70'], ['get', 'backdrop.blur']]),
+    ['backdrop.json', 'hero.json']);
+  assert.deepEqual(readBy([['get', 'hero.size'], ['list', '--brief']]), ['backdrop.json', 'hero.json', 'legacy.json']);
+  console.log('✓ Named steps load only their Subjects. A search still sees the whole project');
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }

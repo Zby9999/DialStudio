@@ -70,47 +70,55 @@ function measure(dir, work) {
 const versions = ['2.2.1', '2.3.0'];
 const verifiers = Object.fromEntries(versions.map(version => [version, upstream(version)]));
 
-function benchmark(scratch, task) {
+function upstreamEdits(task, { read, edit }) {
+  for (const part of task.components ?? [task]) {
+    const file = sourceFile(part.subject);
+    // Read only when the edit needs the existing value, group members or insertion point.
+    const edits = Array.isArray(part.edits) ? part.edits : part.edits(readConfig(read(file), part.subject));
+    edit(file, edits);
+  }
+}
+
+function groupedEdits(task, { readMany, editMany }) {
+  const files = task.components.map(part => sourceFile(part.subject));
+  const texts = readMany(files);
+  editMany(task.components.map((part, i) => ({
+    file: files[i], edits: part.edits(readConfig(texts[i], part.subject)),
+  })));
+}
+
+function benchmark(scratch, task, run) {
   const { id, fixture: name, category, subject } = task;
   const dir = fixture(scratch, name);
   const before = snapshot(dir);
-  const dialstudio = measure(dir, task.run);
+  const arms = [{ name: 'dialstudio', dir, run: task.run }];
+  if (task.full) arms.push({ name: 'full', dir: fixture(scratch, name), run: task.full });
+  for (const version of versions) {
+    for (const recipe of task.components ? [upstreamEdits, groupedEdits] : [upstreamEdits]) {
+      const project = fixture(scratch, name);
+      prepareUpstream(project, before);
+      const verify = verifiers[version];
+      verify(snapshot(project).sources, before, subject);
+      arms.push({
+        name: recipe === groupedEdits ? version + '-grouped' : version,
+        dir: project, run: tools => recipe(task, tools), verify,
+      });
+    }
+  }
+
+  // Rotate the first tool every repetition. All decoding and verification of
+  // the final files happens after timing every workflow in this repetition.
+  const row = { id, fixture: name, category };
+  for (let i = 0; i < arms.length; i++) {
+    const arm = arms[(i + run) % arms.length];
+    row[arm.name] = measure(arm.dir, arm.run);
+  }
   const after = snapshot(dir);
   task.check(before, after);
-  const row = { id, fixture: name, category, dialstudio };
-  if (task.full) {
-    const other = fixture(scratch, name);
-    row.full = measure(other, task.full);
-    assert.deepEqual(snapshot(other), after, `${id}: brief and full replies must produce identical files`);
-  }
-  for (const version of versions) {
-    const project = fixture(scratch, name);
-    prepareUpstream(project, before);
-    const verify = verifiers[version];
-    verify(snapshot(project).sources, before, subject);
-    const baseline = measure(project, ({ read, edit }) => {
-      for (const part of task.components ?? [task]) {
-        const file = sourceFile(part.subject);
-        // Exact substitutions already have both sides. Read only when the edit
-        // needs the existing value, group members or insertion point.
-        const edits = Array.isArray(part.edits) ? part.edits : part.edits(readConfig(read(file), part.subject));
-        edit(file, edits);
-      }
-    });
-    const panel = verify(snapshot(project).sources, after, subject);
-    row[version] = { ...baseline, panel };
-    if (task.components) {
-      // Also allow a tool capable of reading or patching every file in one call.
-      const grouped = fixture(scratch, name);
-      prepareUpstream(grouped, before);
-      const batch = measure(grouped, ({ readMany, editMany }) => {
-        const files = task.components.map(part => sourceFile(part.subject));
-        const texts = readMany(files);
-        editMany(task.components.map((part, i) => ({
-          file: files[i], edits: part.edits(readConfig(texts[i], part.subject)),
-        })));
-      });
-      row[`${version}-grouped`] = { ...batch, panel: verify(snapshot(grouped).sources, after, subject) };
+  for (const arm of arms) {
+    if (arm.verify) row[arm.name].panel = arm.verify(snapshot(arm.dir).sources, after, subject);
+    if (arm.name === 'full') {
+      assert.deepEqual(snapshot(arm.dir), after, `${id}: brief and full replies must produce identical files`);
     }
   }
   return row;
@@ -262,7 +270,7 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-speed-'));
 try {
   const rows = tasks.map(task => {
     try {
-      return repeat(task.id, () => benchmark(scratch, task));
+      return repeat(task.id, run => benchmark(scratch, task, run));
     } catch (cause) {
       throw new Error(`Benchmark task ${task.id} failed on ${task.fixture}`, { cause });
     }
@@ -271,7 +279,7 @@ try {
   const fullOutput = Object.fromEntries(metrics.map(metric =>
     [metric, rows.reduce((total, row) => total + (row.full?.[metric] ?? 0), 0)]));
   const report = { host, encoding, runs, tasks: rows, persistence: persistence(rows), probes: probes(scratch),
-    summary: summary(rows), fullOutput, pageChange: repeat(pageChange.id, () => benchmark(scratch, pageChange)),
+    summary: summary(rows), fullOutput, pageChange: repeat(pageChange.id, run => benchmark(scratch, pageChange, run)),
     tidyBatch: repeat('tidy', index => tidyBatch(scratch, index)) };
   if (values.json) console.log(JSON.stringify(report));
   else print(report);
