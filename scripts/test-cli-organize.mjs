@@ -100,6 +100,24 @@ try {
     }
   });
 
+  test('move: later keys inherit the first Subject, with identical output and files for bare and qualified names', () => {
+    const hero = path.join(works, 'hero.json');
+    const original = fs.readFileSync(hero);
+    function move(...args) {
+      const out = ok(['move', 'hero.visible', ...args]);
+      const files = snapshot();
+      fs.writeFileSync(hero, original);
+      return { out, files };
+    }
+
+    assert.deepEqual(move('tint', 'gap', '--section', '阴影'), move('hero.tint', 'hero.gap', '--section', '阴影'));
+    const before = move('hero.tint', 'hero.gap', '--before', 'hero.size');
+    assert.equal(before.out, 'moved hero.visible, hero.tint, hero.gap into section "布局", before hero.size\n');
+    assert.deepEqual(move('tint', 'hero.gap', '--before', 'size'), before);
+    assert.deepEqual(move('tint', 'gap', '--after', 'hero.size', '--json'),
+      move('hero.tint', 'hero.gap', '--after', 'hero.size', '--json'));
+  });
+
   test('move: into a Section, before or after a control, out of any Section; only the structure changes', () => {
     const code = sourceFiles();
     const { values, defaults, declared } = file('hero');
@@ -126,8 +144,13 @@ try {
 
   test('move: refused with the reason when it names nothing to move, mixes Subjects, or points at a control elsewhere', () => {
     fails(['move', 'hero.size'], 'say where hero.size goes: --section <Section>, --no-section, or --before/--after <control>', 2);
+    fails(['move', 'card', 'radius', '--section', '布局'], '"card" is a Subject; name a control, e.g. card.radius');
     fails(['move', 'hero.nope', '--section', '布局'], 'hero has no control "nope" (see: dialstudio list hero)');
+    fails(['move', 'hero.size', 'gpa', '--section', '布局'], 'hero has no control "gpa"; did you mean hero.gap?');
     fails(['move', 'hero.size', 'card.radius', '--section', '布局'], 'move controls of one Subject at a time (hero.size, card.radius)', 2);
+    fails(['move', 'hero.size', 'gap', 'card.radius', '--section', '布局'], 'move controls of one Subject at a time (hero.size, gap, card.radius)', 2);
+    fails(['move', 'hero.size', 'gap', '--after', 'card.radius'], 'card.radius is in card, not hero');
+    fails(['move', 'hero.size', 'gap', '--before', 'gap'], 'hero.gap is one of the controls being moved', 2);
     fails(['move', 'hero.size', '--section', '外观', '--before', 'hero.gap'], 'hero.gap is in section "布局", not "外观"');
     fails(['move', 'hero.size', '--before', 'hero.size'], 'hero.size can\'t go before itself', 2);
     fails(['move', 'hero.size', '--no-section', '--after', 'hero.gap'], 'controls in no Section keep the order the code declares them in; --no-section takes no --before or --after', 2);

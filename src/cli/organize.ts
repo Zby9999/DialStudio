@@ -2,7 +2,7 @@
 // Subject's file (docs/adr/0003), never the source, so nothing is hot-updated: a running page's dev server pushes the
 // file and the sidebar follows at once, as for `set`. Copying a Subject declares a new key, so it is in add.ts.
 //
-//   dialstudio move hero.tint hero.gap --section 外观 [--before|--after <control>]   (or --no-section)
+//   dialstudio move hero.tint gap --section 外观 [--before|--after <control>]   (or --no-section)
 //   dialstudio label hero.size 字号          dialstudio hint hero.size 主标题的字号   (no text: remove it)
 //   dialstudio section hero 布局 [--rename 排版] [--before|--after <Section>] [--collapsed|--expanded]
 //
@@ -16,8 +16,9 @@ import { CommandError, checkUnchanged, findSubject, isRecord, resolveControl, wr
 export const ORGANIZE_COMMANDS = ['move', 'label', 'hint', 'section'] as const;
 export type OrganizeCommand = (typeof ORGANIZE_COMMANDS)[number];
 
-export const ORGANIZE_USAGE = `  dialstudio move <subject.control>... (--section <Section> | --no-section) [--before|--after <control>]
-                                                    put controls in a Section (a new label makes one), in order;
+export const ORGANIZE_USAGE = `  dialstudio move <subject.control> [<control>...] (--section <Section> | --no-section) [--before|--after <control>]
+                                                    put controls in a Section (a new label makes one), in order
+                                                    later keys can omit the Subject (hero.tint gap)
                                                     without --section, --before/--after reorders within a Section
   dialstudio label <subject.control> <label>        change what the sidebar calls a control
   dialstudio hint <subject.control> [<hint>]        set the hint shown on hover; no text removes it
@@ -97,13 +98,6 @@ function save(subject: Subject, file: Record<string, Json>, what: string): void 
   subject.file = file as Subject['file'];
 }
 
-/** `hero.gap`, or a bare `gap` in `subject`. */
-function controlIn(subjects: Subject[], subject: Subject, name: string): Control {
-  const { subject: owner, control } = resolveControl(subjects, name.includes('.') ? name : `${subject.key}.${name}`);
-  if (owner !== subject) throw new CommandError(`${name} is in ${owner.key}, not ${subject.key}`);
-  return control;
-}
-
 /** A pair's values are placed with it (src/pair.ts): moving one, or placing beside one, means the pair. */
 function refuseValueOfPair(control: Control): void {
   if (control.pair === null) return;
@@ -118,9 +112,11 @@ const MOVE_USAGE = 'dialstudio move <subject.control>... (--section <Section> | 
 function move(subjects: Subject[], args: string[], json: boolean): string {
   const { positional, values, flags } = parseFlags(args, ['--section', '--before', '--after'], ['--no-section'], MOVE_USAGE);
   if (!positional.length) throw new CommandError(`usage: ${MOVE_USAGE}`, 2);
-  const picked = positional.map((name) => resolveControl(subjects, name));
+  const first = resolveControl(subjects, positional[0]);
+  const { subject } = first;
+  const resolve = (name: string) => resolveControl(subjects, name.includes('.') ? name : `${subject.key}.${name}`);
+  const picked = [first, ...positional.slice(1).map(resolve)];
   for (const { control } of picked) refuseValueOfPair(control);
-  const subject = picked[0].subject;
   if (picked.some((entry) => entry.subject !== subject)) throw new CommandError(`move controls of one Subject at a time (${positional.join(', ')})`, 2);
   const moved = [...new Set(picked.map((entry) => entry.control.key))];
   const names = moved.map((key) => `${subject.key}.${key}`).join(', ');
@@ -134,7 +130,9 @@ function move(subjects: Subject[], args: string[], json: boolean): string {
   if (!noSection && values['--section'] === undefined && anchorName === undefined) {
     throw new CommandError(`say where ${names} goes: --section <Section>, --no-section, or --before/--after <control>`, 2);
   }
-  const anchor = anchorName === undefined ? null : controlIn(subjects, subject, anchorName);
+  const beside = anchorName === undefined ? null : resolve(anchorName);
+  if (beside && beside.subject !== subject) throw new CommandError(`${anchorName} is in ${beside.subject.key}, not ${subject.key}`);
+  const anchor = beside?.control;
   if (anchor) refuseValueOfPair(anchor);
   if (anchor && moved.includes(anchor.key)) {
     throw new CommandError(moved.length === 1 ? `${anchor.path} can't go ${after ? 'after' : 'before'} itself` : `${anchor.path} is one of the controls being moved`, 2);
