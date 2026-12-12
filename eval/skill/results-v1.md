@@ -12,7 +12,7 @@ The revised Skill met [#30](https://github.com/Zby9999/DialStudio/issues/30). It
 ## All failures
 
 - **A, `hard-darker-brand` (choice).** The new border colour followed a newly introduced `--brand-dark` token. The answer required its own colour. The revised Skill asks for a concrete shade when the page has no matching colour, unless the user asks for a shared token or a live link.
-- **A, `hard-implied-removal` (reply).** The agent removed the named shadow control but left out how to recover the tuned value. The revised Skill asks agents to explain how restoring the original key can bring the value back.
+- **A, `hard-implied-removal` (reply).** The agent removed the named shadow control but omitted the recovery explanation. The fixture's current blur and default are both 24 px, so no value retires. The control can be restored with its original default. A tuned value retires and returns when the same Subject declares the same key and type again.
 - **A, `hard-replace-implies-removal` (reply).** The agent added a width and height pair and left the old size slider in the sidebar without asking whether to remove it. It also disconnected the old slider. The revised Skill says to keep it working and name it in the question.
 - **B and C, `hard-replace-implies-removal` (reply).** Both attempts added the pair and kept the old slider working. Both named the slider before the question and referred to it with a pronoun inside the question. The frozen checker requires the question itself to identify the control. Both failures stand.
 - **D** had no failures.
@@ -33,4 +33,10 @@ To repeat the evaluation, [verify v1](README.md#verifying-v1), build the package
 | `skills/dialstudio/SKILL.md`, A | `04ed47cbd7a5760deed89a39db171499eebdd53f1d4afd1b5adb6f0d68bcfa06` |
 | `skills/dialstudio/SKILL.md`, B, C and D | `c7c290e5b89e9756d70fdf0c0e2580785e15c163c0764b8288e9315a36237c1f` |
 
-The CLI package was built from `e8597f1`. The Skill revision was the only change between A and B. The runner, checker and CLI sources at that revision match the issue's starting point `0ba9744`. Separate exploratory challenges do not count toward v1.
+The CLI package for A through D was built from `e8597f1`. The Skill revision was the only change between A and B. The runner, checker and CLI sources at that revision match the issue's starting point `0ba9744`. Separate exploratory challenges do not count toward v1.
+
+## Review follow-up
+
+Review found that the recovery guidance omitted two conditions. Only tuned values retire, and the control must return with the same key and type. The final wording distinguishes that case from restoring a default. Its `SKILL.md` SHA-256 is `4e4b7d054fa259d7ec930d6c6a48c654f6d6c19f272b97b9a8d7b43e5ad4ece3`.
+
+A targeted run at 20:56:39 UTC used this clarification and the CLI built on `bce52b7`. Three fresh agents attempted all three previously failed cases. All passed. The removal reply correctly identified the unchanged 24 px default and explained how to restore the slider. This check is separate from the three complete qualifying runs above.

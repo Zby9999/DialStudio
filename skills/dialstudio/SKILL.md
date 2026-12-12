@@ -74,7 +74,7 @@ Some fixes remove something. Ask the user first, with the exact items, and wait 
 
 Check the user's wording before changing an existing control. Include the outcome in your final reply, even when nobody can answer now.
 
-- **Explicit removal.** If the user clearly identifies a control and asks to remove it, take that key out of its declaration. Name the control that left the sidebar and explain how to restore its retired value by bringing back the same key. Preserve the visible effect unless the user asked to change it too.
+- **Explicit removal.** If the user clearly identifies a control and asks to remove it, check its current value against its default, then take the key out of the declaration. Preserve the visible effect unless the user asked to change it too. Name the removed control and explain how to restore it. A tuned value retires and comes back when the same Subject declares the same key and type again. A value at its default leaves no retired entry. In that case, explain how to restore the control with its original default.
 - **Replacement.** A request to replace one adjustment with another can leave the old control's fate open. Keep it working and ask a direct question naming it. If both controls can work together, add the new one now. Otherwise wait for the answer.
 - **Ambiguous name.** If several controls match, name the candidates and ask which to remove before changing any of them.
 - **Permanent deletion.** `discard` always needs separate approval.
