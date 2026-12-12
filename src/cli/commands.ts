@@ -21,7 +21,7 @@ export async function commandUsage() {
   return `  dialstudio list [<text>] [--json]                 every Subject, Section and control: key "label" = value (default) type and range;
                                                     <text> keeps the ones whose label, key or Section contains it
   dialstudio get <subject[.control]>... [--json]    current and default values
-  dialstudio set <subject.control> <value>...       change values (all or none); a running page follows at once
+  dialstudio set <subject.control> <value>...       change values (all or none) by key or exact <subject:label>
 ${ADD_USAGE}
 ${ORGANIZE_USAGE}
 ${COPY_USAGE}
@@ -114,6 +114,22 @@ function get(subjects: Subject[], args: string[], json: boolean): string {
   return json ? JSON.stringify(items) + '\n' : lines.join('');
 }
 
+function resolveSetControl(subjects: Subject[], name: string): { subject: Subject; control: Control } {
+  // Only the first separator matters. A key can contain a colon, and a label can contain dots.
+  const colon = name.indexOf(':');
+  if (colon < 0 || name.slice(0, colon).includes('.')) return resolveControl(subjects, name);
+  const subject = findSubject(subjects, name.slice(0, colon));
+  const label = name.slice(colon + 1);
+  const matches = subject.controls.filter((control) => control.label === label);
+  if (matches.length === 1) return { subject, control: matches[0] };
+  if (matches.length > 1) {
+    const paths = matches.map((control) => control.path).join(', ');
+    throw new CommandError(`${subject.key} has multiple controls labelled ${JSON.stringify(label)} (use a key: ${paths})`);
+  }
+  const reason = subject.retired.some((control) => control.label === label) ? 'only retired values' : 'no control';
+  throw new CommandError(`${subject.key} has ${reason} labelled ${JSON.stringify(label)} (see: dialstudio list ${subject.key})`);
+}
+
 function set(subjects: Subject[], args: string[], json: boolean): string {
   const usage = 'usage: dialstudio set <subject.control> <value> [<subject.control> <value>...]';
   if (!args.length) throw new CommandError(usage, 2);
@@ -121,7 +137,7 @@ function set(subjects: Subject[], args: string[], json: boolean): string {
   // Check everything before writing anything.
   const changes: { subject: Subject; control: Control; value: Control['value']; note?: string }[] = [];
   for (let i = 0; i < args.length; i += 2) {
-    const { subject, control } = resolveControl(subjects, args[i]);
+    const { subject, control } = resolveSetControl(subjects, args[i]);
     changes.push({ subject, control, ...parseValue(control, args[i + 1]) });
   }
   const bySubject = new Map<Subject, Record<string, Control['value']>>();
