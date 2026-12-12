@@ -60,16 +60,21 @@ export function colorFormat(value: string): ColorFormat {
   return /^oklch\(/i.test(value.trim()) ? 'oklch' : /^color\(display-p3\s/i.test(value.trim()) ? 'p3' : 'hex';
 }
 const round = (v: number, digits = 4) => Number(v.toFixed(digits));
-/** Round a conversion once. Edits within OKLCH must keep the other channels at their supplied precision. */
-export function roundedOklch({ l, c, h, a }: Color): Color {
-  return { l: round(l), c: round(c), h: round(h, 2), a: round(a) };
+/** Keep the short CSS spelling when possible. At a gamut edge, rounding can push a color
+ * outside its original space and change it visibly on conversion back (especially blue). */
+export function roundedOklch(color: Color, source: 'hex' | 'p3'): Color {
+  const { l, c, h, a } = color;
+  const original = formatColor(color, source);
+  for (let digits = 4; digits <= 15; digits++) {
+    const candidate = { l: round(l, digits), c: round(c, digits), h: round(h, digits - 2), a: round(a, digits) };
+    if (formatColor(candidate, source) === original) return candidate;
+  }
+  return color;
 }
 export function formatColor(color: Color, format: ColorFormat): string {
   if (format === 'oklch') {
-    // Drop floating-point noise from percentages and angles (90.43% / 100, for example).
-    const clean = (n: number) => Number(n.toPrecision(15));
     const { l, c, h, a } = color;
-    return `oklch(${clean(l)} ${clean(c)} ${clean(h)}${a < 1 ? ` / ${clean(a)}` : ''})`;
+    return `oklch(${l} ${c} ${h}${a < 1 ? ` / ${a}` : ''})`;
   }
   const alpha = color.a < 1 ? ` / ${round(color.a)}` : '';
   const rgb = colorToRgb(fitGamut(color, format === 'p3' ? 'p3' : 'srgb'), format === 'p3' ? 'p3' : 'srgb');
@@ -87,7 +92,8 @@ function number(value: string, percentScale = 1, hue = false): number | null {
   if (!Number.isFinite(n)) return null;
   const unit = match[1]?.toLowerCase();
   if (hue) return unit === 'rad' ? n * 180 / Math.PI : unit === 'turn' ? n * 360 : unit === 'grad' ? n * 0.9 : !unit || unit === 'deg' ? n : null;
-  return unit === '%' ? n * percentScale / 100 : !unit ? n : null;
+  // Drop floating-point noise from a percentage conversion, never from a supplied absolute value.
+  return unit === '%' ? Number((n * percentScale / 100).toPrecision(15)) : !unit ? n : null;
 }
 
 /** Absolute hex, RGB, HSL, OKLCH and Display P3 colors; no browser/DOM dependency. */

@@ -68,7 +68,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     updatePicker(external);
   };
   const commit = (next: Color, nextFormat = format) => {
-    if (nextFormat === 'oklch' && format !== 'oklch') next = roundedOklch(next);
+    if (nextFormat === 'oklch' && format !== 'oklch') next = roundedOklch(next, format);
     format = nextFormat;
     // Hex and P3 are bounded output spaces. Keep the handle on the emitted color.
     color = format === 'oklch' ? next : fitGamut(next, format === 'p3' ? 'p3' : 'srgb');
@@ -153,6 +153,13 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     if (popup) { if (!inline) close(); return; }
     const root = inline ? host : getDialKitPortalRoot(host) ?? host;
     popup = element('div', 'dialkit-color-popover');
+    // The floating picker is outside its row. A drag here still holds the same control
+    // for undo and for changes that arrive from the Subject file mid-drag.
+    const owner = row.closest<HTMLElement>('[data-dial-panel][data-dial-path]');
+    if (!inline && owner) {
+      popup.dataset.dialPanel = owner.dataset.dialPanel;
+      popup.dataset.dialPath = owner.dataset.dialPath;
+    }
     popup.dataset.presentation = presentation;
     popup.style.position = inline ? 'static' : 'fixed';
     popup.setAttribute('role', inline ? 'group' : 'dialog');
@@ -185,7 +192,9 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       // One Tab stop per channel. Enter edits the number, just as on a sidebar slider.
       number.tabIndex = -1;
       const step = 1 / 10 ** digits;
-      const change = (value: number) => commit({ ...color, [key]: value });
+      const change = (value: number) => {
+        if (value !== color[key]) commit({ ...color, [key]: value });
+      };
       input.addEventListener('keydown', e => {
         if (format === 'oklch') handleSliderKey(e, color[key], 0, Number(input.max), step, change, () => number.focus());
       });
@@ -334,13 +343,13 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       }
       ctx.putImageData(pixels, 0, 0);
     };
-    const updatePlane = () => {
+    const updatePlane = (opaque: string) => {
       const max = maxChroma(color.l, color.h, planeSpace());
       // Keep the horizontal position at white and black, where chroma is zero.
       if (max > 0) saturation = clamp(color.c / max);
       marker.style.left = `${saturation * 100}%`;
       marker.style.top = `${(1 - color.l) * 100}%`;
-      marker.style.background = formatColor({ ...color, a: 1 }, 'oklch');
+      marker.style.background = opaque;
       hue.setAttribute('aria-valuetext', `${Math.round(color.h)} degrees`);
       const hueTrackKey = `${color.l.toFixed(5)}:${saturation.toFixed(5)}:${planeSpace()}`;
       if (hueTrackKey !== lastHueTrack) {
@@ -351,13 +360,14 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
         });
         hue.style.setProperty('--dial-color-track-bg', `linear-gradient(to right in oklab, ${stops.join(', ')})`);
       }
-      marker.style.setProperty('--dial-color-thumb', formatColor({ ...color, a: 1 }, 'oklch'));
+      marker.style.setProperty('--dial-color-thumb', opaque);
       paintFrame = requestAnimationFrame(paint);
     };
     updatePicker = (external = false) => {
       popup?.setAttribute('aria-label', `${props.label} color picker`);
       renderTokens();
       const oklch = format === 'oklch';
+      const opaque = formatColor({ ...color, a: 1 }, 'oklch');
       plane.hidden = oklch;
       tracks.dataset.format = format;
       lightness.line.hidden = chroma.line.hidden = !oklch;
@@ -371,12 +381,12 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
         hue.value = String(color.h);
         opacity.value = String(color.a * 100);
         opacity.setAttribute('aria-valuetext', `${Math.round(color.a * 100)} percent`);
-        updatePlane();
+        updatePlane(opaque);
       }
       // Fill the entire thumb independently of the shorter track beneath it.
-      tracks.style.setProperty('--dial-color-thumb', formatColor({ ...color, a: 1 }, 'oklch'));
+      tracks.style.setProperty('--dial-color-thumb', opaque);
       opacity.style.setProperty('--dial-color-thumb', formatColor(color, 'oklch'));
-      opacity.style.setProperty('--dial-color-opaque', formatColor({ ...color, a: 1 }, 'oklch'));
+      opacity.style.setProperty('--dial-color-opaque', opaque);
       formatButtons.forEach((button, i) => {
         const active = (['hex', 'oklch', 'p3'] as const)[i] === format;
         button.setAttribute('aria-checked', String(active));

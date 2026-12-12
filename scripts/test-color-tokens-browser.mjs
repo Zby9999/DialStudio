@@ -169,10 +169,28 @@ async function checkOklch({ name, picker, out, page, inPage, subject }) {
   const h = Number(await number('Hue').inputValue());
   assert.ok(h > 280 && h < 320, `${name}: the drag reaches the violet part of the hue track`);
   assert.equal(await css.inputValue(), `oklch(0.7 0.08 ${h} / 0.65)`);
+  if (name === 'React') {
+    const undo = process.platform === 'darwin' ? 'Meta+z' : 'Control+z';
+    await page.keyboard.press(undo);
+    await until(async () => (await out()).tint === 'oklch(0.7 0.08 145 / 0.65)', 'one undo takes back the entire hue drag');
+  }
+
+  // A command can change another color mid-drag, but the user keeps the color in hand.
+  await page.mouse.move(box.x + box.width * 0.25, y);
+  await page.mouse.down();
+  const held = await css.inputValue();
+  await until(() => subjectFile(subject).values.tint === held, `${name}: first drag value reached disk`);
+  dialstudio(dist('writer/cli.js'), project, 'set', `${subject}.tint`, '#33aabb', `${subject}.accent`, '#112244');
+  await until(async () => (await out()).accent === '#112244', `${name}: the second color follows the command`);
+  assert.equal((await out()).tint, held, `${name}: the dragged color stays in hand`);
+  await page.mouse.up();
+  await until(() => subjectFile(subject).values.tint === held, `${name}: the user's drag wins on disk`);
 
   await picker.getByRole('button', { name: '--ink' }).click();
   assert.equal(await css.inputValue(), 'var(--ink)');
   assert.deepEqual(await shown(), ['0.3', '0.05', '260', '1']);
+  await slider('Opacity').press('ArrowRight');
+  assert.equal(await css.inputValue(), 'var(--ink)', `${name}: stepping past full opacity keeps the token`);
   await inPage(() => document.documentElement.style.setProperty('--ink', 'oklch(90.43% 0 0.25turn / 75%)'));
   await until(async () => (await shown())[0] === '0.9043', `${name}: the open picker follows the token`);
   assert.deepEqual(await shown(), ['0.9043', '0', '90', '0.75'], `${name}: gray keeps its explicit hue`);
@@ -180,6 +198,8 @@ async function checkOklch({ name, picker, out, page, inPage, subject }) {
   await number('Lightness').fill('0.6');
   await number('Lightness').press('Escape');
   assert.equal(await css.inputValue(), 'var(--ink)', `${name}: cancelling a number keeps the token`);
+  await slider('Chroma').press('ArrowLeft');
+  assert.equal(await css.inputValue(), 'var(--ink)', `${name}: stepping past zero chroma keeps the token`);
   await slider('Chroma').press('ArrowRight');
   assert.equal(await css.inputValue(), 'oklch(0.9043 0.0001 90 / 0.75)', `${name}: editing uses the new hue`);
 
@@ -204,6 +224,11 @@ async function checkOklch({ name, picker, out, page, inPage, subject }) {
   await slider('Hue').press('ArrowRight');
   assert.equal(await css.inputValue(), 'oklch(0.68329 0.43217 134.52 / 0.37512)');
 
+  await css.fill('oklch(0.7 0.2 30 / 0.9999999999999999)');
+  await css.press('Enter');
+  await slider('Hue').press('ArrowRight');
+  assert.equal(await css.inputValue(), 'oklch(0.7 0.2 30.01 / 0.9999999999999999)');
+
   await css.fill('oklch(90.43% 21.05% 0.2turn / 65%)');
   await css.press('Enter');
   assert.deepEqual(await shown(), ['0.9043', '0.0842', '72', '0.65']);
@@ -222,6 +247,12 @@ async function checkOklch({ name, picker, out, page, inPage, subject }) {
     await slider('Opacity').press('ArrowLeft');
     assert.match(await css.inputValue(), pattern);
   }
+  await css.fill('#0000ff');
+  await css.press('Enter');
+  await format('OKLCH').click();
+  await format('Hex').click();
+  assert.equal(await css.inputValue(), '#0000ff', `${name}: a format round trip preserves saturated blue`);
+
   await css.fill('#ff000080');
   await css.press('Enter');
   await format('OKLCH').click();
