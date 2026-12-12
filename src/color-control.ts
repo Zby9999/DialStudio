@@ -179,7 +179,8 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       input.type = 'range'; input.min = '0'; input.max = String(max);
       input.setAttribute('aria-label', name);
       const reading = element('label', 'dialkit-color-reading');
-      const unit = element('span', '', key === 'h' ? '°' : key === 'a' ? '%' : '');
+      const [symbol, spoken] = key === 'h' ? ['°', ' degrees'] : key === 'a' ? ['%', ' percent'] : ['', ''];
+      const unit = element('span', '', symbol);
       unit.setAttribute('aria-hidden', 'true');
       const number = element('input', 'dialkit-color-number');
       number.type = 'number';
@@ -206,10 +207,9 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       // Keep the full CSS value in the color, including when a rounded reading is inspected or cancelled.
       const showNumber = (editing: boolean) => {
         const value = color[key];
-        const compact = key === 'a' ? Math.round(value * 100) : rounded(value);
-        const suffix = key === 'h' ? ' degrees' : key === 'a' ? ' percent' : '';
-        input.setAttribute('aria-valuetext', `${compact}${suffix}`);
-        if (key === 'a') number.max = editing ? '1' : '100';
+        const compact = key === 'a' ? Math.round(value * scale) : rounded(value);
+        input.setAttribute('aria-valuetext', `${compact}${spoken}`);
+        if (key === 'a') number.max = editing ? '1' : String(scale);
         number.value = String(editing ? value : compact);
       };
       number.addEventListener('focus', () => {
@@ -219,8 +219,10 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       number.addEventListener('keydown', e => {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
-          const next = sliderKeyValue(e.key, Number(number.value), 0, key === 'c' ? Infinity : max, step, e.shiftKey);
-          if (next !== undefined) number.valueAsNumber = next;
+          if (!Number.isFinite(number.valueAsNumber)) return;
+          const current = rounded(number.valueAsNumber);
+          const next = sliderKeyValue(e.key, current, 0, key === 'c' ? Infinity : max, step, e.shiftKey);
+          if (next !== undefined && next !== current) number.valueAsNumber = next;
           return;
         }
         if (e.key !== 'Enter' && e.key !== 'Escape') return;
@@ -325,7 +327,10 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       const button = element('button', 'dialkit-segmented-button dialkit-color-format', f === 'p3' ? 'Display P3' : f === 'hex' ? 'Hex' : 'OKLCH');
       button.type = 'button';
       button.setAttribute('role', 'radio');
-      button.addEventListener('click', () => commit(color, f));
+      button.addEventListener('click', () => {
+        if (f === format && tokenNameOf(props.value)) return;
+        commit(color, f);
+      });
       formats.append(button);
       return button;
     });

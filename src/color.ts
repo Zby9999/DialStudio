@@ -92,8 +92,13 @@ function number(value: string, percentScale = 1, hue = false): number | null {
   if (!Number.isFinite(n)) return null;
   const unit = match[1]?.toLowerCase();
   if (hue) return unit === 'rad' ? n * 180 / Math.PI : unit === 'turn' ? n * 360 : unit === 'grad' ? n * 0.9 : !unit || unit === 'deg' ? n : null;
-  // Drop floating-point noise from a percentage conversion, never from a supplied absolute value.
-  return unit === '%' ? Number((n * percentScale / 100).toPrecision(15)) : !unit ? n : null;
+  if (unit !== '%') return !unit ? n : null;
+  if (n === 0) return 0;
+  // Move the decimal point before converting to a float. Rounding the product can
+  // turn a near-opaque percentage into 1. Chroma uses 0.4 at 100%, or 4 per 1000.
+  const [mantissa, exponent = '0'] = value.slice(0, -1).split(/e/i);
+  if (percentScale === 0.4) return Number(`${mantissa}e${Number(exponent) - 3}`) * 4;
+  return Number(`${mantissa}e${Number(exponent) - 2}`) * percentScale;
 }
 
 /** Absolute hex, RGB, HSL, OKLCH and Display P3 colors; no browser/DOM dependency. */

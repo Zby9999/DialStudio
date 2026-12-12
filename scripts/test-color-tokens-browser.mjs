@@ -160,7 +160,7 @@ async function checkOklch({ name, picker, out, page, inPage, subject }) {
   const widths = await picker.getByRole('slider').evaluateAll(sliders => sliders.map(el => el.clientWidth));
   assert.equal(new Set(widths).size, 1, `${name}: the tracks align across different channel lengths`);
   assert.ok(await picker.getByRole('spinbutton').evaluateAll(fields => fields.every(el => el.scrollWidth <= el.clientWidth)),
-    `${name}: the full decimal values are visible`);
+    `${name}: the compact readings fit`);
   // At the default spacing, inspect both checkerboard colors near opposite corners of the 96px sample.
   const tabs = await picker.getByRole('radiogroup', { name: 'Color format' }).boundingBox();
   const popup = await picker.boundingBox();
@@ -175,9 +175,14 @@ async function checkOklch({ name, picker, out, page, inPage, subject }) {
   for (const [i, channel] of channels.entries()) {
     await number(channel).click();
     assert.equal(await number(channel).inputValue(), precise[i], `${name}: ${channel} opens at full precision`);
+    assert.ok(await number(channel).evaluate(el => el.scrollWidth <= el.clientWidth), `${name}: the focused ${channel} value fits`);
     await number(channel).press('Tab');
     assert.equal(await css.inputValue(), 'oklch(0.9043 0.0842 77.47 / 0.65)', `${name}: inspecting ${channel} preserves the CSS`);
   }
+  await number('Hue').click();
+  await number('Hue').press('ArrowDown');
+  assert.equal(await number('Hue').inputValue(), '76', `${name}: the number steps down from the displayed 77 degrees`);
+  await number('Hue').press('Escape');
   for (const label of ['L', 'C', 'H', 'A']) {
     assert.ok(await picker.getByText(label, { exact: true }).isVisible(), `${name}: visible ${label} label`);
   }
@@ -255,6 +260,8 @@ async function checkOklch({ name, picker, out, page, inPage, subject }) {
   assert.equal(await css.inputValue(), 'var(--ink)');
   assert.deepEqual(await shown(), ['0.3', '0.05', '260°', '100%']);
   await sample('oklch(0.3 0.05 260)');
+  await format('OKLCH').click();
+  assert.equal(await css.inputValue(), 'var(--ink)', `${name}: reselecting the current format keeps the reference`);
   await slider('Opacity').press('ArrowRight');
   assert.equal(await css.inputValue(), 'var(--ink)', `${name}: stepping past full opacity keeps the token`);
   await inPage(() => document.documentElement.style.setProperty('--ink', 'oklch(90.43% 0 0.25turn / 75%)'));
@@ -295,17 +302,21 @@ async function checkOklch({ name, picker, out, page, inPage, subject }) {
   await slider('Hue').press('ArrowRight');
   assert.equal(await css.inputValue(), 'oklch(0.68329 0.43217 136 / 0.37512)');
 
-  await css.fill('oklch(0.7 0.2 30 / 0.9999999999999999)');
-  await css.press('Enter');
-  await slider('Opacity').press('ArrowRight');
-  await number('Opacity').click();
-  assert.equal(await number('Opacity').inputValue(), '0.9999999999999999', `${name}: the full opacity survives the display limit`);
-  await number('Opacity').fill('0.5');
-  await number('Opacity').press('Escape');
-  await slider('Hue').press('ArrowRight');
-  assert.equal(await css.inputValue(), 'oklch(0.7 0.2 31 / 0.9999999999999999)');
+  for (const alpha of ['0.9999999999999999', '99.99999999999999%']) {
+    await css.fill(`oklch(0.7 0.2 30 / ${alpha})`);
+    await css.press('Enter');
+    await slider('Opacity').press('ArrowRight');
+    await number('Opacity').click();
+    await number('Opacity').press('ArrowUp');
+    assert.equal(await number('Opacity').inputValue(), '0.9999999999999999', `${name}: the full opacity survives the display limit`);
+    assert.ok(await number('Opacity').evaluate(el => el.scrollWidth <= el.clientWidth), `${name}: the long opacity fits when editing`);
+    await number('Opacity').fill('0.5');
+    await number('Opacity').press('Escape');
+    await slider('Hue').press('ArrowRight');
+    assert.equal(await css.inputValue(), 'oklch(0.7 0.2 31 / 0.9999999999999999)');
+  }
 
-  await css.fill('oklch(90.43% 21.05% 0.2turn / 65%)');
+  await css.fill('oklch(90.43% 2.105e1% 0.2turn / 65%)');
   await css.press('Enter');
   assert.deepEqual(await shown(), ['0.904', '0.084', '72°', '65%']);
   await slider('Hue').press('End');
