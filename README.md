@@ -193,6 +193,8 @@ Open the address the dev server prints as `Workbench`:
 
 Your page runs in the stage, an iframe that is its real viewport, and its controls sit in a sidebar beside it instead of floating over it, so viewport units, `position: fixed`, breakpoints and scrolling follow the stage. `Cmd+\` (`Ctrl+\`) or the arrow button collapses the sidebar and gives the stage the whole window. `Cmd+Z` (`Ctrl+Z`) undoes the last change of values and `Cmd+Shift+Z` (`Ctrl+Shift+Z` or `Ctrl+Y`) redoes it: your drags and clicks and an agent's `dialstudio set` alike, across every Subject on the page; a whole drag is one step, and values put back are kept like any change. The history lasts until the page in the stage fully reloads, and a text field keeps its own undo. Control shortcuts work whether focus is in the stage or the sidebar. Opened directly, the page keeps its floating panel. React and vanilla pages both work.
 
+Click anywhere on the stage to close a sidebar color picker, image picker or dropdown. The same click still activates a button or focuses a field on your page.
+
 ## Panel layout
 
 ```tsx
