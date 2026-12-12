@@ -377,8 +377,13 @@ card "Card"
 dialstudio list [<text>]                # every Subject, Section and control; <text> keeps the ones whose label, key or Section contains it
 dialstudio get card.radius              # card.radius = 32 (default 24)
 dialstudio set card.radius 40           # card.radius 32 → 40
+dialstudio set card:圆角 40             # the same control by its exact label in Card
 dialstudio set card.radius 40 card.visible false   # several at once, all or none
 ```
+
+`set` accepts an exact `<subject>:<label>` as well as a key. Quote the whole argument when the label contains spaces. The label must identify exactly one live control in that Subject. Ambiguous labels list the candidate keys. Missing or retired-only labels stop the entire command. Output uses the canonical key in either case.
+
+When one request changes several Subjects, put the key/value pairs in one `set`. All values are checked before writing any files. The Workbench undoes the command in one step. A second `set` has its own step even if it runs immediately after the first.
 
 `list` prints one line per Subject, `key "label"`, then one line per control, `key "label" = value (default …) type and range`, ending with `hint "…"` when it has one; a control without a label shows `(no label)`. Controls come in the order the sidebar shows them, and those in a Section follow a `section "<label>"` line, indented:
 
@@ -435,6 +440,10 @@ A React file with no Subject yet is refused with the line to put in the componen
 The running page follows: the Subject file reaches it as with `set`, and the source change as a hot update (React Fast Refresh, Next.js) or a reload (a module that accepts no hot update). `dialstudio serve` reloads its pages when any of the site's files changes (not `dialstudio/`, dot-files or `node_modules`), since a site without a bundler has no hot update; where the system cannot watch a folder tree it says so once and pages must be reloaded by hand.
 
 ### Organizing
+
+In `move`, give the Subject on the first key. Later bare keys refer to that Subject, including the anchor for `--before` or `--after`. For example, `dialstudio move card.shadow tint --section 外观` has the same effect as spelling out both paths. A move across Subjects is refused.
+
+For scripted changes, place `--brief` immediately after `move`, `label`, `hint` or `section`. The command prints `ok` on success and keeps the usual exit code and full error message on refusal. Use the normal reply to see the change or `--json` for structured output. Combining `--brief` and `--json` is an error.
 
 Moving, ordering, relabelling and Sections are data (docs/adr/0003): these commands change only `structure` in the Subject's file, never the source, so a running page's sidebar follows at once with no reload or hot update, and no value changes.
 

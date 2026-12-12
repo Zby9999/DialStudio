@@ -185,6 +185,8 @@ Which Section a control is in, the order, its label and its hint live next to th
 
 Controls in no Section come first, in the order the code declares them; then each Section, its controls in the order listed. Sections are one level. Editing `structure` changes the sidebar at once, with no reload or hot update, and changes no value or code: a control's path stays `card.shadowBlur` whichever Section it is in. A hint shows when the pointer rests on the control. A control with no label shows its key and warns in development. `dialstudio list` prints labels, hints and Sections. See [structure](docs/reference.md#sections-labels-and-hints).
 
+Use `dialstudio set card:圆角 20 hero.titleSize 68` to change two values in one undo step. A label must match exactly one control in the named Subject. When organizing controls, `dialstudio move card.shadow tint --section 外观` lets the second key inherit the first Subject. Add `--brief` right after `move` for a short success reply. See the [CLI examples](docs/reference.md#from-the-command-line).
+
 ### The workbench
 
 Open the address the dev server prints as `Workbench`:

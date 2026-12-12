@@ -22,11 +22,12 @@ dialstudio get card.radius          # card.radius = 32 (default 24)
 
 ```sh
 dialstudio set card.radius 40                       # card.radius 32 → 40; the running page follows
+dialstudio set card:圆角 40                         # exact label in Card, only when it identifies one control
 dialstudio set card.radius 40 card.visible false    # several, all or none
 dialstudio set card.tint --brand                    # a colour token by name, kept as var(--brand)
 ```
 
-Values outside the range, of the wrong type, or unknown options are refused.
+For a single request changing several values, pass every target and value to one `set`, even across Subjects. This validates the whole request before writing and keeps it one undo step. Use separate commands for changes the user wants to undo separately. Values outside the range, wrong types and unknown options are refused. If a label is ambiguous, use the key or ask which control the user means.
 
 ## Add
 
@@ -52,6 +53,7 @@ dialstudio copy hero heroHover --label "Hero hover" # another state: same contro
 
 ```sh
 dialstudio move card.shadow card.tint --section 外观          # a new Section label makes the Section
+dialstudio move --brief card.shadow tint --section 外观       # the same move, prints ok on success
 dialstudio move card.shadow --section 外观 --before card.tint # or --after
 dialstudio move card.visible --no-section
 dialstudio label card.radius 圆角
