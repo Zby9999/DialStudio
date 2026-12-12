@@ -1588,7 +1588,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  width: 5ch;
+  width: calc(4ch + 12px);
+  padding-right: 6px;
   height: 18px;
   font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value);
   font-variant-numeric: var(--dial-font-numeric);
@@ -1618,7 +1619,7 @@
   field-sizing: content;
   min-width: 100%;
   max-width: min(20ch, 60vw);
-  padding: 0 4px;
+  padding: 0 6px;
 }
 .dialkit-color-number:focus + span { display: none; }
 .dialkit-color-track-row:has(.dialkit-color-track:focus-visible) { box-shadow: inset 0 0 0 1px var(--dial-focus-ring); }
