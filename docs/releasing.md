@@ -45,11 +45,11 @@ The maintainer runs `npm login --registry=https://registry.npmjs.org/` and check
 Before the first upload, get the maintainer's explicit confirmation of the name, version, registry, public access, tag and tested archive. Use the exact tarball and verify its integrity again in the same shell.
 
 ```sh
-test -n "$version" && test -n "$out" && test -s "$archive"
+set -eu
+test -s "$archive"
 expected=$(node -p "require(process.argv[1])[0].integrity" "$out/pack.json")
 actual=$(node -p "'sha512-' + require('node:crypto').createHash('sha512').update(require('node:fs').readFileSync(process.argv[1])).digest('base64')" "$archive")
-test "$actual" = "$expected"
-npm publish "$archive" --registry="$registry" --access public --tag latest
+test "$actual" = "$expected" && npm publish "$archive" --registry="$registry" --access public --tag latest
 ```
 
 If the upload is interrupted, check the registry before trying again. A successful dry run alone leaves the release pending.
