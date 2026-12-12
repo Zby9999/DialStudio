@@ -100,6 +100,17 @@ try {
     }
   });
 
+  test('brief confirmations preserve the edit and every refusal', () => {
+    const before = file('hero');
+    assert.equal(ok(['section', '--brief', 'hero', '布局', '--collapsed']), 'ok\n');
+    assert.equal(file('hero').structure.sections[0].collapsed, true);
+    assert.equal(ok(['section', '--brief', 'hero', '布局', '--expanded']), 'ok\n');
+    assert.deepEqual(file('hero'), before);
+    fails(['move', '--brief', 'hero.size', 'card.radius', '--section', '布局'],
+      'move controls of one Subject at a time (hero.size, card.radius)', 2);
+    fails(['label', '--brief', 'hero.size', '尺寸', '--json'], 'give --brief or --json, not both', 2);
+  });
+
   test('move: later keys inherit the first Subject, with identical output and files for bare and qualified names', () => {
     const hero = path.join(works, 'hero.json');
     const original = fs.readFileSync(hero);

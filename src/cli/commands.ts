@@ -24,6 +24,7 @@ export async function commandUsage() {
   dialstudio set <subject.control> <value>...       change values (all or none) by key or exact <subject:label>
 ${ADD_USAGE}
 ${ORGANIZE_USAGE}
+  move, label, hint, section: put --brief immediately after the command for just "ok" on success
 ${COPY_USAGE}
 ${ARCHIVE_USAGE}
 ${SAVE_USAGE}
@@ -52,6 +53,9 @@ function requestedSubjects(command: (typeof COMMANDS)[number], args: string[]): 
 export async function runCommand(command: (typeof COMMANDS)[number], argv: string[], cwd: string): Promise<CommandResult> {
   try {
     const { args, json, root } = parseOptions(argv);
+    const brief = args[0] === '--brief' && (ORGANIZE_COMMANDS as readonly string[]).includes(command);
+    if (brief && json) throw new CommandError('give --brief or --json, not both', 2);
+    if (brief) args.shift();
     const project = findProject(cwd, root);
     const subjects = readSubjects(project, requestedSubjects(command, args));
     if (command === 'save') {
@@ -71,7 +75,7 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
       : command === 'discard' ? discard(subjects, args, json, (control) => valueText(control, false))
       : (ARCHIVE_COMMANDS as readonly string[]).includes(command) ? archive(command as ArchiveCommand, subjects, args, json)
       : organize(command as OrganizeCommand, subjects, args, json);
-    return { code: 0, out, err: '' };
+    return { code: 0, out: brief ? 'ok\n' : out, err: '' };
   } catch (error) {
     if (error instanceof CommandError) return { code: error.code, out: '', err: `error: ${error.message}\n` };
     return { code: 1, out: '', err: `error: ${error instanceof Error ? error.message : String(error)}\n` };
