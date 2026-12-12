@@ -68,6 +68,32 @@ try {
     ].join('\n'));
   });
 
+  test('list --brief: the tidy check keeps every key, label, Section, type, hint and pair relationship', () => {
+    assert.equal(ok(['list', '--brief', 'hero']), [
+      'hero "Hero"',
+      '  size "大小" slider hint "主标题的字号"',
+      '  mode "模式" select a|b|c',
+      '  title "标题" text',
+      '  enter "入场" transition',
+      '  section "布局"',
+      '    gap "间距" slider',
+      '    origin "原点" pair originX, originY -1..1 step 0.1',
+      '      originX "X" value of origin',
+      '      originY "Y" value of origin',
+      '  section "外观"',
+      '    tint "色调" color',
+      '    visible "显示" toggle',
+      '',
+    ].join('\n'));
+    assert.equal(ok(['list', '--brief', 'legacy']), [
+      'legacy (no declaration yet: open the page once to record types and ranges)',
+      '  speed (no label) number',
+      '  loop (no label) boolean',
+      '',
+    ].join('\n'));
+    fails(['list', '--brief', '--json'], 'error: give --brief or --json, not both', 2);
+  });
+
   test('list <text>: filters by label, key or Section, case-insensitively; a Subject or Section match keeps all its controls', () => {
     assert.equal(ok(['list', 'size']), 'hero "Hero"\n  size "大小" = 60 (default 40) slider 0..100 step 0.5 hint "主标题的字号"\n');
     assert.equal(ok(['list', '间距']), 'hero "Hero"\n  section "布局"\n    gap "间距" = 8 (default) slider 0..32 step 1\n');

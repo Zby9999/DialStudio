@@ -73,6 +73,9 @@ const retiredLines = [
 
 try {
   test('list and get show each Subject\'s retired values after its controls, in text and JSON', () => {
+    const brief = ok(['list', '--brief', 'card']);
+    assert.match(brief, /ink "墨色" color tokens --brand\|--ink\n  retired size "大小" slider/);
+    assert.match(brief, /retired padLeft "左边距" slider, value of padding/);
     const text = ok(['list']);
     assert.ok(text.includes(`    ink "墨色" = "#00ff00" (default "#222222") color tokens --brand|--ink\n${retiredLines}dynamic "Dynamic"\n`), text);
     assert.ok(!text.includes('retired size "大小" = 70 (default 40) slider 0..100 step 1\n  visible'), 'not among the controls');

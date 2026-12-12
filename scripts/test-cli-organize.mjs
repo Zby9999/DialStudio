@@ -73,6 +73,7 @@ try {
   });
 
   test('list: points out each Subject and Section at a limit (full) or past it (over)', () => {
+    assert.match(ok(['list', '--brief', 'full']), /full "Full" \(8 Sections: full\)\n  e "E" slider\n  section "一" \(12 controls: full\)/);
     const out = ok(['list', 'full']);
     assert.ok(out.startsWith('full "Full" (8 Sections: full)\n  e "E" = 0 (default) slider 0..1 step 0.01\n  section "一" (12 controls: full)\n    c1 "C1"'), out);
     assert.ok(out.includes('\n  section "二"\n    d1 "D1"'), `a Section below the limit is not marked: ${out}`);
