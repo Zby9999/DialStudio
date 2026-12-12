@@ -88,8 +88,8 @@ async function checkTooltipHidden(page) {
   }), 'the tooltip goes away');
 }
 
-function addTokenRows() {
-  for (let i = 0; i < 18; i++) document.documentElement.style.setProperty(`--shade-${i}`, '#ace');
+function addTokenRows(count = 18) {
+  for (let i = 0; i < count; i++) document.documentElement.style.setProperty(`--shade-${i}`, '#ace');
 }
 
 /** One renderer's run. `panel()` is where the controls are, `page()` evaluates in the page's document. */
@@ -244,9 +244,39 @@ async function check({ name, page, panel, popovers, inPage, subject, reload }) {
   await page.keyboard.press('Tab');
   await checkTooltip(page, '--ink');
   assert.ok(await focused(token('主色', '--ink')), `${name}: the tooltip leaves focus on the token`);
+
+  // Tab into the first row that requires scrolling. Check after the browser brings it into view.
+  await page.mouse.move(1, 1);
+  await inPage(addTokenRows, 100);
+  await token('主色', '--shade-99').waitFor();
+  const nextRow = await picker('主色').evaluate((dialog) => {
+    const buttons = [...dialog.querySelectorAll('.dialkit-color-token')];
+    const edge = dialog.getBoundingClientRect().bottom;
+    const index = buttons.findIndex((button) => button.getBoundingClientRect().bottom > edge);
+    buttons[index - 1].focus();
+    return buttons[index].getAttribute('aria-label');
+  });
+  await page.keyboard.press('Tab');
+  await until(() => picker('主色').evaluate((dialog) => dialog.scrollTop > 0), `${name}: Tab scrolls the picker`);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.ok(await focused(token('主色', nextRow)), `${name}: Tab reaches the next row`);
+  await checkTooltip(page, nextRow);
   await close('主色');
   await checkTooltipHidden(page);
   assert.ok(await focused(swatch('tint')), `${name}: Escape returns focus to the swatch`);
+
+  // The same tooltip outside the picker still fades out when the pointer leaves.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await row('tint').locator('.dialkit-reset').hover();
+  const tip = page.getByRole('tooltip', { includeHidden: true });
+  await until(() => tip.evaluate((el) => el.textContent === 'Reset 主色 to default' && getComputedStyle(el).opacity === '1'), `${name}: the reset hint is visible`);
+  await tip.evaluate((el) => {
+    el.addEventListener('transitionend', (event) => {
+      if (event.propertyName === 'opacity' && getComputedStyle(el).opacity === '0') el.dataset.faded = '';
+    }, { once: true });
+  });
+  await page.mouse.move(1, 1);
+  await until(() => tip.evaluate((el) => el.hasAttribute('data-faded')), `${name}: the reset hint fades out`);
 
   // A panel can disappear without a pointer or keyboard event.
   await open('tint', '主色');

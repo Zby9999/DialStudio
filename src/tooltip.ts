@@ -79,8 +79,6 @@ export function installTooltips(doc: Document | undefined = typeof document === 
     tip.className = 'dialkit-root dialkit-tooltip';
     tip.setAttribute('role', 'tooltip');
     tip.setAttribute('aria-hidden', 'true');
-    // Pickers open in the browser's top layer, above every z-index in the document.
-    if (typeof tip.showPopover === 'function') tip.popover = 'manual';
     doc.body.appendChild(tip);
     return tip;
   };
@@ -116,7 +114,14 @@ export function installTooltips(doc: Document | undefined = typeof document === 
     if (!target || !text) return;
     const node = element();
     node.textContent = text;
-    if (node.popover && node.dataset.open === undefined) node.showPopover();
+    // Only a target in the browser's top layer needs a second popover above it.
+    // Ordinary controls keep the document tooltip and its opacity transition.
+    if (node.dataset.open === undefined && typeof node.showPopover === 'function') {
+      if (target.closest(':popover-open')) {
+        node.popover = 'manual';
+        node.showPopover();
+      } else node.removeAttribute('popover');
+    }
     node.dataset.open = '';
     place(node, target, view);
   };
@@ -164,6 +169,16 @@ export function installTooltips(doc: Document | undefined = typeof document === 
   doc.addEventListener('focusout', (e) => { if (e.target === target) hide(); }, true);
   doc.addEventListener('pointerdown', hide, true);
   doc.addEventListener('keydown', hide, true);
-  doc.addEventListener('scroll', hide, true);
+  doc.addEventListener('scroll', (e) => {
+    // Scrolling a token into view can finish just after its focus or hover event.
+    if (target?.matches('.dialkit-color-token:is(:focus-visible, :hover)') && e.target instanceof view.Element && e.target.contains(target)) {
+      const { left, top, width, height } = boxOf(target);
+      if (target.contains(doc.elementFromPoint(left + width / 2, top + height / 2))) {
+        if (tip?.dataset.open !== undefined) place(tip, target, view);
+        return;
+      }
+    }
+    hide();
+  }, true);
   view.addEventListener('blur', hide);
 }
