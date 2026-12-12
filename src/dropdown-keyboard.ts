@@ -1,6 +1,6 @@
 import { getDialKitPortalRoot, getDropdownPosition, observeDropdownPosition } from './dropdown-position';
 import { adjacentTabStop, optionKeyIndex } from './control-keyboard';
-import { getActiveElement, onFocusOutside } from './dom-root';
+import { getActiveElement, onFocusOutside, onStagePress } from './dom-root';
 
 let dropdownId = 0;
 
@@ -8,9 +8,14 @@ let dropdownId = 0;
 export function observeDropdownKeyboard(trigger: HTMLElement, getPopup: () => HTMLElement | null | undefined, close: () => void, kind: 'select' | 'presets' | 'help' = 'select'): () => void {
   let frame = 0;
   let dispose: (() => void) | undefined;
-  let stopped = false;
+  // A stage press can arrive before the portal's first animation frame.
+  let leaving = false;
+  const dismiss = () => {
+    if (!leaving) { leaving = true; close(); }
+  };
+  const stopStage = onStagePress(dismiss);
   const connect = () => {
-    if (stopped) return;
+    if (leaving) return;
     const popup = getPopup();
     if (!popup?.isConnected) { frame = requestAnimationFrame(connect); return; }
     popup.inert = false;
@@ -26,7 +31,6 @@ export function observeDropdownKeyboard(trigger: HTMLElement, getPopup: () => HT
     let activeIndex = 0;
     let query = '';
     let typedAt = 0;
-    let leaving = false;
     const items = () => Array.from(popup.querySelectorAll<HTMLElement>(selector)).filter(el => !el.hasAttribute('disabled'));
     const focusItem = (index: number) => {
       const options = items();
@@ -96,9 +100,7 @@ export function observeDropdownKeyboard(trigger: HTMLElement, getPopup: () => HT
       const target = (event.target as HTMLElement).closest(selector);
       if (target && !target.classList.contains('dialkit-preset-delete')) restore();
     };
-    const stopFocus = onFocusOutside([popup, trigger], () => {
-      if (!leaving) { leaving = true; close(); }
-    });
+    const stopFocus = onFocusOutside([popup, trigger], dismiss);
     popup.addEventListener('keydown', keydown);
     popup.addEventListener('click', click, true);
 
@@ -121,7 +123,6 @@ export function observeDropdownKeyboard(trigger: HTMLElement, getPopup: () => HT
     const selected = items().findIndex(el => el.dataset.selected === 'true' || (el.classList.contains('dialkit-preset-name') && el.parentElement?.dataset.active === 'true'));
     focusItem(Math.max(0, selected));
     dispose = () => {
-      leaving = true;
       if (popup.contains(getActiveElement(popup))) trigger.focus({ preventScroll: true });
       popup.inert = true;
       popup.setAttribute('aria-hidden', 'true');
@@ -133,5 +134,5 @@ export function observeDropdownKeyboard(trigger: HTMLElement, getPopup: () => HT
     };
   };
   frame = requestAnimationFrame(connect);
-  return () => { stopped = true; cancelAnimationFrame(frame); dispose?.(); };
+  return () => { leaving = true; cancelAnimationFrame(frame); stopStage(); dispose?.(); };
 }
