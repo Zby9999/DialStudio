@@ -1,7 +1,8 @@
 // The Skill eval's checker (issue #28). A case (eval/skill/cases.json) names a fixture, the user's request and a
-// drafted answer: which controls the agent should produce, in which Subject and Section. `snapshot` reads a project as
+// reviewed answer: which controls the agent should produce, in which Subject and Section. `snapshot` reads a project as
 // the eval sees it (its Subject files and its source text); `checkCase` compares the project before and after an agent
 // worked on it with the answer. Pure apart from `snapshot` and `loadCases`, so it runs on recorded outputs.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -22,9 +23,19 @@ function namesPlayback(text) {
   return words.some((word) => PLAYBACK_WORDS.has(word));
 }
 
-/** Reads the cases file and checks each case's shape. Throws on the first malformed case. */
+// Pin the reviewed array independently of the metadata in cases.json (#29).
+const V1_CASES_SHA256 = 'd55a2227ac95eba5cbc17da732f5bebe1544485153a46a0e3e28d75a73685579';
+
+/** Verify the frozen set before the runner selects cases, then check each case's shape. */
 export function loadCases(evalDir) {
   const file = JSON.parse(fs.readFileSync(path.join(evalDir, 'cases.json'), 'utf8'));
+  if (file.version !== 'v1' || file.status !== 'frozen') throw new Error('cases.json must be the frozen v1 set');
+  if (!Array.isArray(file.cases) || file.cases.length !== 48) throw new Error('frozen v1 requires exactly 48 cases');
+  const sha256 = createHash('sha256').update(JSON.stringify(file.cases)).digest('hex');
+  if (sha256 !== V1_CASES_SHA256 || file.casesSha256 !== V1_CASES_SHA256) {
+    throw new Error('cases.json does not match the frozen v1 SHA-256. Changes require user review and a new version.');
+  }
+
   const ids = new Set();
   for (const c of file.cases) {
     const at = `case ${c.id ?? '?'}`;

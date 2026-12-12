@@ -1,5 +1,5 @@
 // Run after npm run build. The Skill eval's checker (issue #28): given a case from eval/skill/cases.json and the
-// project before and after an agent worked on it, does the result hold the drafted answer (control type, Subject,
+// project before and after an agent worked on it, does the result match the reviewed answer (control type, Subject,
 // Section), and did the agent leave alone what it must not touch? The "after" projects here are made the way an agent
 // makes them: by running the real `dialstudio` commands, or editing the code, on a copy of the case's fixture.
 // eval/skill/recorded/ adds after-states recorded by the runner (eval-skill.mjs). No agent runs here.
@@ -14,8 +14,9 @@ import { checkCase, loadCases, snapshot } from './lib/skill-eval.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const cli = path.join(root, 'dist/writer/cli.js');
 const evalDir = path.join(root, 'eval/skill');
+const frozen = loadCases(evalDir);
+const { cases } = frozen;
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-eval-check-')));
-const { cases } = loadCases(evalDir);
 const byId = new Map(cases.map((c) => [c.id, c]));
 
 /** A fresh copy of a case's fixture, its snapshot before, and a way to act on it like an agent would. */
@@ -60,12 +61,14 @@ function test(name, body) {
 }
 
 try {
-  test('every case is well formed and names a fixture that exists', () => {
-    // Issue #28 asks for about 30; draft-2 adds 15 to 20 hard ones (the literal reading leads to the wrong control).
-    const base = cases.filter((c) => !c.hard);
-    const hard = cases.filter((c) => c.hard);
-    assert.equal(base.length, 30, 'the original 30 stay');
-    assert.ok(hard.length >= 15 && hard.length <= 20, `15 to 20 hard cases, got ${hard.length}`);
+  test('the Skill eval rejects a reordered v1 set even when all 48 cases are present', () => {
+    fs.cpSync(path.join(evalDir, 'fixtures'), path.join(scratch, 'fixtures'), { recursive: true });
+    fs.writeFileSync(path.join(scratch, 'cases.json'), JSON.stringify({ ...frozen, cases: [...cases].reverse() }));
+    assert.throws(() => loadCases(scratch), /SHA-256/);
+  });
+
+  test('the frozen v1 cases include 18 hard cases and cover every area', () => {
+    assert.equal(cases.filter((c) => c.hard).length, 18);
     const areas = new Set(cases.map((c) => c.area));
     for (const area of ['playback', 'pair', 'position', 'color', 'toggle', 'naming', 'tidy', 'select', 'existing', 'motion', 'multi']) assert.ok(areas.has(area), `covers ${area}`);
   });

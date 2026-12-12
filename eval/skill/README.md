@@ -1,6 +1,6 @@
 # Skill eval
 
-Checks that an agent with only the Dialstudio Skill (`skills/dialstudio/`) picks the right control and puts it in the right place (issue #28). The answers are drafts until the user reviews them (#29). After that the set is frozen, and the Skill has to pass it 3 runs in a row with at most one wrong choice per run (#30).
+Checks that an agent with only the Dialstudio Skill (`skills/dialstudio/`) picks the right control and puts it in the right place (issue #28). The user reviewed and approved all 48 answers, including the 18 hard cases, and froze the set as **v1** (#29). The target for #30 is three consecutive full runs with at most one wrong choice per run.
 
 ```sh
 npm run build
@@ -9,9 +9,19 @@ npm run eval:skill -- pair-padding-sides toggle-shadow      # some cases
 npm run eval:skill -- --model sonnet --jobs 4
 ```
 
+## Verifying v1
+
+The checker test and the runner both call `loadCases` before selecting any cases or starting an agent. It verifies the version, frozen status, count and SHA-256 against v1. Changes to the cases require user review and a new version.
+
+`casesSha256` covers the UTF-8 bytes of `JSON.stringify(cases)`, preserving case and key order while excluding file formatting and top-level metadata. To reproduce it from the repository root, run
+
+```sh
+node -p "require('node:crypto').createHash('sha256').update(JSON.stringify(require('./eval/skill/cases.json').cases)).digest('hex')"
+```
+
 ## What is here
 
-- `cases.json`: the cases (`draft-2`). Each one has an `id`, an `area`, the `fixture` it runs on, the user's `request`, the drafted `answer`, and `why` the answer is right. The 18 marked `"hard": true` are requests where the literal reading leads to the wrong control: a pause button on a page that renders by time, two numbers that are a pair, three modes asked for like an on/off, a request an existing control already covers, a pressed state, spring feel, a label too long, a full Section, a request that implies removing a control, English wording, several controls at once.
+- Each entry in `cases.json` has an `id`, an `area`, the `fixture` it runs on, the user's `request`, the reviewed `answer`, and `why` the answer is right. Cases marked `"hard": true` are requests where a literal reading leads to the wrong control. Examples include a pause button on a page that renders by time, two numbers that form a pair, and a request that implies removing a control.
 - `fixtures/`: four small synthetic projects, all made with the `dialstudio` command line, so each code file and its Subject files agree.
   - `landing`: React. Hero, Card, Background and CTA Subjects, plus a footer that has no Subject yet. It has `:root` colour tokens, and its animations are CSS that can only restart.
   - `scene`: plain JS, a canvas. Particles and Camera Subjects. `draw(t)` can render any moment.

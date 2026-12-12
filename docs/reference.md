@@ -744,7 +744,9 @@ It copies the folder to Claude Code's user-level skills (`~/.claude/skills/dials
 
 ### Evaluating the Skill
 
-`eval/skill/` holds about 30 rewritten requests (issue #28), each with a synthetic fixture and a drafted answer: the control type, its Subject and its Section. `npm run eval:skill` gives each case to a fresh agent that has only the Skill, installed by `install-skill` into a temporary HOME, and checks what the agent added against the answer. It prints a result per case, then a summary with the cost. The agent signs in with `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The checker itself runs in `npm test` without an agent (`scripts/test-skill-eval-check.mjs`). See `eval/skill/README.md` for the case format and how the agent runs.
+The user reviewed and approved all 48 cases in `eval/skill/cases.json`, including 18 hard cases, and froze the set as **v1** (#29). Each case pairs a rewritten or synthetic request with a fixture and an expected answer. The checker test and the runner verify the full set's count and SHA-256 before use.
+
+`npm run eval:skill` gives each case to a fresh agent that has only the Skill, installed by `install-skill` into a temporary HOME, and checks the result against the answer. It prints a result per case, then a summary with the cost. The agent signs in with `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The checker itself runs in `npm test` without an agent (`scripts/test-skill-eval-check.mjs`). See the [Skill eval guide](../eval/skill/README.md) for the case format, how to verify v1 and how the agent runs.
 
 ## Setting a project up
 
