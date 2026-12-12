@@ -177,13 +177,14 @@ export function createSubjectFiles(root: string): SubjectFiles {
       writing.set(subject, (writing.get(subject) ?? 0) + 1);
       const run = enqueue(async () => {
         const file = fileOf(subject);
-        const onDisk = readCompact(file);
-        if (onDisk !== null && base !== undefined && base !== onDisk) {
-          known.set(subject, onDisk);
+        const observed = (text: string) => {
+          known.set(subject, text);
           // This broadcast replaces the watcher event. Other pages use the edit's time to undo one CLI command
           // in one step, even if this page happened to write the same values.
-          return { text: onDisk, external: onDisk !== compact, writtenAt: fileTime(file) };
-        }
+          return { text, external: text !== compact, writtenAt: fileTime(file) };
+        };
+        const onDisk = readCompact(file);
+        if (onDisk !== null && base !== undefined && base !== onDisk) return observed(onDisk);
         if (onDisk === compact) {
           // An identical write tells us what this page saw, but sends nothing to the other pages.
           if (known.get(subject) !== compact) known.delete(subject);
@@ -193,8 +194,21 @@ export function createSubjectFiles(root: string): SubjectFiles {
         // Pretty, with a trailing newline, for readable diffs; written whole and renamed into place, so a reader
         // (the watcher, git, an agent) never sees half a file.
         const temp = `${file}.${process.pid}.tmp`;
-        await fs.promises.writeFile(temp, JSON.stringify(JSON.parse(compact), null, 2) + '\n');
-        await fs.promises.rename(temp, file);
+        let published = false;
+        try {
+          await fs.promises.writeFile(temp, JSON.stringify(JSON.parse(compact), null, 2) + '\n');
+          // A command can finish during either await. The watcher is suppressed
+          // during this write, so report that edit here and let the page merge.
+          const current = readCompact(file);
+          if (current !== onDisk) {
+            if (current !== null) return observed(current);
+            throw new Error('the Subject file disappeared or became unreadable during the write');
+          }
+          fs.renameSync(temp, file);
+          published = true;
+        } finally {
+          if (!published) fs.rmSync(temp, { force: true });
+        }
         known.set(subject, compact);
         return { text: compact, external: false };
       }).finally(() => {

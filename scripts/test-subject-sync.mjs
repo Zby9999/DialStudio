@@ -265,6 +265,43 @@ function page(subjects) {
   }
 }
 
+// On first registration a page can still be writing its declaration when the
+// CLI publishes a new value. The change must reach the page for merging.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-staging-'));
+  const files = createSubjectFiles(dir);
+  const target = path.join(files.dir, 'hero.json');
+  const write = fs.promises.writeFile;
+  try {
+    fs.mkdirSync(files.dir, { recursive: true });
+    const before = { values: { size: 40 }, defaults: { size: 40 } };
+    const registered = { ...before, declared: { label: 'Hero', controls: { size: { type: 'slider', min: 0, max: 100 } } } };
+    fs.writeFileSync(target, JSON.stringify(before));
+    const p = page({ hero: before });
+    p.bridge.write('hero', registered);
+    p.flush();
+    fs.promises.writeFile = async (...args) => {
+      await write(...args);
+      execFileSync(process.execPath, [path.join(root, 'dist/writer/cli.js'), 'set', 'hero.size', '72'], { cwd: dir });
+    };
+    keepSubjectWrite(files, p.sent('dialstudio:subject-write')[0], p.changed, assert.fail);
+    await files.snapshot();
+    fs.promises.writeFile = write;
+    assert.equal(JSON.parse(fs.readFileSync(target, 'utf8')).values.size, 72, 'a page registration cannot overwrite a completed CLI change');
+    const merged = { ...registered, values: { size: 72 } };
+    assert.deepEqual(p.bridge.read('hero'), merged, 'the bridge has both the declaration and the CLI change');
+    p.flush();
+    const retry = p.sent('dialstudio:subject-write').at(-1);
+    keepSubjectWrite(files, retry, p.changed, assert.fail);
+    await files.snapshot();
+    assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')), merged);
+    assert.deepEqual(fs.readdirSync(files.dir), ['hero.json']);
+  } finally {
+    fs.promises.writeFile = write;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // A page may send the exact value the CLI just set. Another page must still undo the entire command in one step,
 // even when one Subject reaches it through the acknowledgement and the other through the watcher.
 {
