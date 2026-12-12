@@ -70,6 +70,10 @@ Thanks for contributing.
 
 To run one script by hand, build first, run `node scripts/build-toolbar-fixtures.mjs`, serve `.toolbar-fixtures` (for example `python3 -m http.server 3011 --directory .toolbar-fixtures`), and run the script. `DIALKIT_FIXTURE_URL` overrides the fixture URL, and `DIALKIT_PLAYWRIGHT` can point to another Playwright installation. Append `?theme=dark` to a fixture to inspect dark mode.
 
+### Reproducing the missed Section collapse (#122)
+
+After `npm run build`, run `node scripts/test-subject-sync.mjs`. It uses the CLI on a scratch copy of the structure fixture and calls the watcher directly to reproduce the timing in `test-cli-organize-browser.mjs`. The watcher last reported a collapsed Section. Round ten expanded it, a page loaded or synced while it was open, then the CLI collapsed it again before the watcher ran. The watcher read the final file, mistook it for a duplicate of its last broadcast and left that page open. Now a page that sees a different file invalidates that Subject's cached broadcast, so the watcher reports the collapse once.
+
 ## Manual checks
 
 The Skill eval calls a model, so it is not part of `npm test`: after `npm run build`, run `npm run eval:skill` with `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` set (see `eval/skill/README.md`).
