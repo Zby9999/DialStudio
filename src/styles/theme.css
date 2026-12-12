@@ -1582,25 +1582,45 @@
 /* Hex and Display P3 use the full row for the track. OKLCH names each channel. */
 .dialkit-color-track-row { padding: 0 calc((var(--dial-row-height) - 16px) / 2); }
 .dialkit-color-track-row[hidden],
-.dialkit-color-tracks:not([data-format="oklch"]) .dialkit-color-track-row > :is(span, .dialkit-color-number) { display: none; }
+.dialkit-color-tracks:not([data-format="oklch"]) .dialkit-color-track-row > :is(span, .dialkit-color-reading) { display: none; }
 .dialkit-color-track-row > span { width: 1em; text-align: center; }
+.dialkit-color-reading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 5ch;
+  height: 18px;
+  font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value);
+  font-variant-numeric: var(--dial-font-numeric);
+  cursor: text;
+}
 .dialkit-color-number {
   appearance: textfield;
-  field-sizing: content;
-  min-width: 5.75ch;
-  max-width: 7.5ch;
+  min-width: 0;
+  width: 100%;
   height: 18px;
   border: 0;
   border-radius: 999px;
-  padding: 0 1px;
+  padding: 0;
   background: transparent;
   color: var(--dial-text-label);
-  font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value);
-  font-variant-numeric: var(--dial-font-numeric);
+  font: inherit;
+  font-variant-numeric: inherit;
   text-align: right;
 }
 .dialkit-color-number::-webkit-inner-spin-button, .dialkit-color-number::-webkit-outer-spin-button { appearance: none; margin: 0; }
-.dialkit-color-number:is(:hover, :focus) { background: var(--dial-pill); color: var(--dial-text-focus); }
+.dialkit-color-reading:hover, .dialkit-color-number:focus { background: var(--dial-pill); color: var(--dial-text-focus); border-radius: 999px; }
+/* Expand the exact CSS number over the track without changing any slider's range of motion. */
+.dialkit-color-number:focus {
+  position: absolute;
+  right: 0;
+  width: auto;
+  field-sizing: content;
+  min-width: 100%;
+  max-width: min(20ch, 60vw);
+  padding: 0 4px;
+}
+.dialkit-color-number:focus + span { display: none; }
 .dialkit-color-track-row:has(.dialkit-color-track:focus-visible) { box-shadow: inset 0 0 0 1px var(--dial-focus-ring); }
 .dialkit-color-track {
   -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 100%; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; touch-action: none;

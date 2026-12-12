@@ -79,7 +79,9 @@ Open the swatch and choose **OKLCH** for four independent sliders. **L** is ligh
 
 The sample above the sliders shows the current color over a checkerboard so you can see its opacity. It follows edits and changes to a selected color token. The CSS field and token swatches stay in place when you switch formats.
 
-Drag a track or Tab to it and use the arrow keys. One step is 0.01° for hue and 0.0001 for the other channels. Hold Shift for ten steps. Click a number or press Enter on its slider to type an exact value. Enter or Tab applies it. Escape cancels the number edit and returns to the slider.
+The sliders show up to three decimal places for lightness and chroma, whole degrees for hue, and whole percentages for opacity. Drag a track or Tab to it and use the arrow keys. Each arrow press moves one displayed step (0.001, 0.001, 1°, or one percentage point). Hold Shift for ten steps.
+
+Click a number or press Enter on its slider to see or type the full CSS value. For example, `77°` can open as `77.47` and `65%` opens as `0.65`. Enter or Tab applies an edit. Escape cancels it. Simply inspecting a value preserves its precision and any token reference.
 
 **Hex** and **Display P3** use a two-dimensional color field with separate hue and opacity sliders. Converting to a smaller gamut reduces chroma while preserving lightness and hue. The CSS field accepts RGB and HSL text as entered. Subsequent picker edits use hex. The picker does not parse named colors, relative colors, or `calc()` expressions. It accepts CSS variables that refer to the page's color tokens (below).
 

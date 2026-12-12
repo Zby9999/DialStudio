@@ -172,12 +172,15 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     marker.setAttribute('aria-hidden', 'true');
     plane.append(canvas, marker);
     const tracks = element('div', 'dialkit-color-tracks');
-    function track(key: keyof Color, name: string, max: number, digits = 4) {
+    function track(key: keyof Color, name: string, max: number, scale: number) {
       const line = element('div', 'dialkit-color-track-row');
       const nameEl = element('span', '', key.toUpperCase());
       const input = element('input', `dialkit-color-track dialkit-color-${name.toLowerCase()}`);
       input.type = 'range'; input.min = '0'; input.max = String(max);
       input.setAttribute('aria-label', name);
+      const reading = element('label', 'dialkit-color-reading');
+      const unit = element('span', '', key === 'h' ? '°' : key === 'a' ? '%' : '');
+      unit.setAttribute('aria-hidden', 'true');
       const number = element('input', 'dialkit-color-number');
       number.type = 'number';
       number.inputMode = 'decimal';
@@ -187,14 +190,32 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       number.setAttribute('aria-label', `${name} value`);
       // One Tab stop per channel. Enter edits the number, just as on a sidebar slider.
       number.tabIndex = -1;
-      const step = 1 / 10 ** digits;
+      const step = 1 / scale;
+      const rounded = (value: number) => Math.round(value * scale) / scale;
       const change = (value: number) => {
         if (value !== color[key]) commit({ ...color, [key]: value });
       };
       input.addEventListener('keydown', e => {
-        if (format === 'oklch') handleSliderKey(e, color[key], 0, Number(input.max), step, change, () => number.focus());
+        if (format !== 'oklch') return;
+        // Step from the visible number, even when CSS supplied an off-step value.
+        const current = rounded(color[key]);
+        handleSliderKey(e, current, 0, Number(input.max), step, next => {
+          if (next !== current || e.key === 'Home' || e.key === 'End') change(next);
+        }, () => number.focus());
       });
-      number.addEventListener('focus', () => number.select());
+      // Keep the full CSS value in the color, including when a rounded reading is inspected or cancelled.
+      const showNumber = (editing: boolean) => {
+        const value = color[key];
+        const compact = key === 'a' ? Math.round(value * 100) : rounded(value);
+        const suffix = key === 'h' ? ' degrees' : key === 'a' ? ' percent' : '';
+        input.setAttribute('aria-valuetext', `${compact}${suffix}`);
+        if (key === 'a') number.max = editing ? '1' : '100';
+        number.value = String(editing ? value : compact);
+      };
+      number.addEventListener('focus', () => {
+        showNumber(true);
+        number.select();
+      });
       number.addEventListener('keydown', e => {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
@@ -205,18 +226,19 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
         if (e.key !== 'Enter' && e.key !== 'Escape') return;
         e.preventDefault();
         e.stopPropagation();
-        if (e.key === 'Escape') number.value = input.value;
+        if (e.key === 'Escape') number.value = String(color[key]);
         input.focus();
       });
       number.addEventListener('blur', () => {
+        if (format !== 'oklch') return;
         const value = number.valueAsNumber;
-        if (format === 'oklch' && number.validity.valid && Number.isFinite(value) && value !== input.valueAsNumber) change(value);
-        number.value = input.value;
+        if (number.validity.valid && Number.isFinite(value)) change(value);
+        showNumber(false);
       });
       input.addEventListener('input', () => {
         const value = input.valueAsNumber;
         if (format === 'oklch') {
-          change(Number(value.toFixed(digits)));
+          change(rounded(value));
         } else if (key === 'h') {
           // In the two-dimensional field the handle stays at the same relative saturation.
           commit({ ...color, h: value, c: saturation * maxChroma(color.l, value, planeSpace()) });
@@ -224,13 +246,14 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
           change(value / 100);
         }
       });
-      line.append(nameEl, input, number); tracks.append(line);
-      return { key, line, input, number };
+      reading.append(number, unit);
+      line.append(nameEl, input, reading); tracks.append(line);
+      return { key, line, input, number, showNumber };
     }
-    const lightness = track('l', 'Lightness', 1);
-    const chroma = track('c', 'Chroma', 0.4);
-    const hueTrack = track('h', 'Hue', 360, 2);
-    const alphaTrack = track('a', 'Opacity', 1);
+    const lightness = track('l', 'Lightness', 1, 1000);
+    const chroma = track('c', 'Chroma', 0.4, 1000);
+    const hueTrack = track('h', 'Hue', 360, 1);
+    const alphaTrack = track('a', 'Opacity', 1, 100);
     const channels = [lightness, chroma, hueTrack, alphaTrack];
     const hue = hueTrack.input;
     const opacity = alphaTrack.input;
@@ -239,10 +262,11 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       // 100% chroma in CSS is 0.4, but absolute chroma can be higher. Keep the
       // extended range stable while dragging back from a larger value.
       if (color.c > Number(chroma.input.max)) chroma.input.max = String(color.c);
-      for (const { key, input, number } of channels) {
+      for (const { key, input, number, showNumber } of channels) {
         input.step = 'any';
         input.value = String(color[key]);
-        if (external || getActiveElement(number) !== number) number.value = input.value;
+        const editing = getActiveElement(number) === number;
+        if (external || !editing) showNumber(editing);
         if (key === 'a') continue; // Opacity uses the checkerboard in both modes.
         // The centre of the 14px thumb travels between these stops. Interpolating
         // through 180° gives a full turn even though 0° and 360° are the same hue.
@@ -253,8 +277,6 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
           `linear-gradient(to right in ${space}, ${at(0)} 7px, ${middle}${at(Number(input.max))} calc(100% - 7px))`);
       }
       lastHueTrack = '';
-      hue.setAttribute('aria-valuetext', `${hue.value} degrees`);
-      opacity.removeAttribute('aria-valuetext');
     };
 
     // The page's tokens, small swatches under the picker as in Figma, each named by its tooltip (title); the chosen
