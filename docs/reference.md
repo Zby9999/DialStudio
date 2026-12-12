@@ -419,7 +419,7 @@ For custom preset interfaces (the timeline's Versions menu uses these), use `Dia
 
 ### Adding controls and Subjects
 
-`dialstudio add` adds a control in one step: it puts the declaration into the config of the Subject with that key in the source (found by key, in `.js`, `.jsx`, `.ts`, `.tsx` and inline `<script>`, never by line), writes the label, hint and Section into the Subject's file with its value, default and declaration, and prints the path to read the value by. What is left is wiring the value into the component.
+`dialstudio add` adds a control in one step: it puts the declaration into the config of the Subject with that key in the source (found by key, in `.js`, `.jsx`, `.ts`, `.tsx` and inline `<script>`, never by line), writes the label, hint and Section into the Subject's file with its value, default and declaration, and prints the path to read the value by. What is left is wiring the value into the component. If the source or Subject changes before publication, the command stops so the next attempt can use the new contents.
 
 ```sh
 dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint 卡片投影的模糊半径
