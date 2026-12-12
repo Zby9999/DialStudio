@@ -3,6 +3,7 @@
 // src/vite/client.ts, all hosts) runs in a sandbox with a fake channel; the server half (createSubjectFiles in
 // src/vite/subject-files.ts) runs on a scratch folder.
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,7 +17,75 @@ const load = async (entry, platform) => {
   return import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 };
 const { subjectBridgeCode } = await load('src/vite/client.ts', 'neutral');
-const { createSubjectFiles, answerSubjectSync, keepSubjectWrite } = await load('src/vite/subject-files.ts', 'node');
+const { createSubjectFiles, answerSubjectSync, keepSubjectWrite, watchReplacements } = await load('src/vite/subject-files.ts', 'node');
+
+// Keep the filesystem real but deliver individual file events explicitly. Prove
+// that a delayed directory event or an old inode cannot duplicate an edit.
+if (process.platform === 'darwin') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-replacements-'));
+  const files = createSubjectFiles(dir);
+  const file = path.join(files.dir, 'hero.json');
+  const active = new Set();
+  const original = fs.watch;
+  const seen = [];
+  try {
+    fs.watch = (target, opts, notify) => {
+      assert.equal(target, file);
+      fs.statSync(target); // Like watch(), refuse a path that has disappeared.
+      const watcher = new EventEmitter();
+      watcher.close = () => active.delete(watcher);
+      watcher.notify = notify;
+      active.add(watcher);
+      return watcher;
+    };
+    const watcher = watchReplacements(files, name => {
+      const change = files.changed(name);
+      if (change) seen.push(change.text === null ? null : JSON.parse(change.text).values.size);
+    });
+    const replace = size => {
+      fs.writeFileSync(file + '.tmp', JSON.stringify({ values: { size } }));
+      fs.renameSync(file + '.tmp', file);
+    };
+    fs.mkdirSync(files.dir, { recursive: true });
+    replace(10);
+    files.baseline();
+    const first = watcher.connect();
+    const second = watcher.connect();
+    assert.equal(active.size, 1);
+    first();
+    const [old] = active;
+    replace(11);
+    old.notify();
+    const [next] = active;
+    assert.notEqual(old, next);
+    replace(12);
+    old.notify();
+    assert.deepEqual(seen, [11]);
+    next.notify();
+    watcher.report(file);
+    assert.deepEqual(seen, [11, 12]);
+    fs.unlinkSync(file);
+    [...active][0].notify();
+    assert.equal(active.size, 0);
+    replace(13);
+    watcher.report(file);
+    assert.equal(active.size, 1);
+    [...active][0].emit('error', new Error('watch error'));
+    assert.equal(active.size, 0);
+    replace(14);
+    watcher.report(file);
+    assert.equal(active.size, 1);
+    assert.deepEqual(seen, [11, 12, null, 13, 14]);
+    second();
+    assert.equal(active.size, 0, 'last disconnect closes the file watchers');
+    watcher.report(file);
+    assert.equal(active.size, 0, 'a delayed directory event cannot reopen them');
+    console.log('Subject watches follow replacements and recover from deletion and watch errors until the last page leaves');
+  } finally {
+    fs.watch = original;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 function page(subjects) {
   const sent = [];

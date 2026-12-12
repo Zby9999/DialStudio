@@ -20,7 +20,7 @@ import MagicString from 'magic-string';
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 import { createSourceHost, isLoopback, isObj, parseRequest, projectFiles, saveOffLine, saveOffReason, saveOnLine, saveRequest, type Logger, type Reply as SaveReply } from '../host';
 import { APPLY_EVENT, RESULT_EVENT, clientCode } from './client';
-import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from './subject-files';
+import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite, watchReplacements, type SubjectFiles } from './subject-files';
 import { DEFAULT_WORK, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT } from '../writer/protocol';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { PRODUCTION_VALUES_ENV, productionPayload } from '../production/payload';
@@ -98,7 +98,12 @@ type Graph = { fileToModulesMap: Map<string, unknown> };
 type Resolver = { resolveId(id: string, importer?: string): Promise<{ id: string } | null> };
 type Reply = SaveReply & { id: string };
 /** The `ws` socket Vite hands to 'connection' listeners (Vite 5 through 8). */
-type RawSocket = { readyState: number; send(data: string): void; on(event: 'message', listener: (raw: unknown) => void): void };
+type RawSocket = {
+  readyState: number;
+  send(data: string): void;
+  on(event: 'message', listener: (raw: unknown) => void): void;
+  once(event: 'close', listener: () => void): void;
+};
 type RawRequest = { socket?: { remoteAddress?: string } };
 
 export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
@@ -202,18 +207,18 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
         let queue = Promise.resolve();
         // A Subject file changed: the next page load must read it, and a page already open hears about changes it
         // did not make. Vite sees these files too but does nothing with them: they are in no module graph.
-        const onFile = (file: string) => {
-          if (!subjects.owns(file)) return;
+        const changes = watchReplacements(subjects, (file) => {
           invalidateClient(server);
           const change = subjects.changed(file);
           if (change) server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: { work: DEFAULT_WORK, from: null, ...change } });
-        };
+        });
         server.watcher.add(subjects.dir);
-        for (const event of ['add', 'change', 'unlink'] as const) server.watcher.on(event, onFile);
+        for (const event of ['add', 'change', 'unlink'] as const) server.watcher.on(event, changes.report);
         // The raw socket, not `server.ws.on(APPLY_EVENT)`: from Vite 6 on, custom-event listeners get a client
         // wrapper without the socket, and the peer address is what decides whether a request is local.
         const ws = server.ws as unknown as { on(event: 'connection', listener: (socket: RawSocket, request: RawRequest) => void): void };
         ws.on('connection', (socket, request) => {
+          socket.once('close', changes.connect());
           const address = request?.socket?.remoteAddress;
           socket.on('message', (raw) => {
             let message: unknown;

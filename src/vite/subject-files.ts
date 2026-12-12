@@ -57,6 +57,55 @@ export function compactSubjectText(text: string): string | null {
   }
 }
 
+/** On macOS a directory event can cover two completed CLI commands. By then
+ * only the last value is on disk. Watch the files themselves while a page is
+ * connected. Directory events still discover new files and cover watch errors. */
+export function watchReplacements(files: SubjectFiles, onFile: (file: string) => void) {
+  const active = new Map<string, fs.FSWatcher>();
+  let clients = 0;
+  function follow(file: string) {
+    if (!clients || active.has(file)) return;
+    try {
+      const watcher = fs.watch(file, { persistent: false }, () => {
+        if (active.get(file) !== watcher) return;
+        // Atomic rename replaces the inode. Attach to the replacement first.
+        release();
+        report(file);
+      });
+      function release() {
+        if (active.get(file) === watcher) active.delete(file);
+        watcher.close();
+      }
+      active.set(file, watcher);
+      watcher.on('error', release);
+    } catch {
+      // A deletion or a file descriptor limit leaves the directory watcher in charge.
+    }
+  }
+  function report(file: string) {
+    if (!files.owns(file)) return;
+    follow(file);
+    onFile(file);
+  }
+  function connect() {
+    if (process.platform !== 'darwin') return () => {};
+    if (++clients === 1) {
+      let names: string[] = [];
+      try { names = fs.readdirSync(files.dir); } catch { /* the first file may not exist yet */ }
+      for (const name of names) {
+        const file = path.join(files.dir, name);
+        if (files.owns(file)) follow(file);
+      }
+    }
+    return () => {
+      if (--clients) return;
+      for (const watcher of active.values()) watcher.close();
+      active.clear();
+    };
+  }
+  return { report, connect };
+}
+
 function fileTime(file: string): number | null {
   try {
     return fs.statSync(file).mtimeMs;

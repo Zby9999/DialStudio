@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { checkSuccessiveSets } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -225,7 +226,7 @@ try {
   await undo();
   await until(async () => (await values('hero')).gap === 12, 'the next Cmd+Z takes back the earlier command');
 
-  // 11. One batch publishes the final values together. Its Section labels stay outside value history.
+  // 11. One batch publishes the final values together. Its control labels stay outside value history.
   await until(() => fileValues('hero').gap === 12 && fileValues('box').padLeft === 30, 'both undos persisted');
   dialstudio('batch', JSON.stringify([
     ['set', 'hero.gap', '4'],
@@ -248,6 +249,7 @@ try {
   await until(() => matches(10, 18), 'one redo reapplies the batch');
   await until(() => fileValues('hero').gap === 10 && fileValues('box').padLeft === 18, 'redo kept on disk');
   console.log('A mixed batch has one value history step across Subjects. The new label stays in place.');
+  await checkSuccessiveSets({ bench: page, project, cli, gap: async () => (await values('hero')).gap, original: 10 });
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');
