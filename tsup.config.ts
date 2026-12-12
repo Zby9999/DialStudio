@@ -166,6 +166,7 @@ export default defineConfig([
     // Lazy entries use import.meta.url to locate dist and the packaged Skill.
     entry: { cli: 'src/writer/cli.ts' },
     outDir: 'dist/writer',
+    minify: true,
     format: ['esm'],
     platform: 'node',
     target: 'node18',

@@ -20,15 +20,14 @@
 //
 // Options: --port <n>, --origin <url>, --root <dir> (default: the current directory), --no-save (or --save=false):
 // no writer at all; with a command, just run it. DIALKIT_SAVE=0|false|off in the environment does the same and wins.
-import { spawn } from 'node:child_process';
 import path from 'node:path';
 import type { Writer } from '../host';
 import { COMMANDS, commandUsage, runCommand } from '../cli/commands';
-import { SKILL_USAGE, installSkill } from '../cli/skill';
 import { CommandError } from '../cli/subjects';
 
 const SERVE_USAGE = `  dialstudio serve [<dir>] [--port <n>]             serve a site without a bundler, with the workbench`;
 async function usage() {
+  const { SKILL_USAGE } = await import('../cli/skill');
   const { MIGRATE_USAGE } = await import('../cli/migrate');
   const { INIT_USAGE } = await import('../cli/init');
   return `usage:
@@ -121,6 +120,7 @@ async function main() {
   }
   if (first === 'install-skill') {
     try {
+      const { installSkill } = await import('../cli/skill');
       process.stdout.write(installSkill(rest));
     } catch (error) {
       process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -143,8 +143,8 @@ async function main() {
   }
   if ((COMMANDS as readonly string[]).includes(first)) {
     const result = await runCommand(first as (typeof COMMANDS)[number], rest, process.cwd());
-    process.stdout.write(result.out);
-    process.stderr.write(result.err);
+    if (result.out) process.stdout.write(result.out);
+    if (result.err) process.stderr.write(result.err);
     process.exitCode = result.code;
     return;
   }
@@ -176,6 +176,7 @@ async function main() {
 
   if (writer) console.log(saveOnLine(`source writer at http://127.0.0.1:${writer.port} for ${options.root}`));
   const [command, ...args] = options.command;
+  const { spawn } = await import('node:child_process');
   const child = spawn(command, args, {
     stdio: 'inherit',
     // Off means off: an inherited DIALKIT_WRITER (a wrapper around a wrapper) is dropped too.

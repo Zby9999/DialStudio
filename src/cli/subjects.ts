@@ -360,13 +360,14 @@ export function writeFiles(writes: { file: string; text: string }[], writtenAt?:
   const staged: { file: string; temp: string; before: string | null }[] = [];
   try {
     for (const { file, text } of writes) {
-      const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+      const existing = fs.statSync(file, { throwIfNoEntry: false });
+      const before = existing ? fs.readFileSync(file, 'utf8') : null;
       const temp = `${file}.${process.pid}.tmp`;
-      fs.mkdirSync(path.dirname(file), { recursive: true });
+      if (!existing) fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(temp, text);
       staged.push({ file, temp, before });
       if (writtenAt) fs.utimesSync(temp, writtenAt, writtenAt);
-      if (before !== null) fs.chmodSync(temp, fs.statSync(file).mode & 0o7777);
+      if (existing) fs.chmodSync(temp, existing.mode & 0o7777);
     }
   } catch (error) {
     for (const { temp } of staged) fs.rmSync(temp, { force: true });
