@@ -24,7 +24,7 @@ export function receiverFor(subject) {
   return { particles: 'p', camera: 'c' }[subject] ?? subject;
 }
 
-function configValue(control, value) {
+export function configValue(control, value) {
   if (control.type === 'slider') return [value, control.min, control.max, control.step];
   if (control.type === 'color' && value.startsWith('var(')) return { type: 'color', default: value };
   return value;
@@ -72,10 +72,12 @@ export function upstream(version) {
   return (sources, expected, subject) => {
     // Source equality also catches stale reads after a move or rename.
     assert.deepEqual(sources, translated(expected));
-    parse(sources[sourceFile(subject)], { sourceType: 'module', plugins: ['jsx', 'typescript'] });
     const module = {};
     bundle.runInNewContext({ module, queueMicrotask });
     const { DialStore } = module.exports;
+    for (const file of new Set(Object.keys(expected.subjects).map(sourceFile))) {
+      parse(sources[file], { sourceType: 'module', plugins: ['jsx', 'typescript'] });
+    }
     for (const [id, { declared, values, structure }] of Object.entries(expected.subjects)) {
       const config = readConfig(sources[sourceFile(id)], id);
       DialStore.registerPanel(id, declared.label, config);

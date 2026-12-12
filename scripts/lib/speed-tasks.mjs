@@ -2,7 +2,7 @@
 // on the translated fixture. Never derive a patch from the other workflow's result.
 import assert from 'node:assert/strict';
 import { parse } from '@babel/parser';
-import { receiverFor, sourceFile } from './speed-upstream.mjs';
+import { configValue, receiverFor, sourceFile } from './speed-upstream.mjs';
 
 function add(id, fixture, { path, type, args, section, label }, [from, to]) {
   const [subject, key] = path.split('.');
@@ -12,17 +12,16 @@ function add(id, fixture, { path, type, args, section, label }, [from, to]) {
   const binding = access => [from, to.replace('@', access)];
   return {
     id, fixture, subject, category: 'add',
-    run({ dialstudio, read, edit }) {
+    run({ dialstudio, edit }) {
       const list = dialstudio('list', subject);
       assert.ok(list.includes(`${subject} "`));
       assert.ok(!list.includes(`"${label}" =`), 'control already present');
       const added = dialstudio('add', path, type, ...args.map(String), '--label', label, '--section', section);
       const access = added.match(/in code: (.+)/)[1].replace(`${subject}.values.`, receiver + '.');
-      assert.ok(read(file).includes(from));
       edit(file, [binding(access)]);
     },
     edits(config) {
-      const literal = type === 'slider' ? args : type === 'color' && value.startsWith('var(') ? { type, default: value } : value;
+      const literal = configValue({ type, min, max, step }, value);
       const row = `"${label}": ${JSON.stringify(literal)}`;
       const group = config[section];
       const last = group && rows(group, [Object.keys(group).at(-1)]);
@@ -53,10 +52,11 @@ function add(id, fixture, { path, type, args, section, label }, [from, to]) {
   };
 }
 
-function change(id, fixture, path, label, value, lookup = false) {
+function change(id, fixture, path, label, value, { byLabel = false } = {}) {
   const [subject, key] = path.split('.');
+  const args = [byLabel ? `${subject}:${label}` : path, String(value)];
   return {
-    id, fixture, subject, category: 'change',
+    id, fixture, subject, category: 'change', args,
     edits(config) {
       const group = [config, ...Object.values(config)].find(item => Object.hasOwn(item, label));
       const old = group[label];
@@ -64,31 +64,22 @@ function change(id, fixture, path, label, value, lookup = false) {
       if (typeof old === 'object') return [[old.default, value]];
       return [[`"${label}": ${JSON.stringify(old)}`, `"${label}": ${JSON.stringify(value)}`]];
     },
-    run({ dialstudio }) {
-      let target = path;
-      if (lookup) {
-        // Subject lines are flush left. Both Card and CTA have a 圆角.
-        const blocks = dialstudio('list', label).split(/\n(?=\S)/);
-        const match = blocks.find(block => block.startsWith(subject + ' "'));
-        const row = match.split('\n').find(line => line.includes(`"${label}" =`));
-        target = subject + '.' + row.trim().split(' ')[0];
-      }
-      dialstudio('set', target, String(value));
-    },
+    run: ({ dialstudio }) => dialstudio('set', ...args),
+    apply(expected) { expected.subjects[subject].values[key] = value; },
     check(before, after) {
       const expected = structuredClone(before);
-      expected.subjects[subject].values[key] = value;
+      this.apply(expected);
       assert.deepEqual(after, expected);
     },
   };
 }
 
-function organize(id, fixture, command, edits) {
-  const args = command.split(' ');
+function organize(id, fixture, args, edits) {
   const subject = args[1].split('.')[0];
   return {
     id, fixture, subject, category: 'organize', edits,
-    run: ({ dialstudio }) => dialstudio(...args),
+    run: ({ dialstudio }) => dialstudio(args[0], '--brief', ...args.slice(1)),
+    full: ({ dialstudio }) => dialstudio(...args),
     check(before, after) {
       // The independent upstream edits check grouping, order and collapse state.
       // Keep Dialstudio-only metadata, including hints and archive state, intact.
@@ -96,7 +87,14 @@ function organize(id, fixture, command, edits) {
       const structure = expected.subjects[subject].structure;
       assert.notDeepEqual(after.subjects[subject].structure, structure);
       if (args[0] === 'label') structure.controls[args[1].split('.')[1]].label = args[2];
-      else structure.sections = after.subjects[subject].structure.sections;
+      else structure.sections = after.subjects[subject].structure.sections.map(({ label, controls, collapsed }) => {
+        // The translated config cannot distinguish a truthy non-boolean from true.
+        // Reject invalid or extra fields before the independent comparison.
+        assert.ok(collapsed === undefined || collapsed === true);
+        assert.equal(typeof label, 'string');
+        assert.ok(controls.length && controls.every(key => Object.hasOwn(structure.controls, key)));
+        return collapsed ? { label, controls, collapsed } : { label, controls };
+      });
       assert.deepEqual(after, expected);
     },
   };
@@ -145,7 +143,7 @@ export const tasks = [
     ['ctx.scale(', 'ctx.rotate(@);\n  ctx.scale(']),
 
   change('card-width', 'landing', 'card.width', '宽度', 400),
-  change('cta-radius', 'landing', 'cta.radius', '圆角', 14, true),
+  change('cta-radius', 'landing', 'cta.radius', '圆角', 14, { byLabel: true }),
   change('card-tint', 'landing', 'card.tint', '底色', '#e8eaf0'),
   change('cta-token', 'landing', 'cta.fill', '填充色', 'var(--accent)'),
   change('hero-subtitle', 'landing', 'hero.subtitle', '副标题', 'Ready to go.'),
@@ -155,30 +153,49 @@ export const tasks = [
   change('particle-count', 'scene', 'particles.count', '数量', 480),
   change('camera-zoom', 'scene', 'camera.zoom', '缩放', 1.5),
 
-  organize('rename-section', 'messy', 'section card 杂项 --rename 外观', [['"杂项"', '"外观"']]),
-  organize('shorten-label', 'messy', 'label banner.opacity 透明度', [['"透明度(0隐)"', '"透明度"']]),
-  organize('particle-radius', 'scene', 'label particles.size 半径', [['"大小"', '"半径"']]),
-  organize('collapse-appearance', 'dense', 'section panel 外观 --collapsed', [
+  organize('rename-section', 'messy', ['section', 'card', '杂项', '--rename', '外观'], [['"杂项"', '"外观"']]),
+  organize('shorten-label', 'messy', ['label', 'banner.opacity', '透明度'], [['"透明度(0隐)"', '"透明度"']]),
+  organize('particle-radius', 'scene', ['label', 'particles.size', '半径'], [['"大小"', '"半径"']]),
+  organize('collapse-appearance', 'dense', ['section', 'panel', '外观', '--collapsed'], [
     ['"外观": {', '"外观": {"_collapsed": true, '],
   ]),
-  organize('motion-first', 'landing', 'section hero 动效 --before 文字', config => {
+  organize('motion-first', 'landing', ['section', 'hero', '动效', '--before', '文字'], config => {
     const title = `"文字": {${rows(config['文字'])}}`;
     const motion = `"动效": {${rows(config['动效'])}}`;
     return [[`${title},\n    ${motion}`, `${motion},\n    ${title}`]];
   }),
-  organize('width-first', 'messy', 'move banner.width --before banner.height', config => [
+  organize('width-first', 'messy', ['move', 'banner.width', '--before', 'height'], config => [
     [rows(config['尺寸']), rows(config['尺寸'], ['宽度', '高度'])],
   ]),
-  organize('group-padding', 'messy', 'move card.padding --section 布局', config => {
+  organize('group-padding', 'messy', ['move', 'card.padding', '--section', '布局'], config => {
     const padding = rows(config, ['内边距']);
     return [[padding + ',\n    ', ''], appendSection('card', '布局', padding), ['card["内边距"]', 'card["布局"]["内边距"]']];
   }),
-  organize('merge-layout', 'messy', 'move banner.height banner.width --section 布局 --before banner.gap', config => {
+  organize('merge-layout', 'messy', ['move', 'banner.height', 'width', '--section', '布局', '--before', 'gap'], config => {
     const sizes = rows(config['尺寸']);
     return [[`"尺寸": {${sizes}},\n    "布局": {`, `"布局": {${sizes}, `], ['["尺寸"]', '["布局"]']];
   }),
-  organize('split-colors', 'messy', 'move card.fill card.ink --section 颜色',
+  organize('split-colors', 'messy', ['move', 'card.fill', 'ink', '--section', '颜色'],
     splitSection('card', '杂项', '颜色', ['底色', '文字色'])),
-  organize('split-shadow', 'dense', 'move panel.shadowBlur panel.shadowSpread panel.shadowOpacity --section 阴影',
+  organize('split-shadow', 'dense', ['move', 'panel.shadowBlur', 'shadowSpread', 'shadowOpacity', '--section', '阴影'],
     splitSection('panel', '外观', '阴影', ['阴影模糊', '阴影扩散', '阴影浓度'])),
 ];
+
+// One coordinated layout change, separate from the thirty individual requests.
+const components = [
+  change('heading', 'landing', 'hero.titleSize', '标题字号', 72),
+  change('glow', 'landing', 'background.glowSize', '光斑大小', 620),
+  change('button', 'landing', 'cta.radius', '圆角', 14),
+  change('card', 'landing', 'card.width', '宽度', 400),
+  change('announcement', 'messy', 'banner.height', '高度', 64),
+  change('panel', 'dense', 'panel.shadowBlur', '阴影模糊', 24),
+];
+export const pageChange = {
+  id: 'page-change', category: 'supplement', fixture: 'page', subject: 'hero', components,
+  run: ({ dialstudio }) => dialstudio('set', ...components.flatMap(part => part.args)),
+  check(before, after) {
+    const expected = structuredClone(before);
+    for (const part of components) part.apply(expected);
+    assert.deepEqual(after, expected);
+  },
+};

@@ -29,16 +29,18 @@ for (const version of ['2.2.1', '2.3.0']) {
 const changes = report.tasks.filter(task => task.category === 'change');
 assert.equal(changes.length, 10);
 const radius = changes.find(task => task.id === 'cta-radius');
-const [lookup, change] = radius.dialstudio.trace;
-assert.deepEqual(lookup.request.args, ['list', '圆角']);
-assert.match(lookup.response, /card/);
-assert.match(lookup.response, /cta/);
+const [change] = radius.dialstudio.trace;
+assert.equal(radius.dialstudio.calls, 1);
+assert.deepEqual(change.request.args, ['set', 'cta:圆角', '14']);
 assert.equal(change.response, 'cta.radius 8 → 14\n');
 assert.ok(changes.some(task => task.fixture === 'scene' && task['2.2.1'].trace[0].request.file === 'src/scene.js'));
 assert.ok(changes.some(task => task.dialstudio.trace.at(-1).response.includes('var(--accent)')));
 
 const adds = report.tasks.filter(task => task.category === 'add');
 assert.equal(adds.length, 10);
+for (const task of adds) {
+  assert.deepEqual(task.dialstudio.trace.map(call => call.request.args?.[0] ?? call.request.tool), ['list', 'add', 'edit']);
+}
 const color = adds.find(task => task.id === 'particle-color');
 assert.equal(color.fixture, 'scene');
 assert.ok(color.dialstudio.trace.some(call => call.response.includes('added particles.color color')));
@@ -59,7 +61,9 @@ for (const id of ['rename-section', 'shorten-label', 'particle-radius', 'collaps
 assert.equal(report.tasks.length, 30);
 assert.equal(new Set(report.tasks.map(task => task.id)).size, 30);
 const split = organization.find(task => task.id === 'split-shadow');
-assert.match(split.dialstudio.trace[0].response, /moved .*shadowBlur.*shadowSpread.*shadowOpacity.*阴影/);
+assert.deepEqual(split.dialstudio.trace[0].request.args,
+  ['move', '--brief', 'panel.shadowBlur', 'shadowSpread', 'shadowOpacity', '--section', '阴影']);
+assert.ok(organization.every(task => task.dialstudio.trace[0].response === 'ok\n'));
 assert.ok(split['2.3.0'].trace[1].request.edits.some(([, to]) => to.includes('["阴影"]["阴影模糊"]')));
 
 for (const version of ['2.2.1', '2.3.0']) {
@@ -72,6 +76,26 @@ for (const version of ['2.2.1', '2.3.0']) {
 }
 
 assert.deepEqual(report.persistence, { changesVerified: 10, extraCalls: 0 });
+// A separate page-wide request. Never count these six changes as independent cases in the score.
+const page = report.pageChange;
+assert.equal(page.dialstudio.calls, 1);
+assert.deepEqual(page.dialstudio.trace[0].request.args, ['set',
+  'hero.titleSize', '72', 'background.glowSize', '620', 'cta.radius', '14',
+  'card.width', '400', 'banner.height', '64', 'panel.shadowBlur', '24']);
+for (const version of ['2.2.1', '2.3.0']) {
+  const upstream = page[version];
+  assert.equal(upstream.calls, 12);
+  assert.equal(new Set(upstream.trace.map(call => call.request.file)).size, 6);
+  assert.equal(upstream.panel.values['文字.标题字号'], 72);
+  const grouped = page[`${version}-grouped`];
+  assert.equal(grouped.calls, 2);
+  assert.deepEqual(grouped.trace[0].request.files, upstream.trace.filter(c => c.request.tool === 'read').map(c => c.request.file));
+  assert.deepEqual(grouped.trace[1].request.files,
+    upstream.trace.filter(c => c.request.tool === 'edit').map(({ request: { file, edits } }) => ({ file, edits })));
+  assert.deepEqual(grouped.panel, upstream.panel);
+}
+assert.equal(report.fullOutput.calls, 10);
+assert.ok(report.fullOutput.tokens > report.summary.organize.dialstudio.tokens);
 const { pair, archive, outOfRange, save } = report.probes;
 assert.match(pair.trace.at(-1).response, /padRight.*locked.*padLeft/);
 assert.match(archive.trace[1].response, /card.radius 20 → 26/);
@@ -90,7 +114,7 @@ for (const task of report.tasks) {
     assert.ok(run.processMs.reduce((total, ms) => total + ms, 0) <= run.ms);
   }
 }
-for (const [category, calls] of [['add', 40], ['change', 11], ['organize', 10]]) {
+for (const [category, calls] of [['add', 30], ['change', 10], ['organize', 10]]) {
   const group = report.summary[category];
   assert.equal(group.tasks, 10);
   assert.equal(group.dialstudio.calls, calls);

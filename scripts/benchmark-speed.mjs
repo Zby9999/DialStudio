@@ -7,7 +7,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { getEncoding } from 'js-tiktoken';
 import { snapshot } from './lib/skill-eval.mjs';
-import { tasks } from './lib/speed-tasks.mjs';
+import { pageChange, tasks } from './lib/speed-tasks.mjs';
 import { prepareUpstream, readConfig, sourceFile, upstream } from './lib/speed-upstream.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -18,7 +18,19 @@ const tokenizer = getEncoding(encoding);
 
 function fixture(scratch, name) {
   const dir = fs.mkdtempSync(path.join(scratch, name));
-  fs.cpSync(path.join(root, 'eval/skill/fixtures', name), dir, { recursive: true });
+  const fixtures = path.join(root, 'eval/skill/fixtures');
+  fs.cpSync(path.join(fixtures, name === 'page' ? 'landing' : name), dir, { recursive: true });
+  if (name === 'page') {
+    for (const { subject, fixture } of pageChange.components) {
+      if (fixture === 'landing') continue;
+      for (const file of [sourceFile(subject), `dialstudio/works/default/${subject}.json`]) {
+        fs.copyFileSync(path.join(fixtures, fixture, file), path.join(dir, file));
+      }
+    }
+    const main = path.join(dir, 'src/main.tsx');
+    const imports = "import { Banner } from './Banner';\nimport { Panel } from './Panel';\n";
+    fs.writeFileSync(main, imports + fs.readFileSync(main, 'utf8').replace('<Hero />', '<Banner />\n    <Hero />\n    <Panel />'));
+  }
   return dir;
 }
 
@@ -44,6 +56,8 @@ function measure(dir, work) {
     reject: (...args) => call({ tool: 'dialstudio', args }, 1),
     read: file => call({ tool: 'read', file }),
     edit: (file, edits) => call({ tool: 'edit', file, edits }),
+    readMany: files => JSON.parse(call({ tool: 'read', files })),
+    editMany: files => call({ tool: 'edit', files }),
   });
   const ms = performance.now() - start;
   let tokens = 0;
@@ -64,20 +78,40 @@ function benchmark(scratch, task) {
   const after = snapshot(dir);
   task.check(before, after);
   const row = { id, fixture: name, category, dialstudio };
+  if (task.full) {
+    const other = fixture(scratch, name);
+    row.full = measure(other, task.full);
+    assert.deepEqual(snapshot(other), after, `${id}: brief and full replies must produce identical files`);
+  }
   for (const version of versions) {
     const project = fixture(scratch, name);
     prepareUpstream(project, before);
     const verify = verifiers[version];
     verify(snapshot(project).sources, before, subject);
     const baseline = measure(project, ({ read, edit }) => {
-      const file = sourceFile(subject);
-      // Exact substitutions already have both sides. Charge a read only when
-      // the edit needs the existing value, group members or insertion point.
-      const edits = Array.isArray(task.edits) ? task.edits : task.edits(readConfig(read(file), subject));
-      edit(file, edits);
+      for (const part of task.components ?? [task]) {
+        const file = sourceFile(part.subject);
+        // Exact substitutions already have both sides. Read only when the edit
+        // needs the existing value, group members or insertion point.
+        const edits = Array.isArray(part.edits) ? part.edits : part.edits(readConfig(read(file), part.subject));
+        edit(file, edits);
+      }
     });
     const panel = verify(snapshot(project).sources, after, subject);
     row[version] = { ...baseline, panel };
+    if (task.components) {
+      // Also allow a tool capable of reading or patching every file in one call.
+      const grouped = fixture(scratch, name);
+      prepareUpstream(grouped, before);
+      const batch = measure(grouped, ({ readMany, editMany }) => {
+        const files = task.components.map(part => sourceFile(part.subject));
+        const texts = readMany(files);
+        editMany(task.components.map((part, i) => ({
+          file: files[i], edits: part.edits(readConfig(texts[i], part.subject)),
+        })));
+      });
+      row[`${version}-grouped`] = { ...batch, panel: verify(snapshot(grouped).sources, after, subject) };
+    }
   }
   return row;
 }
@@ -137,7 +171,7 @@ function probes(scratch) {
 function repeat(scratch, task) {
   const results = Array.from({ length: runs }, () => benchmark(scratch, task));
   const first = results[0];
-  for (const name of ['dialstudio', ...versions]) {
+  for (const name of Object.keys(first).filter(key => first[key].trace)) {
     const samples = results.map(row => {
       assert.deepEqual(row[name].trace, first[name].trace, `${task.id}: inconsistent ${name} traces`);
       return row[name].ms;
@@ -194,6 +228,12 @@ function print(report) {
   const { changesVerified, extraCalls } = report.persistence;
   console.log(`\n${changesVerified} changes persisted with ${extraCalls} extra calls. Explicit Save took ${report.probes.save.calls} call.`);
   console.log('Locked pair, archived Subject and out-of-range refusal verified separately.');
+  const page = report.pageChange;
+  console.log(`\nOrganization with full replies: ${stats(report.fullOutput)}.`);
+  console.log('Separate page request across six files (excluded from the 30 tasks):');
+  for (const name of ['dialstudio', ...versions, ...versions.map(v => v + '-grouped')]) {
+    console.log(`${name}  ${stats(page[name])}`);
+  }
 }
 
 const { values } = parseArgs({ options: { json: { type: 'boolean' }, runs: { type: 'string', default: '3' } } });
@@ -209,7 +249,10 @@ try {
     }
   });
   const host = `Node ${process.version} on ${process.platform} ${process.arch} (${os.cpus()[0].model})`;
-  const report = { host, encoding, runs, tasks: rows, persistence: persistence(rows), probes: probes(scratch), summary: summary(rows) };
+  const fullOutput = Object.fromEntries(metrics.map(metric =>
+    [metric, rows.reduce((total, row) => total + (row.full?.[metric] ?? 0), 0)]));
+  const report = { host, encoding, runs, tasks: rows, persistence: persistence(rows), probes: probes(scratch),
+    summary: summary(rows), fullOutput, pageChange: repeat(scratch, pageChange) };
   if (values.json) console.log(JSON.stringify(report));
   else print(report);
 } finally {

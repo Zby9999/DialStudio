@@ -3,16 +3,20 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const { tool, file, edits } = JSON.parse(fs.readFileSync(0, 'utf8'));
-let text = fs.readFileSync(file, 'utf8');
+const request = JSON.parse(fs.readFileSync(0, 'utf8'));
+const { tool, file, files } = request;
+const read = name => fs.readFileSync(name, 'utf8');
 if (tool === 'read') {
-  process.stdout.write(text);
+  process.stdout.write(files ? JSON.stringify(files.map(read)) : read(file));
 } else {
   assert.equal(tool, 'edit');
-  for (const [from, to] of edits) {
-    assert.ok(text.includes(from), `missing edit target in ${file}: ${from}`);
-    text = text.replaceAll(from, () => to);
+  for (const { file: target, edits } of files ?? [request]) {
+    let text = read(target);
+    for (const [from, to] of edits) {
+      assert.ok(text.includes(from), `missing edit target in ${target}: ${from}`);
+      text = text.replaceAll(from, () => to);
+    }
+    fs.writeFileSync(target, text);
   }
-  fs.writeFileSync(file, text);
   process.stdout.write('ok');
 }
