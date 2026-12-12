@@ -717,13 +717,29 @@ The command then lists what is left to do by hand, one line each, with the file 
 - other code that names `dialkit`;
 - a symbolic link to a file or folder outside the project that uses DialKit: it is neither read nor changed, since it belongs to another project, and an exported panel declared only there gets no plan and no Subject;
 - the `dialstudio` dependency and the bundler setup (`withDialKit` or the Vite plugin);
-- stored values for panels that were not exported. Then, from a checkout of this repository (the script is not in the package, and needs Playwright), check that every control can be reached:
+- stored values for panels that were not exported.
 
-```bash
-node scripts/check-reach.mjs "http://localhost:3001/__dialstudio?page=/" --viewport 1280x800
+### Check a migrated page
+
+Start the dev server in a disposable copy of the project. Leave the original untouched. Replace `http://localhost:3001/__dialstudio` below with the Workbench address the server prints.
+
+The page defines its own switches. For example, `dials` might show the controls and `live` might enable live rendering. Percent-encode the full path and query `/?dials&live` as one `page` value. A raw `&` would leave `live` on the workbench and send only `/?dials` to the stage.
+
+```text
+http://localhost:3001/__dialstudio?page=%2F%3Fdials%26live
 ```
 
-It reports any control that takes more than two clicks (picking the Subject, then opening a collapsed Section) and any Section taller than the sidebar.
+**Control reach.** Run `check-reach` from a checkout of this repository with Playwright installed. It checks that controls appear within two clicks (choose a Subject, then open a Section) and that each Section fits the sidebar without internal scrolling. It can pass while the stage plays pre-rendered frames.
+
+```bash
+node scripts/check-reach.mjs "http://localhost:3001/__dialstudio?page=%2F%3Fdials%26live" --viewport 1280x800
+```
+
+Open the same URL in a browser. Pick a visibility toggle such as `card.visible`, substituting your own Subject and control keys.
+
+1. **Live rendering.** With the card visible, pause any animation and note the toggle's current value. Switch it off and confirm the card disappears on the same frame without a reload.
+2. **File sync.** Check that `values.visible` in the copy's `dialstudio/works/default/card.json` changes from `true` to `false` automatically. If only the file changes, check the stage URL for the page's live rendering switch.
+3. **Restore.** Even if a check fails, return the toggle to its recorded value. Confirm the file value and the picture at the same frame both match their starting state. Never use **Save changes** or `dialstudio save` during this check. They make current values the defaults.
 
 ## Agent Skill
 
