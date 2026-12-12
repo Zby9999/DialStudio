@@ -239,6 +239,7 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
     const hue = hueTrack.input;
     const opacity = alphaTrack.input;
     const updateChannels = (external: boolean) => {
+      tracks.style.setProperty('--dial-color', shown);
       // 100% chroma in CSS is 0.4, but absolute chroma can be higher. Keep the
       // extended range stable while dragging back from a larger value.
       if (color.c > Number(chroma.input.max)) chroma.input.max = String(color.c);
