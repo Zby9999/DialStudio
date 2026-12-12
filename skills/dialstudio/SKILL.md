@@ -27,7 +27,7 @@ Do these in order for every control you add.
 | A position, an offset (X and Y) | Pair, a range each (it replaces the removed 2D pad) | `add s.offset pair offsetX=0,-100,100 offsetY=0,-50,50 --names 水平,垂直 --label 偏移` |
 | On or off, show or hide | Checkbox | `toggle [true\|false]` |
 | A colour the page already has (brand, ink, background) | Colour on a token | `add s.border color 'var(--brand)'`: the value is a reference that follows the token. The page's tokens are its `:root` CSS variables (read its stylesheets); `list` shows the ones it has listed as `color tokens …`. To put an existing colour control on a token: `set s.tint --brand`. |
-| A new colour | Colour | `color <hex>` |
+| A new colour, including a shade relative to an existing colour | Colour | Choose a concrete `color <hex>` default. If the user asks for a lighter or darker shade, check which colours the page already defines. When none matches, compute the shade once and give the control its own value. Create a new shared token or a live link to the original only when the user asks for one. |
 | One number with a range | Slider | `slider <default> <min> <max> <step>`; give the step (1 for pixels) |
 | Pick one of a few | Select | `select a=甲 b=乙 [--default a]` |
 | Timing of a motion | Transition | `transition [<json>]` |
@@ -72,11 +72,12 @@ Some fixes remove something. Ask the user first, with the exact items, and wait 
 - moving a control to another Subject: `dialstudio add` it to the other Subject (`copy` for a new state), wire the new path, then delete the old key from the first Subject's config in the code by hand;
 - removing a Subject, or archiving one the user has not called done.
 
-When the user names the control and says to remove it (去掉阴影, delete the glow size), that is the yes for taking it out of the code: do it, then say what left the sidebar and that its tuned value is retired and can come back. It is not a yes for anything else:
+Check the user's wording before changing an existing control. Include the outcome in your final reply, even when nobody can answer now.
 
-- a request that only implies a removal (换成…, replace with…) adds the new control and keeps the old one; ask about the old one;
-- when the words fit more than one control (阴影 with both a blur and an on/off), ask which;
-- `discard` always needs its own yes.
+- **Explicit removal.** If the user clearly identifies a control and asks to remove it, check its current value against its default, then take the key out of the declaration. Preserve the visible effect unless the user asked to change it too. Name the removed control and explain how to restore it. A tuned value retires and comes back when the same Subject declares the same key and type again. A value at its default leaves no retired entry. In that case, explain how to restore the control with its original default.
+- **Replacement.** A request to replace one adjustment with another can leave the old control's fate open. Keep it working and ask a direct question naming it. If both controls can work together, add the new one now. Otherwise wait for the answer.
+- **Ambiguous name.** If several controls match, name the candidates and ask which to remove before changing any of them.
+- **Permanent deletion.** `discard` always needs separate approval.
 
 ## Naming
 
