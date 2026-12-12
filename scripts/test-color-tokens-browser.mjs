@@ -3,7 +3,7 @@
 // (`--dial-fake`); its Subject has a color `tint` that offers the page's tokens and a color `accent` whose config names
 // `--ink` only. Driven headlessly twice: the React sidebar in the workbench (/__dialstudio, the page in the stage
 // iframe) and the vanilla floating panel on vanilla.html. Checks: the picker lists the colors among the root's
-// variables, each with its swatch and name, and nothing else; choosing one keeps the reference `var(--name)` in the
+// variables with names visible above the picker on hover and keyboard focus. Choosing one keeps `var(--name)` in the
 // Subject file and hands it to the component as is; changing the token's value on the page changes the control and the
 // page; a new color is still picked as before; the reset button and a reload work with a reference; the token list is
 // mirrored into the file for the command line. Then plain.html, a page without color variables: only the picker.
@@ -58,6 +58,40 @@ async function until(check, message, timeout = 5000) {
 const BRAND = 'rgb(37, 99, 235)';
 const GREEN = 'rgb(16, 185, 129)';
 
+async function checkTooltip(page, expected) {
+  const tip = page.locator('[role="tooltip"]');
+  await until(() => tip.evaluateAll(([el], text) => {
+    return el?.textContent === text && el.checkVisibility({ visibilityProperty: true }) && getComputedStyle(el).opacity === '1';
+  }, expected), `the tooltip shows ${expected}`);
+  const hit = await tip.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    const center = () => document.elementFromPoint(x + width / 2, y + height / 2);
+    const overPicker = !!center()?.closest('[role="dialog"]');
+    const fits = x >= 0 && y >= 0 && x + width <= innerWidth && y + height <= innerHeight
+      && el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight;
+    // Enable hit testing only for the probe. An opaque tooltip can still be behind the picker's top layer.
+    el.style.pointerEvents = 'auto';
+    try {
+      return { overPicker, onTop: center() === el, fits };
+    } finally {
+      el.style.removeProperty('pointer-events');
+    }
+  });
+  assert.equal(hit.overPicker, true, `${expected}: the tooltip overlaps the picker and lets pointer events through`);
+  assert.equal(hit.onTop, true, `${expected}: the tooltip paints above the picker`);
+  assert.equal(hit.fits, true, `${expected}: the whole name fits in the viewport`);
+}
+
+async function checkTooltipHidden(page) {
+  await until(() => page.evaluate(() => {
+    return !document.querySelector('[role="tooltip"]')?.checkVisibility({ opacityProperty: true });
+  }), 'the tooltip goes away');
+}
+
+function addTokenRows(count = 18) {
+  for (let i = 0; i < count; i++) document.documentElement.style.setProperty(`--shade-${i}`, '#ace');
+}
+
 /** One renderer's run. `panel()` is where the controls are, `page()` evaluates in the page's document. */
 async function check({ name, page, panel, popovers, inPage, subject, reload }) {
   const values = () => inPage((id) => globalThis[Symbol.for('dialkit.v2.DialStore')].getValues(id), subject);
@@ -83,8 +117,6 @@ async function check({ name, page, panel, popovers, inPage, subject, reload }) {
   await open('tint', '主色');
   const names = await tokens('主色').getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')));
   assert.deepEqual(names, ['--brand', '--ink', '--paper'], `${name}: the root's color variables, in order, and nothing else`);
-  const tip = token('主色', '--brand');
-  assert.equal((await tip.getAttribute('title')) ?? (await tip.getAttribute('data-dial-title')), '--brand', `${name}: a token's tooltip shows its name`);
   assert.equal(await shownColor(token('主色', '--brand').locator('.dialkit-color-token-swatch')), '#2563eb', `${name}: a token shows its color`);
   assert.equal(await token('主色', '--brand').getAttribute('aria-pressed'), 'false', `${name}: no token is chosen yet`);
   // The picker itself is still there.
@@ -168,7 +200,95 @@ async function check({ name, page, panel, popovers, inPage, subject, reload }) {
   await until(async () => (await values()).tint === 'var(--brand)', `${name}: after a reload the reference is back`);
   await open('tint', '主色');
   assert.equal(await token('主色', '--brand').getAttribute('aria-pressed'), 'true', `${name}: and shows as chosen`);
+
+  // 7. Give the picker multiple rows so a first-row tooltip has to paint over another row (#125).
+  await inPage(addTokenRows);
+  await token('主色', '--shade-17').waitFor();
+  await token('主色', '--brand').hover();
+  await checkTooltip(page, '--brand');
+
+  // The 20px swatches are still 6px apart. Each half of a gap belongs to the nearer token.
+  const { x, y, width, height } = await token('主色', '--brand').boundingBox();
+  const next = await token('主色', '--ink').boundingBox();
+  const below = await token('主色', '--shade-7').boundingBox();
+  assert.deepEqual([width, height, next.x - x - width, below.y - y - height], [20, 20, 6, 6]);
+  for (const [dx, dy, expected] of [
+    [10, 22, '--brand'], [10, 24, '--shade-7'],
+    [22, 10, '--brand'], [24, 10, '--ink'],
+  ]) {
+    await page.mouse.move(x + dx, y + dy);
+    await checkTooltip(page, expected);
+  }
+  await page.mouse.click(x + 24, y + 10);
+  await until(async () => (await values()).tint === 'var(--ink)', `${name}: a gap click selects the displayed token`);
+  await token('主色', '--brand').hover();
+  await checkTooltip(page, '--brand');
+  await page.mouse.move(1, 1);
+  await checkTooltipHidden(page);
+
+  // Even at the minimum row spacing the hit area must leave the CSS field above the tokens alone.
+  const focused = (el) => el.evaluate((node) => node === document.activeElement);
+  await picker('主色').evaluate((el) => el.style.setProperty('--dial-row-gap', '0px'));
+  const input = await css.boundingBox();
+  await page.mouse.click(x + 10, input.y + input.height - 1);
+  assert.ok(await focused(css), `${name}: the CSS field keeps its bottom edge`);
+
+  // Tab from the CSS field to the swatches in their visual order, then back.
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator(':focus').getAttribute('aria-label'), '--brand', `${name}: Tab reaches the first token`);
+  await checkTooltip(page, '--brand');
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await focused(css), `${name}: Shift+Tab returns to the CSS field`);
+  await checkTooltipHidden(page);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await checkTooltip(page, '--ink');
+  assert.ok(await focused(token('主色', '--ink')), `${name}: the tooltip leaves focus on the token`);
+
+  // Tab into the first row that requires scrolling. Check after the browser brings it into view.
+  await page.mouse.move(1, 1);
+  await inPage(addTokenRows, 100);
+  await token('主色', '--shade-99').waitFor();
+  const nextRow = await picker('主色').evaluate((dialog) => {
+    const buttons = [...dialog.querySelectorAll('.dialkit-color-token')];
+    const edge = dialog.getBoundingClientRect().bottom;
+    const index = buttons.findIndex((button) => button.getBoundingClientRect().bottom > edge);
+    buttons[index - 1].focus();
+    return buttons[index].getAttribute('aria-label');
+  });
+  await page.keyboard.press('Tab');
+  await until(() => picker('主色').evaluate((dialog) => dialog.scrollTop > 0), `${name}: Tab scrolls the picker`);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.ok(await focused(token('主色', nextRow)), `${name}: Tab reaches the next row`);
+  await checkTooltip(page, nextRow);
   await close('主色');
+  await checkTooltipHidden(page);
+  assert.ok(await focused(swatch('tint')), `${name}: Escape returns focus to the swatch`);
+
+  // The same tooltip outside the picker still fades out when the pointer leaves.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await row('tint').locator('.dialkit-reset').hover();
+  const tip = page.getByRole('tooltip', { includeHidden: true });
+  await until(() => tip.evaluate((el) => el.textContent === 'Reset 主色 to default' && getComputedStyle(el).opacity === '1'), `${name}: the reset hint is visible`);
+  await tip.evaluate((el) => {
+    el.addEventListener('transitionend', (event) => {
+      if (event.propertyName === 'opacity' && getComputedStyle(el).opacity === '0') el.dataset.faded = '';
+    }, { once: true });
+  });
+  await page.mouse.move(1, 1);
+  await until(() => tip.evaluate((el) => el.hasAttribute('data-faded')), `${name}: the reset hint fades out`);
+
+  // A panel can disappear without a pointer or keyboard event.
+  await open('tint', '主色');
+  await token('主色', '--brand').hover();
+  await checkTooltip(page, '--brand');
+  const orphaned = await picker('主色').evaluate(async (el) => {
+    el.remove();
+    // Check before the mouse can enter whatever was underneath the picker.
+    await Promise.resolve();
+    return document.querySelector('[role="tooltip"]')?.checkVisibility({ opacityProperty: true });
+  });
+  assert.ok(!orphaned, `${name}: removing the picker dismisses the token name`);
 }
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -216,8 +336,28 @@ try {
   await until(() => subjectFile('ppaint').declared?.controls?.tint !== undefined, 'no tokens: the declaration is mirrored');
   assert.deepEqual(subjectFile('ppaint').declared.controls.tint.tokens, [], 'no tokens: the mirror says the page has none');
 
+  // A long name at the window edge, with and without native popovers.
+  await page.setViewportSize({ width: 230, height: 450 });
+  const longName = '--backgroundColorForTheSelectedNavigationItemOnHover';
+  for (const native of [true, false]) {
+    await page.goto(`${origin}/vanilla.html`);
+    await page.evaluate(({ longName, native }) => {
+      if (!native) {
+        delete HTMLElement.prototype.showPopover;
+        delete HTMLElement.prototype.hidePopover;
+      }
+      document.documentElement.style.setProperty(longName, '#ace');
+    }, { longName, native });
+    await page.evaluate(addTokenRows);
+    await swatch.click();
+    await picker.getByRole('button', { name: longName }).hover();
+    await checkTooltip(page, longName);
+    await page.keyboard.press('Escape');
+    await checkTooltipHidden(page);
+  }
+
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('Color tokens: the root\'s color variables listed with swatch and name (not lengths, not --dial-*), a chosen token kept as var(--name) and used as is, the control and page follow a changed token, own colors as before, references typed in the row, config tokens, reset and reload, the list mirrored for the command line — React and vanilla passed; a page without tokens has only the picker');
+  console.log('Color tokens passed in React and vanilla. Checked token discovery, visible names on hover and Tab, gaps, dismissal, window edges, fallback without popovers, picking and editing colors, references, reset, reload and CLI data.');
 } finally {
   await browser.close();
   await server.close();

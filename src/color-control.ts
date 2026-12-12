@@ -334,9 +334,10 @@ export function mountColorControl(host: HTMLElement, initial: ColorControlProps,
       if (inline) return;
       if (e.key === 'Escape') { e.preventDefault(); close(true); }
       if (e.key === 'Tab') {
-        const first = tokenButtons[0] ?? formatButtons.find(button => button.tabIndex === 0);
+        const first = formatButtons.find(button => button.tabIndex === 0);
+        const last = tokenButtons[tokenButtons.length - 1] ?? output;
         const active = getActiveElement(output);
-        if ((e.shiftKey && active === first) || (!e.shiftKey && active === output)) {
+        if (active === (e.shiftKey ? first : last)) {
           swatch.focus({ preventScroll: true });
           close();
         }
