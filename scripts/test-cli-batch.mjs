@@ -85,6 +85,14 @@ try {
   assert.equal(fs.statSync(paired, { bigint: true }).mtimeNs, previous.mtimeNs);
   console.log('✓ Paired values follow their lock across steps. A net no-op keeps the file untouched');
 
+  const old = path.join(project, works, 'legacy.json');
+  const legacy = fs.statSync(old, { bigint: true });
+  ok(project, 'batch', JSON.stringify([['hint', 'legacy.speed', 'Temporary'], ['hint', 'legacy.speed']]));
+  assert.equal(fs.statSync(old, { bigint: true }).ino, legacy.ino, 'a temporary hint must not create an empty structure');
+  assert.equal(fs.statSync(old, { bigint: true }).mtimeNs, legacy.mtimeNs);
+  assert.deepEqual(JSON.parse(fs.readFileSync(old, 'utf8')), JSON.parse(original['legacy.json']));
+  console.log('✓ A structural no-op preserves the original file even before a page has declared its controls');
+
   // Emulate the page changing its own file as the CLI writes a pending batch to temporary files.
   const concurrent = fixture();
   const inject = path.join(scratch, 'page.cjs');

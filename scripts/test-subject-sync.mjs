@@ -4,7 +4,8 @@
 // src/vite/subject-files.ts) runs on a scratch folder.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -296,6 +297,104 @@ function page(subjects) {
     await files.snapshot();
     assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')), merged);
     assert.deepEqual(fs.readdirSync(files.dir), ['hero.json']);
+  } finally {
+    fs.promises.writeFile = write;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// Let a page finish staging a drag after the CLI has checked its originals,
+// just before it replaces the first of two files. The same page bridge that
+// handles normal edit conflicts must merge the user's value onto the CLI edit.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-publish-'));
+  const files = createSubjectFiles(dir);
+  const target = path.join(files.dir, 'hero.json');
+  const write = fs.promises.writeFile;
+  const gate = path.join(dir, 'continue');
+  try {
+    fs.cpSync(path.join(root, 'scripts/fixtures/cli-project'), dir, { recursive: true });
+    const initial = JSON.parse(files.read().hero);
+    const p = page({ hero: initial });
+    const paused = path.join(dir, 'pause.cjs');
+    fs.writeFileSync(paused, `
+      const fs = require('node:fs');
+      const rename = fs.renameSync;
+      fs.renameSync = function (from, to) {
+        if (to.endsWith('hero.json')) {
+          fs.writeFileSync('ready', '');
+          const deadline = Date.now() + 10000;
+          while (!fs.existsSync('continue')) {
+            if (Date.now() > deadline) throw new Error('page did not stage its edit');
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2);
+          }
+        }
+        return rename(from, to);
+      };
+    `);
+    const child = promisify(execFile)(process.execPath, ['--require', paused, path.join(root, 'dist/writer/cli.js'),
+      'set', 'hero.size', '72', 'backdrop.blur', '6'], { cwd: dir });
+    const deadline = Date.now() + 10000;
+    while (!fs.existsSync(path.join(dir, 'ready'))) {
+      if (Date.now() > deadline) throw new Error('CLI did not reach publication');
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    fs.promises.writeFile = async (...args) => {
+      await write(...args);
+      // Yield one turn for the server to try to publish, with the CLI still paused.
+      setImmediate(() => fs.writeFileSync(gate, ''));
+    };
+    p.bridge.write('hero', { ...initial, values: { ...initial.values, gap: 18 } });
+    p.flush();
+    keepSubjectWrite(files, p.sent('dialstudio:subject-write')[0], p.changed, assert.fail);
+    await Promise.all([child, files.snapshot()]);
+    fs.promises.writeFile = write;
+    p.flush();
+    for (const retry of p.sent('dialstudio:subject-write').slice(1)) keepSubjectWrite(files, retry, p.changed, assert.fail);
+    await files.snapshot();
+    const final = JSON.parse(fs.readFileSync(target, 'utf8'));
+    assert.equal(final.values.gap, 18, 'the page drag survives the CLI rename');
+    assert.equal(final.values.size, 72, 'the CLI edit survives the page drag');
+    assert.equal(JSON.parse(files.read().backdrop).values.blur, 6);
+    assert.deepEqual(p.bridge.read('hero'), final);
+    assert.deepEqual(fs.readdirSync(files.dir).sort(), ['backdrop.json', 'hero.json', 'legacy.json']);
+    console.log('A page and a multi-Subject CLI command keep both edits at the last rename');
+  } finally {
+    fs.promises.writeFile = write;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// The only deletion event can arrive during a page write, when this file's
+// watcher is suppressed. Tell all pages even if staging itself fails.
+for (const failure of [false, true]) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-delete-'));
+  const files = createSubjectFiles(dir);
+  const target = path.join(files.dir, 'hero.json');
+  const write = fs.promises.writeFile;
+  try {
+    fs.mkdirSync(files.dir, { recursive: true });
+    const before = { values: { size: 40 } };
+    fs.writeFileSync(target, JSON.stringify(before));
+    files.baseline();
+    const p = page({ hero: before });
+    p.bridge.write('hero', { values: { size: 41 } });
+    p.flush();
+    fs.promises.writeFile = async (...args) => {
+      await write(...args);
+      fs.unlinkSync(target);
+      assert.equal(files.changed(target), null, 'the writer is still active');
+      if (failure) throw new Error('interrupted staging');
+    };
+    const errors = [];
+    keepSubjectWrite(files, p.sent('dialstudio:subject-write')[0], p.changed, message => errors.push(message));
+    await files.snapshot();
+    assert.equal(p.bridge.read('hero'), null, 'a deletion during staging reaches the page');
+    assert.deepEqual(p.heard, [['hero', null]]);
+    assert.equal(files.changed(target), null, 'a late duplicate deletion stays silent');
+    assert.deepEqual(fs.readdirSync(files.dir), []);
+    if (failure) assert.match(errors[0], /interrupted staging/);
+    else assert.deepEqual(errors, []);
   } finally {
     fs.promises.writeFile = write;
     fs.rmSync(dir, { recursive: true, force: true });

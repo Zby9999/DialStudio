@@ -60,7 +60,7 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
   try {
     const { args, json, root } = parseOptions(argv);
     const project = findProject(cwd, root);
-    if (command === 'batch') return { code: 0, out: batch(project, args, json), err: '' };
+    if (command === 'batch') return { code: 0, out: await batch(project, args, json), err: '' };
     const subjects = readSubjects(project, requestedSubjects(command, args));
     if (command === 'save') {
       const { save, notSavedError } = await import('./save');
@@ -79,7 +79,7 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
     }
     const { stage, commit } = planEdits();
     const out = fileCommand(command as FileCommand, subjects, args, json, stage);
-    commit();
+    await commit();
     return { code: 0, out, err: '' };
   } catch (error) {
     if (error instanceof CommandError) return { code: error.code, out: '', err: `error: ${error.message}\n` };
@@ -108,7 +108,7 @@ function atStep<T>(index: number, run: () => T): T {
   }
 }
 
-function batch(project: string, args: string[], json: boolean): string {
+async function batch(project: string, args: string[], json: boolean): Promise<string> {
   const usage = new CommandError('batch needs one nonempty JSON array of commands, e.g. [["get","card.radius"]]', 2);
   if (args.length !== 1) throw usage;
   let steps: unknown;
@@ -137,7 +137,7 @@ function batch(project: string, args: string[], json: boolean): string {
   const replies = commands.map(({ command, args }, index) =>
     atStep(index, () => fileCommand(command, subjects, args, json, stage)));
   const out = json ? JSON.stringify(replies.map(reply => JSON.parse(reply))) + '\n' : replies.join('');
-  commit();
+  await commit();
   return out;
 }
 
@@ -214,15 +214,20 @@ function set(subjects: Subject[], args: string[], json: boolean, stage: StageSub
   if (args.length % 2) throw new CommandError(`${args[args.length - 1]} has no value; ${usage}`, 2);
   // Check everything before writing anything.
   const changes: { subject: Subject; control: Control; value: Control['value']; note?: string }[] = [];
+  const bySubject = new Map<Subject, Record<string, Control['value']>>();
   for (let i = 0; i < args.length; i += 2) {
     const { subject, control } = resolveSetControl(subjects, args[i]);
-    changes.push({ subject, control, ...parseValue(control, args[i + 1]) });
-  }
-  const bySubject = new Map<Subject, Record<string, Control['value']>>();
-  for (const change of changes) {
-    const values = bySubject.get(change.subject) ?? {};
-    values[change.control.key] = change.value;
-    bySubject.set(change.subject, values);
+    const parsed = parseValue(control, args[i + 1]);
+    const values: Record<string, Control['value']> = bySubject.get(subject) ?? Object.create(null);
+    if (Object.hasOwn(values, control.key)) {
+      if (!sameJson(values[control.key], parsed.value)) {
+        throw new CommandError(`conflicting values for ${control.path}; give one value per control`);
+      }
+      continue;
+    }
+    values[control.key] = parsed.value;
+    bySubject.set(subject, values);
+    changes.push({ subject, control, ...parsed });
   }
   // A locked pair keeps its two values equal (src/pair.ts): the value set carries the other along.
   for (const [subject, values] of bySubject) {

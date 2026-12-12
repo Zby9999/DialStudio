@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_WORK, FILE_KEY, MAX_SUBJECT_FILE, STUDIO_DIR } from '../writer/protocol';
+import { publishSubjects } from '../writer/subject-publication';
 
 export type SubjectTexts = Record<string, string>;
 /** Every Subject file by Subject: its compact text, or null when the file is there but not a Subject file (half-saved by an editor), and its mtime. */
@@ -28,7 +29,7 @@ export interface SubjectFiles {
    * something else, someone wrote it in between (`dialstudio set` mid-drag). If the file already matches the
    * request, confirm it so the sender can advance its base. Otherwise return the file with `external` for merging.
    */
-  write(subject: string, text: string, base?: string | null): Promise<{ text: string; external: boolean; writtenAt?: number | null } | null>;
+  write(subject: string, text: string, base?: string | null): Promise<{ text: string | null; external: boolean; writtenAt?: number | null } | null>;
   /**
    * Every Subject file of the work as it is now, with its mtime, for a page catching up (SUBJECT_SYNC_EVENT). Read
    * once the writes queued before the call have landed, so it is never older than what they told their pages.
@@ -177,11 +178,11 @@ export function createSubjectFiles(root: string): SubjectFiles {
       writing.set(subject, (writing.get(subject) ?? 0) + 1);
       const run = enqueue(async () => {
         const file = fileOf(subject);
-        const observed = (text: string) => {
+        const observed = (text: string | null) => {
           known.set(subject, text);
           // This broadcast replaces the watcher event. Other pages use the edit's time to undo one CLI command
           // in one step, even if this page happened to write the same values.
-          return { text, external: text !== compact, writtenAt: fileTime(file) };
+          return { text, external: text !== compact, writtenAt: text === null ? null : fileTime(file) };
         };
         const onDisk = readCompact(file);
         if (onDisk !== null && base !== undefined && base !== onDisk) return observed(onDisk);
@@ -197,20 +198,22 @@ export function createSubjectFiles(root: string): SubjectFiles {
         let published = false;
         try {
           await fs.promises.writeFile(temp, JSON.stringify(JSON.parse(compact), null, 2) + '\n');
-          // A command can finish during either await. The watcher is suppressed
-          // during this write, so report that edit here and let the page merge.
-          const current = readCompact(file);
-          if (current !== onDisk) {
-            if (current !== null) return observed(current);
-            throw new Error('the Subject file disappeared or became unreadable during the write');
-          }
-          fs.renameSync(temp, file);
-          published = true;
+          // Recheck under the same guard as the CLI. Let the page merge any
+          // change that landed during staging, including a deletion.
+          return await publishSubjects(dir, () => {
+            const current = readCompact(file);
+            if (current !== onDisk) {
+              if (current === null && fs.existsSync(file)) throw new Error('the Subject file became unreadable during the write');
+              return observed(current);
+            }
+            fs.renameSync(temp, file);
+            published = true;
+            known.set(subject, compact);
+            return { text: compact, external: false };
+          });
         } finally {
           if (!published) fs.rmSync(temp, { force: true });
         }
-        known.set(subject, compact);
-        return { text: compact, external: false };
       }).finally(() => {
         const left = (writing.get(subject) ?? 1) - 1;
         if (left > 0) writing.set(subject, left);
@@ -283,10 +286,16 @@ export function parseSubjectWrite(data: unknown): SubjectWrite | string {
  * Keep a page's write and tell every page: the sender skips its own; a file someone else changed in between goes to
  * every page, the sender included, as a change from outside (`from: null`).
  */
-export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broadcast: (change: { work: string; from: string | null; subject: string; text: string; writtenAt?: number | null }) => void, onError: (message: string) => void): void {
+export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broadcast: (change: { work: string; from: string | null; subject: string; text: string | null; writtenAt?: number | null }) => void, onError: (message: string) => void): void {
   files.write(write.subject, write.text, write.base).then((written) => {
     if (written) broadcast({ work: DEFAULT_WORK, from: written.external ? null : write.from, subject: write.subject, text: written.text, writtenAt: written.writtenAt });
   }, (error) => {
+    // The file watcher ignored events while this write was pending. A failed
+    // write has no acknowledgement to carry that edit to the other pages.
+    if (FILE_KEY.test(write.subject)) {
+      const change = files.changed(path.join(files.dir, write.subject + '.json'));
+      if (change) broadcast({ work: DEFAULT_WORK, from: null, ...change });
+    }
     onError(`couldn't keep the values of "${write.subject}": ${error instanceof Error ? error.message : error}`);
   });
 }

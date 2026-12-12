@@ -4,12 +4,14 @@
 // `structure` holds Sections, labels and hints (src/store/structure.ts, docs/adr/0003).
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { parseColor } from '../color';
 import { tokenNameOf, tokenReference } from '../color-reference';
 import { roundValue } from '../numeric';
 import { parseRetired } from '../store/retired';
 import { arrange, isArchived, sectionByKey, type SectionData } from '../store/structure';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
+import { publishSubjects } from '../writer/subject-publication';
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -321,6 +323,12 @@ export function isTransition(value: unknown): boolean {
 
 export type StageSubjectEdit = (subject: Subject, file: Subject['file'], what: string) => void;
 
+// Organizing an old Subject may materialize missing sections and controls.
+// If the last step cancels the edit, keep the original shape and field order.
+function comparableStructure(structure: Json | undefined) {
+  return { sections: [], controls: {}, ...(isRecord(structure) ? structure : {}) };
+}
+
 /** Validate every step against the previous step's result. Publish only the last
  * file per Subject, after checking that no page edited a touched file meanwhile. */
 export function planEdits(batchSubjects?: Subject[]) {
@@ -330,19 +338,25 @@ export function planEdits(batchSubjects?: Subject[]) {
     applied.set(subject.key, { original, file, what });
     if (batchSubjects) batchSubjects[batchSubjects.indexOf(subject)] = toSubject(subject.key, file, subject.filePath);
   };
-  function commit() {
-    const writes = [];
+  async function commit() {
+    const writes: { file: string; text: string }[] = [];
     for (const { original, file } of applied.values()) {
+      const initial = original.file.structure;
+      if (initial !== file.structure && isDeepStrictEqual(comparableStructure(initial), comparableStructure(file.structure))) {
+        if (initial === undefined) delete file.structure;
+        else file.structure = initial;
+      }
       if (sameJson(file, original.file)) continue;
       writes.push({ file: original.filePath, text: JSON.stringify(file, null, 2) + '\n' });
     }
     // One request can span several Subjects. Use one timestamp for undo.
-    if (writes.length) writeFiles(writes, {
+    if (!writes.length) return;
+    await publishSubjects(path.dirname(writes[0].file), () => writeFiles(writes, {
       writtenAt: new Date(),
       beforePublish() {
         for (const { original, what } of applied.values()) checkUnchanged(original, what);
       },
-    });
+    }));
   }
   return { stage, commit };
 }

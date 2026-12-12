@@ -218,6 +218,15 @@ try {
     assert.equal(file('alt').values['ink:visible'], true);
   });
 
+  test('set: addressing a control twice cannot report a value the file never held', () => {
+    fails(['set', 'backdrop.blur', '6', 'hero:大小', '72', 'hero.size', '60'], 'error: conflicting values for hero.size; give one value per control');
+    fails(['set', 'hero.size', '72', 'hero:大小', '60', '--json'], 'error: conflicting values for hero.size; give one value per control');
+    const same = JSON.parse(ok(['set', 'hero.size', '72', 'hero:大小', '72.0', '--json']));
+    assert.equal(same.length, 1);
+    assert.equal(same[0].path, 'hero.size');
+    assert.equal(same[0].to, file('hero').values.size);
+  });
+
   test('set: a duplicate label in one Subject lists the keys and cancels the whole command', () => {
     ok(['label', 'hero.gap', '大小']);
     fails(['set', 'backdrop.blur', '6', 'hero:大小', '16'], 'error: hero has multiple controls labelled "大小" (use a key: hero.size, hero.gap)');
