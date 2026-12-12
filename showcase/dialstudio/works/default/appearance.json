@@ -600,6 +600,12 @@
         "max": 20,
         "step": 0.5
       },
+      "fontSizeSection": {
+        "type": "slider",
+        "min": 9,
+        "max": 20,
+        "step": 0.5
+      },
       "fontSizeSmall": {
         "type": "slider",
         "min": 8,
@@ -639,6 +645,12 @@
       "rowHeight": {
         "type": "slider",
         "min": 20,
+        "max": 56,
+        "step": 1
+      },
+      "sectionHeight": {
+        "type": "slider",
+        "min": 16,
         "max": 56,
         "step": 1
       },
@@ -866,18 +878,6 @@
           "--sc-muted",
           "--sc-line"
         ]
-      },
-      "fontSizeSection": {
-        "type": "slider",
-        "min": 9,
-        "max": 20,
-        "step": 0.5
-      },
-      "sectionHeight": {
-        "type": "slider",
-        "min": 16,
-        "max": 56,
-        "step": 1
       }
     }
   }
