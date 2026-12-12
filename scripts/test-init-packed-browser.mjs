@@ -1,4 +1,5 @@
-// Run after npm run build. `dialstudio init` (issue #26) with the package as npm would hand it out: `npm pack` of this
+// Run after npm run build, or pass the release .tgz to test that exact archive (#27).
+// `dialstudio init` (issue #26) with the package as npm would hand it out: `npm pack` of this
 // checkout, installed by init itself into three fresh projects (Vite with React, Next.js, a site without a bundler).
 // One command each sets the project up and checks the workbench; then a Subject is declared as an agent would, the dev
 // server is started the way init's last line says, and a headless browser opens the workbench: the page is in the
@@ -15,24 +16,58 @@ import path from 'node:path';
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
 const modules = path.join(root, 'node_modules');
+const [candidate, ...extra] = process.argv.slice(2);
+if (extra.length || (candidate !== undefined && (!candidate.endsWith('.tgz') || !fs.statSync(candidate, { throwIfNoEntry: false })?.isFile()))) {
+  throw new Error('expected one existing .tgz file or no argument to pack the current checkout');
+}
 const scratch = path.join(root, '.test-projects');
 fs.mkdirSync(scratch, { recursive: true });
 const work = fs.mkdtempSync(path.join(scratch, 'init-packed-'));
+// Includes setup failures before Chrome ever starts.
+process.once('exit', () => fs.rmSync(work, { recursive: true, force: true }));
 const offline = { ...process.env, npm_config_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false', npm_config_update_notifier: 'false', NEXT_TELEMETRY_DISABLED: '1', BROWSER: 'none' };
 
-// The package as npm would publish it (dist/ is already built: no prepack build here).
-const pack = spawnSync('npm', ['pack', '--ignore-scripts', '--pack-destination', work, '--json'], { cwd: root, encoding: 'utf8' });
-assert.equal(pack.status, 0, pack.stderr);
-const tarball = path.join(work, JSON.parse(pack.stdout)[0].filename);
+function packageUnderTest() {
+  if (candidate) {
+    // Use the same bytes even when the archive lives in a directory with spaces.
+    const local = path.join(work, 'candidate.tgz');
+    fs.copyFileSync(candidate, local);
+    return local;
+  }
+  const pack = spawnSync('npm', ['pack', '--ignore-scripts', '--pack-destination', work, '--json'], { cwd: root, encoding: 'utf8' });
+  assert.equal(pack.status, 0, pack.stderr);
+  return path.join(work, JSON.parse(pack.stdout)[0].filename);
+}
+const tarball = packageUnderTest();
 
 // The command itself from the tarball too (as `npx --package <tgz> dialstudio` would run it), installed into a folder
 // of its own; the plain site's vendored build and its `serve` come from there.
 const tool = path.join(work, 'tool');
 fs.mkdirSync(tool);
 fs.writeFileSync(path.join(tool, 'package.json'), '{"private":true}');
-const toolInstall = spawnSync('npm', ['install', '--loglevel=error', tarball], { cwd: tool, encoding: 'utf8', env: offline });
+const toolInstall = spawnSync('npm', ['install', '--ignore-scripts', '--loglevel=error', tarball], { cwd: tool, encoding: 'utf8', env: offline });
 assert.equal(toolInstall.status, 0, toolInstall.stderr);
-const cli = path.join(tool, 'node_modules/dialstudio/dist/writer/cli.js');
+const installed = path.join(tool, 'node_modules/dialstudio');
+const manifest = JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8'));
+assert.equal(manifest.name, 'dialstudio');
+assert.equal(manifest.version, JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version);
+function files(dir) {
+  return fs.readdirSync(dir, { recursive: true }).filter(file => fs.statSync(path.join(dir, file)).isFile());
+}
+const expected = [
+  'LICENSE', 'README.md', 'package.json',
+  ...files(path.join(root, 'dist')).map(name => path.join('dist', name)),
+  ...['SKILL.md', 'commands.md', 'install.md'].map(name => path.join('skills/dialstudio', name)),
+];
+assert.deepEqual(files(installed).sort(), expected.sort(), 'only the expected build, package metadata and Skill files');
+for (const file of expected) {
+  assert.ok(fs.readFileSync(path.join(installed, file)).equals(fs.readFileSync(path.join(root, file))), `stale packed file: ${file}`);
+}
+const cli = path.join(installed, manifest.bin.dialstudio);
+const bin = path.join(tool, 'node_modules/.bin/dialstudio');
+if (process.platform === 'win32') assert.ok(fs.existsSync(bin + '.cmd'), 'npm links the dialstudio command');
+else assert.equal(fs.realpathSync(bin), fs.realpathSync(cli), 'npm links the packed CLI');
+console.log(`✓ dialstudio@${manifest.version}: ${expected.length} installed files match this build`);
 
 const nextPins = JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/next-host/package.json'), 'utf8')).dependencies;
 
@@ -183,5 +218,4 @@ try {
   console.log(`✓ init with the packed package: ${results.join(', ')} set up by one command each, idempotent, workbench open with the page and its Subject`);
 } finally {
   await browser?.close();
-  fs.rmSync(work, { recursive: true, force: true });
 }

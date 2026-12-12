@@ -356,6 +356,8 @@ The [Skill evaluation guide](eval/skill/README.md#verifying-v1) explains how to 
 
 ## Contributing
 
+Maintainers can use the [release checklist](docs/releasing.md) to test one package archive and verify the public installation.
+
 Issues and specs live in this fork's [GitHub Issues](https://github.com/Zby9999/DialStudio/issues). Run `npm run typecheck` and `npm test` before submitting; `npm test` builds the package and runs every browser test headlessly. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Based on [DialKit](https://github.com/joshpuckett/dialkit), created by [Josh Puckett](https://joshpuckett.me), author of [Interface Craft](https://interfacecraft.dev/). [MIT License](LICENSE).
