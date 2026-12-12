@@ -138,10 +138,10 @@ export const tasks = [
   change('particle-count', 'scene', 'particles.count', '数量', 480),
   change('camera-zoom', 'scene', 'camera.zoom', '缩放', 1.5),
 
-  organize('rename-section', 'messy', 'section card 杂项 --rename 外观', () => [['"杂项"', '"外观"']]),
-  organize('shorten-label', 'messy', 'label banner.opacity 透明度', () => [['"透明度(0隐)"', '"透明度"']]),
-  organize('particle-radius', 'scene', 'label particles.size 半径', () => [['"大小"', '"半径"']]),
-  organize('collapse-appearance', 'dense', 'section panel 外观 --collapsed', () => [
+  organize('rename-section', 'messy', 'section card 杂项 --rename 外观', [['"杂项"', '"外观"']]),
+  organize('shorten-label', 'messy', 'label banner.opacity 透明度', [['"透明度(0隐)"', '"透明度"']]),
+  organize('particle-radius', 'scene', 'label particles.size 半径', [['"大小"', '"半径"']]),
+  organize('collapse-appearance', 'dense', 'section panel 外观 --collapsed', [
     ['"外观": {', '"外观": {"_collapsed": true, '],
   ]),
   organize('motion-first', 'landing', 'section hero 动效 --before 文字', config => {

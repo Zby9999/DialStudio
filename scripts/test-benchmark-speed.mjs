@@ -50,6 +50,12 @@ for (const runtime of ['dialstudio', '2.2.1', '2.3.0']) {
 
 const organization = report.tasks.filter(task => task.category === 'organize');
 assert.equal(organization.length, 10);
+for (const id of ['rename-section', 'shorten-label', 'particle-radius', 'collapse-appearance']) {
+  const row = organization.find(task => task.id === id);
+  for (const version of ['2.2.1', '2.3.0']) {
+    assert.deepEqual(row[version].trace.map(call => call.request.tool), ['edit'], `${row.id} has an exact edit and needs no read`);
+  }
+}
 assert.equal(report.tasks.length, 30);
 assert.equal(new Set(report.tasks.map(task => task.id)).size, 30);
 const split = organization.find(task => task.id === 'split-shadow');
@@ -76,14 +82,23 @@ assert.deepEqual(save.trace[0].request.args, ['save', 'hero']);
 assert.match(save.trace[0].response, /saved 1 value.*\n  hero.titleSize 56 → 64/);
 
 assert.equal(report.runs, 1);
+for (const task of report.tasks) {
+  for (const engine of ['dialstudio', '2.2.1', '2.3.0']) {
+    const run = task[engine];
+    assert.equal(run.processMs?.length, run.calls, `${task.id}: each tool call has a fresh process timing`);
+    assert.ok(run.processMs.every(ms => Number.isFinite(ms) && ms > 0));
+    assert.ok(run.processMs.reduce((total, ms) => total + ms, 0) <= run.ms);
+  }
+}
 for (const [category, calls] of [['add', 40], ['change', 11], ['organize', 10]]) {
   const group = report.summary[category];
   assert.equal(group.tasks, 10);
   assert.equal(group.dialstudio.calls, calls);
   for (const version of ['2.2.1', '2.3.0']) {
     const baseline = group[version];
-    assert.equal(baseline.calls, 20);
-    assert.equal(baseline.ratios.calls, 20 / calls);
+    const expected = category === 'organize' ? 16 : 20;
+    assert.equal(baseline.calls, expected);
+    assert.equal(baseline.ratios.calls, expected / calls);
     assert.ok(baseline.gaps.includes('calls'));
     for (const metric of ['tokens', 'ms']) {
       assert.ok(baseline.ratios[metric] > 0);

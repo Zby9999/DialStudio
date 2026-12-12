@@ -12,6 +12,7 @@ import { prepareUpstream, readConfig, sourceFile, upstream } from './lib/speed-u
 
 const root = path.resolve(import.meta.dirname, '..');
 const cli = path.join(root, 'dist/writer/cli.js');
+const fileTool = path.join(root, 'scripts/lib/speed-file-tool.mjs');
 const encoding = 'o200k_base';
 const tokenizer = getEncoding(encoding);
 
@@ -23,36 +24,33 @@ function fixture(scratch, name) {
 
 function measure(dir, work) {
   const trace = [];
-  function command(code, args) {
-    const result = spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8' });
+  const processMs = [];
+  function call(request, code = 0) {
+    const isCli = request.tool === 'dialstudio';
+    const args = isCli ? [cli, ...request.args] : [fileTool];
+    const input = isCli ? undefined : JSON.stringify(request);
+    const started = performance.now();
+    const result = spawnSync(process.execPath, args, { cwd: dir, input, encoding: 'utf8' });
+    processMs.push(performance.now() - started);
+    if (result.error) throw result.error;
     assert.equal(result.status, code, result.stderr || result.stdout);
     const response = result.stdout + result.stderr;
-    trace.push({ request: { tool: 'dialstudio', args }, response, code });
+    trace.push({ request, response, code });
     return response;
-  }
-  function read(file) {
-    const response = fs.readFileSync(path.join(dir, file), 'utf8');
-    trace.push({ request: { tool: 'read', file }, response });
-    return response;
-  }
-  function edit(file, edits) {
-    const target = path.join(dir, file);
-    let text = fs.readFileSync(target, 'utf8');
-    for (const [from, to] of edits) {
-      assert.ok(text.includes(from), `missing edit target in ${file}: ${from}`);
-      text = text.replaceAll(from, to);
-    }
-    fs.writeFileSync(target, text);
-    trace.push({ request: { tool: 'edit', file, edits }, response: 'ok' });
   }
   const start = performance.now();
-  work({ dialstudio: (...args) => command(0, args), reject: (...args) => command(1, args), read, edit });
+  work({
+    dialstudio: (...args) => call({ tool: 'dialstudio', args }),
+    reject: (...args) => call({ tool: 'dialstudio', args }, 1),
+    read: file => call({ tool: 'read', file }),
+    edit: (file, edits) => call({ tool: 'edit', file, edits }),
+  });
   const ms = performance.now() - start;
   let tokens = 0;
   for (const { request, response } of trace) {
     tokens += tokenizer.encode(JSON.stringify(request)).length + tokenizer.encode(response).length;
   }
-  return { calls: trace.length, tokens, ms, trace };
+  return { calls: trace.length, tokens, ms, processMs, trace };
 }
 
 const versions = ['2.2.1', '2.3.0'];
@@ -73,8 +71,10 @@ function benchmark(scratch, task) {
     verify(snapshot(project).sources, before, subject);
     const baseline = measure(project, ({ read, edit }) => {
       const file = sourceFile(subject);
-      const config = readConfig(read(file), subject);
-      edit(file, task.edits(config));
+      // Exact substitutions already have both sides. Charge a read only when
+      // the edit needs the existing value, group members or insertion point.
+      const edits = Array.isArray(task.edits) ? task.edits : task.edits(readConfig(read(file), subject));
+      edit(file, edits);
     });
     const panel = verify(snapshot(project).sources, after, subject);
     row[version] = { ...baseline, panel };
@@ -142,8 +142,8 @@ function repeat(scratch, task) {
       assert.deepEqual(row[name].trace, first[name].trace, `${task.id}: inconsistent ${name} traces`);
       return row[name].ms;
     });
-    first[name].samples = samples;
-    first[name].ms = [...samples].sort((a, b) => a - b)[Math.floor(runs / 2)];
+    const median = [...samples].sort((a, b) => a - b)[Math.floor(runs / 2)];
+    first[name] = { ...results[samples.indexOf(median)][name], samples };
   }
   return first;
 }
