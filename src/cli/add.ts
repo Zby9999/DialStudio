@@ -30,7 +30,7 @@ import { checkButton, checkLabel, checkPlacement } from './rules';
 import { labelKindOf } from '../label-limits';
 import { REMOVED_PAD_AXIS } from '../pair';
 import { comesBackAs, parseRetired } from '../store/retired';
-import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeFiles, type Json, type Subject } from './subjects';
+import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, sameJson, subjectFilePath, writeSubjectChanges, type Json, type Subject } from './subjects';
 
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>] [--json]
                                                     add a control: declared in the source, labelled and placed in the
@@ -199,8 +199,10 @@ async function addControl(project: string, target: string, type: string | undefi
   const { restored, ...subjectWrite } = subjectFileWithControl(project, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section, names);
   writes.unshift(subjectWrite);
   // A running page may have written the Subject file (a drag) since it was read: then start over rather than lose that.
-  if (subject) checkUnchanged(subject, `adding ${subjectKey}.${key}`);
-  writeFiles(writes);
+  await writeSubjectChanges(writes, () => {
+    if (subject) checkUnchanged(subject, `adding ${subjectKey}.${key}`);
+    else checkNewSubject(subjectWrite.file, subjectKey);
+  });
 
   const code = spec.members
     ? spec.members.map((member) => codePath(sites[0], member.key) ?? `${subjectKey}.${member.key}`).join(', ') + (options.lock ? `; ${codePath(sites[0], key) ?? `${subjectKey}.${key}`} is true while locked` : '')
@@ -477,6 +479,10 @@ function valueNames(target: string, subjectKey: string, members: { key: string }
 
 // ---------- add a Subject ----------
 
+function checkNewSubject(file: string, key: string) {
+  if (fs.existsSync(file)) throw new CommandError(`Subject "${key}" appeared while adding it. Run the command again.`);
+}
+
 async function addSubject(project: string, cwd: string, key: string, extra: string[], options: Options, json: boolean, subjects: Subject[]): Promise<string> {
   if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);
   if (extra.length) throw new CommandError(`a new Subject takes no type or value (${extra.join(' ')}); add its controls afterwards with: dialstudio add ${key}.<control> <type> ...`, 2);
@@ -551,7 +557,8 @@ async function addSubject(project: string, cwd: string, key: string, extra: stri
   const why = scan.host.writable(mod.file);
   if (why) throw new CommandError(`${where} can't be written: ${why}`);
   const file = { values: {}, defaults: {}, declared: { label, controls: {} } };
-  writeFiles([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }]);
+  await writeSubjectChanges([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }],
+    () => checkNewSubject(filePath, key));
 
   if (json) return JSON.stringify({ subject: key, label, code: name, file: where, line }) + '\n';
   return `added Subject ${key} ${JSON.stringify(label)} (${where}:${line})\nadd controls: dialstudio add ${key}.<control> <type> ... --label <label>\n`;
@@ -689,8 +696,10 @@ export async function copy(project: string, args: string[], json: boolean, subje
   const file = structuredClone(original.file) as Record<string, Json>;
   if (isRecord(file.declared)) file.declared.label = label;
   else file.declared = { label, controls: {} };
-  checkUnchanged(original, `copying ${from}`);
-  writeFiles([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }]);
+  await writeSubjectChanges([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }], () => {
+    checkNewSubject(filePath, key);
+    checkUnchanged(original, `copying ${from}`);
+  });
 
   if (json) return JSON.stringify({ subject: key, from, label, code: name, file: where, line }) + '\n';
   return `copied ${from} to ${key} ${JSON.stringify(label)} (${where}:${line})\nin code: ${name}\n`;

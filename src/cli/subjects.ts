@@ -349,16 +349,22 @@ export function planEdits(batchSubjects?: Subject[]) {
       if (sameJson(file, original.file)) continue;
       writes.push({ file: original.filePath, text: JSON.stringify(file, null, 2) + '\n' });
     }
-    // One request can span several Subjects. Use one timestamp for undo.
-    if (!writes.length) return;
-    await publishSubjects(path.dirname(writes[0].file), () => writeFiles(writes, {
-      writtenAt: new Date(),
-      beforePublish() {
-        for (const { original, what } of applied.values()) checkUnchanged(original, what);
-      },
-    }));
+    await writeSubjectChanges(writes, () => {
+      for (const { original, what } of applied.values()) checkUnchanged(original, what);
+    });
   }
   return { stage, commit };
+}
+
+type FileEdit = { file: string; text: string };
+
+/** Subject files go first, followed by any source edits. Keep the same guard
+ * through the last rename and use one timestamp for the command's values. */
+export async function writeSubjectChanges(writes: FileEdit[], beforePublish: () => void) {
+  if (!writes.length) return;
+  const dir = path.dirname(writes[0].file);
+  fs.mkdirSync(dir, { recursive: true });
+  await publishSubjects(dir, () => writeFiles(writes, { dir, writtenAt: new Date(), beforePublish }));
 }
 
 /** Refuse to write a Subject's file that a running page (a drag) wrote since the command read it. */
@@ -385,7 +391,7 @@ export function isRecord(value: unknown): value is Record<string, Json> {
  * writing aside leaves every file as it was; a failure while renaming puts back the ones already renamed. Each file
  * keeps its permissions. Used when one command changes source and a Subject file together.
  */
-export function writeFiles(writes: { file: string; text: string }[], options?: { writtenAt: Date; beforePublish(): void }): void {
+export function writeFiles(writes: FileEdit[], options?: { dir: string; writtenAt: Date; beforePublish(): void }): void {
   const staged: { file: string; temp: string; before: string | null }[] = [];
   try {
     for (const { file, text } of writes) {
@@ -395,7 +401,7 @@ export function writeFiles(writes: { file: string; text: string }[], options?: {
       if (!existing) fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(temp, text);
       staged.push({ file, temp, before });
-      if (options) fs.utimesSync(temp, options.writtenAt, options.writtenAt);
+      if (options && path.dirname(file) === options.dir) fs.utimesSync(temp, options.writtenAt, options.writtenAt);
       if (existing) fs.chmodSync(temp, existing.mode & 0o7777);
     }
     options?.beforePublish();

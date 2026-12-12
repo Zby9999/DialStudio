@@ -94,7 +94,7 @@ function fileCommand(command: FileCommand, subjects: Subject[], args: string[], 
   if (brief && json) throw new CommandError('give --brief or --json, not both', 2);
   if (brief) args.shift();
   if (command === 'list') return list(subjects, args, json, brief);
-  const out = organize(command, subjects, args, json, stage);
+  const out = organize(command, { subjects, args, json, stage });
   return brief ? 'ok\n' : out;
 }
 

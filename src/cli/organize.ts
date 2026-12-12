@@ -26,17 +26,10 @@ export const ORGANIZE_USAGE = `  dialstudio move <subject.control> [<control>...
                                                     rename or reorder a Section, or have it start collapsed
                                                     (--expanded: start open again, the default)`;
 
-export function organize(command: OrganizeCommand, subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
-  switch (command) {
-    case 'move':
-      return move(subjects, args, json, stage);
-    case 'label':
-      return label(subjects, args, json, stage);
-    case 'hint':
-      return hint(subjects, args, json, stage);
-    case 'section':
-      return section(subjects, args, json, stage);
-  }
+type OrganizeRequest = { subjects: Subject[]; args: string[]; json: boolean; stage: StageSubjectEdit };
+
+export function organize(command: OrganizeCommand, request: OrganizeRequest): string {
+  return { move, label, hint, section }[command](request);
 }
 
 type Flags = { positional: string[]; values: Record<string, string>; flags: Set<string> };
@@ -102,7 +95,7 @@ function refuseValueOfPair(control: Control): void {
 
 const MOVE_USAGE = 'dialstudio move <subject.control>... (--section <Section> | --no-section) [--before|--after <control>]';
 
-function move(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
+function move({ subjects, args, json, stage }: OrganizeRequest): string {
   const { positional, values, flags } = parseFlags(args, ['--section', '--before', '--after'], ['--no-section'], MOVE_USAGE);
   if (!positional.length) throw new CommandError(`usage: ${MOVE_USAGE}`, 2);
   const first = resolveControl(subjects, positional[0]);
@@ -178,7 +171,7 @@ function move(subjects: Subject[], args: string[], json: boolean, stage: StageSu
 
 // ---------- label, hint ----------
 
-function label(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
+function label({ subjects, args, json, stage }: OrganizeRequest): string {
   const usage = 'dialstudio label <subject.control> <label>';
   const { positional } = parseFlags(args, [], [], usage);
   if (positional.length === 2 && !positional[0].includes('.')) {
@@ -196,7 +189,7 @@ function label(subjects: Subject[], args: string[], json: boolean, stage: StageS
   return `${control.path} ${control.label === null ? '(no label)' : JSON.stringify(control.label)} → ${JSON.stringify(text)}\n`;
 }
 
-function hint(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
+function hint({ subjects, args, json, stage }: OrganizeRequest): string {
   const usage = 'dialstudio hint <subject.control> [<hint>]';
   const { positional } = parseFlags(args, [], [], usage);
   if (positional.length < 1 || positional.length > 2) throw new CommandError(`usage: ${usage} (quote a hint with spaces)`, 2);
@@ -228,7 +221,7 @@ function setWords(stage: StageSubjectEdit, subject: Subject, control: Control, c
 
 const SECTION_USAGE = 'dialstudio section <subject> <Section> [--rename <label>] [--before|--after <Section>] [--collapsed|--expanded]';
 
-function section(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
+function section({ subjects, args, json, stage }: OrganizeRequest): string {
   const { positional, values, flags } = parseFlags(args, ['--rename', '--before', '--after'], ['--collapsed', '--expanded'], SECTION_USAGE);
   if (positional.length !== 2) throw new CommandError(`usage: ${SECTION_USAGE}`, 2);
   const subject = findSubject(subjects, positional[0]);

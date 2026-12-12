@@ -57,6 +57,33 @@ function test(name, body) {
 }
 
 try {
+  test('add: a page edit while staging preserves the drag and cancels the source edit', () => {
+    const target = path.join(scratch, 'concurrent');
+    fs.cpSync(project, target, { recursive: true });
+    const inject = path.join(scratch, 'edit.cjs');
+    fs.writeFileSync(inject, `
+      const fs = require('node:fs');
+      const write = fs.writeFileSync;
+      fs.writeFileSync = function (name, ...args) {
+        write(name, ...args);
+        if (name.endsWith('.tmp') && name.includes('App.tsx.')) {
+          const file = 'dialstudio/works/default/hero.json';
+          const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+          data.values.size = 75;
+          write(file, JSON.stringify(data));
+        }
+      };
+    `);
+    const result = spawnSync(process.execPath, ['--require', inject, cli, 'add', 'hero.gap', 'slider', '8', '0', '32',
+      '--label', '间距', '--section', '布局'], { cwd: target, encoding: 'utf8' });
+    const dir = path.join(target, 'dialstudio/works/default');
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /hero.json changed while adding/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'hero.json'), 'utf8')), { ...file('hero'), values: { size: 75 } });
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['backdrop.json', 'hero.json']);
+    assert.equal(fs.readFileSync(path.join(target, 'src/App.tsx'), 'utf8'), source('App.tsx'));
+  });
+
   test('add: the declaration goes into the Subject\'s config in the source, found by key', () => {
     const out = ok(['add', 'hero.gap', 'slider', '8', '0', '32', '--label', '间距', '--section', '布局', '--hint', '标题与正文之间']);
     assert.equal(out, 'added hero.gap slider 8 (0..32 step 1) "间距" in section "布局" (src/App.tsx:10)\nin code: hero.gap\n');
