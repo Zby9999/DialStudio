@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { lineOf } from '../../source/module';
 import { estimateLabelWidth, isOverLimit, LABEL_LIMITS } from '../../label-limits';
 import { CommandError, writeFiles, type Json } from '../subjects';
+import { findConfig } from '../config-files';
 import { EXPORT_SCRIPT, leaves, readExports, type ExportedControl, type ExportedPanel } from './export';
 import type { Hints } from './group';
 import { checkPlan, isPlaced, makePlan, PLAN_FILE, type Notes, type Plan } from './plan';
@@ -293,7 +294,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     const name = site.id ?? site.name ?? site.callee;
     manual.push(`${rel(site.mod.file)}:${site.line}: ${name} was not on the exported page, so it is not migrated: export from a page that shows it, and run again`);
   }
-  for (const { file, target } of found.links) manual.push(`${rel(file)}: a link to ${target}, outside the project, so it was not read or changed; it uses DialKit: migrate it in the project it belongs to`);
+  for (const { file, target } of found.links) manual.push(`${rel(file)}: a link to ${target} outside this project. It uses DialKit and was left unchanged. Migrate it in the project it belongs to`);
   for (const { file, line, text } of found.mentions) manual.push(`${rel(file)}${line ? `:${line}` : ''}: ${text}`);
   for (const { file, line, key, op, open } of found.storage) manual.push(`${rel(file)}:${line}: ${storageFix(root, file, key, op, open ?? false, panels, plan, elsewhere)}`);
   manual.push(...projectSteps(root, found.needsDialKit));
@@ -449,9 +450,8 @@ function projectSteps(root: string, needsDialKit: boolean): string[] {
   } catch {
     // no package.json: a site without a bundler
   }
-  const has = (pattern: RegExp) => fs.readdirSync(root).some((name) => pattern.test(name));
-  if (has(/^next\.config\.(js|mjs|cjs|ts|mts)$/)) steps.push('next.config: wrap the config in withDialKit from dialstudio/next, so the workbench and the Subject files are served');
-  else if (has(/^vite\.config\.(js|mjs|cjs|ts|mts)$/)) steps.push('vite.config: add dialkit() from dialstudio/vite to the plugins');
+  if (findConfig(root, 'next')) steps.push('next.config: wrap the config in withDialKit from dialstudio/next, so the workbench and the Subject files are served');
+  else if (findConfig(root, 'vite')) steps.push('vite.config: add dialkit() from dialstudio/vite to the plugins');
   else if (!fs.existsSync(path.join(root, 'package.json'))) steps.push('serve the site with: dialstudio serve');
   return steps;
 }

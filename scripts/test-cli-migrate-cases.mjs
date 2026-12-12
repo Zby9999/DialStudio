@@ -62,6 +62,84 @@ function keptConfig(file, config = read(file)) {
 }
 
 try {
+  test('a CommonJS TypeScript Vite config gets plugin setup guidance alongside its alias edits', () => {
+    fs.renameSync(path.join(project, 'vite.config.mjs'), path.join(project, 'vite.config.cts'));
+    const out = migrateProject();
+    assert.match(out, /vite\.config: add dialkit\(\) from dialstudio\/vite/);
+    assert.match(out, /vite\.config\.cts.*dialkit/);
+  });
+
+  test('webpack exact matches get actionable advice for assignments and alias tables', () => {
+    const out = keptConfig('next.config.js', `module.exports = {
+  webpack(config) {
+    config.resolve.alias['dialkit$'] = './src/standin.ts';
+    config.resolve.alias = { ...config.resolve.alias, 'dialkit/styles.css$': './blank.css' };
+    return config;
+  }
+};`);
+    assert.match(out, /next\.config\.js:3: alias for dialkit\$.*standin\.ts.*remove.*dialstudio/);
+    assert.match(out, /next\.config\.js:4: alias for dialkit\/styles\.css\$.*blank\.css.*dialstudio\/styles\.css.*remove/);
+    assert.doesNotMatch(out, /check it by hand|dialstudio\$/);
+  });
+
+  test('a plugin can use the same object as a parameter and as its Vite alias table', () => {
+    const out = keptConfig('vite.config.mjs', `const shared = { dialkit: './src/standin.ts' };
+export default compose(shared, { resolve: { alias: shared } });
+`);
+    assert.match(out, /vite\.config\.mjs:1: alias for dialkit .*standin\.ts.*dialstudio.*remove/);
+  });
+
+  test('a conditional config return is reported without treating nested helpers as configs', () => {
+    const out = keptConfig('vite.config.mjs', `export default ({ command }) => {
+  function sample() { return { resolve: { alias: { dialkit: './example.ts' } } }; }
+  if (command === 'build') return { resolve: { alias: { dialkit: './src/standin.ts' } } };
+  return {};
+};
+`);
+    assert.match(out, /vite\.config\.mjs:3: alias for dialkit .*standin\.ts.*dialstudio.*remove/);
+    assert.doesNotMatch(out, /example\.ts/);
+  });
+
+  test('an external linked component still needs its old package imports', () => {
+    const component = path.join(scratch, 'linked-widget.ts');
+    const source = "export { DialRoot } from 'dialkit';\n";
+    fs.writeFileSync(component, source);
+    fs.symlinkSync(component, path.join(project, 'src/widget.ts'));
+    const out = keptConfig('vite.config.mjs');
+    assert.equal(fs.readFileSync(component, 'utf8'), source);
+    assert.match(out, /package\.json: .*keep dialkit.*until/);
+    assert.match(out, /alias for dialkit .*remaining imports/);
+  });
+
+  test('an external stylesheet can still depend on a local alias, directly or through a linked folder', () => {
+    const folder = path.join(scratch, 'linked-styles');
+    fs.mkdirSync(folder);
+    const file = path.join(folder, 'panel.css');
+    const css = "@import 'dialkit/styles.css';\n";
+    fs.writeFileSync(file, css);
+    for (const [target, name] of [[file, 'theme.css'], [folder, 'theme']]) {
+      fresh();
+      fs.symlinkSync(target, path.join(project, 'src', name));
+      const out = keptConfig('vite.config.mjs');
+      assert.equal(fs.readFileSync(file, 'utf8'), css);
+      assert.match(out, /src\/theme.*stylesheet.*dialkit/);
+      assert.match(out, /package\.json: .*keep dialkit/);
+    }
+  });
+
+  test('a conditional import through local names still needs the package and its aliases', () => {
+    const source = `const name = 'dialkit';
+const fallback = preferLocal ? fallback : './local.js';
+const target = name;
+export const load = () => import(usePanel ? target : fallback);
+`;
+    fs.writeFileSync(path.join(project, 'src/indirect.js'), source);
+    const out = keptConfig('vite.config.mjs');
+    assert.equal(read('src/indirect.js'), source);
+    assert.match(out, /indirect\.js:4: .*import.*dialstudio/);
+    assert.match(out, /package\.json: .*keep dialkit.*until/);
+  });
+
   test('keep comments inside an alias entry along with the mapping', () => {
     const out = keptConfig('vite.config.mjs', "export default { resolve: { alias: { dialkit: /* release builds */ './src/standin.ts' } } };");
     assert.match(out, /vite\.config\.mjs:1: alias for dialkit .*remove.*dialstudio/);

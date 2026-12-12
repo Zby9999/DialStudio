@@ -16,12 +16,13 @@ import MagicString from 'magic-string';
 import { exports as packageExports } from '../../../package.json';
 import { children, keyName, lineOf, lookupBinding, memberPathOf, parseModule, refIndex, unwrap, type Binding, type Mod, type N } from '../../source/module';
 import { KEY } from './plan';
+import { configKind } from '../config-files';
 
 /** The entries Dialstudio has under the same name. */
 const ENTRIES = new Set(Object.keys(packageExports).map((entry) => entry.slice(1)));
 const DECLARE = new Set(['useDialKit', 'useDialKitController', 'createDialKit', 'createDialKitController']);
 const SOURCE_FILE = /\.((m|c)?(j|t)sx?|html?)$/;
-const CONFIG_FILE = /^(next|vite)\.config\.[cm]?[jt]s$/;
+const STYLE_FILE = /\.(css|scss|sass|less)$/i;
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'dialstudio', 'storybook-static']);
 
 /** One place the code declares a panel. */
@@ -95,12 +96,12 @@ export type Scan = {
   pages: Page[];
   /** Copies of DialKit's build kept in the project: a folder named dialkit, or a file named dialkit…. */
   copies: string[];
-  /** Symbolic links to files or folders outside the project that use DialKit: not read, not changed. */
+  /** Text matches from linked sources help identify panels that belong to another project. */
   links: { file: string; target: string; text: string }[];
 };
 
 /** Every source file of the project (not node_modules, build output, dot-folders or symbolic links). */
-function sourceFiles(root: string, links: string[] = [], pattern: RegExp = SOURCE_FILE): string[] {
+function sourceFiles(root: string, links: string[] = [], patterns = [SOURCE_FILE]): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -112,7 +113,7 @@ function sourceFiles(root: string, links: string[] = [], pattern: RegExp = SOURC
       }
       if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name)) walk(file);
-      } else if (entry.isFile() && pattern.test(entry.name) && !/\.d\.(m|c)?ts$/.test(entry.name)) out.push(file);
+      } else if (entry.isFile() && patterns.some((pattern) => pattern.test(entry.name)) && !/\.d\.(m|c)?ts$/.test(entry.name)) out.push(file);
     }
   };
   walk(root);
@@ -221,13 +222,16 @@ function configExports(mod: Mod) {
 }
 
 function configAliases(root: string, mod: Mod, remaining: Set<string>): Alias[] {
-  const config = CONFIG_FILE.exec(path.basename(mod.file));
+  const config = configKind(mod.file);
   if (!config) return [];
-  const vite = config[1] === 'vite';
+  const vite = config === 'vite';
   const fields = vite ? ['resolve', 'alias'] : ['turbopack', 'resolveAlias'];
   const out: Alias[] = [];
   const alias = ({ name, key, target, removable }: AliasEntry, entries: AliasEntry[], uncertain = false) => {
-    const sub = dialkitSource(name);
+    // Next's webpack hook can mark an exact match with a trailing dollar sign.
+    // Keep that spelling in the report, but never carry it into an import path.
+    const exact = !vite && name.endsWith('$');
+    const sub = dialkitSource(exact ? name.slice(0, -1) : name);
     if (sub === null) return;
     const to = mod.text.slice(target.start, target.end).replace(/\s+/g, ' ');
     const label = `alias for ${name} to ${to}`;
@@ -235,7 +239,7 @@ function configAliases(root: string, mod: Mod, remaining: Set<string>): Alias[] 
     const existing = entries.find((other) => covers(other.name, next) || covers(next, other.name));
     const consumer = [...remaining].find((source) => source === 'dialkit/*' || covers(name, source));
     if (entries.some((other) => other.key !== key && other.name === name)) uncertain = true;
-    const edit = removable && !consumer && !existing && !uncertain && ENTRIES.has(sub) && isProjectFile(root, mod.file, target)
+    const edit = removable && !exact && !consumer && !existing && !uncertain && ENTRIES.has(sub) && isProjectFile(root, mod.file, target)
       ? removeAlias(mod, removable) : null;
     let description: string;
     if (!ENTRIES.has(sub)) description = `${label} has no matching entry in dialstudio. Replace those imports with dialstudio or dialstudio/vanilla before removing the alias`;
@@ -263,11 +267,12 @@ function configAliases(root: string, mod: Mod, remaining: Set<string>): Alias[] 
   };
   // Only follow the path from the export to the alias table. Shared objects, spreads and
   // potentially overridden properties are useful to report, but never edit them.
-  const seen = new Set<N>();
+  // A plugin may use one object as both an option and the alias table.
+  const seen = Array.from({ length: fields.length + 1 }, () => new Set<N>());
   const visit = (value: N | null, depth: number, manual: boolean) => {
     const node = unwrap(value);
-    if (!node || seen.has(node)) return;
-    seen.add(node);
+    if (!node || seen[depth].has(node)) return;
+    seen[depth].add(node);
     if (node.type === 'Identifier') {
       const binding = lookupBinding(mod, node);
       if (binding?.kind === 'const' && binding.init) {
@@ -293,8 +298,20 @@ function configAliases(root: string, mod: Mod, remaining: Set<string>): Alias[] 
         for (const arg of node.arguments) visit(arg, depth, true);
       }
     } else if (depth === 0 && ['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'].includes(node.type)) {
-      if (node.body.type !== 'BlockStatement') visit(node.body, depth, manual);
-      else for (const st of node.body.body) if (st.type === 'ReturnStatement') visit(st.argument, depth, manual);
+      // A return inside a branch may choose a different alias table. Never follow a nested function.
+      const returns = (statement: N, conditional: boolean) => {
+        if (statement.type === 'ReturnStatement') visit(statement.argument, depth, manual || conditional);
+        else if (statement.type === 'BlockStatement') {
+          for (const child of statement.body) returns(child, conditional);
+        } else if (statement.type === 'IfStatement') {
+          returns(statement.consequent, true);
+          if (statement.alternate) returns(statement.alternate, true);
+        } else if (statement.type === 'SwitchStatement') {
+          for (const branch of statement.cases) for (const child of branch.consequent) returns(child, true);
+        }
+      };
+      if (node.body.type === 'BlockStatement') returns(node.body, false);
+      else visit(node.body, depth, manual);
     } else if (depth === fields.length) {
       const { entries, uncertain } = aliasEntries(mod, node, vite);
       for (const entry of entries) alias(entry, entries, manual || uncertain);
@@ -332,7 +349,7 @@ export function scan(root: string): Scan {
   const remaining = new Set<string>();
   const sources = new Map<Mod, PackageImport[]>();
   // Stylesheets can still depend on a package alias after the script imports have moved.
-  for (const file of sourceFiles(root, [], /\.(css|scss|sass|less)$/i)) {
+  for (const file of sourceFiles(root, [], [STYLE_FILE])) {
     const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')); // not in comments
     for (const match of text.matchAll(/(?:^|(?<=[;{}]))[ \t]*@(?:import|use|forward)\b\s*(?:url\(\s*)?["']?~?(dialkit(?:\/[^"')\s;]+)?)(?=["')\s;]|$)/gim)) {
       const source = match[1];
@@ -365,7 +382,7 @@ export function scan(root: string): Scan {
     } catch (error) {
       remaining.add('dialkit/*');
       const line = (error as { loc?: { line: number } }).loc?.line ?? 0;
-      const fix = CONFIG_FILE.test(path.basename(file))
+      const fix = configKind(file)
         ? 'remove obsolete dialkit aliases once the new imports resolve to dialstudio'
         : 'move any DialKit package imports to dialstudio before removing their aliases';
       mentions.push({ file, line, text: `could not parse this file. First fix the syntax, then ${fix}` });
@@ -377,6 +394,12 @@ export function scan(root: string): Scan {
       else if (!ENTRIES.has(sub)) remaining.add(source);
     }
     sources.set(mod, nodes);
+  }
+  // A linked consumer is reported but never rewritten. Keep its package and mappings available.
+  const { links, styles } = outsideLinks(root, linked);
+  if (links.length || styles.length) remaining.add('dialkit/*');
+  for (const file of styles) {
+    mentions.push({ file, line: 0, text: 'check linked stylesheets outside this project for dialkit imports before dropping the old aliases and dependency' });
   }
   // Decide which aliases may go only after checking every file for imports that will stay.
   for (const [mod, nodes] of sources) {
@@ -393,18 +416,15 @@ export function scan(root: string): Scan {
     sites.push(...declared);
   }
   for (const page of pages) for (const tag of page.tags) if (tag.copy) copies.add(tag.copy);
-  return { mods, aliases, needsDialKit: remaining.size > 0, sites, mentions, storage, pages, copies: [...copies].sort(), links: outsideLinks(root, linked) };
+  return { mods, aliases, needsDialKit: remaining.size > 0, sites, mentions, storage, pages, copies: [...copies].sort(), links };
 }
 
-/**
- * The links among `files` whose target is outside `root` and uses DialKit (a file that mentions it, or a folder with
- * one). Following them would read, and --write change, another project's files, so the command does neither; it
- * keeps only the text of the target's files that use DialKit, to tell which exported panels they declare.
- */
-function outsideLinks(root: string, files: string[]): Scan['links'] {
+/** Identify panels declared elsewhere. Never parse or edit their files. For stylesheets check only the name. */
+function outsideLinks(root: string, files: string[]) {
   const inside = (target: string) => !path.relative(fs.realpathSync(root), target).startsWith('..');
   const mentions = (file: string) => SOURCE_FILE.test(file) && /dialkit/i.test(fs.readFileSync(file, 'utf8'));
-  const out: Scan['links'] = [];
+  const links: Scan['links'] = [];
+  const styles: string[] = [];
   for (const file of files) {
     let target: string;
     try {
@@ -414,10 +434,12 @@ function outsideLinks(root: string, files: string[]): Scan['links'] {
     }
     if (inside(target)) continue;
     const stat = fs.statSync(target);
-    const using = stat.isDirectory() ? sourceFiles(target).filter(mentions) : stat.isFile() && mentions(target) ? [target] : [];
-    if (using.length || (stat.isDirectory() && /(^|[\\/])dialkit$/i.test(target))) out.push({ file, target, text: using.map((f) => fs.readFileSync(f, 'utf8')).join('\n') });
+    const candidates = stat.isDirectory() ? sourceFiles(target, [], [SOURCE_FILE, STYLE_FILE]) : stat.isFile() ? [target] : [];
+    if (candidates.some((name) => STYLE_FILE.test(name))) styles.push(file);
+    const using = candidates.filter(mentions);
+    if (using.length || (stat.isDirectory() && /(^|[\\/])dialkit$/i.test(target))) links.push({ file, target, text: using.map((f) => fs.readFileSync(f, 'utf8')).join('\n') });
   }
-  return out;
+  return { links, styles };
 }
 
 /** The copy of DialKit `file` is part of: its folder named dialkit, or the file itself when it is named dialkit…. */
@@ -575,13 +597,21 @@ type PackageImport = { node: N; source: string; sub: string; indirect?: N };
 function sourceNodes(mod: Mod): PackageImport[] {
   const out: PackageImport[] = [];
   const isRequire = (n: N) => n.type === 'Identifier' && n.name === 'require' && !lookupBinding(mod, n);
-  const inspect = (arg: N, value: N) => {
-    if (value.type === 'ConditionalExpression') {
-      inspect(arg, value.consequent);
-      inspect(arg, value.alternate);
+  const inspect = (arg: N, expression: N, seen: Set<N>) => {
+    const value = unwrap(expression);
+    if (!value || seen.has(value)) return;
+    seen.add(value);
+    if (value.type === 'Identifier') {
+      const init = lookupBinding(mod, value)?.init;
+      if (init) inspect(arg, init, seen);
       return;
     }
-    if (value.type === 'BinaryExpression' && value.operator === '+') return inspect(arg, value.left);
+    if (value.type === 'ConditionalExpression') {
+      inspect(arg, value.consequent, seen);
+      inspect(arg, value.alternate, seen);
+      return;
+    }
+    if (value.type === 'BinaryExpression' && value.operator === '+') return inspect(arg, value.left, seen);
     const node = value.type === 'TemplateLiteral' ? value.quasis[0] : value;
     const source = node.type === 'TemplateElement' ? node.value.cooked : node.value;
     const sub = dialkitSource(source);
@@ -600,10 +630,7 @@ function sourceNodes(mod: Mod): PackageImport[] {
         && (isRequire(c.object) || (c.object.type === 'MetaProperty' && c.object.meta.name === 'import'));
       if (c.type === 'Import' || isRequire(c) || resolve) arg = n.arguments[0];
     }
-    if (arg) {
-      const binding = arg.type === 'Identifier' ? lookupBinding(mod, arg) : null;
-      inspect(arg, unwrap(binding?.init ?? arg)!);
-    }
+    if (arg) inspect(arg, arg, new Set());
     for (const c of children(n, true)) visit(c);
   };
   visit(mod.ast.program);

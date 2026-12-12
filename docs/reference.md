@@ -717,7 +717,7 @@ The command then lists what is left to do by hand, one line each, with the file 
 - code that reads DialKit's `dialkit:` localStorage, with the Subject file that now holds the values and their new keys;
 - code or stylesheets that reach into DialKit's panel by its classes (`.dialkit-root`, `querySelector('.dialkit-color-popover')`): in the workbench the controls are in its sidebar, outside the page's document, so they find nothing there;
 - other code that names `dialkit`;
-- a symbolic link to a file or folder outside the project that uses DialKit: it is neither read nor changed, since it belongs to another project, and an exported panel declared only there gets no plan and no Subject;
+- a symbolic link to a file or folder outside the project that uses DialKit. The command checks for panel declarations but never edits the linked files. An exported panel declared only there gets no plan or Subject. An external stylesheet is identified by name only. Check its imports before removing aliases or uninstalling DialKit.
 - the `dialstudio` dependency and the bundler setup (`withDialKit` or the Vite plugin);
 - stored values for panels that were not exported.
 
