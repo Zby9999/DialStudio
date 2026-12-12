@@ -1,6 +1,9 @@
 // Exercise the same offline speed benchmark as npm run benchmark:speed, once per task.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { snapshot } from './lib/skill-eval.mjs';
+import { tasks } from './lib/speed-tasks.mjs';
 
 const report = JSON.parse(execFileSync(process.execPath, ['scripts/benchmark-speed.mjs', '--json', '--runs', '1'], {
   cwd: new URL('..', import.meta.url), encoding: 'utf8',
@@ -40,6 +43,8 @@ const adds = report.tasks.filter(task => task.category === 'add');
 assert.equal(adds.length, 10);
 for (const task of adds) {
   assert.deepEqual(task.dialstudio.trace.map(call => call.request.args?.[0] ?? call.request.tool), ['list', 'add', 'edit']);
+  assert.equal(task.dialstudio.trace[0].request.args[1], '--brief');
+  assert.match(task.dialstudio.trace[0].response, /section "/);
 }
 const color = adds.find(task => task.id === 'particle-color');
 assert.equal(color.fixture, 'scene');
@@ -52,6 +57,11 @@ for (const runtime of ['dialstudio', '2.2.1', '2.3.0']) {
 
 const organization = report.tasks.filter(task => task.category === 'organize');
 assert.equal(organization.length, 10);
+// The Dialstudio check alone must reject a valid but unrelated operation.
+const before = snapshot(fileURLToPath(new URL('../eval/skill/fixtures/landing', import.meta.url)));
+const wrong = structuredClone(before);
+wrong.subjects.hero.structure.sections[0].collapsed = true;
+assert.throws(() => tasks.find(task => task.id === 'motion-first').check(before, wrong), assert.AssertionError);
 for (const id of ['rename-section', 'shorten-label', 'particle-radius', 'collapse-appearance']) {
   const row = organization.find(task => task.id === id);
   for (const version of ['2.2.1', '2.3.0']) {
@@ -59,6 +69,15 @@ for (const id of ['rename-section', 'shorten-label', 'particle-radius', 'collaps
   }
 }
 assert.equal(report.tasks.length, 30);
+const { individual, batch } = report.tidyBatch;
+assert.equal(individual.calls, 13);
+assert.equal(batch.calls, 1);
+const ticket = batch.trace[0];
+assert.equal(ticket.request.args[0], 'batch');
+assert.deepEqual(JSON.parse(ticket.request.args[1]), individual.trace.map(call => call.request.args));
+assert.equal(ticket.response, individual.trace.map(call => call.response).join(''));
+assert.ok(batch.tokens > 0 && individual.tokens > 0 && batch.ms > 0 && individual.ms > 0);
+assert.equal(batch.samples.length, report.runs);
 assert.equal(new Set(report.tasks.map(task => task.id)).size, 30);
 const split = organization.find(task => task.id === 'split-shadow');
 assert.deepEqual(split.dialstudio.trace[0].request.args,

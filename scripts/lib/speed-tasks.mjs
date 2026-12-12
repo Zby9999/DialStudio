@@ -13,9 +13,9 @@ function add(id, fixture, { path, type, args, section, label }, [from, to]) {
   return {
     id, fixture, subject, category: 'add',
     run({ dialstudio, edit }) {
-      const list = dialstudio('list', subject);
+      const list = dialstudio('list', '--brief', subject);
       assert.ok(list.includes(`${subject} "`));
-      assert.ok(!list.includes(`"${label}" =`), 'control already present');
+      assert.ok(!list.includes(` "${label}" `), 'control already present');
       const added = dialstudio('add', path, type, ...args.map(String), '--label', label, '--section', section);
       const access = added.match(/in code: (.+)/)[1].replace(`${subject}.values.`, receiver + '.');
       edit(file, [binding(access)]);
@@ -74,6 +74,29 @@ function change(id, fixture, path, label, value, { byLabel = false } = {}) {
   };
 }
 
+// Expected edits to the original Dialstudio data. Keep these independent of the
+// observed files and of the literal source edits supplied to the two releases.
+const organization = {
+  'rename-section'({ sections }) { sections[0].label = '外观'; },
+  'shorten-label'({ controls }) { controls.opacity.label = '透明度'; },
+  'particle-radius'({ controls }) { controls.size.label = '半径'; },
+  'collapse-appearance'({ sections }) { sections[1].collapsed = true; },
+  'motion-first'({ sections }) { sections.reverse(); },
+  'width-first'({ sections }) { sections[0].controls = ['width', 'height']; },
+  'group-padding'({ sections }) { sections.push({ label: '布局', controls: ['padding'] }); },
+  'merge-layout'({ sections }) {
+    sections.splice(0, 2, { label: '布局', controls: ['height', 'width', 'gap'] });
+  },
+  'split-colors'({ sections }) {
+    sections[0].controls = ['radius', 'shadow'];
+    sections.push({ label: '颜色', controls: ['fill', 'ink'] });
+  },
+  'split-shadow'({ sections }) {
+    sections[1].controls.splice(2, 3);
+    sections.push({ label: '阴影', controls: ['shadowBlur', 'shadowSpread', 'shadowOpacity'] });
+  },
+};
+
 function organize(id, fixture, args, edits) {
   const subject = args[1].split('.')[0];
   return {
@@ -81,20 +104,9 @@ function organize(id, fixture, args, edits) {
     run: ({ dialstudio }) => dialstudio(args[0], '--brief', ...args.slice(1)),
     full: ({ dialstudio }) => dialstudio(...args),
     check(before, after) {
-      // The independent upstream edits check grouping, order and collapse state.
-      // Keep Dialstudio-only metadata, including hints and archive state, intact.
       const expected = structuredClone(before);
-      const structure = expected.subjects[subject].structure;
-      assert.notDeepEqual(after.subjects[subject].structure, structure);
-      if (args[0] === 'label') structure.controls[args[1].split('.')[1]].label = args[2];
-      else structure.sections = after.subjects[subject].structure.sections.map(({ label, controls, collapsed }) => {
-        // The translated config cannot distinguish a truthy non-boolean from true.
-        // Reject invalid or extra fields before the independent comparison.
-        assert.ok(collapsed === undefined || collapsed === true);
-        assert.equal(typeof label, 'string');
-        assert.ok(controls.length && controls.every(key => Object.hasOwn(structure.controls, key)));
-        return collapsed ? { label, controls, collapsed } : { label, controls };
-      });
+      organization[id](expected.subjects[subject].structure);
+      assert.notDeepEqual(expected, before);
       assert.deepEqual(after, expected);
     },
   };
@@ -196,6 +208,44 @@ export const pageChange = {
   check(before, after) {
     const expected = structuredClone(before);
     for (const part of components) part.apply(expected);
+    assert.deepEqual(after, expected);
+  },
+};
+
+// The same complete tidy request with either a single batch or ordinary CLI calls.
+// No per-control calls for things one existing move or set can already do together.
+export const tidy = {
+  fixture: 'messy',
+  steps: [
+    ['section', 'card', '杂项', '--rename', '外观'],
+    ['move', 'card.fill', 'card.ink', '--section', '颜色'],
+    ['move', 'card.padding', '--section', '布局'],
+    ['section', 'card', '布局', '--before', '外观'],
+    ['move', 'card.title', '--section', '文字'],
+    ['section', 'card', '其他设置', '--rename', '交互', '--after', '文字'],
+    ['move', 'card.showAvatar', '--section', '内容'],
+    ['move', 'banner.width', 'banner.height', '--section', '布局', '--before', 'banner.gap'],
+    ['section', 'banner', '布局', '--collapsed'],
+    ['label', 'banner.opacity', '透明度'],
+    ['hint', 'banner.opacity', '设为 0 时隐藏横幅'],
+    ['move', 'banner.fill', '--section', '颜色'],
+    ['set', 'card.showAvatar', 'false', 'banner.height', '64'],
+  ],
+  check(before, after) {
+    const expected = structuredClone(before);
+    const { card, banner } = expected.subjects;
+    card.structure.sections = [
+      { label: '布局', controls: ['padding'] }, { label: '外观', controls: ['radius', 'shadow'] },
+      { label: '颜色', controls: ['fill', 'ink'] }, { label: '文字', controls: ['title'] },
+      { label: '交互', controls: ['hoverLift'] }, { label: '内容', controls: ['showAvatar'] },
+    ];
+    banner.structure.sections = [
+      { label: '布局', controls: ['width', 'height', 'gap'], collapsed: true },
+      { label: '外观', controls: ['opacity'] }, { label: '颜色', controls: ['fill'] },
+    ];
+    banner.structure.controls.opacity = { label: '透明度', hint: '设为 0 时隐藏横幅' };
+    card.values.showAvatar = false;
+    banner.values.height = 64;
     assert.deepEqual(after, expected);
   },
 };

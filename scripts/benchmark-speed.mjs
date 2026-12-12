@@ -7,7 +7,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { getEncoding } from 'js-tiktoken';
 import { snapshot } from './lib/skill-eval.mjs';
-import { pageChange, tasks } from './lib/speed-tasks.mjs';
+import { pageChange, tasks, tidy } from './lib/speed-tasks.mjs';
 import { prepareUpstream, readConfig, sourceFile, upstream } from './lib/speed-upstream.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -168,12 +168,28 @@ function probes(scratch) {
   return { pair, archive, outOfRange, save };
 }
 
-function repeat(scratch, task) {
-  const results = Array.from({ length: runs }, () => benchmark(scratch, task));
+// Compare the CLI with itself. Alternate the order, always from separate copies.
+function tidyBatch(scratch, run) {
+  const steps = fixture(scratch, tidy.fixture);
+  const together = fixture(scratch, tidy.fixture);
+  const before = snapshot(steps);
+  const individual = () => measure(steps, ({ dialstudio }) => {
+    for (const args of tidy.steps) dialstudio(...args);
+  });
+  const batch = () => measure(together, ({ dialstudio }) => dialstudio('batch', JSON.stringify(tidy.steps)));
+  const result = run % 2 ? { batch: batch(), individual: individual() } : { individual: individual(), batch: batch() };
+  tidy.check(before, snapshot(steps));
+  tidy.check(before, snapshot(together));
+  assert.equal(result.batch.trace[0].response, result.individual.trace.map(call => call.response).join(''));
+  return result;
+}
+
+function repeat(id, run) {
+  const results = Array.from({ length: runs }, (_, index) => run(index));
   const first = results[0];
   for (const name of Object.keys(first).filter(key => first[key].trace)) {
     const samples = results.map(row => {
-      assert.deepEqual(row[name].trace, first[name].trace, `${task.id}: inconsistent ${name} traces`);
+      assert.deepEqual(row[name].trace, first[name].trace, `${id}: inconsistent ${name} traces`);
       return row[name].ms;
     });
     const median = [...samples].sort((a, b) => a - b)[Math.floor(runs / 2)];
@@ -234,6 +250,9 @@ function print(report) {
   for (const name of ['dialstudio', ...versions, ...versions.map(v => v + '-grouped')]) {
     console.log(`${name}  ${stats(page[name])}`);
   }
+  console.log('Separate Card and Banner tidy request (Dialstudio against itself, excluded from the 30 tasks):');
+  console.log(`individual  ${stats(report.tidyBatch.individual)}`);
+  console.log(`batch  ${stats(report.tidyBatch.batch)}`);
 }
 
 const { values } = parseArgs({ options: { json: { type: 'boolean' }, runs: { type: 'string', default: '3' } } });
@@ -243,7 +262,7 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-speed-'));
 try {
   const rows = tasks.map(task => {
     try {
-      return repeat(scratch, task);
+      return repeat(task.id, () => benchmark(scratch, task));
     } catch (cause) {
       throw new Error(`Benchmark task ${task.id} failed on ${task.fixture}`, { cause });
     }
@@ -252,7 +271,8 @@ try {
   const fullOutput = Object.fromEntries(metrics.map(metric =>
     [metric, rows.reduce((total, row) => total + (row.full?.[metric] ?? 0), 0)]));
   const report = { host, encoding, runs, tasks: rows, persistence: persistence(rows), probes: probes(scratch),
-    summary: summary(rows), fullOutput, pageChange: repeat(scratch, pageChange) };
+    summary: summary(rows), fullOutput, pageChange: repeat(pageChange.id, () => benchmark(scratch, pageChange)),
+    tidyBatch: repeat('tidy', index => tidyBatch(scratch, index)) };
   if (values.json) console.log(JSON.stringify(report));
   else print(report);
 } finally {
