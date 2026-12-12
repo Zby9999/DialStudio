@@ -113,7 +113,11 @@ Define controls with a flat object: one key per control. A value's path is the S
 | Easing | `motion: { type: "easing", duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }` | `TransitionConfig` |
 | Action | `shuffle: { type: "action" }` | Calls `onAction(path)` |
 
-A nested group (`shadow: { blur: [12, 0, 40] }`) or a key with a `.` throws in development: put the controls side by side (`shadowBlur`) and group them in a Section. Colors accept hex, RGB, HSL, OKLCH, and Display P3, and offer the page's color tokens (the color CSS variables on its root). Hover over a swatch or Tab to it to see its name. Picking it keeps the reference as `var(--name)`. Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
+A nested group (`shadow: { blur: [12, 0, 40] }`) or a key with a `.` throws in development. Put the controls side by side (`shadowBlur`) and group them in a Section.
+
+Colors accept hex, RGB, HSL, OKLCH, and Display P3. Choose **OKLCH** in the [color picker](docs/reference.md#colors) to adjust lightness (L), chroma (C), hue (H), and opacity (A) independently. The color sample above the sliders updates as you edit. Drag a slider or use the arrow keys. Click a rounded number to see or edit its full CSS value. Hover over a swatch or Tab to it to see the name of a color token from the page. Choosing the token keeps its CSS reference, `var(--name)`.
+
+Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
 
 ## Panel API
 
@@ -342,7 +346,7 @@ Individual controls and `DialStore` are exported for building your own layout. A
 
 ## Migrating from DialKit
 
-`npx dialstudio migrate --export-script` prints a script for the DialKit page's console that saves its panels and stored values. `npx dialstudio migrate dialkit-export.json` turns them into a plan (`dialstudio/migrate-plan.json`) with Subjects, Sections, short labels and replay. Running it again with `--write` writes the Subject files, changes the code it can follow, and lists what is left to do by hand. See [migrating from DialKit](docs/reference.md#migrating-from-dialkit) and [how to check a migrated page](docs/reference.md#check-a-migrated-page).
+`npx dialstudio migrate --export-script` prints a script for the DialKit page's console that saves its panels and stored values. `npx dialstudio migrate dialkit-export.json` turns them into a plan (`dialstudio/migrate-plan.json`) with Subjects, Sections, short labels and replay. Running it again with `--write` writes the Subject files, changes the code it can follow, and lists what is left to do by hand. For Next.js and Vite, the report names the DialKit aliases it finds in the exported config, shows which ones `--write` can remove and explains how to handle the rest. See [migrating from DialKit](docs/reference.md#migrating-from-dialkit) and [how to check a migrated page](docs/reference.md#check-a-migrated-page).
 
 ## Agent Skill
 
