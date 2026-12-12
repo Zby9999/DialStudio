@@ -163,11 +163,13 @@ export default defineConfig([
     esbuildPlugins: [nodeHostExternal],
   },
   {
-    entry: { 'writer/cli': 'src/writer/cli.ts' },
+    // Lazy entries use import.meta.url to locate dist and the packaged Skill.
+    entry: { cli: 'src/writer/cli.ts' },
+    outDir: 'dist/writer',
     format: ['esm'],
     platform: 'node',
     target: 'node18',
-    splitting: false,
+    splitting: true,
     sourcemap: true,
     tsconfig: 'tsconfig.vite.json',
     banner: { js: '#!/usr/bin/env node' },

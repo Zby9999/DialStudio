@@ -6,17 +6,19 @@
 // it to the page, which shows the new value without a reload or a hot update and highlights the control
 // (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
 // simply there for the next page load.
-import { ADD_USAGE, COPY_USAGE, add, copy } from './add';
 import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
 import { DISCARD_USAGE, discard } from './discard';
 import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize, type OrganizeCommand } from './organize';
-import { SAVE_USAGE, notSavedError, save } from './save';
 import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT, capacity } from './rules';
 import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, writeValues, type Control, type Subject } from './subjects';
 
 export const COMMANDS = ['list', 'get', 'set', 'add', ...ORGANIZE_COMMANDS, 'copy', ...ARCHIVE_COMMANDS, 'save', 'discard'] as const;
 
-export const COMMAND_USAGE = `  dialstudio list [<text>] [--json]                 every Subject, Section and control: key "label" = value (default) type and range;
+// File-only commands do not need the source parser or writer.
+export async function commandUsage() {
+  const { ADD_USAGE, COPY_USAGE } = await import('./add');
+  const { SAVE_USAGE } = await import('./save');
+  return `  dialstudio list [<text>] [--json]                 every Subject, Section and control: key "label" = value (default) type and range;
                                                     <text> keeps the ones whose label, key or Section contains it
   dialstudio get <subject[.control]>... [--json]    current and default values
   dialstudio set <subject.control> <value>...       change values (all or none); a running page follows at once
@@ -27,6 +29,7 @@ ${ARCHIVE_USAGE}
 ${SAVE_USAGE}
 ${DISCARD_USAGE}
   options: --root <project> (default: the nearest folder with dialstudio/works)`;
+}
 
 export type CommandResult = { code: number; out: string; err: string };
 
@@ -37,15 +40,19 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
     const project = findProject(cwd, root);
     const subjects = readSubjects(project);
     if (command === 'save') {
+      const { save, notSavedError } = await import('./save');
       // Saving can partly succeed: the report says what was saved and what was not, and exits 1 when anything was not.
       const { out, notSaved } = await save(project, subjects, args, json);
       return { code: notSaved ? 1 : 0, out, err: notSaved ? notSavedError(notSaved) : '' };
     }
+    if (command === 'add' || command === 'copy') {
+      const { add, copy } = await import('./add');
+      const out = command === 'add' ? await add(project, cwd, args, json, subjects) : await copy(project, args, json, subjects);
+      return { code: 0, out, err: '' };
+    }
     const out = command === 'list' ? list(subjects, args, json)
       : command === 'get' ? get(subjects, args, json)
       : command === 'set' ? set(subjects, args, json)
-      : command === 'add' ? await add(project, cwd, args, json, subjects)
-      : command === 'copy' ? await copy(project, args, json, subjects)
       : command === 'discard' ? discard(subjects, args, json, (control) => valueText(control, false))
       : (ARCHIVE_COMMANDS as readonly string[]).includes(command) ? archive(command as ArchiveCommand, subjects, args, json)
       : organize(command as OrganizeCommand, subjects, args, json);
