@@ -60,9 +60,23 @@ export function colorFormat(value: string): ColorFormat {
   return /^oklch\(/i.test(value.trim()) ? 'oklch' : /^color\(display-p3\s/i.test(value.trim()) ? 'p3' : 'hex';
 }
 const round = (v: number, digits = 4) => Number(v.toFixed(digits));
+/** Keep the short CSS spelling when possible. At a gamut edge, rounding can push a color
+ * outside its original space and change it visibly on conversion back (especially blue). */
+export function roundedOklch(color: Color, source: 'hex' | 'p3'): Color {
+  const { l, c, h, a } = color;
+  const original = formatColor(color, source);
+  for (let digits = 4; digits <= 15; digits++) {
+    const candidate = { l: round(l, digits), c: round(c, digits), h: round(h, digits - 2), a: round(a, digits) };
+    if (formatColor(candidate, source) === original) return candidate;
+  }
+  return color;
+}
 export function formatColor(color: Color, format: ColorFormat): string {
+  if (format === 'oklch') {
+    const { l, c, h, a } = color;
+    return `oklch(${l} ${c} ${h}${a < 1 ? ` / ${a}` : ''})`;
+  }
   const alpha = color.a < 1 ? ` / ${round(color.a)}` : '';
-  if (format === 'oklch') return `oklch(${round(color.l)} ${round(color.c)} ${round(color.h, 2)}${alpha})`;
   const rgb = colorToRgb(fitGamut(color, format === 'p3' ? 'p3' : 'srgb'), format === 'p3' ? 'p3' : 'srgb');
   if (format === 'p3') return `color(display-p3 ${rgb.map(n => round(clamp(n), 5)).join(' ')}${alpha})`;
   const bytes = rgb.map(n => Math.round(clamp(n) * 255));
@@ -78,7 +92,13 @@ function number(value: string, percentScale = 1, hue = false): number | null {
   if (!Number.isFinite(n)) return null;
   const unit = match[1]?.toLowerCase();
   if (hue) return unit === 'rad' ? n * 180 / Math.PI : unit === 'turn' ? n * 360 : unit === 'grad' ? n * 0.9 : !unit || unit === 'deg' ? n : null;
-  return unit === '%' ? n * percentScale / 100 : !unit ? n : null;
+  if (unit !== '%') return !unit ? n : null;
+  if (n === 0) return 0;
+  // Move the decimal point before converting to a float. Rounding the product can
+  // turn a near-opaque percentage into 1. Chroma uses 0.4 at 100%, or 4 per 1000.
+  const [mantissa, exponent = '0'] = value.slice(0, -1).split(/e/i);
+  if (percentScale === 0.4) return Number(`${mantissa}e${Number(exponent) - 3}`) * 4;
+  return Number(`${mantissa}e${Number(exponent) - 2}`) * percentScale;
 }
 
 /** Absolute hex, RGB, HSL, OKLCH and Display P3 colors; no browser/DOM dependency. */
@@ -114,7 +134,7 @@ export function parseColor(value: string): Color | null {
     const l = number(channels[0]);
     const c = number(channels[1], 0.4);
     const h = number(channels[2], 1, true);
-    return l === null || c === null || h === null ? null : { l: clamp(l), c: Math.max(0, c), h: wrapHue(h), a: clamp(alpha) };
+    return l === null || c === null || h === null ? null : { l: clamp(l), c: Math.max(0, c), h: h >= 0 && h <= 360 ? h : wrapHue(h), a: clamp(alpha) };
   }
   if (kind.startsWith('hsl')) {
     const h = number(channels[0], 1, true);

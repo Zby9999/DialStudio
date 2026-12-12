@@ -75,7 +75,7 @@ try {
     assert.ok(read('src/bench.js').includes("createDialRoot({ position: 'top-right' });"), read('src/bench.js'));
   });
 
-  test('a DialKit page that is a link to a file outside the project is reported, and neither read nor changed', () => {
+  test('a linked DialKit page is reported and left unchanged in its own project', () => {
     const outside = path.join(scratch, `outside-${Math.random().toString(36).slice(2)}`);
     fs.mkdirSync(outside);
     const page = `<script src="./vendor/dialkit/browser.global.js"></script>\n<script>DialKit.createDialKit('台', { 亮: 1 }, { id: 'bench' });</script>\n`;
@@ -104,7 +104,7 @@ try {
     assert.ok(!/no useDialKit or createDialKit call with this id/.test(result.out), result.out);
     assert.ok(!fs.existsSync(path.join(project, 'dialstudio/works/default/bench.json')));
     assert.ok(result.out.includes(
-      `public/bench.html: a link to ${path.join(outside, 'bench.html')}, outside the project, so it was not read or changed; it uses DialKit: migrate it in the project it belongs to`,
+      `public/bench.html: a link to ${path.join(outside, 'bench.html')} outside this project. It uses DialKit and was left unchanged. Migrate it in the project it belongs to`,
     ), result.out);
     assert.ok(!result.out.includes('public/notes.html'), result.out);
     assert.equal(fs.readFileSync(path.join(outside, 'bench.html'), 'utf8'), page);

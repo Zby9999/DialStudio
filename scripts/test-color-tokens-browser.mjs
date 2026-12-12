@@ -7,11 +7,13 @@
 // Subject file and hands it to the component as is; changing the token's value on the page changes the control and the
 // page; a new color is still picked as before; the reset button and a reload work with a reference; the token list is
 // mirrored into the file for the command line. Then plain.html, a page without color variables: only the picker.
+// Both renderers also exercise the OKLCH picker (#128), with the same page and its live tokens.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { dialstudio } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -92,6 +94,261 @@ function addTokenRows(count = 18) {
   for (let i = 0; i < count; i++) document.documentElement.style.setProperty(`--shade-${i}`, '#ace');
 }
 
+/** Compare a painted track or color sample with the CSS color drawn by the browser. */
+async function checkPreview(target, color, points) {
+  const png = await target.screenshot();
+  const difference = await target.evaluate(async (_, { png, color, points }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const ctx = document.createElement('canvas').getContext('2d');
+    const samples = points ?? [[Math.floor(image.width / 2), Math.floor(image.height / 2), '#fff']];
+    return Math.max(...samples.map(([x, y, base]) => {
+      ctx.drawImage(image, x, y, 1, 1, 0, 0, 1, 1);
+      ctx.fillStyle = base;
+      ctx.fillRect(1, 0, 1, 1);
+      ctx.fillStyle = color;
+      ctx.fillRect(1, 0, 1, 1);
+      const rgb = ctx.getImageData(0, 0, 2, 1).data;
+      return Math.max(...[0, 1, 2].map(i => Math.abs(rgb[i] - rgb[i + 4])));
+    }));
+  }, { png: png.toString('base64'), color, points });
+  assert.ok(difference < 10, `preview shows ${color} (largest byte difference ${difference})`);
+}
+
+/** The picker edits absolute OKLCH channels, even when the result leaves the display gamut (#128). */
+async function checkOklch({ name, picker, out, page, inPage, subject }) {
+  const css = picker.getByRole('textbox', { name: 'CSS color' });
+  const slider = (name) => picker.getByRole('slider', { name, exact: true });
+  const number = (channel) => picker.getByRole('spinbutton', { name: `${channel} value` });
+  const channels = ['Lightness', 'Chroma', 'Hue', 'Opacity'];
+  const shown = () => picker.getByRole('spinbutton').evaluateAll(fields => fields.map(field => field.value + field.parentElement.innerText.trim()));
+  const format = (label) => picker.getByRole('radio', { name: label });
+  const brand = picker.getByRole('button', { name: '--brand' });
+  const layout = () => Promise.all([picker.boundingBox(), css.boundingBox(), brand.boundingBox()]);
+  for (const [height, gap] of [['32px', '10px'], ['', '']]) {
+    await picker.evaluate((el, [height, gap]) => {
+      el.style.setProperty('--dial-row-height', height);
+      el.style.setProperty('--dial-row-gap', gap);
+    }, [height, gap]);
+    await format('Hex').click();
+    const hex = await layout();
+    for (const label of ['OKLCH', 'Display P3']) {
+      await format(label).click();
+      assert.deepEqual(await layout(), hex, `${name}: ${label} keeps the picker, CSS field and tokens in place`);
+    }
+  }
+
+  await css.fill('oklch(1 0 0)');
+  await css.press('Enter');
+  // A new decimal digit must not move the right end of a track under the pointer.
+  const light = await slider('Lightness').boundingBox();
+  assert.ok(light.width >= (await css.boundingBox()).width * 2 / 3, `${name}: the slider gets at least two thirds of the row`);
+  const moveLeft = dx => page.mouse.move(light.x + light.width - dx, light.y + light.height / 2);
+  await moveLeft(7);
+  await page.mouse.down();
+  let previous = 1;
+  for (let dx = 8; dx <= 18; dx++) {
+    await moveLeft(dx);
+    const value = Number(await slider('Lightness').inputValue());
+    assert.ok(value < previous, `${name}: dragging left from white lowers lightness (${previous} → ${value})`);
+    previous = value;
+  }
+  await page.mouse.up();
+  await css.fill('oklch(0.9043 0.0842 77.47 / 0.65)');
+  await css.press('Enter');
+  const widths = await picker.getByRole('slider').evaluateAll(sliders => sliders.map(el => el.clientWidth));
+  assert.equal(new Set(widths).size, 1, `${name}: the tracks align across different channel lengths`);
+  assert.ok(await picker.getByRole('spinbutton').evaluateAll(fields => fields.every(el => el.scrollWidth <= el.clientWidth)),
+    `${name}: the compact readings fit`);
+  // At the default spacing, inspect both checkerboard colors near opposite corners of the 96px sample.
+  const tabs = await picker.getByRole('radiogroup', { name: 'Color format' }).boundingBox();
+  const popup = await picker.boundingBox();
+  const left = tabs.x - popup.x;
+  const top = tabs.y + tabs.height + 6 - popup.y;
+  const sample = (color) => checkPreview(picker, color, [[left + 2, top + 2, '#aaa'], [left + tabs.width - 8, top + 94, '#eee']]);
+  await sample('oklch(0.9043 0.0842 77.47 / 0.65)');
+  assert.deepEqual(await shown(), ['0.904', '0.084', '77°', '65%'], `${name}: compact channel readings`);
+  assert.equal(await slider('Hue').getAttribute('aria-valuetext'), '77 degrees');
+  assert.equal(await slider('Opacity').getAttribute('aria-valuetext'), '65 percent');
+  const precise = ['0.9043', '0.0842', '77.47', '0.65'];
+  for (const [i, channel] of channels.entries()) {
+    await number(channel).click();
+    assert.equal(await number(channel).inputValue(), precise[i], `${name}: ${channel} opens at full precision`);
+    assert.ok(await number(channel).evaluate(el => el.scrollWidth <= el.clientWidth), `${name}: the focused ${channel} value fits`);
+    await number(channel).press('Tab');
+    assert.equal(await css.inputValue(), 'oklch(0.9043 0.0842 77.47 / 0.65)', `${name}: inspecting ${channel} preserves the CSS`);
+  }
+  await number('Hue').click();
+  await number('Hue').press('ArrowDown');
+  assert.equal(await number('Hue').inputValue(), '76', `${name}: the number steps down from the displayed 77 degrees`);
+  await number('Hue').press('Escape');
+  for (const label of ['L', 'C', 'H', 'A']) {
+    assert.ok(await picker.getByText(label, { exact: true }).isVisible(), `${name}: visible ${label} label`);
+  }
+  for (const [channel, key, expected] of [
+    ['Lightness', 'ArrowLeft', 'oklch(0.903 0.0842 77.47 / 0.65)'],
+    ['Chroma', 'ArrowRight', 'oklch(0.903 0.085 77.47 / 0.65)'],
+    ['Hue', 'ArrowRight', 'oklch(0.903 0.085 78 / 0.65)'],
+    ['Opacity', 'ArrowLeft', 'oklch(0.903 0.085 78 / 0.64)'],
+    ['Lightness', 'End', 'oklch(1 0.085 78 / 0.64)'],
+    ['Chroma', 'End', 'oklch(1 0.4 78 / 0.64)'],
+    ['Hue', 'Shift+ArrowRight', 'oklch(1 0.4 88 / 0.64)'],
+    ['Opacity', 'Home', 'oklch(1 0.4 88 / 0)'],
+  ]) {
+    assert.ok(await slider(channel).isVisible(), `${name}: ${channel} has its own slider`);
+    await slider(channel).press(key);
+    assert.equal(await css.inputValue(), expected, `${name}: only ${channel} changes`);
+    await until(async () => (await out()).tint === expected, `${name}: the page gets the ${channel} edit`);
+  }
+  await sample('transparent');
+  const values = ['0.6123', '0.1432', '215.45', '0.3021'];
+  await picker.getByRole('radio', { name: 'OKLCH' }).press('Tab');
+  for (const [i, channel] of channels.entries()) {
+    assert.ok(await slider(channel).evaluate(el => el.matches(':focus')), `${name}: Tab reaches ${channel}`);
+    await slider(channel).press('Enter');
+    assert.ok(await number(channel).evaluate(el => el.matches(':focus')), `${name}: Enter edits ${channel}`);
+    await number(channel).fill(values[i]);
+    await number(channel).press('Enter');
+    await slider(channel).press('Tab');
+  }
+  const readings = ['0.612', '0.143', '215°', '30%'];
+  assert.deepEqual(await shown(), readings);
+  assert.equal(await css.inputValue(), 'oklch(0.6123 0.1432 215.45 / 0.3021)');
+  await sample('oklch(0.6123 0.1432 215.45 / 0.3021)');
+  await number('Hue').fill('90');
+  await number('Hue').press('Escape');
+  assert.deepEqual(await shown(), readings, `${name}: Escape discards the number and keeps the picker open`);
+  await number('Chroma').click();
+  await number('Chroma').press('ArrowUp');
+  await number('Chroma').press('Tab');
+  assert.equal(await css.inputValue(), 'oklch(0.6123 0.144 215.45 / 0.3021)', `${name}: the number uses the channel step`);
+
+  await css.fill('oklch(0.7 0.08 145 / 0.65)');
+  await css.press('Enter');
+  await checkPreview(slider('Lightness'), 'oklch(0.5 0.08 145)');
+  await checkPreview(slider('Chroma'), 'oklch(0.7 0.2 145)');
+  await checkPreview(slider('Hue'), 'oklch(0.7 0.08 180)');
+  const box = await slider('Hue').boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.8, y, { steps: 6 });
+  await page.mouse.up();
+  const h = Number(await slider('Hue').inputValue());
+  assert.ok(h > 280 && h < 320, `${name}: the drag reaches the violet part of the hue track`);
+  assert.ok(Number.isInteger(h), `${name}: dragging hue picks a whole degree`);
+  assert.equal(await css.inputValue(), `oklch(0.7 0.08 ${h} / 0.65)`);
+  if (name === 'React') {
+    const undo = process.platform === 'darwin' ? 'Meta+z' : 'Control+z';
+    await page.keyboard.press(undo);
+    await until(async () => (await out()).tint === 'oklch(0.7 0.08 145 / 0.65)', 'one undo takes back the entire hue drag');
+  }
+
+  // A command can change another color mid-drag, but the user keeps the color in hand.
+  await page.mouse.move(box.x + box.width * 0.25, y);
+  await page.mouse.down();
+  const held = await css.inputValue();
+  await until(() => subjectFile(subject).values.tint === held, `${name}: first drag value reached disk`);
+  dialstudio(dist('writer/cli.js'), project, 'set', `${subject}.tint`, '#33aabb', `${subject}.accent`, '#112244');
+  await until(async () => (await out()).accent === '#112244', `${name}: the second color follows the command`);
+  assert.equal((await out()).tint, held, `${name}: the dragged color stays in hand`);
+  await page.mouse.up();
+  await until(() => subjectFile(subject).values.tint === held, `${name}: the user's drag wins on disk`);
+
+  await picker.getByRole('button', { name: '--ink' }).click();
+  assert.equal(await css.inputValue(), 'var(--ink)');
+  assert.deepEqual(await shown(), ['0.3', '0.05', '260°', '100%']);
+  await sample('oklch(0.3 0.05 260)');
+  await format('OKLCH').click();
+  assert.equal(await css.inputValue(), 'var(--ink)', `${name}: reselecting the current format keeps the reference`);
+  await slider('Opacity').press('ArrowRight');
+  assert.equal(await css.inputValue(), 'var(--ink)', `${name}: stepping past full opacity keeps the token`);
+  await inPage(() => document.documentElement.style.setProperty('--ink', 'oklch(90.43% 0 0.25turn / 75%)'));
+  await until(async () => (await shown())[0] === '0.904', `${name}: the open picker follows the token`);
+  assert.deepEqual(await shown(), ['0.904', '0', '90°', '75%'], `${name}: gray keeps its explicit hue`);
+  await sample('oklch(0.9043 0 90 / 0.75)');
+  assert.equal((await out()).tint, 'var(--ink)', `${name}: following the token keeps the reference`);
+  await number('Lightness').click();
+  assert.equal(await number('Lightness').inputValue(), '0.9043');
+  await number('Lightness').press('Tab');
+  assert.equal(await css.inputValue(), 'var(--ink)', `${name}: inspecting the full token color keeps its reference`);
+  await number('Lightness').fill('0.6');
+  await number('Lightness').press('Escape');
+  assert.equal(await css.inputValue(), 'var(--ink)', `${name}: cancelling a number keeps the token`);
+  await slider('Chroma').press('ArrowLeft');
+  assert.equal(await css.inputValue(), 'var(--ink)', `${name}: stepping past zero chroma keeps the token`);
+  await slider('Chroma').press('ArrowRight');
+  assert.equal(await css.inputValue(), 'oklch(0.9043 0.001 90 / 0.75)', `${name}: editing uses the new hue`);
+
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 240, height: 272 });
+  await until(async () => (await picker.boundingBox()).width <= 240, `${name}: the picker fits the viewport`);
+  assert.ok(await picker.evaluate(el => el.scrollWidth <= el.clientWidth), `${name}: no horizontal scrolling`);
+  await number('Lightness').fill('0.8901');
+  await number('Lightness').press('Enter');
+  assert.equal(await css.inputValue(), 'oklch(0.8901 0.001 90 / 0.75)');
+  await page.setViewportSize(viewport);
+
+  // A command can supply more precision and chroma than the picker's usual drag range.
+  const external = 'oklch(0.68329 0.43217 134.51 / 0.37512)';
+  await css.focus();
+  await until(async () => subjectFile(subject).values.tint === await css.inputValue(), `${name}: the edit reached the file`);
+  dialstudio(dist('writer/cli.js'), project, 'set', `${subject}.tint`, external);
+  await until(async () => (await out()).tint === external, `${name}: the page follows the command`);
+  await until(async () => (await shown())[0] === '0.683', `${name}: the picker follows the command`);
+  assert.equal(await css.inputValue(), external, `${name}: the focused CSS field follows the command`);
+  assert.deepEqual(await shown(), ['0.683', '0.432', '135°', '38%']);
+  await slider('Hue').press('ArrowRight');
+  assert.equal(await css.inputValue(), 'oklch(0.68329 0.43217 136 / 0.37512)');
+
+  for (const alpha of ['0.9999999999999999', '99.99999999999999%']) {
+    await css.fill(`oklch(0.7 0.2 30 / ${alpha})`);
+    await css.press('Enter');
+    await slider('Opacity').press('ArrowRight');
+    await number('Opacity').click();
+    await number('Opacity').press('ArrowUp');
+    assert.equal(await number('Opacity').inputValue(), '0.9999999999999999', `${name}: the full opacity survives the display limit`);
+    assert.ok(await number('Opacity').evaluate(el => el.scrollWidth <= el.clientWidth), `${name}: the long opacity fits when editing`);
+    await number('Opacity').fill('0.5');
+    await number('Opacity').press('Escape');
+    await slider('Hue').press('ArrowRight');
+    assert.equal(await css.inputValue(), 'oklch(0.7 0.2 31 / 0.9999999999999999)');
+  }
+
+  await css.fill('oklch(90.43% 2.105e1% 0.2turn / 65%)');
+  await css.press('Enter');
+  assert.deepEqual(await shown(), ['0.904', '0.084', '72°', '65%']);
+  await slider('Hue').press('End');
+  assert.equal(await css.inputValue(), 'oklch(0.9043 0.0842 360 / 0.65)');
+
+  // Bounded formats keep their two-dimensional field and the original hue and opacity controls.
+  const plane = picker.getByRole('group', { name: /^Color field/ });
+  for (const [label, pattern] of [['Display P3', /^color\(display-p3 /], ['Hex', /^#[a-f0-9]{8}$/]]) {
+    await format(label).click();
+    assert.ok(await plane.isVisible(), `${name}: ${label} has its field`);
+    assert.deepEqual(await shown(), []);
+    await plane.press('ArrowDown');
+    await slider('Hue').press('ArrowRight');
+    await slider('Opacity').press('ArrowLeft');
+    assert.match(await css.inputValue(), pattern);
+  }
+  await css.fill('#0000ff');
+  await css.press('Enter');
+  await format('OKLCH').click();
+  await format('Hex').click();
+  assert.equal(await css.inputValue(), '#0000ff', `${name}: a format round trip preserves saturated blue`);
+
+  await css.fill('#ff000080');
+  await css.press('Enter');
+  await format('OKLCH').click();
+  assert.equal(await css.inputValue(), 'oklch(0.628 0.2577 29.23 / 0.502)');
+  assert.ok(await plane.isHidden());
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Pick 主色 color' }).click();
+  assert.deepEqual(await shown(), ['0.628', '0.258', '29°', '50%'], `${name}: converted values survive reopening`);
+}
+
 /** One renderer's run. `panel()` is where the controls are, `page()` evaluates in the page's document. */
 async function check({ name, page, panel, popovers, inPage, subject, reload }) {
   const values = () => inPage((id) => globalThis[Symbol.for('dialkit.v2.DialStore')].getValues(id), subject);
@@ -155,7 +412,7 @@ async function check({ name, page, panel, popovers, inPage, subject, reload }) {
   await inPage(() => document.documentElement.style.removeProperty('--named'));
   await token('主色', '--named').waitFor({ state: 'detached' });
 
-  // 4. A new color is still picked as before: in the CSS field, or by dragging the field, and no token is chosen then.
+  // 4. Entering a color or moving a slider replaces the token reference with a color.
   const css = picker('主色').getByRole('textbox', { name: 'CSS color' });
   await css.fill('#123456');
   await css.press('Enter');
@@ -163,11 +420,10 @@ async function check({ name, page, panel, popovers, inPage, subject, reload }) {
   assert.equal(await token('主色', '--brand').getAttribute('aria-pressed'), 'false', `${name}: then no token is chosen`);
   await token('主色', '--ink').click();
   await until(async () => (await values()).tint === 'var(--ink)', `${name}: another token`);
-  const plane = picker('主色').locator('.dialkit-color-plane');
-  const box = await plane.boundingBox();
-  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.3);
+  const hue = picker('主色').getByRole('slider', { name: 'Hue' });
+  await hue.click();
   // In the token's own format (--ink is OKLCH), as a color of its own.
-  await until(async () => /^oklch\(/.test((await values()).tint), `${name}: clicking the field from a token makes a color of its own (${(await values()).tint})`);
+  await until(async () => /^oklch\(/.test((await values()).tint), `${name}: editing a token makes a color of its own (${(await values()).tint})`);
   assert.equal(await token('主色', '--ink').getAttribute('aria-pressed'), 'false', `${name}: and the token is no longer chosen`);
   // The row's text field takes a reference too.
   await close('主色');
@@ -201,7 +457,11 @@ async function check({ name, page, panel, popovers, inPage, subject, reload }) {
   await open('tint', '主色');
   assert.equal(await token('主色', '--brand').getAttribute('aria-pressed'), 'true', `${name}: and shows as chosen`);
 
-  // 7. Give the picker multiple rows so a first-row tooltip has to paint over another row (#125).
+  // 7. Switch formats and edit OKLCH independently.
+  await checkOklch({ name, picker: picker('主色'), out, page, inPage, subject });
+  await picker('主色').getByRole('radio', { name: 'Hex' }).click();
+
+  // 8. Give the picker multiple rows so a first-row tooltip has to paint over another row (#125).
   await inPage(addTokenRows);
   await token('主色', '--shade-17').waitFor();
   await token('主色', '--brand').hover();
@@ -247,8 +507,8 @@ async function check({ name, page, panel, popovers, inPage, subject, reload }) {
 
   // Tab into the first row that requires scrolling. Check after the browser brings it into view.
   await page.mouse.move(1, 1);
-  await inPage(addTokenRows, 100);
-  await token('主色', '--shade-99').waitFor();
+  await inPage(addTokenRows, 140);
+  await token('主色', '--shade-139').waitFor();
   const nextRow = await picker('主色').evaluate((dialog) => {
     const buttons = [...dialog.querySelectorAll('.dialkit-color-token')];
     const edge = dialog.getBoundingClientRect().bottom;
