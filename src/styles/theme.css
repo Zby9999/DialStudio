@@ -1523,10 +1523,13 @@
   padding: 0;
   border-radius: var(--dial-radius-swatch);
   border: 1px solid var(--dial-border-hover);
-  background: linear-gradient(var(--dial-color), var(--dial-color)), repeating-conic-gradient(#aaa 0% 25%, #eee 0% 50%) 0 / 8px 8px;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
   cursor: pointer;
   transition: transform 0.15s;
+}
+.dialkit-color-swatch,
+.dialkit-color-tracks[data-format="oklch"]::before {
+  background: linear-gradient(var(--dial-color), var(--dial-color)), repeating-conic-gradient(#aaa 0% 25%, #eee 0% 50%) 0 / 8px 8px;
 }
 .dialkit-color-swatch:hover { transform: scale(1.08); }
 /* The swatch sits as far from the row's right edge as from its top and bottom. */
@@ -1534,6 +1537,7 @@
   margin-right: calc((var(--dial-row-height) - 18px) / 2 - var(--dial-control-padding-x));
 }
 .dialkit-color-popover {
+  --dial-color-plane-height: 160px;
   display: grid;
   gap: var(--dial-row-gap);
   position: fixed;
@@ -1553,19 +1557,74 @@
   animation: dialkit-color-enter 0.16s ease-out;
 }
 .dialkit-color-popover *, .dialkit-color-popover *::before, .dialkit-color-popover *::after { box-sizing: border-box; }
-.dialkit-color-plane { position: relative; height: 160px; border-radius: var(--dial-radius); touch-action: none; cursor: crosshair; user-select: none; }
+.dialkit-color-plane { position: relative; height: var(--dial-color-plane-height); border-radius: var(--dial-radius); touch-action: none; cursor: crosshair; user-select: none; }
 .dialkit-color-canvas { display: block; width: 100%; height: 100%; border-radius: inherit; }
 .dialkit-color-plane::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%); pointer-events: none; }
 .dialkit-color-marker { position: absolute; z-index: 1; box-sizing: border-box; width: 12px; height: 12px; margin: -6px; border: 1px solid #fff; border-radius: 3px; background: var(--dial-color-thumb, transparent); box-shadow: 0 1px 4px rgb(0 0 0 / 35%); pointer-events: none; }
-.dialkit-color-tracks { display: grid; gap: var(--dial-row-gap); }
+.dialkit-color-tracks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--dial-row-gap); }
+/* Share a compact column with room for all drag steps, so the track stays still under the pointer. */
+.dialkit-color-tracks[data-format="oklch"] { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: calc(var(--dial-label-gap) / 2); }
+.dialkit-color-tracks[data-format="oklch"] .dialkit-color-track-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  column-gap: inherit;
+  grid-column: 1 / -1;
+}
+/* OKLCH shares the field's height between the sample and two additional slider rows. */
+.dialkit-color-tracks[data-format="oklch"]::before {
+  content: '';
+  grid-column: 1 / -1;
+  height: calc(var(--dial-color-plane-height) - 2 * (var(--dial-row-height) + var(--dial-row-gap)));
+  border-radius: var(--dial-radius);
+  pointer-events: none;
+}
 .dialkit-color-track-row { display: flex; align-items: center; gap: var(--dial-label-gap); height: var(--dial-row-height); padding: 0 var(--dial-control-padding-x); border-radius: var(--dial-radius); background: var(--dial-surface); font-size: var(--dial-font-size-label); font-weight: var(--dial-font-weight-label); }
-/* Each slider fills its row, as far from the row's edges on every side; its name is only for assistive tech. */
+/* Hex and Display P3 use the full row for the track. OKLCH names each channel. */
 .dialkit-color-track-row { padding: 0 calc((var(--dial-row-height) - 16px) / 2); }
-.dialkit-color-track-row > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dialkit-color-track-row[hidden],
+.dialkit-color-tracks:not([data-format="oklch"]) .dialkit-color-track-row > :is(span, .dialkit-color-reading) { display: none; }
+.dialkit-color-track-row > span { width: 1em; text-align: center; }
+.dialkit-color-reading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: calc(4ch + 12px);
+  padding-right: 6px;
+  height: 18px;
+  font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value);
+  font-variant-numeric: var(--dial-font-numeric);
+  cursor: text;
+}
+.dialkit-color-number {
+  appearance: textfield;
+  min-width: 0;
+  width: 100%;
+  height: 18px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  background: transparent;
+  color: var(--dial-text-label);
+  font: inherit;
+  font-variant-numeric: inherit;
+  text-align: right;
+}
+.dialkit-color-number::-webkit-inner-spin-button, .dialkit-color-number::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.dialkit-color-reading:hover, .dialkit-color-number:focus { background: var(--dial-pill); color: var(--dial-text-focus); border-radius: 999px; }
+/* Expand the exact CSS number over the track without changing any slider's range of motion. */
+.dialkit-color-number:focus {
+  position: absolute;
+  right: 0;
+  width: auto;
+  field-sizing: content;
+  min-width: 100%;
+  max-width: min(20ch, 60vw);
+  padding: 0 6px;
+}
+.dialkit-color-number:focus + span { display: none; }
+.dialkit-color-track-row:has(.dialkit-color-track:focus-visible) { box-shadow: inset 0 0 0 1px var(--dial-focus-ring); }
 .dialkit-color-track {
   -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 100%; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; touch-action: none;
-}
-.dialkit-color-hue {
   --dial-color-thumb-bg: var(--dial-color-thumb);
 }
 .dialkit-color-opacity {

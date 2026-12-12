@@ -75,7 +75,15 @@ const config = {
 
 Hex, RGB, HSL, OKLCH, and Display P3 strings are detected automatically. Hex accepts 3, 4, 6, or 8 digits. Use an explicit color config for `transparent`.
 
-The picker offers Hex, OKLCH, and Display P3 output, with hue and opacity controls. Converting to a smaller gamut reduces chroma while preserving lightness and hue. RGB and HSL text is accepted as entered; subsequent picker edits use hex. Named colors, relative colors, and `calc()` expressions are not parsed; a CSS variable is taken only as a reference to one of the page's color tokens (below).
+Open the swatch and choose **OKLCH** for four independent sliders. **L** is lightness from 0 to 1. **C** is chroma, starting at 0. Its slider reaches 0.4 (100% in CSS) and expands for higher values. **H** is hue in degrees from 0 to 360. **A** is opacity from 0 to 1. Changing hue or lightness keeps chroma even when the display cannot reproduce the color. For example, setting H to 180 in `oklch(0.9043 0.0842 77.47 / 0.65)` gives `oklch(0.9043 0.0842 180 / 0.65)`.
+
+The sample above the sliders shows the current color over a checkerboard so you can see its opacity. It follows edits and changes to a selected color token. The CSS field and token swatches stay in place when you switch formats.
+
+The sliders show up to three decimal places for lightness and chroma, whole degrees for hue, and whole percentages for opacity. Drag a track or Tab to it and use the arrow keys. Each arrow press moves one displayed step (0.001, 0.001, 1°, or one percentage point). Hold Shift for ten steps.
+
+Click a number or press Enter on its slider to see or type the full CSS value. For example, `77°` can open as `77.47` and `65%` opens as `0.65`. Enter or Tab applies an edit. Escape cancels it. Simply inspecting a value preserves its precision and any token reference.
+
+**Hex** and **Display P3** use a two-dimensional color field with separate hue and opacity sliders. Converting to a smaller gamut reduces chroma while preserving lightness and hue. The CSS field accepts RGB and HSL text as entered. Subsequent picker edits use hex. The picker does not parse named colors, relative colors, or `calc()` expressions. It accepts CSS variables that refer to the page's color tokens (below).
 
 #### Color tokens
 
