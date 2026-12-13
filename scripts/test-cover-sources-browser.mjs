@@ -89,14 +89,21 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
   page.on('framenavigated', frame => {
     if (frame.parentFrame() === page.mainFrame() && frame.url().startsWith('http')) visits.push(new URL(frame.url()).pathname);
   });
-  async function check(label, expected, red, green, back = false) {
+  async function check(label, expected, red, green, { back, duringDraw } = {}) {
     visits.length = 0;
     if (back) {
       const first = page.locator('[data-work="one"] img');
       const old = await first.getAttribute('src');
       await page.keyboard.press('Escape');
       await until(async () => await first.getAttribute('src') !== old, 'replace the earlier Cover');
-    } else await page.goto(address);
+    } else {
+      const imported = duringDraw && page.waitForRequest(req => req.url().endsWith('/ink.js'));
+      await page.goto(address);
+      if (imported) {
+        await imported;
+        duringDraw();
+      }
+    }
     await until(() => page.locator('button[data-work] img').evaluateAll(nodes =>
       nodes.filter(i => i.naturalWidth && !i.hidden).length === 2), label);
     for (const { id } of works) {
@@ -126,14 +133,23 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
   }
   if (vite) await changeArtwork(72, 164, () => ink(164));
   else ink(164);
-  await check('import changed', ['/one.html'], 40, 164, !!vite);
-  dialstudio(path.join(root, 'dist/writer/cli.js'), project, 'set', 'hero.size', '84', '--work', 'one');
-  assert.equal(JSON.parse(fs.readFileSync(hero('one'))).values.size, 84);
+  await check('import changed', ['/one.html'], 40, 164, { back: !!vite });
+  function setSize(size) {
+    dialstudio(path.join(root, 'dist/writer/cli.js'), project, 'set', 'hero.size', String(size), '--work', 'one');
+    assert.equal(JSON.parse(fs.readFileSync(hero('one'))).values.size, size);
+  }
+  setSize(84);
   await check('CLI edit', ['/one.html'], 84, 164);
   if (host !== 'worker') await check('edited warm', [], 84, 164);
+  else {
+    // Change the Subject after the worker has imported its palette, but
+    // before the first drawing completes. No navigation after the edit.
+    fs.writeFileSync(file('painter.js'), 'importScripts("ink.js"); setTimeout(() => postMessage(self.green), 800);');
+    await check('CLI during worker draw', ['/one.html', '/one.html'], 12, 164, { duringDraw: () => setSize(12) });
+  }
   if (host === 'optimized') {
     await changeArtwork(164, 212, () => fs.writeFileSync(file('layers/extra.js'), 'export default 1;'));
-    await check('new glob match', ['/one.html'], 84, 212, true);
+    await check('new glob match', ['/one.html'], 84, 212, { back: true });
     await check('new glob warm', [], 84, 212);
   }
 });

@@ -106,7 +106,7 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
           incomplete = true;
           return;
         }
-        const { revision: subject, ...picture } = result;
+        const { revision: subject, reusable, ...picture } = result;
         const [refreshed, status] = await Promise.all([
           read(id).catch(() => undefined),
           checkSources(signal)(picture.sources),
@@ -118,7 +118,7 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
           return;
         }
         if (signal.aborted) return;
-        if (subject && status === 'current') {
+        if (reusable && subject && status === 'current') {
           const revision = identity(latest.scope, id, now);
           known.set(id, { revision, picture });
           await cache?.save(id, revision, picture);

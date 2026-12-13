@@ -131,7 +131,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
             if (typeof window[name] !== 'function') continue;
             window[name] = new Proxy(window[name], {
               construct(target, args, ctor) {
-                delete frame.dataset.dialstudioRevision;
+                frame.dataset.dialstudioWorker = '';
                 return Reflect.construct(target, args, ctor);
               },
             });

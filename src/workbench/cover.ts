@@ -201,7 +201,8 @@ export async function workCover(doc: Document, work: Work, signal: AbortSignal, 
     const sources = sourcesFor(page);
     const src = await capture(page, 768, signal, batch, sources);
     if (page.documentElement.hasAttribute('data-dialstudio-loading') || page !== frame.contentDocument) return;
-    return { src, aspect, sources, revision: frame.dataset.dialstudioRevision };
+    const reusable = frame.dataset.dialstudioWorker === undefined;
+    return { src, aspect, sources, revision: frame.dataset.dialstudioRevision, reusable };
   } catch (error) {
     // A development server can replace the document mid-snapshot.
     if (!page || page === frame.contentDocument) throw error;
