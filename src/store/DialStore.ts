@@ -1,3 +1,5 @@
+import { isSeed, missingVariantDefault, SEED_RANGE, type SeedConfig } from '../seed';
+export type { SeedConfig } from '../seed';
 import { inferStep, roundValue } from '../numeric';
 import { parseColor } from '../color';
 import { readColorTokens, tokenNames, watchColorTokens, type ColorToken } from '../color-tokens';
@@ -7,7 +9,8 @@ import { labelErrors } from './label-check';
 import { arrange, isArchived } from './structure';
 import { isDevDefault } from '../env';
 import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
-import { ValueHistory, type HistoryChange } from './history';
+import { ValueHistory, type HistoryChange, type HistoryApply, type PresetSelection } from './history';
+import { fileSeed, rememberEdits, variantKey, type SeedTarget, type VariantEdits, type Values } from './variant-edits';
 import { PlaybarStore } from '../playbar/store';
 
 /** How long unheld Transition changes must pause before the page replays (#58): longer than a key's repeat interval. */
@@ -75,7 +78,7 @@ export type TextConfig = {
   placeholder?: string;
 };
 
-export type DialValue = number | boolean | string | SpringConfig | EasingConfig | ActionConfig | SelectConfig | ColorConfig | ImageConfig | TextConfig | PairConfig;
+export type DialValue = number | boolean | string | SpringConfig | EasingConfig | ActionConfig | SelectConfig | ColorConfig | ImageConfig | TextConfig | SeedConfig | PairConfig;
 
 export type DialConfig = {
   [key: string]: DialValue | [number, number, number, number?] | DialConfig;
@@ -95,7 +98,7 @@ type PairValues<T> = {
 };
 
 export type ResolvedValues<T extends DialConfig> = PairValues<T> & {
-  [K in keyof T]: T[K] extends [number, number, number, number?]
+  [K in keyof T]: T[K] extends [number, number, number, number?] | SeedConfig
     ? number
     : T[K] extends PairConfig
       ? boolean
@@ -115,7 +118,7 @@ export type ResolvedValues<T extends DialConfig> = PairValues<T> & {
 };
 
 export type DialKitValueUpdates<T extends DialConfig> = Partial<PairValues<T>> & {
-  [K in keyof T as K extends '_collapsed' ? never : K]?: T[K] extends [number, number, number, number?]
+  [K in keyof T as K extends '_collapsed' ? never : K]?: T[K] extends [number, number, number, number?] | SeedConfig
     ? number
     : T[K] extends PairConfig
       ? boolean
@@ -141,7 +144,7 @@ export type ShortcutConfig = {
 };
 
 export type ControlMeta = {
-  type: 'slider' | 'toggle' | 'transition' | 'folder' | 'action' | 'select' | 'color' | 'image' | 'text' | 'pair';
+  type: 'slider' | 'seed' | 'toggle' | 'transition' | 'folder' | 'action' | 'select' | 'color' | 'image' | 'text' | 'pair';
   path: string;
   label: string;
   min?: number;
@@ -222,18 +225,29 @@ export type SubjectFile = {
   retired?: Retired;
 };
 
+type SubjectFileChange = {
+  subject: string;
+  file: SubjectFile | null;
+  writtenAt?: number | null;
+  commandId?: string;
+};
+
 /**
  * The page's way to the Subject files of the current work, installed on the page by the dev server's
  * client (`dialstudio/vite`) before any panel registers. The files are the only place current values
  * are kept: without a bridge (a production build, a page no dev server serves) values live in memory.
  */
 export interface SubjectFileBridge {
+  /** Files already in this Work, including Subjects not yet mounted on this visit. */
+  subjects?(): Iterable<string>;
   /** The Subject's file as it is on disk, or null when it has none. */
   read(subject: string): SubjectFile | null;
   /** Keep a Subject's file. The bridge coalesces writes and skips ones that change nothing. */
-  write(subject: string, file: SubjectFile): void;
+  write(subject: string, file: SubjectFile, gesture?: number): void;
   /** A Subject's file changed on disk, not through `write` (an agent or a person edited it). Null: it was deleted. */
   subscribe(listener: (subject: string, file: SubjectFile | null, writtenAt?: number | null, commandId?: string) => void): () => void;
+  /** A Seed selection supplies the whole Work together, including unchanged sibling files. */
+  subscribeBatch?(listener: (changes: SubjectFileChange[]) => void): () => void;
 }
 
 function subjectFileBridge(): SubjectFileBridge | null {
@@ -350,6 +364,7 @@ export function isLeafConfigValue(value: unknown): boolean {
     isSelectConfigValue(value) ||
     isColorConfigValue(value) ||
     isImageConfigValue(value) ||
+    isSeedConfigValue(value) ||
     isTextConfigValue(value) ||
     isPairConfigValue(value)
   );
@@ -374,6 +389,7 @@ function configDefaultValue(value: DialConfig[string]): DialValue {
   if (isSelectConfigValue(value)) return value.default ?? getFirstOptionValue(value.options);
   if (isColorConfigValue(value)) return value.default ?? '#000000';
   if (isImageConfigValue(value)) return value.default ?? getFirstOptionValue(value.options ?? []);
+  if (isSeedConfigValue(value)) return isSeed(value.default) ? value.default : 0;
   if (isTextConfigValue(value)) return value.default ?? '';
   // The lock's state; a pair without a lock is never locked.
   if (isPairConfigValue(value)) return value.lock === 'locked';
@@ -525,6 +541,7 @@ const CONTROL_FIELDS: Record<string, readonly string[]> = {
   select: ['options', 'default'],
   color: ['default', 'tokens'],
   image: ['options', 'default'],
+  seed: ['default'],
   text: ['default', 'placeholder'],
   pair: ['of', 'range', 'lock'],
 };
@@ -536,6 +553,8 @@ const CONTROL_FIELDS: Record<string, readonly string[]> = {
  */
 function coerceControlValue(value: unknown, control: ControlMeta): DialValue | undefined {
   switch (control.type) {
+    case 'seed':
+      return isSeed(value) ? value : undefined;
     case 'slider':
       if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
       return roundValue(value, control.step ?? 0, control.min, control.max);
@@ -580,6 +599,10 @@ function isImageConfigValue(value: unknown): value is ImageConfig {
   return hasType(value, 'image');
 }
 
+function isSeedConfigValue(value: unknown): value is SeedConfig {
+  return hasType(value, 'seed');
+}
+
 function isTextConfigValue(value: unknown): value is TextConfig {
   return hasType(value, 'text');
 }
@@ -612,7 +635,13 @@ export function checkSubjectDeclaration(call: string, label: unknown, config: Di
   if (!FILE_KEY.test(key)) {
     throw new SubjectDeclarationError(`${where}: the Subject key ${JSON.stringify(key)} can't name a file. Use up to 64 letters, digits, "-" and "_", starting with a letter.`);
   }
+  let seedKey: string | undefined;
   for (const [control, value] of Object.entries(config)) {
+    if (isSeedConfigValue(value)) {
+      if (seedKey !== undefined) throw new SubjectDeclarationError(`${key} can declare only one Seed. Both "${seedKey}" and "${control}" declare one.`);
+      if (value.default !== undefined && !isSeed(value.default)) throw new SubjectDeclarationError(`${key}.${control}: the Seed default must be ${SEED_RANGE}.`);
+      seedKey = control;
+    }
     if (control.includes('.') || control.startsWith(SECTION_PATH_PREFIX)) {
       throw new SubjectDeclarationError(`${key}.${control}: a control key can't contain "." or start with "${SECTION_PATH_PREFIX}". A value's path is the Subject key and the control key, nothing more.`);
     }
@@ -735,6 +764,11 @@ class DialStoreClass {
   private defaultValues: Map<string, Record<string, DialValue>> = new Map();
   private registrationCounts: Map<string, number> = new Map();
   private retainedPanels: Set<string> = new Set();
+  /** A retained Subject still belongs to the selected variant while absent from the sidebar.
+   * Keep its declaration for reconciling values and writing the file, never its controller. */
+  private detachedSubjects = new Map<string, PanelConfig>();
+  /** Until first registration, the file supplies both current values and defaults. */
+  private unmountedFiles = new Map<string, SubjectFile>();
   /** Panels declared with an `id` option. Every adapter retains exactly those. The id is the Subject key its file is named by. */
   private explicitIds: Set<string> = new Set();
   /** getInitialValues' answers, per Subject, with what they were computed from. */
@@ -752,10 +786,12 @@ class DialStoreClass {
   private panelOrder: Map<string, number> = new Map();
   private nextPanelOrder = 0;
   private panelMoveListeners = new Set<(from: string, to: string) => void>();
+  private gesture = 0;
   /** Controls the user holds right now (pointer down on them), as `panelId\0path` with a count. */
   private heldControls = new Map<string, number>();
   private externalChangeListeners = new Set<(panelId: string, paths: string[]) => void>();
   private history = new ValueHistory(sameDialValue);
+  private variants: VariantEdits = new Map();
   /** A Transition value changed while a control was held: replay when the hold ends (#58). */
   private transitionWhileHeld = false;
   /** A replay waiting for unheld Transition changes to stop coming (key repeat). */
@@ -773,6 +809,8 @@ class DialStoreClass {
     const parsed = this.parseConfig(config, shortcuts);
     const { defaultValues } = parsed;
     this.restoreReleasedPanel(id, name, options, parsed.controlsByPath);
+    this.detachedSubjects.delete(id);
+    this.unmountedFiles.delete(id);
     if (!this.panelOrder.has(id)) this.panelOrder.set(id, this.nextPanelOrder++);
     if (options.adoptByName) this.adoptsByName.add(id);
     else this.adoptsByName.delete(id);
@@ -893,6 +931,7 @@ class DialStoreClass {
     if (this.actionListeners.get(id)?.size === 0) this.actionListeners.delete(id);
 
     if (!this.retainedPanels.has(id)) this.releasePanel(id, panel);
+    else if (panel && panel.kind !== 'timeline') this.detachedSubjects.set(id, panel);
     this.adoptsByName.delete(id);
 
     this.notifyGlobal();
@@ -1021,6 +1060,107 @@ class DialStoreClass {
     callListeners(this.panelOpenListeners, panelId, open);
   }
 
+  /** A new stage document can keep using the same Work's drafts on return from Multiview. */
+  connectVariants(edits: VariantEdits): void {
+    this.variants = edits;
+  }
+
+  /** The active choice may become inactive while this Work has no stage. */
+  leaveWork(): VariantEdits {
+    this.rememberVariant();
+    return this.variants;
+  }
+
+  private subject(id: string): PanelConfig | undefined {
+    return this.panels.get(id) ?? this.detachedSubjects.get(id);
+  }
+
+  private variantSubjects(): PanelConfig[] {
+    const mounted = this.getPanels('panel');
+    return this.detachedSubjects.size ? [...mounted, ...this.detachedSubjects.values()] : mounted;
+  }
+
+  private hasDetachedVariants(): boolean {
+    return (this.detachedSubjects.size > 0 || this.unmountedFiles.size > 0) && this.variantSeeds().length > 0;
+  }
+
+  private variantSeeds(): SeedTarget[] {
+    const result = this.seedsFor(this.variantSubjects());
+    for (const [id, file] of this.unmountedFiles) {
+      const seed = fileSeed(id, file);
+      if (seed) result.push(seed);
+    }
+    return result;
+  }
+
+  /** Only mounted Subjects can offer a Seed in the workbench. */
+  getSeeds(): SeedTarget[] {
+    return this.seedsFor(this.getPanels('panel'));
+  }
+
+  private seedControl(panel: PanelConfig): ControlMeta | undefined {
+    const seed = this.declaredBySubject.get(panel)?.find(control => control.type === 'seed');
+    return seed && this.controlsByPanel.get(panel)?.get(seed.path);
+  }
+
+  private seedsFor(subjects: PanelConfig[]): SeedTarget[] {
+    const result: SeedTarget[] = [];
+    for (const panel of subjects) {
+      const seed = this.seedControl(panel);
+      if (!seed) continue;
+      const { path, label, hint } = seed;
+      result.push({ id: panel.id, path, value: panel.values[path] as number, label, ...(hint ? { hint } : {}) });
+    }
+    return result;
+  }
+
+  private canSelectVariant(): boolean {
+    for (const [id, file] of this.unmountedFiles) {
+      const error = missingVariantDefault(id, file.values, file.defaults, fileSeed(id, file)?.path);
+      if (error) {
+        warnOnce(error);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Read-only inputs for an independent rendering of a Seed. Never apply a preview to a live panel. */
+  variantValues(panelId: string, seed: number): Map<string, Values> {
+    const seeds = this.variantSeeds();
+    const target = seeds.find(({ id }) => id === panelId);
+    const current = !target || target.value === seed || !isSeed(seed);
+    if (target && !current) target.value = seed;
+    const edits = this.variants.get(variantKey(seeds));
+    const result = new Map<string, Values>();
+    for (const panel of this.variantSubjects()) {
+      const { id } = panel;
+      const values = current ? cloneDialValue(panel.values) : this.reconciledValues(
+        this.defaultValues.get(id)!, edits?.get(id) ?? {}, this.controlsByPanel.get(panel)!,
+      );
+      result.set(id, values);
+    }
+    for (const [id, file] of this.unmountedFiles) {
+      // Only keys that still belong to the file can take back a remembered edit.
+      const remembered = edits?.get(id);
+      const values = current ? file.values : Object.fromEntries(Object.keys(file.values).flatMap(path => {
+        const value = remembered?.[path] ?? file.defaults?.[path];
+        return value === undefined ? [] : [[path, value]];
+      }));
+      result.set(id, cloneDialValue(values));
+    }
+    for (const { id, path, value } of seeds) result.get(id)![path] = value;
+    return result;
+  }
+
+  private rememberVariant(): void {
+    const subjects = [
+      ...this.variantSubjects().map(({ id, values }) => ({ id, values, defaults: this.defaultValues.get(id) })),
+      ...Array.from(this.unmountedFiles, ([id, { values, defaults }]) => ({ id, values, defaults })),
+    ];
+    rememberEdits(this.variants, this.variantSeeds(), subjects, sameDialValue);
+  }
+
   updateValue(panelId: string, path: string, value: DialValue): void {
     this.updateValues(panelId, { [path]: value });
   }
@@ -1031,7 +1171,15 @@ class DialStoreClass {
 
     const controls = this.controlsByPanel.get(panel);
     const before = { ...panel.values };
-    let changed = false;
+    const seed = Object.entries(updates).find(([path, value]) =>
+      controls?.get(path)?.type === 'seed' && isSeed(value) && value !== before[path]);
+    if (seed && !this.canSelectVariant()) return;
+    const variant = seed && this.variantValues(panelId, seed[1] as number);
+    if (variant) {
+      this.rememberVariant();
+      panel.values = variant.get(panelId)!;
+    }
+    let changed = Boolean(variant);
     const touched = new Set<string>();
 
     for (const [path, value] of Object.entries(updates)) {
@@ -1058,9 +1206,27 @@ class DialStoreClass {
     // Typing in one text field is one step until something else happens (history.ts).
     const [only] = touched;
     const typing = touched.size === 1 && controls?.get(only)?.type === 'text' ? `${panelId}\0${only}` : undefined;
-    this.history.record(changesBetween(panelId, before, panel.values), { from: 'page', typing });
-    this.commit(panelId);
+    this.commitSelection(panel, before, variant, typing);
     if ([...touched].some((path) => controls?.get(path)?.type === 'transition')) this.transitionSettled();
+  }
+
+  private commitSelection(panel: PanelConfig, before: Values, variant?: Map<string, Values>, typing?: string, preset?: PresetSelection): void {
+    const panelId = panel.id;
+    const changes = changesBetween(panelId, before, panel.values);
+    if (preset) {
+      const seed = changes.find(change => change.path === this.seedControl(panel)?.path);
+      if (seed) seed.preset = preset;
+    }
+    if (variant) {
+      for (const [id, values] of variant) {
+        if (id === panelId) continue;
+        const subject = this.subject(id) ?? this.unmountedFiles.get(id)!;
+        changes.push(...changesBetween(id, subject.values, values));
+        subject.values = values;
+      }
+    }
+    this.history.record(changes, { from: 'page', typing: variant ? undefined : typing });
+    this.commitTogether(new Set(changes.map(({ panelId }) => panelId)));
   }
 
   /**
@@ -1087,10 +1253,29 @@ class DialStoreClass {
     if (!panel || !defaults) return;
 
     this.writeEditsToVersion(panelId);
-    panel.values = cloneDialValue(defaults);
     this.baseValues.set(panelId, cloneDialValue(defaults));
-    this.activePreset.set(panelId, null);
-    this.commit(panelId);
+    this.replaceVersion(panel, defaults, null);
+  }
+
+  /** A reset or preset supplies this Subject in full. Only a change of Seed
+   * selects sibling values and creates a history step. */
+  private replaceVersion(panel: PanelConfig, values: Values, preset: string | null): void {
+    const before = panel.values;
+    const seed = this.seedControl(panel);
+    const next = seed && values[seed.path];
+    const selecting = seed && isSeed(next) && next !== before[seed.path];
+    if (selecting && !this.canSelectVariant()) return;
+    const previous = this.getActivePresetId(panel.id);
+    this.activePreset.set(panel.id, preset);
+    if (selecting) {
+      this.rememberVariant();
+      const variant = this.variantValues(panel.id, next);
+      panel.values = cloneDialValue(values);
+      this.commitSelection(panel, before, variant, undefined, { before: previous, after: preset });
+    } else {
+      panel.values = cloneDialValue(values);
+      this.commit(panel.id);
+    }
   }
 
   /** @deprecated The mode follows the value. Write the transition to change it. */
@@ -1180,6 +1365,14 @@ class DialStoreClass {
     };
   }
 
+  /** A renderer reading several Subjects runs once for a shared selection. */
+  subscribeSubjects(ids: readonly string[], listener: Listener): () => void {
+    // Each subscription has an independent lifetime, even for the same renderer.
+    const render = () => listener();
+    const stops = ids.map(id => this.subscribe(id, render));
+    return () => stops.forEach(stop => stop());
+  }
+
   subscribeGlobal(listener: Listener): () => void {
     this.globalListeners.add(listener);
     return () => this.globalListeners.delete(listener);
@@ -1243,9 +1436,7 @@ class DialStoreClass {
     if (!preset) return;
 
     this.writeEditsToVersion(panelId);
-    panel.values = cloneDialValue(preset.values);
-    this.activePreset.set(panelId, presetId);
-    this.commit(panelId);
+    this.replaceVersion(panel, preset.values, presetId);
   }
 
   deletePreset(panelId: string, presetId: string): void {
@@ -1259,7 +1450,7 @@ class DialStoreClass {
       this.activePreset.set(panelId, null);
       const panel = this.panels.get(panelId);
       const base = this.baseValues.get(panelId);
-      if (panel && base) panel.values = cloneDialValue(base);
+      if (panel && base) return this.replaceVersion(panel, base, null);
     }
 
     this.commit(panelId);
@@ -1297,9 +1488,11 @@ class DialStoreClass {
     const panel = this.panels.get(panelId);
     const base = this.baseValues.get(panelId);
     this.writeEditsToVersion(panelId);
-    if (panel && base) panel.values = cloneDialValue(base);
-    this.activePreset.set(panelId, null);
-    this.commit(panelId);
+    if (panel && base) this.replaceVersion(panel, base, null);
+    else {
+      this.activePreset.set(panelId, null);
+      this.commit(panelId);
+    }
   }
 
   /** Whether the visible values differ from what the selected version holds. */
@@ -1416,10 +1609,17 @@ class DialStoreClass {
   /** Publish a change: every mutation of panel, preset, or version state ends here,
    * because subscribers learn about all of them from a new snapshot object. */
   private commit(panelId: string): void {
-    const panel = this.panels.get(panelId);
-    if (panel) this.snapshots.set(panelId, { ...panel.values });
-    this.writeSubjectFile(panelId);
-    this.notify(panelId);
+    this.commitTogether([panelId]);
+  }
+
+  /** A subscriber reading a sibling Subject sees the entire choice, even on its first notification. */
+  private commitTogether(ids: Iterable<string>): void {
+    for (const id of ids) {
+      const panel = this.subject(id);
+      if (panel) this.snapshots.set(id, { ...panel.values });
+    }
+    for (const id of ids) this.writeSubjectFile(id);
+    this.notifyTogether(ids);
   }
 
   private uniqueVersionName(panelId: string, name: string, renaming?: string | null): string {
@@ -1532,9 +1732,14 @@ class DialStoreClass {
 
   /** Keep the panel's values in its Subject file, with its declaration mirrored for the command line. */
   private writeSubjectFile(id: string): void {
+    const unmounted = this.unmountedFiles.get(id);
+    if (unmounted) {
+      this.followedBridge?.write(id, unmounted, this.heldControls.size ? this.gesture : undefined);
+      return;
+    }
     const bridge = this.subjectBridge(id);
     const values = this.snapshots.get(id);
-    const panel = this.panels.get(id);
+    const panel = this.subject(id);
     if (!bridge || !values || !panel) return;
     try {
       const structure = this.structures.get(id);
@@ -1545,7 +1750,7 @@ class DialStoreClass {
         ...(structure === undefined ? {} : { structure: cloneDialValue(structure) }),
         declared: declaredSubject(panel, this.declaredBySubject.get(panel) ?? [], (names) => this.getColorTokens(names)),
         ...(Object.keys(retired).length ? { retired: cloneDialValue(retired) } : {}),
-      });
+      }, this.heldControls.size ? this.gesture : undefined);
     } catch (error) {
       warnOnce(`Couldn't keep "${id}" in dialstudio/: ${error instanceof Error ? error.message : error}`);
     }
@@ -1555,22 +1760,27 @@ class DialStoreClass {
     if (this.followedBridge === bridge) return;
     this.stopFollowing?.();
     this.followedBridge = bridge;
-    this.stopFollowing = bridge.subscribe((subject, file, writtenAt, commandId) =>
-      this.adoptSubjectFile(subject, parseSubjectFile(file), commandId ?? writtenAt ?? null));
+    this.unmountedFiles.clear();
+    for (const id of bridge.subjects?.() ?? []) {
+      if (this.explicitIds.has(id)) continue;
+      const file = bridge.read(id);
+      if (file) this.unmountedFiles.set(id, file);
+    }
+    this.stopFollowing = bridge.subscribeBatch
+      ? bridge.subscribeBatch(changes => this.adoptSubjectFiles(changes))
+      : bridge.subscribe((subject, file, writtenAt, commandId) =>
+          this.adoptSubjectFiles([{ subject, file, writtenAt, commandId }]));
   }
 
-  /**
-   * A Subject's file changed on disk (`dialstudio set`, a person, git): show what it holds now, control by
-   * control. A control the user is holding keeps the user's value, which then goes back to the file. A deleted
-   * file returns the Subject to its defaults. Listeners of `subscribeExternalChanges` hear which controls moved.
-   */
-  private adoptSubjectFile(id: string, file: SubjectFile | null, revision: string | number | null = null): void {
+  /** Reconcile before changing any visible values. A Seed can be the last file in the batch. */
+  private prepareSubjectFile({ subject: id, file: input, writtenAt, commandId }: SubjectFileChange, includeDetached: boolean) {
     if (!this.explicitIds.has(id)) return;
-    const panel = this.panels.get(id);
+    const panel = includeDetached ? this.subject(id) : this.panels.get(id);
     const defaults = this.defaultValues.get(id);
     const controls = panel && this.controlsByPanel.get(panel);
     if (!panel || !defaults || !controls) {
-      // Not mounted: forget the memory copy so the next registration reads the file.
+      // Outside Variants an absent Subject should read the file against its next declaration.
+      this.detachedSubjects.delete(id);
       this.snapshots.delete(id);
       this.baseValues.delete(id);
       this.structures.delete(id);
@@ -1578,6 +1788,7 @@ class DialStoreClass {
       this.answeredRetirements.delete(id);
       return;
     }
+    const file = parseSubjectFile(input);
     // A value of a control this page does not declare (an agent's `set` on the file as it was before this page retired
     // it) is retired again; a retired value of a control it declares and the file has no value for comes back.
     const moved = moveRetired(
@@ -1605,39 +1816,79 @@ class DialStoreClass {
       if (file && path in file.values && sameDialValue(file.values[path], panel.values[path])) values[path] = panel.values[path];
     }
     keepLockedPairsEqual(controls, values);
-    let kept = false;
-    const changed: string[] = [];
-    for (const path of Object.keys(values)) {
-      if (sameDialValue(panel.values[path], values[path])) continue;
-      if (this.isHeld(id, path)) {
-        values[path] = panel.values[path];
-        kept = true;
-      } else changed.push(path);
+    const seed = this.seedControl(panel);
+    const selection = seed && values[seed.path] !== panel.values[seed.path];
+    return { id, file, panel, values, selection, restored: moved.restored, retiredNow, writeBack, revision: commandId ?? writtenAt };
+  }
+
+  /** A remote selection supplies the incoming variant in full. Preserve the outgoing edits
+   * before applying any sibling, and never merge a held value across Seeds. */
+  private adoptSubjectFiles(changes: SubjectFileChange[]): void {
+    const includeDetached = this.hasDetachedVariants();
+    const prepared = changes.map(change => this.prepareSubjectFile(change, includeDetached)).filter(change => change !== undefined);
+    const unmounted = changes.filter(({ subject }) => !this.explicitIds.has(subject));
+    const selection = prepared.some(change => change.selection) || unmounted.some(({ subject, file }) => {
+      const previous = this.unmountedFiles.get(subject);
+      return previous && file && fileSeed(subject, previous)?.value !== fileSeed(subject, file)?.value;
+    });
+    if (selection) {
+      this.rememberVariant();
+      // A drag continuing after this selection starts a separate step in the new variant.
+      if (this.heldControls.size) this.beginGesture();
     }
-    if (changed.length) {
-      // A value coming back from `retired` is not a change of anyone's: no undo step.
-      const recorded = { ...values };
-      for (const path of moved.restored) recorded[path] = panel.values[path];
-      this.history.record(changesBetween(id, panel.values, recorded), { from: 'file', revision });
-      panel.values = values;
-      this.snapshots.set(id, { ...values });
-      this.notify(id);
-      callListeners(this.externalChangeListeners, id, changed);
+
+    for (const { subject, file, writtenAt, commandId } of unmounted) {
+      const previous = this.unmountedFiles.get(subject);
+      if (previous && file && (includeDetached || selection)) {
+        this.history.record(changesBetween(subject, previous.values, file.values), { from: 'file', revision: commandId ?? writtenAt });
+      }
+      if (file) this.unmountedFiles.set(subject, file);
+      else this.unmountedFiles.delete(subject);
     }
-    // Sections, labels or hints changed: the sidebar follows, the values and the code stay as they are.
-    if (!sameDialValue(this.structures.get(id) ?? null, file?.structure ?? null)) {
-      this.structures.set(id, file?.structure === undefined ? undefined : cloneDialValue(file.structure));
-      const declared = this.declaredBySubject.get(panel) ?? [];
-      const { controls: arranged, controlsByPath } = this.arrangeControls(id, declared, panel.kind);
-      const { archived: _archived, ...rest } = panel;
-      const next = this.withLabelErrors({ ...rest, controls: arranged, ...this.archivedFlag(id) });
-      this.panels.set(id, next);
-      this.controlsByPanel.set(next, controlsByPath);
-      this.declaredBySubject.set(next, declared);
-      this.notify(id);
-      this.notifyGlobal();
+
+    const notifications = new Map<string, string[]>();
+    let rearranged = false;
+    for (const { id, panel, values, file, revision, restored, retiredNow, writeBack } of prepared) {
+      let kept = false;
+      const changed: string[] = [];
+      for (const path of Object.keys(values)) {
+        if (sameDialValue(panel.values[path], values[path])) continue;
+        if (!selection && this.isHeld(id, path)) {
+          values[path] = panel.values[path];
+          kept = true;
+        } else changed.push(path);
+      }
+      if (changed.length) {
+        // A value coming back from retired is not a change of anyone's: no undo step.
+        const recorded = { ...values };
+        for (const path of restored) recorded[path] = panel.values[path];
+        this.history.record(changesBetween(id, panel.values, recorded), { from: 'file', revision });
+        panel.values = values;
+        this.snapshots.set(id, { ...values });
+        notifications.set(id, changed);
+      }
+      // Structure follows the file independently of value history.
+      if (!sameDialValue(this.structures.get(id) ?? null, file?.structure ?? null)) {
+        this.structures.set(id, file?.structure === undefined ? undefined : cloneDialValue(file.structure));
+        const declared = this.declaredBySubject.get(panel) ?? [];
+        const { controls: arranged, controlsByPath } = this.arrangeControls(id, declared, panel.kind);
+        const { archived: _archived, ...rest } = panel;
+        const next = this.withLabelErrors({ ...rest, controls: arranged, ...this.archivedFlag(id) });
+        if (this.panels.has(id)) {
+          this.panels.set(id, next);
+          notifications.set(id, changed);
+          rearranged = true;
+        } else this.detachedSubjects.set(id, next);
+        this.controlsByPanel.set(next, controlsByPath);
+        this.declaredBySubject.set(next, declared);
+      }
+      if (kept || retiredNow || writeBack) this.writeSubjectFile(id);
     }
-    if (kept || retiredNow || writeBack) this.writeSubjectFile(id);
+    if (rearranged) this.notifyGlobal();
+    this.notifyTogether(notifications.keys());
+    for (const [id, changed] of notifications) {
+      if (changed.length) callListeners(this.externalChangeListeners, id, changed);
+    }
   }
 
   /**
@@ -1702,7 +1953,7 @@ class DialStoreClass {
       }
     }
     if (isDevDefault && subjectFileBridge() && FILE_KEY.test(id)) {
-      const unlabeled = [...declared, ...members].filter((control) => control.type !== 'folder' && !arrangement.words.get(control.path)?.label).map((control) => control.path);
+      const unlabeled = [...declared, ...members].filter((control) => control.type !== 'folder' && control.type !== 'seed' && !arrangement.words.get(control.path)?.label).map((control) => control.path);
       if (unlabeled.length) {
         warnOnce(`Subject "${id}": ${unlabeled.join(', ')} ${unlabeled.length === 1 ? 'has' : 'have'} no label, so the key is shown. Labels are data (docs/adr/0003): add them with dialstudio label ${id}.<control> <label> ("structure.controls" in ${where}).`);
       }
@@ -1753,13 +2004,18 @@ class DialStoreClass {
     });
   }
 
+  private beginGesture(): void {
+    this.gesture++;
+    this.history.hold();
+  }
+
   /**
    * The user has a control in hand (pointer down on it) until the returned function runs. While held, a change
    * to the Subject's file from elsewhere leaves that control alone: the user wins.
    */
   holdControl(panelId: string, path: string): () => void {
     const key = `${panelId}\0${path}`;
-    if (this.heldControls.size === 0) this.history.hold();
+    if (this.heldControls.size === 0) this.beginGesture();
     this.heldControls.set(key, (this.heldControls.get(key) ?? 0) + 1);
     let released = false;
     return () => {
@@ -1793,7 +2049,7 @@ class DialStoreClass {
   }
 
   /** Take steps until one puts something back; a step whose Subjects have all left the page is passed over. */
-  private stepHistory(take: () => { panelId: string; path: string; value: DialValue }[] | null): boolean {
+  private stepHistory(take: () => HistoryApply[] | null): boolean {
     // Mid-drag the history waits: the drag is still one step in the making.
     if (this.heldControls.size > 0) return false;
     for (;;) {
@@ -1803,23 +2059,41 @@ class DialStoreClass {
     }
   }
 
-  private applyHistory(values: { panelId: string; path: string; value: DialValue }[]): boolean {
+  private applyHistory(values: HistoryApply[]): boolean {
     const touched = new Set<string>();
+    const includeDetached = this.hasDetachedVariants();
+    if (values.some(({ panelId, path }) => {
+      const panel = this.subject(panelId);
+      if (panel) return this.controlsByPanel.get(panel)?.get(path)?.type === 'seed';
+      return this.unmountedFiles.get(panelId)?.declared?.controls?.[path]?.type === 'seed';
+    })) this.rememberVariant();
     let transition = false;
-    for (const { panelId, path, value } of values) {
-      const panel = this.panels.get(panelId);
+    for (const { panelId, path, value, preset } of values) {
+      const panel = includeDetached ? this.subject(panelId) : this.panels.get(panelId);
+      const file = this.unmountedFiles.get(panelId);
+      if (file && Object.prototype.hasOwnProperty.call(file.values, path)) {
+        file.values[path] = cloneDialValue(value);
+        touched.add(panelId);
+        continue;
+      }
       // A Subject no longer on the page, or a control no longer declared: nothing to put back there.
       if (!panel || !Object.prototype.hasOwnProperty.call(panel.values, path)) continue;
+      if (preset !== undefined) {
+        const available = this.presets.get(panelId)?.some(item => item.id === preset);
+        this.activePreset.set(panelId, available ? preset : null);
+      }
       panel.values[path] = cloneDialValue(value);
       touched.add(panelId);
       if (this.controlsByPanel.get(panel)?.get(path)?.type === 'transition') transition = true;
     }
     for (const panelId of touched) {
       // A pair locked by something the history did not see (a lock newly declared in code) stays equal.
-      const controls = this.controlsByPanel.get(this.panels.get(panelId)!);
-      if (controls) keepLockedPairsEqual(controls, this.panels.get(panelId)!.values);
-      this.commit(panelId);
+      const panel = this.subject(panelId);
+      if (!panel) continue;
+      const controls = this.controlsByPanel.get(panel);
+      if (controls) keepLockedPairsEqual(controls, panel.values);
     }
+    this.commitTogether(touched);
     // Undo and redo of a Transition change replay too (#58): taking a change back is a change to see.
     if (transition) PlaybarStore.replayAfterTransition();
     return touched.size > 0;
@@ -1833,6 +2107,14 @@ class DialStoreClass {
   subscribeExternalChanges(listener: (panelId: string, paths: string[]) => void): () => void {
     this.externalChangeListeners.add(listener);
     return () => this.externalChangeListeners.delete(listener);
+  }
+
+  private notifyTogether(ids: Iterable<string>): void {
+    const listeners = new Set<Listener>();
+    for (const id of ids) {
+      for (const listener of this.listeners.get(id) ?? []) listeners.add(listener);
+    }
+    callListeners(listeners);
   }
 
   private notify(panelId: string): void {
@@ -1884,6 +2166,8 @@ class DialStoreClass {
           if (Array.isArray(value.tokens)) control.tokens = value.tokens.filter((name): name is string => typeof name === 'string');
         } else if (isImageConfigValue(value)) {
           control = { type: 'image', path, label, options: value.options };
+        } else if (isSeedConfigValue(value)) {
+          control = { type: 'seed', path, label: 'Seed' };
         } else if (isTextConfigValue(value)) {
           control = { type: 'text', path, label, placeholder: value.placeholder };
         } else if (isPairConfigValue(value)) {

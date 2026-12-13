@@ -79,6 +79,7 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
       };
       switch (control.type) {
         case 'folder': {
+          if (control.children?.every(child => child.type === 'seed')) break;
           const folder = mountFolder(target, { title: control.label, defaultOpen: control.defaultOpen });
           mounted.push({
             update() {

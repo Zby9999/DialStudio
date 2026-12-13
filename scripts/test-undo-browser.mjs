@@ -73,7 +73,8 @@ async function drag(page, slider, from, to) {
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
@@ -90,6 +91,56 @@ try {
   const redo = () => page.keyboard.press(`${mod}+Shift+z`);
   const size = sidebar.getByRole('slider', { name: '大小', exact: true });
   await size.waitFor();
+
+  // A single physical drag can span several writes. The peer should
+  // receive each intermediate value but undo the gesture in one step.
+  const peer = await page.context().newPage();
+  await peer.goto(`${origin}/__dialstudio`);
+  const peerOutput = peer.frameLocator('iframe[data-dialstudio-stage]').locator('#out');
+  const bothShow = async value => {
+    await until(async () => fileValues('hero').size === value && (await shown()).size === value &&
+      JSON.parse(await peerOutput.innerText()).size === value, `Both stages and disk should show ${value}, disk has ${fileValues('hero').size}`);
+  };
+  await bothShow(40);
+  const track = await size.boundingBox();
+  const move = fraction => page.mouse.move(track.x + track.width * fraction, track.y + track.height / 2, { steps: 5 });
+  await move(.4);
+  await page.mouse.down();
+  let last = 40;
+  for (const position of [.6, .75, .9]) {
+    await move(position);
+    const current = Number(await size.getAttribute('aria-valuenow'));
+    assert.ok(current > last);
+    await bothShow(current);
+    console.log('Held slider on both stages and disk:', current);
+    last = current;
+  }
+  await page.mouse.up();
+  await peer.keyboard.press(`${mod}+z`);
+  await until(() => fileValues('hero').size !== last, 'Peer undo reached disk');
+  await bothShow(40);
+  await peer.keyboard.press(`${mod}+Shift+z`);
+  await bothShow(last);
+  await peer.keyboard.press(`${mod}+z`);
+  await bothShow(40);
+  // An independent edit landing in the middle of a gesture keeps its
+  // own place on top of the peer's stack, just as in the source tab.
+  await move(.4);
+  await page.mouse.down();
+  await move(.6);
+  await bothShow(Number(await size.getAttribute('aria-valuenow')));
+  dialstudio('set', 'hero.gap', '14');
+  await until(async () => JSON.parse(await peerOutput.innerText()).gap === 14 && (await shown()).gap === 14, 'command mid-drag');
+  await move(.8);
+  const finalSize = Number(await size.getAttribute('aria-valuenow'));
+  await bothShow(finalSize);
+  await page.mouse.up();
+  await peer.keyboard.press(`${mod}+z`);
+  await until(() => fileValues('hero').gap === 8, 'peer undoes the command alone');
+  await bothShow(finalSize);
+  await peer.keyboard.press(`${mod}+z`);
+  await bothShow(40);
+  await peer.close();
 
   // 1. A drag, then Cmd+Z: the value goes back to where it was before the drag, in one press, and is kept.
   await drag(page, size, 0.4, 0.8);
@@ -153,7 +204,8 @@ try {
   // 7. In a text field, Cmd+Z is the field's own: the workbench's stack is left alone.
   const text = sidebar.getByRole('textbox', { name: '文字', exact: true });
   await text.click();
-  await text.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+  await text.press(`${mod}+a`);
+  await text.press('ArrowRight');
   await page.keyboard.type('!');
   await until(async () => (await values('hero')).title === 'Hello!', `typing reaches the store (${JSON.stringify(await values('hero'))}, ${await text.inputValue()})`);
   await undo();

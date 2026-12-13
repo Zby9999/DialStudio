@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { WritingHost } from '../host/shared';
+import { isSeed, SEED_RANGE } from '../seed';
 import { parseColor } from '../color';
 import { tokenNameOf, tokenReference } from '../color-reference';
 import { roundValue } from '../numeric';
@@ -293,6 +294,11 @@ export function parseValue(control: Control, text: string): { value: Json; note?
   const name = control.path;
   const type = control.declared?.type ?? control.type;
   switch (type) {
+    case 'seed': {
+      const value = Number(text);
+      if (!text.trim() || !isSeed(value)) throw new CommandError(`${name} expects ${SEED_RANGE}`);
+      return { value };
+    }
     case 'slider':
     case 'number': {
       const number = text.trim() === '' ? NaN : Number(text);
@@ -364,7 +370,7 @@ export function isTransition(value: unknown): boolean {
   return value.type === 'spring' && ['stiffness', 'damping', 'mass', 'visualDuration', 'bounce'].every((part) => value[part] === undefined || finite(value[part]));
 }
 
-export type StageSubjectEdit = (subject: Subject, file: Subject['file'], what: string) => void;
+export type StageSubjectEdit = (subject: Subject, file: Subject['file'], what: string, selecting?: boolean) => void;
 
 // Organizing an old Subject may materialize missing sections and controls.
 // If the last step cancels the edit, keep the original shape and field order.
@@ -376,7 +382,9 @@ function comparableStructure(structure: Json | undefined) {
  * file per Subject, after checking that no page edited a touched file meanwhile. */
 export function planEdits(work: Work, batchSubjects?: Subject[]) {
   const applied = new Map<string, { original: Subject; file: Subject['file']; what: string }>();
-  const stage: StageSubjectEdit = (subject, file, what) => {
+  let wholeWork = false;
+  const stage: StageSubjectEdit = (subject, file, what, selecting) => {
+    if (selecting) wholeWork = true;
     const original = applied.get(subject.key)?.original ?? subject;
     applied.set(subject.key, { original, file, what });
     if (batchSubjects) batchSubjects[batchSubjects.indexOf(subject)] = toSubject(subject.key, file, subject.filePath);
@@ -396,6 +404,14 @@ export function planEdits(work: Work, batchSubjects?: Subject[]) {
       if (!sameJson(file.values, original.file.values)) values.push(edit);
     }
     await writeSubjectChanges(work, writes, () => {
+      // A half-written or newly registered sibling must not remain on
+      // the old Seed. Check membership under the same guard as the files.
+      if (wholeWork) for (const name of fs.readdirSync(work.dir)) {
+        const key = name.endsWith('.json') ? name.slice(0, -5) : '';
+        if (FILE_KEY.test(key) && !applied.has(key)) {
+          throw new CommandError(`${name} is new or unreadable. Retry the Seed selection after the file is complete.`);
+        }
+      }
       for (const { original, what } of applied.values()) checkUnchanged(original, what);
     }, { values });
   }
