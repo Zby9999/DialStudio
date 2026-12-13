@@ -1,6 +1,7 @@
 // Shared by both development hosts. A directory has one publication queue,
 // watcher baseline and command inbox even when many pages open the same Work.
-import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import { loadStudio, workDirectory } from '../studio/manifest';
 import { DEFAULT_WORK, FILE_KEY, VALUE_HISTORY_LIMIT } from '../writer/protocol';
@@ -21,10 +22,14 @@ export type StudioHost = ReturnType<typeof createStudioHost>;
 // Fingerprint the same ordered snapshot that supplied the preview's first render.
 // Comparing content also catches replacements with an identical modification time.
 function revision(snapshot: SubjectSnapshot) {
-  return createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
+  const values = Object.keys(snapshot).sort().map(key => [key, snapshot[key].text]);
+  return createHash('sha256').update(JSON.stringify(values)).digest('hex');
 }
 
-export function createStudioHost(root: string, watch: Watch, notify: Notify) {
+export function createStudioHost(root: string, watch: Watch, notify: Notify, served?: string | null) {
+  const scope = createHash('sha256').update(JSON.stringify([realpathSync(root), served])).digest('hex');
+  // A Vite restart can change transforms even if its source files did not change.
+  const transforms = served ? '' : randomUUID();
   const active = new Map<string, {
     files: SubjectFiles;
     connect: () => () => void;
@@ -111,13 +116,16 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
 
   // One request on return, no live readers or watcher per Cover. Reuse the
   // publication queue of a Work that is open elsewhere.
-  async function coverRevisions() {
-    const { works } = loadStudio(root, { required: true });
-    const revisions = await Promise.all(works.map(async ({ id }) => {
+  async function coverRevisions(only?: string | null) {
+    const { works } = loadStudio(root);
+    const revisions = await Promise.all(works.filter(work => !only || work.id === only).map(async ({ id, url, aspect }) => {
       const files = active.get(id)?.files ?? createSubjectFiles(root, id);
-      return [id, revision(await files.snapshot())];
+      return [id, {
+        subject: revision(await files.snapshot()),
+        page: createHash('sha256').update(JSON.stringify([url, aspect, transforms])).digest('hex'),
+      }];
     }));
-    return Object.fromEntries(revisions);
+    return { scope, works: only ? undefined : works, revisions: Object.fromEntries(revisions) };
   }
 
   return {
@@ -182,7 +190,7 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
     },
     /** GET/HEAD under the workbench prefix. Only a named frame needs a
      * separate initial read. Use the same ordered snapshot as a reconnect. */
-    serve(name: string, method: string, res: ServerResponse, { selected = false } = {}) {
+    serve(name: string, method: string, res: ServerResponse, { selected, only }: { selected?: boolean; only?: string | null } = {}) {
       if (name !== 'studio.json' && !name.startsWith('subjects/')) return false;
       const send = (status: number, body: unknown) => {
         res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -190,8 +198,10 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
       };
       const fail = (error: unknown) => send(500, { error: error instanceof Error ? error.message : String(error) });
       try {
-        if (name === 'studio.json') send(200, loadStudio(root, { required: selected }));
-        else if (name === 'subjects/revisions.json') coverRevisions().then(body => send(200, body), fail);
+        if (name === 'studio.json') {
+          res.setHeader('X-Dialstudio-Scope', scope);
+          send(200, loadStudio(root, { required: selected }));
+        } else if (name === 'subjects/revisions.json') coverRevisions(only).then(body => send(200, body), fail);
         else {
           const files = select(name.slice('subjects/'.length), { live: false, named: true });
           if (!files) send(404, { error: 'Unknown Work' });

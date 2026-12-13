@@ -184,6 +184,15 @@ export function createMultiview(doc: Document, open: (id: string) => void) {
   return {
     element,
     update,
+    distance(id: string) {
+      const box = tiles.get(id)!.button.getBoundingClientRect();
+      const viewport = element.getBoundingClientRect();
+      const visible = box.right > viewport.left && box.left < viewport.right &&
+        box.bottom > viewport.top && box.top < viewport.bottom;
+      const dx = box.x + box.width / 2 - viewport.x - viewport.width / 2;
+      const dy = box.y + box.height / 2 - viewport.y - viewport.height / 2;
+      return Math.hypot(dx, dy) + (visible ? 0 : Number.MAX_SAFE_INTEGER / 2);
+    },
     show(focusId?: string) {
       element.hidden = false;
       layout();

@@ -21,6 +21,8 @@ import { consoleLogger, isLoopback, type Logger } from '../host/shared';
 import { answerSubjectSync, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from '../vite/subject-files';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { WORKBENCH_PATH } from '../workbench/protocol';
+import { forwardedSources } from './cover-source';
+import { sourceTiming } from '../vite/cover-source';
 import { createStudioHost } from '../vite/studio';
 import { MAX_SUBJECT_FILE, STUDIO_DIR, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
 
@@ -94,7 +96,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
   };
   const studio = createStudioHost(root, watchSubjectFiles, (work, change) => {
     if (change) broadcast(SUBJECT_CHANGED_EVENT, { work, from: null, ...change });
-  });
+  }, served);
   const stopWatchingSite = served ? watchServedFiles(served, path.join(root, STUDIO_DIR), logger, () => broadcast(SOURCE_CHANGED_EVENT, null)) : () => {};
   const keepAlive = setInterval(() => {
     for (const stream of streams) stream.write(': keep-alive\n\n');
@@ -115,6 +117,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     return isLoopbackHostname(url.hostname) && Number(url.port || 80) === port;
   };
 
+  const sources = forwardedSources(fs.realpathSync(root));
   const htmlPrelude = () => `<script>${proxyClientCode(studio.defaults())}</script>`;
 
   const server = http.createServer((req, res) => {
@@ -130,7 +133,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       return;
     }
     if (served) serveFile(req, res, served, pathname, url.search, htmlPrelude, logger);
-    else forward(req, res, options.target!.port, htmlPrelude, logger);
+    else forward(req, res, options.target!.port, htmlPrelude, logger, sources);
   });
 
   const handleOwn = (req: http.IncomingMessage, res: http.ServerResponse, { pathname, searchParams }: URL) => {
@@ -159,7 +162,12 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       return;
     }
     const name = pathname.slice(PREFIX.length + 1);
-    if (studio.serve(name, req.method, res, { selected: searchParams.has('work') })) return;
+    if (options.target && name.startsWith('sources/') && req.method === 'HEAD' &&
+        req.headers['x-dialstudio-check'] && req.headers['sec-fetch-site'] === 'same-origin') {
+      forward(req, res, options.target.port, htmlPrelude, logger, sources, name.slice('sources/'.length));
+      return;
+    }
+    if (studio.serve(name, req.method, res, { selected: searchParams.has('work'), only: searchParams.get('only') })) return;
     const entry = Object.hasOwn(WORKBENCH_FILES, name) ? WORKBENCH_FILES[name] : undefined;
     if (!entry) {
       res.writeHead(404).end();
@@ -364,19 +372,32 @@ function injectInto(body: NodeJS.ReadableStream & { destroy?(): void }, res: htt
   });
 }
 
-function forward(req: http.IncomingMessage, res: http.ServerResponse, port: number, prelude: () => string, logger: Logger): void {
+function forward(req: http.IncomingMessage, res: http.ServerResponse, port: number, prelude: () => string,
+  logger: Logger, sources: ReturnType<typeof forwardedSources>, check?: string): void {
   const headers: http.OutgoingHttpHeaders = {};
-  for (const [name, value] of Object.entries(req.headers)) {
-    if (!HOP_BY_HOP.has(name)) headers[name] = value;
+  const prior = check === undefined ? undefined : sources.lookup(check);
+  if (check !== undefined && (!prior || req.headers.cookie || req.headers.authorization)) {
+    res.writeHead(204).end();
+    return;
+  }
+  if (prior) {
+    headers.host = req.headers.host;
+    Object.assign(headers, prior.headers);
+  } else {
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (!HOP_BY_HOP.has(name)) headers[name] = value;
+    }
   }
   // Uncompressed, so a page can take the page half; this is a dev server on this computer.
   headers['accept-encoding'] = 'identity';
   const send = (hosts: string[]) => {
-    const upstream = http.request({ host: hosts[0], port, method: req.method, path: req.url, headers }, (reply) => {
+    const upstream = http.request({ host: hosts[0], port, method: prior ? 'GET' : req.method, path: prior?.url ?? req.url, headers }, (reply) => {
+      if (prior) return prior.verify(reply, res, () => send(hosts));
       const out: http.OutgoingHttpHeaders = {};
       for (const [name, value] of Object.entries(reply.headers)) {
         if (!HOP_BY_HOP.has(name)) out[name] = value;
       }
+      sources.observe(req, reply, out);
       const type = reply.headers['content-type'];
       if (req.method !== 'HEAD' && isDocument(req, type) && !reply.headers['content-encoding']) {
         delete out['content-length'];
@@ -398,7 +419,12 @@ function forward(req: http.IncomingMessage, res: http.ServerResponse, port: numb
       } else res.destroy();
       if (error.code !== 'ECONNRESET') logger.warn(`[dialstudio] could not reach the dev server on port ${port}: ${error.message}`);
     });
-    req.pipe(upstream);
+    if (prior) {
+      const cancel = () => upstream.destroy();
+      res.once('close', cancel);
+      upstream.once('close', () => res.off('close', cancel));
+      upstream.end();
+    } else req.pipe(upstream);
   };
   send(['127.0.0.1', '::1']);
 }
@@ -463,6 +489,7 @@ function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: str
   const type = TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
   const textual = /^text\/|javascript|json|xml|svg/.test(type);
   const headers: http.OutgoingHttpHeaders = { 'content-type': textual ? `${type}; charset=utf-8` : type, 'cache-control': 'no-cache' };
+  try { headers['server-timing'] = sourceTiming(file); } catch { return notFound(); }
   const document = isDocument(req, type);
   if (req.method !== 'HEAD' && document) {
     res.writeHead(200, headers);

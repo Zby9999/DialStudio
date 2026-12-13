@@ -92,7 +92,39 @@ try {
   await checkBoard(mixed, narrow);
   const dense = Array.from({ length: 240 }, (_, i) => 0.48 + 2 * i / 240);
   await checkBoard(dense, narrow);
+  const started = [];
+  let peak = 0;
+  page.on('framenavigated', frame => {
+    if (frame.parentFrame() === page.mainFrame()) {
+      peak = Math.max(peak, page.frames().filter(f => f.parentFrame() === page.mainFrame() && f.url().startsWith('http')).length);
+    }
+  });
+  page.on('request', request => {
+    const match = request.url().match(/\/subjects\/(w\d+)$/);
+    if (match) started.push(match[1]);
+  });
   await checkBoard(dense);
+  const nearest = await page.locator('.dialstudio-multiview-work').evaluateAll(buttons => buttons.map(b => {
+    const box = b.getBoundingClientRect();
+    return { id: b.dataset.work, distance: Math.hypot(box.x + box.width / 2 - innerWidth / 2, box.y + box.height / 2 - innerHeight / 2) };
+  }).sort((a, b) => a.distance - b.distance)[0].id);
+  await until(() => started.length >= 4, 'first four captures');
+  assert.ok(started.slice(0, 4).includes(nearest), 'the first group includes the centre Work');
+  await page.mouse.move(1000, 420);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -110);
+  await page.keyboard.up('Control');
+  await page.mouse.wheel(450, 180);
+  await until(async () => (await page.locator('.dialstudio-multiview-work').first().boundingBox()).x < -1000, 'zoom and pan away from the initial centre');
+  const visible = await page.locator('.dialstudio-multiview-work').evaluateAll(nodes => nodes.filter(node => {
+    const { left, top, right, bottom } = node.getBoundingClientRect();
+    return left < innerWidth && right > 0 && top < innerHeight && bottom > 0;
+  }).map(node => node.dataset.work));
+  const afterPan = started.length;
+  await until(() => started.length >= afterPan + 10, 'next viewport captures');
+  assert.ok(started.slice(afterPan + 4, afterPan + 10).every(id => visible.includes(id)), 'next captures follow the viewport');
+  assert.equal(peak, 4, 'four ordinary pages can render concurrently');
+  await page.keyboard.press('Home');
   await until(() => page.locator('img[src]').count().then(n => n === dense.length), '240 real captures', 60000);
   assert.equal(await page.locator('iframe').count(), 0);
   assert.equal(fs.existsSync(path.join(project, 'dialstudio/works')), false);
