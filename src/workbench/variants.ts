@@ -74,6 +74,7 @@ export function createVariants(doc: Document, actions: Actions) {
   let drag: { id: number; x: number; y: number; seed: number | null; step: number } | null = null;
   let rest: { clientX: number; clientY: number } | null = null;
   let hovered: number | null = null;
+  let pointer: { x: number; y: number } | undefined;
   let previewTimer = 0;
   let previewing = false;
 
@@ -91,6 +92,7 @@ export function createVariants(doc: Document, actions: Actions) {
     // Scrolling a Cover under a stationary pointer must not preview it.
     if (rest && Math.hypot(e.clientX - rest.clientX, e.clientY - rest.clientY) < SLOP) return;
     rest = null;
+    pointer = { x: e.clientX, y: e.clientY };
     const seed = seedAt(e);
     if (seed === hovered) return;
     clearPreview();
@@ -276,6 +278,12 @@ export function createVariants(doc: Document, actions: Actions) {
     }
     const resized = covers.measure(aspect);
     covers.draw(selected, offset, resized);
+    // Keep a stationary hover through a Stage resize only while its Cover
+    // remains under the pointer. Never preview a neighbour that moved under it.
+    if (hovered !== null && pointer) {
+      const option = doc.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>('[data-seed]');
+      if (option?.dataset.seed !== String(hovered)) clearPreview();
+    }
   }
 
   // End the undo step before another control handles a press, even between wheel events.
@@ -284,10 +292,7 @@ export function createVariants(doc: Document, actions: Actions) {
   }, { capture: true, signal });
   win.addEventListener('keydown', interrupt, { capture: true, signal });
   win.addEventListener('blur', interrupt, { signal });
-  const resize = new win.ResizeObserver(() => {
-    clearPreview();
-    layout();
-  });
+  const resize = new win.ResizeObserver(layout);
   resize.observe(strip);
   // Observe only the mount path, not changes inside the sidebar or the Covers.
   // A parent may call update before mounting. In that case the first resize connects us.
@@ -323,7 +328,8 @@ export function createVariants(doc: Document, actions: Actions) {
       if (field.title !== hint) field.title = hint;
       strip.toggleAttribute('data-portrait', fixedAspect && ratio < 1);
       if (seed === selected && ratio === aspect) return;
-      interrupt();
+      if (seed !== selected) interrupt();
+      else finish();
       // Keep an in-progress edit across resizes. An untouched field must follow
       // another tab or the CLI, or blurring it would write the old Seed back.
       if (doc.activeElement !== input || input.value === String(selected)) input.value = String(seed);

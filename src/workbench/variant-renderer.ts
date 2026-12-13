@@ -188,9 +188,5 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
     stills.clear();
   }
 
-  function resize() {
-    preview(null);
-    refresh();
-  }
-  return { render, preview, refresh, resize, destroy };
+  return { render, preview, refresh, destroy };
 }

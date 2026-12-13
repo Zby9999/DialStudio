@@ -80,6 +80,9 @@ try {
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace("type: 'seed', default: 7", seed)
       .replace("palette: { type: 'seed' }", "palette: { type: 'seed', derive: s => ({ gap: 32 + s }) }"));
   };
+  // Keep every pixel of the canvas below the workbench's preview badge.
+  const html = path.join(project, 'index.html');
+  fs.writeFileSync(html, fs.readFileSync(html, 'utf8').replace('<body>', '<body style="padding-top:64px">'));
   adapt('print.js');
   const plain = path.join(project, 'print.js');
   fs.writeFileSync(plain, fs.readFileSync(plain, 'utf8').replace('gap: [32', 'copies: [1, 0, 10, 1], gap: [32'));
@@ -104,8 +107,21 @@ try {
   await check(tabs, 8, tuned);
   await enter(a, 7);
   await check(tabs, 7, 57);
-  await a.getByRole("listbox").locator('[data-seed="8"]').click();
+  const eight = a.getByRole('listbox').locator('[data-seed="8"]');
+  const workFiles = () => ['paper', 'ink'].map(id => {
+    const file = path.join(project, 'dialstudio/works/print', id + '.json');
+    return [fs.statSync(file).mtimeMs, fs.readFileSync(file, 'utf8')];
+  });
+  const untouched = workFiles();
+  await eight.hover();
+  const hover = a.frameLocator('iframe[data-dialstudio-peek]');
+  await hover.getByText('8/' + tuned + '/0/32').waitFor();
+  const draftPixels = await hover.locator('canvas').screenshot();
+  assert.deepEqual(workFiles(), untouched);
+  await check(tabs, 7, 57);
+  await eight.click();
   await check(tabs, 8, tuned);
+  assert.deepEqual(await stage(a).locator('canvas').screenshot(), draftPixels);
   for (const p of tabs) traces.get(p).length = 0;
   const command = cli('batch', JSON.stringify([['set', 'ink.pattern', '9'], ['set', 'ink.size', '44', 'paper.gap', '48']]));
   assert.match(command, /derive pending/);
@@ -240,6 +256,19 @@ try {
   await check([p], 9, 59);
   await enter(p, 8);
   await check([p], 8, 58);
+  // A draft can equal the live Seed's default, even though it differs from
+  // the candidate default. An inline React callback must preserve that edit.
+  cli('set', 'ink.pattern', '9', 'ink.size', '58');
+  await check([p], 9, 58);
+  await enter(p, 8);
+  await check([p], 8, 58);
+  await p.locator('[data-seed="9"]').hover();
+  const preview = p.frameLocator('iframe[data-dialstudio-peek]');
+  await preview.getByText('9/58/0/32').waitFor();
+  await p.locator('[data-seed="9"]').click();
+  await check([p], 9, 58);
+  await enter(p, 8);
+  await check([p], 8, 58);
   const react = path.join(project, 'react.jsx');
   const source = () => fs.readFileSync(react, 'utf8');
   await p.locator('button[data-action="save"]').click();
@@ -262,6 +291,47 @@ const render = settings => root.render(<Print settings={settings} />);
 render(config);
 if (import.meta.hot) import.meta.hot.accept('./style.js', m => render(m.config));`));
   await check([p], 8, 59);
+  // Only the callback reference changes. The live Seed still generates 59.
+  const candidate = p.locator('[data-seed="10"]');
+  const peek = p.frameLocator('iframe[data-dialstudio-peek]');
+  const picture = expected => until(async () => {
+    const green = await candidate.locator('img').evaluate(async image => {
+      await image.decode();
+      const ctx = new OffscreenCanvas(image.naturalWidth, image.naturalHeight).getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const scale = image.naturalWidth / document.querySelector('iframe.dialstudio-stage').clientWidth;
+      return ctx.getImageData(Math.round(248 * scale), Math.round(168 * scale), 1, 1).data[1];
+    });
+    return Math.abs(green - expected) < 10;
+  }, 'Cover 10 must show size ' + expected);
+  await picture(61);
+  await candidate.hover();
+  await peek.getByText('10/61/0/32').waitFor();
+  const replaceSize = expression => fs.writeFileSync(style, fs.readFileSync(style, 'utf8').replace('s + 51', expression));
+  replaceSize('s === 8 ? 59 : 95');
+  await picture(95);
+  await peek.getByText('10/95/0/32').waitFor();
+  await check([p], 8, 59);
+  const stageWidth = () => p.locator('iframe.dialstudio-stage').evaluate(frame => frame.clientWidth);
+  const previousWidth = await stageWidth();
+  await p.setViewportSize({ width: 1260, height: 900 });
+  await until(async () => await stageWidth() !== previousWidth && p.evaluate(() => {
+    const frame = document.querySelector('iframe[data-dialstudio-peek]');
+    return frame?.contentWindow.innerWidth === document.querySelector('iframe.dialstudio-stage').clientWidth;
+  }), 'hover follows the resized Stage viewport');
+  await picture(95);
+  await peek.getByText('10/95/0/32').waitFor();
+  assert.equal(await p.locator('iframe[data-dialstudio-preview]').count(), 2);
+  const rule = n => fs.writeFileSync(style, `export const config = {
+    pattern: { type: 'seed', default: 8, rules: { size: { oneOf: [${n}] } }, derive: s => s === 8 ? { size: 59 } : {} },
+    size: [62, 0, 100, 1], weight: [90, 0, 100, 1] };`);
+  rule(20);
+  await peek.getByText('10/20/0/32').waitFor();
+  rule(85);
+  await picture(85);
+  await peek.getByText('10/85/0/32').waitFor();
+  await check([p], 8, 59);
+  await p.mouse.move(20, 100);
   publish(52);
   await check([p], 8, 60);
   cli('set', 'ink.size', '62');
@@ -280,6 +350,28 @@ if (import.meta.hot) import.meta.hot.accept('./style.js', m => render(m.config))
   await stage(p).locator('canvas').click();
   await undo(p);
   await check([p], 8, 60);
+  const pair = p.locator('.dialkit-pair').getByRole('slider');
+  const changePair = n => fs.writeFileSync(style, `export const config = {
+    pattern: { type: 'seed', default: 8, derive: s => ({ size: 60, left: s + ${n}, right: 80 - s }) },
+    size: [62, 0, 100, 1],
+    padding: { type: 'pair', of: { left: 10, right: 10 }, range: [0, 100, 1], lock: 'unlocked' }
+  };`);
+  const pairAt = (first, second) => until(async () => {
+    const positions = await pair.evaluateAll(rows => rows.map(row => {
+      const dot = row.querySelector('.dialkit-slider-default').getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      return [Number(row.getAttribute('aria-valuenow')), Math.round(100 * (dot.x + dot.width / 2 - box.x) / box.width)];
+    }));
+    return JSON.stringify(positions) === JSON.stringify([[first, first], [second, second]]);
+  }, 'Pair readouts and dots should agree at ' + first + '/' + second);
+  changePair(20);
+  await pairAt(28, 72);
+  await enter(p, 7);
+  await pairAt(27, 73);
+  await enter(p, 8);
+  await pairAt(28, 72);
+  changePair(40);
+  await pairAt(48, 72);
   console.log('Sidebar Save, callback-only HMR, retirement and restoration without extra undo passed.');
   assert.deepEqual(errors, []);
 } finally {

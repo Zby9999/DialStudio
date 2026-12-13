@@ -179,11 +179,29 @@ async function browse(address) {
   assert.ok(await input.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'the full signed number fits beside a long label');
   await page.keyboard.press('Escape');
   await reaches(-2147483648);
+  const touch = await page.context().newCDPSession(page);
+  const first = await selected.boundingBox();
+  const swipe = async (type, x) => touch.send('Input.dispatchTouchEvent', {
+    type, touchPoints: x === undefined ? [] : [{ x, y: first.y + 20 }],
+  });
+  await swipe('touchStart', 200);
+  await swipe('touchMove', 200 - first.width - 6);
+  await swipe('touchEnd');
+  await reaches(-2147483647);
+  await page.keyboard.press('ControlOrMeta+z');
+  await reaches(-2147483648);
   await selected.tap();
   await page.keyboard.press('ArrowLeft');
   await reaches(2147483647);
   await page.reload();
   await reaches(2147483647);
+  for (let seed = 1; seed <= 12; seed++) {
+    await enter(seed);
+    assert.ok(await page.locator('iframe[data-dialstudio-preview]').count() <= 1);
+  }
+  await reaches(12);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await picture(12, 62, 0);
   assert.deepEqual(errors, []);
   await page.close();
 }
@@ -218,6 +236,8 @@ async function compareMotion(address, deviceScaleFactor) {
   const paused = await live.innerText();
   assert.match(paused, /^7 \/ (4\.99|5\.00)/);
   const original = await picture();
+  const modified = () => fs.statSync(path.join(work, 'stripes.json')).mtimeMs;
+  const stamp = modified();
   const before = read('stripes');
   await next.hover();
   await peek.waitFor();
@@ -235,12 +255,14 @@ async function compareMotion(address, deviceScaleFactor) {
   await peek.waitFor({ state: 'detached' });
   assert.ok(original.equals(await picture()), 'exit reveals the unchanged live drawing');
   assert.equal(read('stripes'), before);
+  assert.equal(modified(), stamp, 'hover and exit leave the file untouched');
   await next.hover();
   await peek.waitFor();
   await next.click();
   await peek.waitFor({ state: 'detached' });
   await until(async () => saved() === 8 && await selected() === '8', 'selection persisted');
   assert.equal(await live.innerText(), first);
+  assert.deepEqual(JSON.parse(read('stripes')).values, { pattern: 8, size: 32, pitch: 2 });
   assert.ok(hovered.equals(await picture()), 'selecting the preview preserves every displayed pixel');
   await page.keyboard.press('ControlOrMeta+z');
   await until(async () => saved() === 7 && await selected() === '7', 'one undo restores the original');
