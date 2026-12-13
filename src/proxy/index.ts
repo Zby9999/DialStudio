@@ -409,7 +409,8 @@ function byteRange(header: string, size: number): { start: number; end: number }
   if (!match) return;
   const [, first, last] = match;
   if (!first && !last) return;
-  if (first && last && Number(first) > Number(last)) return;
+  // Check the original bounds before rounding or clamping them to the file.
+  if (first && last && BigInt(first) > BigInt(last)) return;
   const start = first ? Number(first) : Math.max(0, size - Number(last));
   if (start >= size) return 'unsatisfiable';
   const end = first && last ? Math.min(Number(last), size - 1) : size - 1;
