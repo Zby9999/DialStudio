@@ -7,13 +7,24 @@
 //   values of a locked pair, a click on a reset button.
 // - What one command wrote to Subject files: one `set` or `batch` shares a command ID and a fallback mtime.
 //   Watcher delivery can be much later. An intervening step on top still separates the changes.
+import type { SeedState } from '../seed-rules';
 import type { DialValue } from './DialStore';
 import { VALUE_HISTORY_LIMIT } from '../writer/protocol';
 
 export type PresetSelection = { before: string | null; after: string | null };
-export type HistoryChange = { panelId: string; path: string; before: DialValue; after: DialValue; preset?: PresetSelection };
+export type DeferredValues = { values: Record<string, DialValue>; state?: SeedState };
+export type HistoryChange = {
+  panelId: string;
+  path: string;
+  before: DialValue;
+  after: DialValue;
+  preset?: PresetSelection;
+  /** Before first mount the command can change which provisional values
+   * are explicit, even when no number changes. Resolve both sides later. */
+  generation?: { before: DeferredValues; after: DeferredValues };
+};
 /** A value to put back: `before` of each change on undo, `after` on redo. */
-export type HistoryApply = { panelId: string; path: string; value: DialValue; preset?: string | null };
+export type HistoryApply = { panelId: string; path: string; value: DialValue; preset?: string | null; generation?: SeedState };
 
 type Step = Map<string, HistoryChange> & { gesture?: string };
 
@@ -85,16 +96,38 @@ export class ValueHistory {
       else if (this.open?.key !== 'gesture') this.open = null;
     }
     if (revision !== null && this.fromFiles?.step !== step) this.fromFiles = { step, revision };
+    this.undone = [];
     for (const change of changes) {
       const earlier = step.get(keyOf(change));
       step.set(keyOf(change), earlier ? { ...earlier, after: change.after } : change);
     }
-    this.undone = [];
     // A drag that came back where it began, or typing taken back in the field, changed nothing: no step for it.
-    if ([...step.values()].every((change) => this.same(change.before, change.after))) {
+    if ([...step.values()].every((change) => this.same(change.before, change.after) && !change.generation)) {
       this.done.splice(this.done.lastIndexOf(step), 1);
       if (this.open?.step === step) this.open = null;
       if (this.fromFiles?.step === step) this.fromFiles = null;
+    }
+  }
+
+  /** Resolve pending selections in place, including commands that only
+   * changed explicit keys. Keep unrelated edits in their original steps. */
+  complete(panelId: string, resolve: (input: DeferredValues) => DeferredValues) {
+    for (const stack of [this.done, this.undone]) {
+      for (const step of [...stack]) {
+        const entry = [...step.values()].find(c => c.panelId === panelId && c.generation);
+        if (!entry?.generation) continue;
+        const before = resolve(entry.generation.before);
+        const after = resolve(entry.generation.after);
+        if (before.state?.pending || after.state?.pending) continue;
+        for (const [key, change] of step) if (change.panelId === panelId) step.delete(key);
+        for (const [path, value] of Object.entries(after.values)) {
+          if (this.same(before.values[path], value)) continue;
+          const change: HistoryChange = { panelId, path, before: before.values[path], after: value };
+          if (path === after.state?.key) change.generation = { before, after };
+          step.set(keyOf(change), change);
+        }
+        if (!step.size) stack.splice(stack.indexOf(step), 1);
+      }
     }
   }
 
@@ -105,7 +138,7 @@ export class ValueHistory {
     const step = this.done.pop();
     if (!step) return null;
     this.undone.push(step);
-    return [...step.values()].map(({ panelId, path, before, preset }) => ({ panelId, path, value: before, preset: preset?.before }));
+    return [...step.values()].map(({ panelId, path, before, preset, generation }) => ({ panelId, path, value: before, preset: preset?.before, generation: generation?.before.state }));
   }
 
   /** The values to put back to redo the last undone step, or null when there is none. */
@@ -115,6 +148,6 @@ export class ValueHistory {
     const step = this.undone.pop();
     if (!step) return null;
     this.done.push(step);
-    return [...step.values()].map(({ panelId, path, after, preset }) => ({ panelId, path, value: after, preset: preset?.after }));
+    return [...step.values()].map(({ panelId, path, after, preset, generation }) => ({ panelId, path, value: after, preset: preset?.after, generation: generation?.after.state }));
   }
 }

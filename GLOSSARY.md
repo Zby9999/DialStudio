@@ -57,15 +57,24 @@ _Avoid_: 描述 (description), 备注 (remark)
 ### Values
 
 **Default value (默认值)**:
-The value the author declares for a control, and the value a reset returns to. Agents do not normally change it.
+The value a reset returns to. For a generated control this is its Seed default for the current choice. Other controls use their declared defaults.
 _Avoid_: 初始值 (initial value), 基准值 (baseline value)
 
+**Declared default (声明默认值)**:
+The value the author supplies in code, including an implied default when the declaration omits it. The Subject file records these in `defaults`.
+
+**Seed default (Seed 默认值)**:
+The value a Subject generates for a control from its selected Seed before tuning. The effective defaults for the Subject combine these values with the selected Seed and the declared defaults of all remaining controls.
+
+**Seed rule (Seed 规则)**:
+A declaration on a Seed that chooses a value for a control in the same Subject. Its key names the value, including either member of a Pair. A synchronous `derive` function can coordinate several values and override a rule.
+
 **Detent (停顿)**:
-When a slider is dragged past its default value, the value holds at the default for a short stretch of pointer travel, then follows the pointer again once past it. Dragging only; the keyboard and typed numbers have none.
+When a slider is dragged past its default value for the current choice, the value holds at the default for a short stretch of pointer travel, then follows the pointer again once past it. Dragging only; the keyboard and typed numbers have none.
 _Avoid_: 吸附 (snap), 磁吸 (magnet), snap
 
 **Reset button (reset 按钮)**:
-The button a control without a track shows when its current value differs from the default; clicking it returns to the default. It does not appear when the value equals the default.
+The button a control without a track shows when its current value differs from the default for the current choice. Clicking it returns to that default. It does not appear when the value equals the default.
 _Avoid_: 重置全部 (reset all), 恢复按钮 (restore button)
 
 **Current value (当前值)**:
@@ -73,11 +82,11 @@ The value a control has in effect right now. Every change is kept automatically,
 _Avoid_: 已存值 (stored value), persist 值 (persisted value)
 
 **Retired value (退役值)**:
-A tuned current value whose control left the code, kept under `retired` in the Subject's file with the default and declaration it had. It applies to nothing and is not shown in the sidebar; when the code declares a control of that key and type again, it becomes the current value again. An untouched value is not kept. Only `dialstudio discard` deletes one, so removing a control from the code never loses what was tuned.
+A tuned current value whose control left the code, kept under `retired` in the Subject's file with the default and declaration it had. It applies to nothing and is not shown in the sidebar; when the code declares a control of that key and type again, it becomes the current value again. An untouched generated value is not kept. A value tuned away from its previous Seed default is kept even when it equals the declared default. Only `dialstudio discard` deletes one, so removing a control from the code never loses what was tuned.
 _Avoid_: 留存值 (留存 means a current value being kept), 已删除的值 (deleted value), 回收站 (recycle bin), 归档 (归档 is Archive, for Subjects)
 
 **Save (保存)**:
-The explicit operation that makes the current values the new default values; it happens only when the user asks for it.
+The explicit operation that writes a changed Seed and eligible tuning to the declared defaults in code. A control other than the Seed must differ from both its effective and declared defaults. Save waits for pending generation to finish.
 _Avoid_: 提升为默认 (promote to default), 固定下来 (pin down), 写回 (write back), 烘焙 (bake)
 
 **Color token (颜色 token)**:
@@ -85,7 +94,7 @@ A CSS variable on the page's root element whose value is a colour (such as `--br
 _Avoid_: 色板 (swatches), 调色板 (palette), 主题色 (theme colour), 颜色变量 (colour variable; a variable is not always a colour)
 
 **Seed variant (Seed 变体)**:
-The result of one combination of the Work’s Seed values. Only the current choice and its tuning persist. A workbench tab remembers tuning for other choices in memory.
+The result of one combination of the Work’s Seed values. Each Subject generates its own defaults. The full combination identifies the tuning to recall. Only the current choice and its tuning persist. A workbench tab remembers tuning for other choices in memory.
 _Avoid_: 变体 (variant), 作品 (Work; a Seed variant is not a Work of its own)
 
 ### Interface

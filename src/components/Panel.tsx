@@ -46,6 +46,9 @@ export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange,
     onOpenChange?.(open);
   }, [onOpenChange, panel.id]);
 
+  // HMR can publish a value snapshot before the parent has rendered the
+  // matching declaration. Never render a removed slider with no value.
+  const current = DialStore.getPanel(panel.id) ?? panel;
   const renderControls = () => (
     <>
       {panel.labelErrors?.length ? (
@@ -53,7 +56,7 @@ export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange,
           {panel.labelErrors.map((error) => <li key={error}>{error}</li>)}
         </ul>
       ) : null}
-      <ControlRenderer panelId={panel.id} controls={panel.controls} values={values} />
+      <ControlRenderer panelId={panel.id} controls={current.controls} values={values} />
     </>
   );
 

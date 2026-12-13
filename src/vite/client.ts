@@ -271,6 +271,10 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
       const mineEntries = mine[key] ?? {};
       const baseEntries = base[key] ?? {};
       for (const [entry, value] of Object.entries(mineEntries)) {
+        // A previous callback result is not a local edit. A second CLI
+        // command can make even an unchanged provisional value explicit.
+        if (key === 'values' && base.seedState?.pending && !mine.seedState?.pending &&
+            same(value, mine.seedState?.generated?.[entry])) continue;
         if (!same(value, baseEntries[entry])) merged[entry] = value;
       }
       for (const entry of Object.keys(baseEntries)) {
@@ -282,6 +286,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
     const retired = entries('retired');
     const owned = {};
     for (const key of ['defaults', 'declared']) if (key in mine) owned[key] = mine[key];
+    if (selecting || (!theirs.seedState?.pending && !same(mine.seedState, base.seedState))) owned.seedState = mine.seedState;
     return { ...rest, ...owned, values: selecting ? mine.values : entries('values'), ...(Object.keys(retired).length ? { retired } : {}) };
   };
   const bridge = {

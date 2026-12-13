@@ -284,7 +284,7 @@ export function synthDecl(c: WireControl, v: unknown, q: string, asConst: boolea
       if (isNum(c.step) && c.step !== inferred) parts.push(fmtNumber(c.step));
       return `[${parts.join(', ')}]`;
     }
-    case 'seed': return obj('seed', { default: v });
+    case 'seed': return skip('cannot synthesize a Seed without its rules and derive callback');
     case 'toggle': return String(v);
     case 'text': return obj('text', { default: v, placeholder: c.placeholder });
     case 'color': return obj('color', { default: v });
@@ -529,6 +529,7 @@ export function writeControl(ctx: Ctx, plan: Plan, pos: Ref, edit: ApplyEdit, ch
     return { ...o, note: `the explicit key declares ${describeKinds(kinds)}, so a later spread supplies this control; ${o.note}` };
   }
   const current = controlDefault(evalStatic(ctx.loader, pos.mod, pos.node));
+  if (edit.control.type === 'seed' && current !== edit.expected) return skip(CHANGED);
   if (current === UNKNOWN && !unknownMayBe(ctx, pos, edit.expected)) return skip(CHANGED);
   if (current !== UNKNOWN && !near(current, edit.expected)) {
     if (uncertain && override) {
@@ -603,6 +604,9 @@ function declare(ctx: Ctx, plan: Plan, pos: Ref, edit: ApplyEdit, chain: Ref[], 
       return writeScalar(ctx, plan, pos, v as number, chain, num(sliderDecimals(c)));
     }
     case 'seed':
+      if (node.type === 'ObjectExpression' && node.properties.some((p: N) => p.type === 'SpreadElement' || p.computed)) {
+        return skip('cannot safely change a Seed with spread or computed fields');
+      }
       return node.type === 'ObjectExpression' ? writeDefault(ctx, plan, { mod, node }, v as number, comp.chain) : skip(CHANGED);
     case 'toggle': return writeScalar(ctx, plan, pos, v as boolean, chain, () => String(v));
     case 'text': case 'color': case 'select': case 'image': {
@@ -727,6 +731,9 @@ export function writeConfigPath(ctx: Ctx, plan: Plan, root: Ref, segs: string[],
   const leaf = segs[segs.length - 1];
   const hit = findKey(ctx.loader, obj.mod, obj.node, leaf);
   const q = objectQuote(obj.node, ctx.quote);
+  if (edit.control.type === 'seed' && (uncertain || hit.where !== 'prop' || !hit.certain)) {
+    return skip('cannot safely change a Seed supplied by a spread or dynamic declaration');
+  }
   const appendOverride = (): Outcome => {
     const props = obj.node.properties as N[];
     const anchor = props.filter((p) => p.type === 'SpreadElement').pop() ?? null;
@@ -790,6 +797,29 @@ export function writePair(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], pairKey
   const decl = container(ctx, at.pos, [...chain, ...at.refs], `the pair "${pairKey}"`);
   const declared = evalStatic(ctx.loader, decl.ref.mod, decl.ref.node);
   if (!isObj(declared) || declared.type !== 'pair') return skip(`${CHANGED} (the source declares no pair "${pairKey}" here)`);
+  // Save omits generated members. Check the defaults that would actually
+  // remain in source, and whether the rule declaration can start locked.
+  const lock = edits.find(edit => edit.path === pairKey);
+  if (lock?.value === true) {
+    const config = evalStatic(ctx.loader, root.mod, root.node);
+    if (!isObj(config) || !isObj(declared.of)) return skip('cannot verify the locked Pair declaration');
+    const members = declared.of;
+    const keys = Object.keys(members);
+    const next = keys.map(key => edits.find(edit => edit.path === key)?.value ?? controlDefault(members[key]));
+    if (keys.length !== 2 || !isNum(next[0]) || next[0] !== next[1]) {
+      return skip('a locked Pair must have equal declared defaults');
+    }
+    for (const control of Object.values(config)) {
+      if (control === UNKNOWN || (isObj(control) && control.type === UNKNOWN)) {
+        return skip('cannot verify Seed rules for a locked Pair in a dynamic declaration');
+      }
+      if (!isObj(control) || control.type !== 'seed' || control.rules === undefined) continue;
+      const rules = control.rules;
+      if (!isObj(rules) || keys.every(key => Object.hasOwn(rules, key))) {
+        return skip('a locked Pair can have a Seed rule for only one member');
+      }
+    }
+  }
   const out = new Map<ApplyEdit, Outcome>();
   for (const edit of edits) {
     try {
