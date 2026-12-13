@@ -35,9 +35,11 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
       while (!signal.aborted && Date.now() < until) {
         const store = registry[Symbol.for(STORE_KEYS.DialStore)];
         if (store?.getSeeds?.().length) {
-          // A canvas may defer its first draw until the typeface is available.
-          // Wait once per viewport, before requesting the first Seed.
-          await page.fonts.ready;
+          // The page can request its canvas typeface on its first animation frame.
+          // Let the replica start painting before reading its font readiness.
+          const stopped = new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+          await Promise.race([paint(page.defaultView!), stopped]);
+          if (!signal.aborted) await Promise.race([page.fonts.ready, stopped]);
           return store;
         }
         await new Promise(resolve => win.setTimeout(resolve, 32));
