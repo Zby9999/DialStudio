@@ -21,6 +21,18 @@ const inputs = new WeakMap<object, { stamps: string; generation: number }>();
 export function viteTiming(pathname: string, server: ViteDevServer) {
   try {
     const parts = decodeURIComponent(pathname).split('/').filter(Boolean);
+    // Optimized imports can be served via /@fs/ from a workspace cache.
+    // Resolve only the configured optimizer directory, never an arbitrary
+    // absolute URL. Clients check these by basename under the normal route.
+    const deps = path.join(server.config.cacheDir, 'deps');
+    const name = parts.at(-1);
+    if (name && /^[\w.-]+\.js$/.test(name) && !name.startsWith('.') &&
+        (parts.slice(0, -1).join('/') === 'node_modules/.vite/deps' ||
+        (parts[0] === '@fs' && parts.slice(1, -1).join('/') === deps.replaceAll(path.sep, '/').replace(/^\//, '')))) {
+      const file = path.join(deps, name);
+      if (fs.realpathSync(file) === path.join(fs.realpathSync(deps), name)) return sourceTiming(file);
+      return;
+    }
     if (parts.some(part => part.startsWith('.') || part.includes('\\'))) return;
     if (pathname.endsWith('/')) parts.push('index.html');
     for (const root of [server.config.publicDir, server.config.root]) {

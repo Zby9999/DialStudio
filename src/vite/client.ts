@@ -123,7 +123,20 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
       if (request.status === 404) return withdrawn();
       if (request.status === 200) {
         const files = entries(JSON.parse(request.responseText));
-        if (preview) frame.dataset.dialstudioRevision = request.getResponseHeader('X-Dialstudio-Revision');
+        if (preview) {
+          frame.dataset.dialstudioRevision = request.getResponseHeader('X-Dialstudio-Revision');
+          // Worker imports and fetches have their own Resource Timing buffer.
+          // Show the drawing, but never reuse an unverifiable preview.
+          for (const name of ['Worker', 'SharedWorker']) {
+            if (typeof window[name] !== 'function') continue;
+            window[name] = new Proxy(window[name], {
+              construct(target, args, ctor) {
+                delete frame.dataset.dialstudioRevision;
+                return Reflect.construct(target, args, ctor);
+              },
+            });
+          }
+        }
         return files;
       }
     } catch {}

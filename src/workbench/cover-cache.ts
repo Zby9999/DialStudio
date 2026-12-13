@@ -27,8 +27,13 @@ export function sourcesFor(page: Document): Sources {
         url.pathname.endsWith('/@id/__x00__virtual:dialkit/source-writer') ||
         (url.pathname.includes('/@fs/') && url.pathname.endsWith('/vite/dist/client/env.mjs'))) continue;
     const version = entry.serverTiming?.find(metric => metric.name === 'dialstudio')?.description;
-    if (!version || (sources.has(url.pathname) && sources.get(url.pathname) !== version)) return [];
-    sources.set(url.pathname, version);
+    if (!version) return [];
+    // The host resolves opaque proxy receipts and optimizer basenames. No
+    // query string or absolute Vite workspace path belongs in IndexedDB.
+    const path = /^proxy-[a-f0-9-]{36}$/.test(version) ? '/__dialstudio/sources/' + version
+      : url.pathname.replace(/\/@fs\/.*\/node_modules\/\.vite\/deps\//, '/node_modules/.vite/deps/');
+    if (path.includes('/@fs/') || (sources.has(path) && sources.get(path) !== version)) return [];
+    sources.set(path, version);
   }
   return [...sources];
 }

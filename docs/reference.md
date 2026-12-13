@@ -338,7 +338,9 @@ On opening or returning to Multiview, Dialstudio compares the Subject snapshots 
 
 IndexedDB holds the resulting JPEGs, aspects, Work ids and revision metadata within the browser origin and project. It never stores Subject values or inactive Seed choices. Removing a Work from the manifest retires its picture on the next overview. You can clear the site's browser storage to discard all its Covers. If storage is unavailable, full or damaged, Multiview renders the pages again. No cache files go into the project.
 
-A capture with unverifiable dependencies, such as an external stylesheet, a virtual route or a forwarded server response, can appear in the overview but will be drawn again on the next visit. Restarting Vite refreshes its transforms and their Covers. A static server restarted on the same origin can reuse its Covers across browser launches.
+The Vite plugin checks optimized imports and inlined stylesheets as well as ordinary files. The forwarding proxy verifies an eligible page or asset by fetching it again from the local development server and comparing the response bytes. The browser keeps only an opaque reference for that request. Restarting Vite or the forwarding proxy starts a new set of checks and refreshes the Covers.
+
+A capture with unverifiable dependencies, such as an external stylesheet, a worker's imports, an authenticated proxy request or a partial media stream through the proxy, can appear in the overview but will be drawn again on the next visit. A static server restarted on the same origin can reuse its Covers across browser launches.
 
 A project without a manifest opens directly on the default stage. Existing `?page=` links still open a page with the implicit default values directory. An explicit `?work=` always selects by manifest id.
 

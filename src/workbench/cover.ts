@@ -178,8 +178,9 @@ export async function workCover(doc: Document, work: Work, signal: AbortSignal, 
   const remove = () => frame.remove();
   signal.addEventListener('abort', remove, { once: true });
   doc.body.append(frame);
+  let page: Document | undefined;
   try {
-    const page = await ready;
+    page = await ready;
     // An interrupted first read is read-only too, but its defaults must never
     // replace a real Cover. The queue will retry after removing this frame.
     if (frame.dataset.dialstudioSnapshot === 'retrying') return;
@@ -195,11 +196,15 @@ export async function workCover(doc: Document, work: Work, signal: AbortSignal, 
       await waitForArtwork(page, doc.defaultView!, signal, deadline);
       if (signal.aborted) return;
     }
+    if (page !== frame.contentDocument) return;
     if (!page.querySelector('canvas, video')) release();
     const sources = sourcesFor(page);
     const src = await capture(page, 768, signal, batch, sources);
     if (page.documentElement.hasAttribute('data-dialstudio-loading') || page !== frame.contentDocument) return;
     return { src, aspect, sources, revision: frame.dataset.dialstudioRevision };
+  } catch (error) {
+    // A development server can replace the document mid-snapshot.
+    if (!page || page === frame.contentDocument) throw error;
   } finally {
     signal.removeEventListener('abort', remove);
     remove();
