@@ -22,7 +22,18 @@ const ink = useDialKitController("Ink", {
 ink.setValues({ pattern: 8, size: 52 });
 ```
 
-Vanilla's `createDialKit` accepts the same declaration and returns a controller with the same methods. Choose a Seed through the page or CLI. A Seed has no slider. Its optional label and hint live in the Subject file like other controls.
+Vanilla's `createDialKit` accepts the same declaration and returns a controller with the same methods. Choose a Seed through Variants, the page or the CLI. Its optional label and hint live in the Subject file like other controls.
+
+#### Variants
+
+The strip appears below the stage when a visible Subject declares a Seed. If multiple Subjects have Seeds, choose the Subject in the sidebar to browse its Seed. Tuning a Subject without a Seed leaves the current strip available.
+
+- Scroll, drag or swipe to select the Cover at the left edge. One continuous gesture is one undo step. Click a Cover to select it directly. With the strip focused, use the left and right arrow keys to step through Seeds. Stepping past either integer limit wraps to the other end.
+- Type a signed integer and press Enter or leave the field to apply it. Escape cancels the edit. Invalid input returns to the current Seed. **Randomize** selects a different Seed.
+- Hover over another Cover to preview its rendering on the stage. The preview uses the same size and alignment as the live stage and follows its play bar, including while paused. Moving away reveals the live stage again. Previewing leaves the selection, Subject files and undo history alone. Covers use the Work's current viewport and each choice's own tuning.
+- Click the chevron to fold the Covers and keep the field and **Randomize** available. Collapsing the sidebar hides both Variants and the play bar above it. At widths of 620px or less the sidebar moves below the stage and scrolls separately.
+
+Use the CLI to declare a Seed with a label and a hint.
 
 ```sh
 dialstudio add ink.pattern seed 7 --label 图案 --hint 选择图案
