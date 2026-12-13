@@ -7,9 +7,6 @@ import type { StudioWork as Work } from '../studio/types';
 type Mount = (work?: Work, back?: () => void) => () => void;
 
 const studioStyles = `
-.dialstudio-capture {
-  position: fixed; top: 0; left: 0; opacity: 0; z-index: -1; border: none; pointer-events: none;
-}
 .dialstudio-multiview[hidden] { display: none; }
 .dialstudio-studio-error { margin: auto; max-width: 42em; color: var(--dial-text-primary); font: 14px/1.6 var(--dial-font-ui); }
 `;

@@ -16,6 +16,11 @@ export const ICON_SET = {
     "outline": ["<path d=\"M3.5 12.5 12.5 3.5 M6 3.5 H12.5 V10\"/>"],
     "tint": [""]
   },
+  "preview": {
+    "name": "eye",
+    "outline": ["<path d=\"M2 8 C3.4 5.2 5.6 3.75 8 3.75 C10.4 3.75 12.6 5.2 14 8 C12.6 10.8 10.4 12.25 8 12.25 C5.6 12.25 3.4 10.8 2 8 Z\"/><circle cx=\"8\" cy=\"8\" r=\"2.25\"/>"],
+    "tint": [""]
+  },
   "chevron": {
     "name": "chevron-down",
     "outline": [

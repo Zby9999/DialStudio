@@ -117,6 +117,9 @@ try {
     await click(a, 'Next');
     await a.waitForTimeout(400);
     await check([a, b], [7, 62, 0, 32], 'legacy');
+    await a.getByRole('region', { name: 'Variants' }).getByRole('option').nth(1).click();
+    await check([a, b], [7, 62, 0, 32], 'legacy');
+    assert.equal(await a.getByRole('spinbutton').inputValue(), '7', 'a refused choice keeps the original Seed');
     assert.deepEqual(read('title', 'legacy').values, { size: 60 });
     await Promise.all([a.close(), b.close()]);
   }

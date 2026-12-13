@@ -1,5 +1,6 @@
 // The host page the dev server returns at <base>__dialstudio. It loads the workbench bundle and the
 // control styles from beside it; the page itself goes in the stage. Shared by every way of serving it.
+import { variantsStyles } from './variants-styles';
 import { WORKBENCH_PATH } from './protocol';
 import { UI_FONT_ATTRIBUTE, UI_FONT_HREF } from '../ui-font';
 
@@ -61,16 +62,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
    longest (a grid), their right edges on the initials'. The list is fixed meanwhile, so the sidebar's overflow does not
    cut it (Sidebar.tsx places it), and the unseen initials keep the column's width, so the panel stays put. */
 .dialstudio-subject-name { display: none; }
-.dialstudio-subjects:hover > .dialstudio-subjects-list { position: fixed; top: var(--dialstudio-names-top, 0); right: var(--dialstudio-names-right, 0); animation: dialstudio-names-open 0.18s cubic-bezier(0.25, 1, 0.5, 1); }
-.dialstudio-subjects:hover > .dialstudio-subjects-list > .dialstudio-subject { padding: 0 10px; text-align: left; box-shadow: var(--dial-shadow-dropdown); }
-.dialstudio-subjects:hover .dialstudio-subject-initials { display: none; }
-.dialstudio-subjects:hover .dialstudio-subject-name { display: inline; }
+@media (min-width: 621px) {
+  .dialstudio-subjects:hover > .dialstudio-subjects-list { position: fixed; top: var(--dialstudio-names-top, 0); right: var(--dialstudio-names-right, 0); animation: dialstudio-names-open 0.18s cubic-bezier(0.25, 1, 0.5, 1); }
+  .dialstudio-subjects:hover > .dialstudio-subjects-list > .dialstudio-subject { padding: 0 10px; text-align: left; box-shadow: var(--dial-shadow-dropdown); }
+  .dialstudio-subjects:hover .dialstudio-subject-initials { display: none; }
+  .dialstudio-subjects:hover .dialstudio-subject-name { display: inline; }
+}
 @keyframes dialstudio-names-open { from { clip-path: inset(0 0 0 calc(100% - var(--dialstudio-names-from, 100%))); } to { clip-path: inset(0 -16px -16px -16px); } }
 @media (prefers-reduced-motion: reduce) { .dialstudio-subjects:hover > .dialstudio-subjects-list { animation: none; } }
 .dialstudio-sidebar-note { margin: 8px 4px; color: var(--dialstudio-note-text); }
-.dialstudio-sidebar-toggle, .dialstudio-sidebar-expand, .dialstudio-back { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; cursor: pointer; }
+.dialstudio-sidebar-toggle, .dialstudio-sidebar-expand { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; cursor: pointer; }
 .dialstudio-sidebar-toggle { flex: none; box-sizing: border-box; width: var(--dial-row-height, 24px); height: var(--dial-row-height, 24px); border-radius: var(--dial-radius, 6px); }
-.dialstudio-sidebar-toggle svg, .dialstudio-sidebar-expand svg, .dialstudio-back svg { width: 16px; height: 16px; }
+.dialstudio-sidebar-toggle svg, .dialstudio-sidebar-expand svg { width: 16px; height: 16px; }
 .dialstudio-sidebar-toggle:focus-visible { outline: 1px solid var(--dial-focus-ring); outline-offset: 1px; }
 /* The title bar's line already separates it from the first Section, so that Section draws no second line. */
 .dialstudio-sidebar .dialkit-folder-root > .dialkit-folder-content > .dialkit-folder-inner > .dialkit-folder:first-child { border-top: 0; margin-top: 0; }
@@ -78,11 +81,41 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
 .dialstudio-sidebar-toggle:hover { background: var(--dialstudio-toggle-hover-bg); color: var(--dialstudio-toggle-hover-text); }
 /* Where the collapse button was, the same size, in solid Slate. */
 .dialstudio-sidebar-expand { right: 8px; }
-.dialstudio-back { left: 8px; box-shadow: var(--dial-shadow-collapsed); }
-.dialkit-root:is(.dialstudio-sidebar-expand, .dialstudio-back) { position: fixed; top: 8px; z-index: 1; box-sizing: border-box; width: var(--dial-row-height, 26px); height: var(--dial-row-height, 26px); border-radius: var(--dial-radius, 2px); background: var(--dial-slate-800); color: var(--dial-slate-100); }
-:is(.dialstudio-sidebar-expand, .dialstudio-back):hover { background: var(--dial-slate-700); color: var(--dial-slate-50); }
-:is(.dialstudio-sidebar-expand, .dialstudio-back):focus-visible { outline: 1px solid var(--dial-slate-400); outline-offset: 1px; }
+.dialstudio-capture {
+  position: fixed; top: 0; left: 0; opacity: 0; z-index: -1; border: none; pointer-events: none;
+}
+.dialstudio-workbench[data-sidebar="closed"] :is(.dialstudio-variants, .dialstudio-playbar) { display: none; }
+.dialstudio-stage-area > .dialstudio-view-tools {
+  display: flex; position: absolute; top: 8px; left: 8px; gap: 8px; z-index: 1; pointer-events: none;
+}
+.dialstudio-stage-frame { position: relative; }
+.dialstudio-capture[data-dialstudio-peek] {
+  z-index: 1; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 1;
+}
+.dialstudio-view-tools > * {
+  box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  height: var(--dial-row-height); gap: 6px; padding: 0 8px;
+  border: 0; border-radius: var(--dial-radius); background: var(--dial-slate-800); color: var(--dial-slate-100);
+  font: var(--dial-font-size-label) var(--dial-font-ui); box-shadow: var(--dial-shadow-collapsed);
+}
+.dialstudio-view-tools button { pointer-events: auto; cursor: pointer; width: var(--dial-row-height); padding: 0; }
+.dialstudio-view-tools button:hover { background: var(--dial-slate-700); color: var(--dial-slate-50); }
+.dialstudio-view-tools button:focus-visible { outline: 1px solid var(--dial-focus-ring); outline-offset: 2px; }
+.dialstudio-view-tools .dialkit-icon { width: 16px; height: 16px; }
+.dialkit-root.dialstudio-sidebar-expand { position: fixed; top: 8px; z-index: 1; box-sizing: border-box; width: var(--dial-row-height, 26px); height: var(--dial-row-height, 26px); border-radius: var(--dial-radius, 2px); background: var(--dial-slate-800); color: var(--dial-slate-100); }
+.dialstudio-sidebar-expand:hover { background: var(--dial-slate-700); color: var(--dial-slate-50); }
+.dialstudio-sidebar-expand:focus-visible { outline: 1px solid var(--dial-slate-400); outline-offset: 1px; }
 .dialstudio-sidebar-expand[hidden] { display: none; }
+/* Leave enough room for the stage and its controls when the sidebar would squeeze them out. */
+@media (max-width: 620px) {
+  .dialstudio-workbench { flex-direction: column; }
+  .dialstudio-stage-area { flex: 1; min-height: 0; }
+  .dialstudio-sidebar {
+    height: 40%; min-width: 0;
+    border-left: 0; border-top: 1px solid var(--dialstudio-sidebar-border);
+  }
+  .dialstudio-sidebar-panel { flex: 1; }
+}
 `;
 
 function attr(value: string): string {
@@ -101,7 +134,7 @@ export function workbenchHtml(base: string): string {
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="${attr(UI_FONT_HREF)}" ${UI_FONT_ATTRIBUTE}>
 <link rel="stylesheet" href="${attr(dir + WORKBENCH_STYLES)}">
-<style>${LAYOUT}</style>
+<style>${LAYOUT}${variantsStyles}</style>
 <script type="module" src="${attr(dir + WORKBENCH_SCRIPT)}"></script>
 </head>
 <body>

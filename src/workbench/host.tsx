@@ -4,6 +4,7 @@
 // it at /__dialstudio (src/vite/index.ts, src/workbench/html.ts).
 // First: the store forwarders must be in place before any store code in this bundle runs.
 import { bindStage, releaseStage } from './forward';
+import { bindVariants } from './stage-variants';
 import { mountStudio } from './studio';
 import { createRoot, type Root } from 'react-dom/client';
 import { listenForShortcuts } from '../shortcut-utils';
@@ -100,6 +101,9 @@ export function mountWorkbench(container: HTMLElement): void {
 function mountPage(container: HTMLElement, base: string, work?: StudioWork, back?: () => void, drafts?: Map<string, VariantEdits>) {
   const { stage, stageArea, sidebar, content, collapse, expand, playbar } = buildLayout(container);
   if (work) stage.dataset.dialstudioWork = work.id;
+  const tools = container.ownerDocument.createElement('div');
+  tools.className = 'dialkit-root dialstudio-view-tools';
+  stageArea.append(tools);
   const unregisterStage = registerPopupStage(stage);
   const escape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing || inTextEntry(event)) return;
@@ -109,7 +113,7 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork, back
   if (back) {
     const previous = button(container.ownerDocument, 'dialstudio-back', 'Back to Multiview', 'back');
     previous.addEventListener('click', back);
-    stageArea.append(previous);
+    tools.append(previous);
     window.addEventListener('keydown', escape);
   }
   if (work?.aspect) showAspect(stageArea, work.aspect);
@@ -157,7 +161,10 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork, back
   // The sidebar's components and the controls' own shortcuts, bound to the document now in the stage.
   let root: Root | null = null;
   let stopShortcuts: (() => void) | null = null;
+  let variants: ReturnType<typeof bindVariants> | undefined;
   const unbind = () => {
+    variants?.destroy();
+    variants = undefined;
     // Copy only data into the host realm. Keeping the iframe's objects
     // would retain its document and its store across visits.
     if (root && work && drafts && DialStore.leaveWork) {
@@ -225,7 +232,9 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork, back
       // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
       stopShortcuts = listenForShortcuts(win);
       root = createRoot(content);
-      root.render(<WorkbenchSidebar playbar={stagePlaybar} collapse={collapse} />);
+      // A project can still vendor a browser build from before Seed support.
+      if (typeof DialStore.getSeeds === 'function') variants = bindVariants(stage, stageArea, tools, DialStore);
+      root.render(<WorkbenchSidebar playbar={stagePlaybar} collapse={collapse} onSubject={variants?.choose} />);
     };
     relayWriter();
     bind();

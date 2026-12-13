@@ -15,6 +15,7 @@ const RADII = [0, 1, 2, 3, 4];
 /** Role in the panel → IconMCP icon name. */
 const ROLES = {
   back: 'arrow-left',
+  preview: 'eye',
   'arrow-up-right': 'arrow-up-right',
   chevron: 'chevron-down',
   close: 'close',

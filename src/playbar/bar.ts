@@ -2,6 +2,7 @@
 // same one. It shows a store's state and drives it; the store may live in another document (the stage's), so it
 // is reached only through its methods.
 import type { PlaybarState, PlaybarStoreType } from './store';
+import { iconElement } from '../dial-icon';
 import { REPLAY_LABEL } from './replay';
 
 export type PlaybarView = {
@@ -16,10 +17,6 @@ export function formatPlaybarTime(time: number): string {
   return `${Math.max(0, time).toFixed(2)}s`;
 }
 
-const PLAY = '▶';
-const PAUSE = '❚❚';
-const REPLAY = '↺';
-
 export function createPlaybarView(doc: Document): PlaybarView {
   const element = doc.createElement('div');
   // `.dialkit-root` for the --dial-* variables, like the sidebar.
@@ -29,18 +26,18 @@ export function createPlaybarView(doc: Document): PlaybarView {
   element.setAttribute('aria-label', 'Play bar');
   element.hidden = true;
 
-  const button = (name: string, label: string, glyph: string) => {
+  const button = (name: string, label: string, icon: 'play' | 'replay') => {
     const el = doc.createElement('button');
     el.type = 'button';
     el.className = 'dialstudio-playbar-button';
     el.dataset.playbar = name;
     el.setAttribute('aria-label', label);
     el.title = label;
-    el.textContent = glyph;
+    el.append(iconElement(icon, undefined, doc));
     return el;
   };
-  const toggle = button('toggle', 'Play', PLAY);
-  const replay = button('replay', REPLAY_LABEL, REPLAY);
+  const toggle = button('toggle', 'Play', 'play');
+  const replay = button('replay', REPLAY_LABEL, 'replay');
 
   const track = doc.createElement('div');
   track.className = 'dialstudio-playbar-track';
@@ -75,7 +72,8 @@ export function createPlaybarView(doc: Document): PlaybarView {
     const label = state.playing ? 'Pause' : 'Play';
     toggle.setAttribute('aria-label', label);
     toggle.title = `${label} (Space)`;
-    toggle.textContent = state.playing ? PAUSE : PLAY;
+    const icon = state.playing ? 'pause' : 'play';
+    if (toggle.firstElementChild?.getAttribute('data-icon') !== icon) toggle.replaceChildren(iconElement(icon, undefined, doc));
     const fraction = state.duration > 0 ? state.time / state.duration : 0;
     const percent = `${fraction * 100}%`;
     fill.style.width = percent;

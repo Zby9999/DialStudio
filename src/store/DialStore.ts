@@ -238,6 +238,7 @@ type SubjectFileChange = {
  * are kept: without a bridge (a production build, a page no dev server serves) values live in memory.
  */
 export interface SubjectFileBridge {
+  readOnly?: boolean;
   /** Files already in this Work, including Subjects not yet mounted on this visit. */
   subjects?(): Iterable<string>;
   /** The Subject's file as it is on disk, or null when it has none. */
@@ -1151,6 +1152,21 @@ class DialStoreClass {
     }
     for (const { id, path, value } of seeds) result.get(id)![path] = value;
     return result;
+  }
+
+  /** Only a read-only replica accepts a render request. Publish the whole snapshot
+   * before notifying any renderer, so sibling Subjects always see the same Seed. */
+  renderVariant(values: ReadonlyMap<string, Values>): void {
+    if (!subjectFileBridge()?.readOnly) throw new Error('Variants must be rendered on a read-only page.');
+    const changed: string[] = [];
+    for (const [id, input] of values) {
+      const panel = this.subject(id);
+      if (!panel || sameDialValue(panel.values, input)) continue;
+      panel.values = cloneDialValue(input);
+      this.snapshots.set(id, { ...panel.values });
+      changed.push(id);
+    }
+    this.notifyTogether(changed);
   }
 
   private rememberVariant(): void {

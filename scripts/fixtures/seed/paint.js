@@ -5,7 +5,8 @@ function paint({ pattern, size }, paper) {
   const caption = [pattern, size, palette, gap].join('/');
   output.value = caption;
   // Count every invocation, even if it draws the same composition twice.
-  console.info('Print ' + caption);
+  const preview = window.frameElement?.hasAttribute('data-dialstudio-preview');
+  console.info((preview ? 'Cover ' : 'Print ') + caption);
   ctx.fillStyle = paper ? 'rgb(' + (pattern & 255) + ',' + gap + ',' + (80 + palette) + ')' : '#eee';
   ctx.fillRect(0, 0, 480, 320);
   ctx.fillStyle = 'rgb(240,' + size + ',85)';

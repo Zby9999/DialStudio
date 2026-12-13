@@ -57,12 +57,17 @@ function placeNames(nav: HTMLElement) {
  * `playbar`: the stage's play bar store, for the title bar's replay button (#58). `collapse`: the host's collapse
  * button, shown at the right end of the title bar.
  */
-export function WorkbenchSidebar({ playbar, collapse }: { playbar: PlaybarSource; collapse: HTMLButtonElement }) {
+export function WorkbenchSidebar({ playbar, collapse, onSubject }: {
+  playbar: PlaybarSource;
+  collapse: HTMLButtonElement;
+  onSubject?: (id?: string) => void;
+}) {
   const panels = useSyncExternalStore(subscribe, getPanels, getPanels);
   // The person's last choice, kept even while its Subject is off the page, so it comes back with it.
   const [chosen, setChosen] = useState(() => readChosenSubject(storage()));
   const subjects = sidebarSubjects(panels);
   const shown = shownSubject(subjects, chosen);
+  useLayoutEffect(() => onSubject?.(shown), [shown, onSubject]);
   const initials = subjectInitials(subjects);
   // Every Subject on the page archived: show none of them (DialRoot with no `subject` would show them all).
   const allArchived = subjects.length === 0 && panels.length > 0;
