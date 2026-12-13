@@ -398,6 +398,19 @@ function forward(req: http.IncomingMessage, res: http.ServerResponse, port: numb
   send(['127.0.0.1', '::1']);
 }
 
+/** Ignore malformed or multipart ranges. Only a valid range with no matching bytes gets a 416. */
+function byteRange(header: string, size: number): { start: number; end: number } | 'unsatisfiable' | undefined {
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header);
+  if (!match) return;
+  const [, first, last] = match;
+  if (!first && !last) return;
+  if (first && last && Number(first) > Number(last)) return;
+  const start = first ? Number(first) : Math.max(0, size - Number(last));
+  if (start >= size) return 'unsatisfiable';
+  const end = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  return { start, end };
+}
+
 /** A file of the served folder; a folder answers with its index.html. Dot-files and anything outside the folder are not served. */
 function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: string, pathname: string, search: string, prelude: () => string, logger: Logger): void {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -444,17 +457,30 @@ function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: str
   const type = TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
   const textual = /^text\/|javascript|json|xml|svg/.test(type);
   const headers: http.OutgoingHttpHeaders = { 'content-type': textual ? `${type}; charset=utf-8` : type, 'cache-control': 'no-cache' };
-  if (req.method !== 'HEAD' && isDocument(req, type)) {
+  const document = isDocument(req, type);
+  if (req.method !== 'HEAD' && document) {
     res.writeHead(200, headers);
     injectInto(fs.createReadStream(file), res, prelude, logger);
     return;
   }
-  res.writeHead(200, { ...headers, 'content-length': stat.size });
+  if (!document) headers['accept-ranges'] = 'bytes';
+  // This server has no representation validators, so If-Range needs the complete file.
+  const range = req.method === 'GET' && req.headers.range && !req.headers['if-range']
+    ? byteRange(req.headers.range, stat.size) : undefined;
+  if (range === 'unsatisfiable') {
+    res.writeHead(416, { ...headers, 'content-range': `bytes */${stat.size}`, 'content-length': 0 }).end();
+    return;
+  }
+  if (range) headers['content-range'] = `bytes ${range.start}-${range.end}/${stat.size}`;
+  headers['content-length'] = range ? range.end - range.start + 1 : stat.size;
+  res.writeHead(range ? 206 : 200, headers);
   if (req.method === 'HEAD') {
     res.end();
     return;
   }
-  fs.createReadStream(file).on('error', (error) => {
+  const stream = fs.createReadStream(file, range);
+  res.on('close', () => stream.destroy());
+  stream.on('error', (error) => {
     logger.warn(`[dialstudio] couldn't read ${file}: ${error.message}`);
     res.destroy();
   }).pipe(res);

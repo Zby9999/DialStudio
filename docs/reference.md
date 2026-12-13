@@ -346,6 +346,8 @@ Vite serves the workbench itself. For Next.js and for sites without a bundler, D
 - **Next.js**: `withDialKit` starts the proxy with `next dev` and prints `[dialstudio] Workbench: http://localhost:<port>/__dialstudio`. The proxy forwards every other request to `next dev`, WebSocket hot updates included. Values are kept for pages opened through the proxy's port, not on `next dev`'s own. The port is the one the project used last (kept in `node_modules/.cache/dialstudio/workbench.json`), or a free one; `withDialKit(nextConfig, { workbenchPort: 4000 })` fixes it.
 - **No bundler**: `npx dialstudio serve [<folder>] [--port <n>]` serves the folder (default: the current one) as a static site and prints `Page:` and `Workbench:` addresses. Values go in `<folder>/dialstudio/`. Files and folders whose names start with `.` are not served, and nothing outside the folder is, so a page that loads `../shared/x.js` needs the parent folder served. A plain site has no hot updates; reload the stage to see code changes.
 
+For static assets, `dialstudio serve` accepts one byte range per GET request. A request such as `Range: bytes=128-191` returns those 64 bytes with status 206 if the file is long enough. Open-ended and suffix ranges work too. A range outside the file returns 416. Invalid or multipart ranges fall back to the full file. HEAD returns the full file's headers without a body. HTML pages that receive the workbench script are always sent whole.
+
 The proxy listens on `localhost` only and answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]`; it takes a Subject file only from a page of its own origin.
 
 ### Production
