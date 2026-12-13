@@ -20,7 +20,7 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
   let busy = false;
   let disposed = false;
   let current: ReturnType<typeof replica> | undefined;
-  let peek: ReturnType<typeof replica> | undefined;
+  let peek: (ReturnType<typeof replica> & { seed: number }) | undefined;
   const badge = doc.createElement('span');
   const caption = doc.createTextNode('');
   badge.append(iconElement('preview', undefined, doc), caption);
@@ -95,6 +95,8 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
     const key = JSON.stringify([stage.clientWidth, stage.clientHeight, ...input]);
     if (cover.key === key) return;
     cover.key = key;
+    // The hovered Seed can stay put while another Subject changes its picture.
+    if (peek?.seed === seed) preview(seed, input);
     const still = stills.get(seed);
     if (still?.key === key) {
       pending.delete(seed);
@@ -132,13 +134,13 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
     };
   }
 
-  function preview(seed: number | null) {
+  function preview(seed: number | null, input?: Snapshot) {
     badge.remove();
     peek?.stop();
     peek = undefined;
     if (seed === null || disposed) return;
-    const shown = peek = replica(stage.clientWidth, stage.clientHeight);
-    void shown.draw(inputs(seed)).then(page => {
+    const shown = peek = { seed, ...replica(stage.clientWidth, stage.clientHeight) };
+    void shown.draw(input ?? inputs(seed)).then(page => {
       if (!page || peek !== shown) return;
       caption.data = 'Preview Seed ' + (seed < 0 ? '−' : '') + String(Math.abs(seed)).padStart(3, '0');
       tools.append(badge);

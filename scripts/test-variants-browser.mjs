@@ -67,10 +67,19 @@ async function browse(address) {
   await page.getByText('选择图案', { exact: true }).waitFor();
   await page.mouse.move(20, 100);
   await picture(8, 62, 0);
+  await choice(8).hover();
+  const peek = page.frameLocator('iframe[data-dialstudio-peek]');
+  await peek.getByText('8/62/0/32').waitFor();
+  const firstPreview = await peek.locator('canvas').screenshot();
   cli('set', 'paper.palette', '110');
   await reaches(7, 62, 110);
   await picture(7, 62, 110);
   await picture(8, 62, 110);
+  await peek.getByText('8/62/110/32').waitFor();
+  assert.notDeepEqual(await peek.locator('canvas').screenshot(), firstPreview);
+  await page.mouse.move(20, 100);
+  await page.locator('iframe[data-dialstudio-peek]').waitFor({ state: 'detached' });
+  await reaches(7, 62, 110);
   await page.keyboard.press('ControlOrMeta+z');
   await reaches(7);
   await picture(8, 62, 0);
@@ -92,7 +101,6 @@ async function browse(address) {
   const canvas = stage.locator('canvas');
   const original = await canvas.screenshot();
   await choice(8).hover();
-  const peek = page.frameLocator('iframe[data-dialstudio-peek]');
   await peek.getByText('8/62/0/32').waitFor();
   assert.notDeepEqual(await peek.locator('canvas').screenshot(), original);
   assert.equal(await input.inputValue(), '7');

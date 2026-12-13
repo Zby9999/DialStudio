@@ -232,8 +232,10 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork, back
       // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
       stopShortcuts = listenForShortcuts(win);
       root = createRoot(content);
-      // A project can still vendor a browser build from before Seed support.
-      if (typeof DialStore.getSeeds === 'function') variants = bindVariants(stage, stageArea, tools, DialStore);
+      // Older vendored builds can support Seed selection without read-only rendering.
+      if (typeof DialStore.getSeeds === 'function' && typeof DialStore.renderVariant === 'function') {
+        variants = bindVariants(stage, stageArea, tools, DialStore);
+      }
       root.render(<WorkbenchSidebar playbar={stagePlaybar} collapse={collapse} onSubject={variants?.choose} />);
     };
     relayWriter();
