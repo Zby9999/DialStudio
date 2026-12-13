@@ -29,7 +29,7 @@ async function open(id, preview = false) {
   await page.evaluate(({id, preview}) => {
     const frame = document.createElement('iframe');
     frame.name = 'scene';
-    frame.dataset.dialstudioWork = id;
+    if (id !== null) frame.dataset.dialstudioWork = id;
     frame.dataset.dialstudioStage = '';
     if (preview) frame.dataset.dialstudioPreview = '';
     frame.src = '/scene.html';
@@ -52,12 +52,27 @@ try {
       window.hero = DialKit.createDialKit('Hero', {size: [40,0,100,1],gap: [8,0,32,1]}, {id:'hero'});
     </script></body>`);
   for (const id of ['first', 'second']) fs.mkdirSync(path.dirname(file(id)), { recursive: true });
-  list('first', 'second');
   write('second', 32);
   fs.writeFileSync(file('first'), '{"values":');
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const exits = process.listeners('exit');
   proxy = await serve();
+  // A temporary outage cannot leave editable controls bound to a throwaway
+  // registration. Exercise the actual host, including its parent navigation.
+  const bench = await browser.newPage();
+  await bench.goto(proxy.workbench + '?page=/scene.html');
+  const stage = bench.locator('iframe[data-dialstudio-stage]').first();
+  await stage.waitFor();
+  await bench.getByRole('slider').first().waitFor();
+  list('first', 'second');
+  await stage.evaluate(frame => {
+    frame.dataset.dialstudioWork = 'first';
+    frame.contentWindow.location.reload();
+  });
+  await bench.frameLocator('iframe[data-dialstudio-stage]').getByRole('alertdialog').waitFor({ timeout: 4500 });
+  await bench.waitForTimeout(220);
+  assert.equal(await bench.getByRole('slider').count(), 0, 'temporary values are not editable');
+  await bench.close();
   const [a, preview] = await Promise.all([open('first'), open('first', true)]);
   await a.page.frameLocator('iframe[name=scene]').getByRole('alertdialog').waitFor();
   await a.page.getByRole('button', { name: 'Back' }).click({ timeout: 2000 });
@@ -79,6 +94,16 @@ try {
   await a.expect(72);
   assert.equal(await preview.size(), 85, 'a recovered preview is still read-only');
   assert.equal(await b.size(), 32);
+  fs.unlinkSync(manifest);
+  const delayed = await open('second');
+  await a.set(65);
+  await delayed.page.frameLocator('iframe[name=scene]').getByRole('alertdialog').waitFor({ timeout: 3000 });
+  await a.page.waitForTimeout(350);
+  assert.equal(read('first'), 72);
+  list('first', 'second');
+  await delayed.expect(32);
+  await until(() => read('first') === 65, 'a missing manifest during file replacement preserves unsaved edits');
+  await delayed.page.close();
   const {port} = proxy;
   await proxy.close();
   assert.deepEqual(process.listeners('exit'), exits, 'closing the server releases all Work inboxes');
@@ -98,6 +123,21 @@ try {
   await a.page.waitForTimeout(350);
   assert.equal(read('first'), 57, 'withdrawn Works cannot write');
   assert.equal(read('second'), 22);
+  fs.mkdirSync(path.dirname(file('default')), {recursive: true});
+  write('default', 27);
+  list('second', 'default');
+  const [named, legacy] = await Promise.all([open('default'), open(null)]);
+  await named.expect(27);
+  await legacy.expect(27);
+  list('second');
+  write('default', 31);
+  await legacy.expect(31);
+  await named.page.waitForTimeout(250);
+  assert.equal(await named.size(), 27, 'a withdrawn explicit default stops following legacy edits');
+  await legacy.set(33);
+  await until(() => read('default') === 33, 'legacy changes are independent of membership');
+  await named.page.waitForTimeout(250);
+  assert.equal(await named.size(), 27, 'a withdrawn explicit default ignores page changes too');
   assert.deepEqual(errors, []);
   console.log('Named snapshots, temporary read failures, preview recovery, reconnect and withdrawal are isolated');
 } finally {

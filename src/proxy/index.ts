@@ -213,7 +213,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
         logger.warn(`[dialstudio] ignored a Subject write: ${write}`);
         return;
       }
-      keepSubjectWrite(files, write, (change) => broadcast(SUBJECT_CHANGED_EVENT, change), (text) => logger.error(`[dialstudio] ${text}`));
+      keepSubjectWrite(files, write, (change) => studio.publish(files.work, change), (text) => logger.error(`[dialstudio] ${text}`));
     });
   };
 

@@ -150,7 +150,9 @@ export function mountWorkbench(container: HTMLElement): void {
     stopWaiting();
     unbind();
     const win = stage.contentWindow;
-    if (!win) return;
+    // The bridge reloads a failed first read. Do not offer controls whose
+    // local changes would disappear when the snapshot arrives.
+    if (!win || stage.hasAttribute('data-dialstudio-snapshot')) return;
     markStage();
     keys.attach(win);
     // The page is leaving: drop what is bound to its store before it can reach the next document.

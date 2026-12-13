@@ -265,8 +265,8 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/', 
   };
   let retrySync;
   channel.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
-    if (!change || change.work !== work) return;
-    if (change.resync && (!change.to || change.to === page)) {
+    if (!change || change.work !== work || (selected != null && change.implicitOnly)) return;
+    if (change.resync && selected != null && (!change.to || change.to === page)) {
       if (!retrySync) retrySync = setTimeout(() => {
         retrySync = undefined;
         sync();

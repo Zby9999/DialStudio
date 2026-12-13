@@ -41,11 +41,14 @@ function pageUrl(value: unknown): value is string {
   return true;
 }
 
-export function loadStudio(root: string): StudioManifest {
+export function loadStudio(root: string, { required = false } = {}): StudioManifest {
   try {
     const file = path.join(directory(root, STUDIO_DIR), 'studio.json');
     const stat = fs.lstatSync(file, { throwIfNoEntry: false });
-    if (!stat) return { works: [] };
+    if (!stat) {
+      if (required) throw new Error('a selected Work needs a Studio manifest');
+      return { works: [] };
+    }
     if (!stat.isFile()) throw new Error('expected a regular file, not a directory or symlink');
     const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!Array.isArray(manifest?.works)) throw new Error('expected a works array');
