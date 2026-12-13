@@ -313,6 +313,25 @@ try {
   assert.ok(await updated.isVisible());
   console.log('A named batch undoes and redoes across two Subjects on stage and disk, leaving both Works’ labels intact.');
 
+  // A literal title must leave the trailing Work selector intact.
+  const nightTitle = night.locator('[data-dialstudio-sidebar]').getByRole('textbox', { name: 'Title', exact: true });
+  async function checkTitle(title) {
+    await until(async () => JSON.parse(await output.innerText()).title === title &&
+      await nightTitle.inputValue() === title && fileValues('hero', 'night').title === title,
+      `night shows ${title} in the sidebar, on stage and on disk`);
+    assert.equal((await shown()).title, 'Hello');
+    assert.equal(fileValues('hero').title, 'Hello');
+  }
+  await checkTitle('Hello');
+  dialstudio('set', 'hero.title', '--', '--work=night');
+  assert.equal(fileValues('hero').title, 'Hello');
+  await checkTitle('--');
+  await night.keyboard.press(`${mod}+z`);
+  await checkTitle('Hello');
+  await night.keyboard.press(`${mod}+Shift+z`);
+  await checkTitle('--');
+  console.log('A literal -- title and its keyboard undo and redo stay in the selected Work.');
+
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');
 } finally {

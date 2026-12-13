@@ -149,7 +149,9 @@ function parseOptions(command: string, argv: string[]) {
   let work: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--' && i + 1 < argv.length) {
+    // -- is also a legacy list filter or text value. Keep following options
+    // active in those positions, including the Work that receives an edit.
+    if (arg === '--' && !args.length && command !== 'list' && i + 1 < argv.length) {
       args.push(...argv.slice(i + 1));
       break;
     }
