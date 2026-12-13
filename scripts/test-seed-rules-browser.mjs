@@ -135,7 +135,8 @@ try {
     for (const [choice, expected] of [[9, 44], [10, 60]]) {
       await until(async () => {
         const [, green] = await printColors(p.locator('[data-seed="' + choice + '"]'));
-        return Math.abs(green - expected) < 10;
+        // Keep the JPEG tolerance below half the distance between 44 and 60.
+        return Math.abs(green - expected) < 8;
       }, 'both tabs show Cover ' + choice + ' at size ' + expected);
     }
   }

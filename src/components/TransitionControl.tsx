@@ -137,7 +137,7 @@ function EaseTextInput({ ease, onChange }: { ease: [number, number, number, numb
   };
 
   const handleBlur = () => {
-    const parsed = parseEase(draft);
+    const parsed = parseEase(draft, ease);
     if (parsed && editing === transitionChoice()) onChange(parsed);
     setEditing(null);
   };

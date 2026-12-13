@@ -23,7 +23,7 @@ export const CONFIG = {
     derive: s => ({
       ...(s === 7 ? {} : { left: s + 30, right: 80 - s }), visible: false, title: 'Print ' + s, shape: 'circle', cover: 'blue.svg',
       enter: s < 9 ? { type: 'spring', visualDuration: 0.6, bounce: 0.45 }
-        : { type: 'easing', duration: 0.5, ease: [0, 0, 1, s === 9 ? 0 : 1] },
+        : { type: 'easing', duration: 0.5, ease: s === 11 ? [0, -2, 1, 3] : [0, 0, 1, s === 9 ? 0 : 1] },
     }),
   },
   size: [60, 0, 100, 1], gap: [50, 0, 100, 1],
@@ -237,6 +237,15 @@ async function run(subject, url) {
   await coordinates.fill('0.1, 0.3, 0.7, 1');
   await coordinates.press('Enter');
   await until(() => read().values.enter.ease[0] === 0.1, 'a draft within this choice commits normally');
+  // The editor bounds manual overshoot, but generated coordinates may
+  // exceed those limits. Merely leaving the field must preserve them.
+  await coordinates.fill('0, 0.2, 1, 1');
+  set('pattern', 11);
+  await until(() => read().seedState.seed === 11 && !read().seedState.pending, 'generated overshoot');
+  await page.keyboard.press('Tab');
+  assert.equal(await coordinates.inputValue(), '0, -2, 1, 3', 'blur preserves generated overshoot');
+  assert.equal(await reset('Enter').count(), 0);
+  assert.deepEqual(read().values.enter.ease, [0, -2, 1, 3]);
   await page.close();
   console.log(subject, 'Seed defaults and 12px detent passed');
 }

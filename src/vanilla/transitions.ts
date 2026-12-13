@@ -138,7 +138,7 @@ export function mountTransitionControl(host: HTMLElement, initial: TransitionCon
       let choice = transitionChoice();
       input.addEventListener('focus', () => { choice = transitionChoice(); });
       const commit = () => {
-        const ease = parseEase(input.value);
+        const ease = parseEase(input.value, cache.easing.ease);
         if (ease && choice === transitionChoice())
           change({ ...cache.easing, ease });
         input.value = formatEase(cache.easing.ease);
