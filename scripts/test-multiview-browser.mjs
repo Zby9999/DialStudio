@@ -172,13 +172,16 @@ try {
   await back.locator('svg[data-icon="back"]').waitFor();
   await page.keyboard.press('ControlOrMeta+Backslash');
   await page.getByRole('button', { name: 'Expand sidebar' }).click();
-  const track = await slider.boundingBox();
-  const row = track.y + track.height / 2;
-  await page.mouse.move(track.x + track.width * 159 / 255, row);
-  await page.mouse.down();
-  await page.mouse.move(track.x + track.width * 0.8, row, { steps: 9 });
-  await page.mouse.up();
-  const dragged = Number(await slider.getAttribute('aria-valuenow'));
+  async function dragBrightness(from, to) {
+    const track = await slider.boundingBox();
+    const row = track.y + track.height / 2;
+    await page.mouse.move(track.x + track.width * from / 255, row);
+    await page.mouse.down();
+    await page.mouse.move(track.x + track.width * to, row, { steps: 9 });
+    await page.mouse.up();
+    return Number(await slider.getAttribute('aria-valuenow'));
+  }
+  const dragged = await dragBrightness(159, 0.8);
   assert.ok(dragged > 180);
   const reached = n => until(async () => value('a') === n &&
     JSON.parse(await stage.locator('#values').innerText()).brightness === n, 'actual page and disk reach ' + n);
@@ -269,6 +272,45 @@ try {
   assert.equal(value('a'), 179);
   assert.deepEqual(files().slice(1), before.slice(1));
   console.log('Legacy page link, no manifest, stage shortcut and implicit Work isolation passed');
+  // Interrupt the last Work's first capture. Manifest order alone would
+  // leave its edited Cover blank until all the unvisited Works are ready.
+  const extra = Array.from({ length: 21 }, (_, i) => ({ id: 'extra' + i, title: 'Extra ' + i, url }));
+  write([...extra.slice(0, 20), works[2], works[1], extra[20], works[0]]);
+  const workDirs = () => fs.readdirSync(path.dirname(path.dirname(file('a')))).sort();
+  const dirs = workDirs();
+  await page.goto(address, { waitUntil: 'domcontentloaded' });
+  const other = await tile('C').boundingBox();
+  assert.equal(await a.locator('img').getAttribute('src'), null);
+  await a.click();
+  await slider.waitFor();
+  assert.equal(await slider.getAttribute('aria-valuenow'), '179');
+  const edited = await dragBrightness(179, 0.2);
+  assert.ok(edited < 80);
+  await reached(edited);
+  const capturing = page.waitForRequest(r => r.url().endsWith('/subjects/a'));
+  await back.click();
+  await capturing;
+  await page.mouse.click(other.x + other.width / 2, other.y + other.height / 2);
+  await slider.waitFor();
+  assert.equal(await slider.getAttribute('aria-valuenow'), '130');
+  assert.equal(await page.locator('[data-work="a"] img').getAttribute('src'), null);
+  const alreadyReady = await page.locator('.dialstudio-multiview img:not([hidden])').count();
+  reads.length = 0;
+  await page.keyboard.press('Escape');
+  const loaded = await page.waitForFunction(() => {
+    const images = document.querySelectorAll('.dialstudio-multiview img:not([hidden])');
+    if (document.querySelector('[data-work="a"] img:not([hidden])')?.naturalWidth) return images.length;
+  });
+  const newlyReady = await loaded.jsonValue() - alreadyReady;
+  console.log('Interrupted last Work, first reads', reads.slice(0, 2), 'new Covers ready including A', newlyReady);
+  assert.ok(reads.slice(0, 2).includes('a'), 'the first two reads must include the interrupted edit');
+  assert.ok(newlyReady <= 4, 'the edit must appear within the first four new Covers');
+  await restored('C', other);
+  await check('A', edited);
+  await ready(24);
+  assert.equal(value('a'), edited);
+  assert.deepEqual(files().slice(1), before.slice(1));
+  assert.deepEqual(workDirs(), dirs);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

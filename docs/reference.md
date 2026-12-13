@@ -292,7 +292,7 @@ With a nonempty manifest, open `<base>__dialstudio` to compare the Works. Multiv
 - Use the arrow keys to pan, `+` and `-` to zoom, and `0` or Home to fit the Works again.
 - Click or tap a Cover to enter the stage, or use Tab and Enter or Space. The back arrow and Esc return to the same view and focus the Work you left.
 
-You can open a Work before its Cover finishes loading. Up to two temporary read-only pages render Covers at a time. On return, the host compares the current Subject files with the snapshots that produced the Covers. It resumes unfinished captures and refreshes changed Works, including those edited from the command line. Leaving the stage closes its page and ends its undo history. Reload the workbench after changing the list of Works or their source.
+You can open a Work before its Cover finishes loading. Up to two temporary read-only pages render Covers at a time. On return, the host compares the current Subject files with the snapshots that produced the Covers. If you switch Works before a Cover finishes loading, it keeps its place ahead of unvisited Works. Multiview refreshes the most recently visited Works first, then other changed Covers (including command-line edits), then the remaining unseen Works. Leaving the stage closes its page and ends its undo history. Reload the workbench after changing the list of Works or their source.
 
 A project without a manifest opens directly on the default stage. Existing `?page=` links still open a page with the implicit default values directory. An explicit `?work=` always selects by manifest id.
 

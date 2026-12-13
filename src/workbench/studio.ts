@@ -51,6 +51,9 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
   let close: (() => void) | undefined;
   let queue: AbortController | undefined;
   const revisions = new Map<string, string>();
+  // A visit stays pending across cancellations until its Cover is current.
+  const pendingVisits = new Map<string, number>();
+  let visitOrder = 0;
   const overview = createMultiview(doc, open);
   container.append(overview.element);
 
@@ -70,6 +73,7 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
         if (signal.aborted) return;
         for (const [id, revision] of revisions) {
           if (latest[id] !== revision) revisions.delete(id);
+          else pendingVisits.delete(id);
         }
       } catch {
         if (!signal.aborted) retry();
@@ -77,8 +81,8 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
       }
     }
     const jobs = works.map((_, i) => i).filter(i => !revisions.has(works[i].id));
-    // Refresh previously seen Works before filling in the rest of a large Studio.
-    const priority = (i: number) => works[i].id === previous ? 2 : covers[i].src ? 1 : 0;
+    // Most recent visits first, then stale Covers, then unseen Works.
+    const priority = (i: number) => pendingVisits.get(works[i].id) ?? (covers[i].src ? 0 : -1);
     jobs.sort((a, b) => priority(b) - priority(a));
     let incomplete = false;
     async function next() {
@@ -93,6 +97,7 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
           }
           const { revision, ...cover } = result;
           if (revision) revisions.set(works[i].id, revision);
+          pendingVisits.delete(works[i].id);
           Object.assign(covers[i], cover);
           overview.update(covers);
         } catch (error) {
@@ -158,6 +163,7 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
       }
       overview.update(covers);
       overview.show(previous);
+      if (previous) pendingVisits.set(previous, ++visitOrder);
       void refresh(previous);
     }
   }
