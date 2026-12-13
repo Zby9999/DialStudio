@@ -53,12 +53,39 @@ async function edges(page, locator, dpr, label, paper) {
     const sample = 4 * (Math.floor((y + h * v) * dpr) * width + Math.floor((x + w * u) * dpr));
     return [...data.subarray(sample, sample + 3)];
   };
+  const sides = [x, x + w, y, y + h].map(v => Math.round(v * dpr));
   if (paper) {
     // Stay clear of the preview badge and its shadow on a narrow screen.
     for (const [u, v] of [[.12, .5], [.88, .5], [.72, .12], [.72, .88]]) {
       assert.deepEqual(pixel(u, v), paper, label);
     }
-    console.log(label, dpr, box, paper);
+    // Sample the first fully covered device pixel on each side. A fractional
+    // last row can belong to the Variants strip. Covers have a scaled 1px keyline.
+    const keyline = await locator.evaluate(el => el.tagName === 'IFRAME' ? 0 :
+      el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).width));
+    // The inset shadow starts at the rasterized Cover edge. Its partial
+    // final pixel is still part of the keyline at fractional densities.
+    const inset = Math.ceil(+(keyline * dpr).toFixed(3));
+    const differences = [x, x + w, y, y + h].map((edge, i) => {
+      const horizontal = i >= 2;
+      const from = horizontal ? sides[0] : sides[2];
+      const to = horizontal ? sides[1] : sides[3];
+      // Ignore sub-millipixel CDP noise at integer boundaries.
+      const boundary = keyline ? sides[i] : +(edge * dpr).toFixed(3);
+      const u = i % 2 ? Math.floor(boundary) - inset - 1 : Math.ceil(boundary) + inset;
+      let delta = 0;
+      // Keep clear of rounded corners. The Back button and preview badge
+      // cast a shadow over the top left of a narrow stage.
+      const start = i === 2 && !keyline ? .6 : .2;
+      for (let v = Math.ceil(from + (to - from) * start); v < from + (to - from) * .85; v++) {
+        const index = 4 * (horizontal ? u * width + v : v * width + u);
+        for (let c = 0; c < 3; c++) delta = Math.max(delta, Math.abs(data[index + c] - paper[c]));
+      }
+      return delta;
+    });
+    console.log(label, dpr, box, paper, 'inner edge deltas', differences);
+    // Allow minor JPEG and keyline antialiasing on Covers only.
+    if (!differences.every(delta => delta <= (keyline ? 8 : 0))) errors.push({ label, dpr, box, differences });
     return;
   }
   const rgb = pixel(.12, .12);
@@ -67,7 +94,6 @@ async function edges(page, locator, dpr, label, paper) {
     nodes.map(node => node.getBoundingClientRect().toJSON()));
   const frame = await locator.evaluate(el => el.tagName === 'IFRAME');
   const depth = Math.ceil(2 * dpr);
-  const sides = [x, x + w, y, y + h].map(v => Math.round(v * dpr));
   const peaks = sides.map((edge, i) => {
     const vertical = i < 2;
     const start = vertical ? sides[2] : sides[0];
@@ -100,19 +126,18 @@ async function boardEdges(page, address, works, dpr) {
   await page.mouse.move(4, 4);
   for (const { id } of works) {
     await cover(id).locator('img[src]:not([hidden])').waitFor();
-    await edges(page, cover(id), dpr, id + ' Multiview');
+    await edges(page, cover(id), dpr, id + ' Multiview', backgrounds[id]);
   }
   const before = await cover('portrait').boundingBox();
   await page.keyboard.down('Control');
   await page.mouse.wheel(0, 17);
   await page.keyboard.up('Control');
   await until(async () => (await cover('portrait').boundingBox()).width < before.width, 'wheel zoom');
-  for (const { id } of works) await edges(page, cover(id), dpr, id + ' zoomed');
+  for (const { id } of works) await edges(page, cover(id), dpr, id + ' zoomed', backgrounds[id]);
 }
 
 async function check(page, address, works, dpr) {
-  const dark = works.filter(work => !backgrounds[work.id]);
-  await boardEdges(page, address, dark, dpr);
+  await boardEdges(page, address, works, dpr);
   const stage = page.locator('iframe.dialstudio-stage');
   const peek = page.locator('iframe[data-dialstudio-peek]');
   for (const { id, aspect } of works) {
