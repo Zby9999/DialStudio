@@ -11,6 +11,9 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { clickSaveWhileBusy } from './lib/cli-workbench.mjs';
+import { duringPublication } from './lib/paused-publication.mjs';
+import { dragSize, listWorks, sizeSlider } from './lib/studio-workbench.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -204,6 +207,47 @@ try {
   await until(async () => (await resets()).length === 0, 'and leaves no reset button');
   assert.ok(source('vanilla.js').includes('blur: [6, 0, 20, 1]') && source('vanilla.js').includes("tint: { type: 'color', default: 'var(--brand)' }"), source('vanilla.js'));
   await until(() => JSON.stringify(subjectFile('scene').defaults) === JSON.stringify(subjectFile('scene').values), "the vanilla Subject file's defaults follow");
+
+  // Reverse the CLI/workbench race. Add owns the project guard before Save
+  // reads card.js. This fixture accepts the hot update without a full reload.
+  // Place the shared module next to the CLI's Subject file. File location
+  // must never decide whether two source writers coordinate.
+  await page.goto('about:blank');
+  await server.close();
+  const sharedModule = 'dialstudio/works/night/card.js';
+  fs.mkdirSync(path.dirname(path.join(project, sharedModule)), { recursive: true });
+  fs.renameSync(path.join(project, 'card.js'), path.join(project, sharedModule));
+  fs.writeFileSync(path.join(project, 'main.js'), source('main.js').replaceAll('./card.js', './' + sharedModule));
+  listWorks(project, 'day', 'night');
+  const namedCard = id => JSON.parse(source(`dialstudio/works/${id}/card.json`));
+  await server.restart();
+  await page.goto(new URL('__dialstudio?work=day', server.resolvedUrls.local[0]).href);
+  const rendered = async () => Number(await page.frameLocator('iframe[data-dialstudio-stage]').locator('#size').innerText());
+  await until(async () => namedCard('day').defaults.size === 55 && await rendered() === 55 &&
+    await sizeSlider(page).getAttribute('aria-valuenow') === '55', 'the restarted server rendered the shared module');
+  await server.waitForRequestsIdle();
+  const current = await dragSize(page, 0.85);
+  await until(async () => await rendered() === current && namedCard('day').values.size === current, 'day kept its drag');
+  const beforeAdd = source(sharedModule);
+  const add = ['add', 'card.glow', 'slider', '7', '0', '20', '--label', '光晕', '--work=night'];
+  await duringPublication(project, sharedModule, add, () => clickSaveWhileBusy(project, saveButton, () => source(sharedModule)));
+  await until(async () => await saveButton.getAttribute('data-state') === 'failed',
+    async () => `Save should report the source conflict, saw ${await saveTitle()}`);
+  assert.match(await saveTitle(), /card\.js.*changed on disk/);
+  const withGlow = source(sharedModule);
+  assert.match(withGlow, /glow: \[7, 0, 20\]/);
+  assert.equal(withGlow.replace(/^ +glow: .*\n/m, ''), beforeAdd);
+  assert.equal(namedCard('night').values.glow, 7);
+  assert.equal(namedCard('night').structure.controls.glow.label, '光晕');
+  await until(() => namedCard('day').defaults.glow === 7, 'day received the shared declaration');
+  assert.equal(namedCard('day').defaults.size, 55);
+  assert.equal(namedCard('day').values.size, current);
+  assert.equal(await rendered(), current);
+  assert.equal(await sizeSlider(page).getAttribute('aria-valuenow'), String(current));
+  await saveButton.click();
+  await until(() => namedCard('day').defaults.size === current, 'a retry saves the drag after the hot update');
+  assert.equal(source(sharedModule), withGlow.replace('size: [55,', 'size: [' + current + ','));
+  console.log('Named workbench Save visibly refuses stale source after CLI Add, then saves the drag without losing Add.');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Save: no value change touches the source; dialstudio save and the sidebar\'s Save changes move the default dots and remove the reset buttons (React hot update, vanilla reload), the file\'s defaults follow, a value that can\'t be saved is reported');

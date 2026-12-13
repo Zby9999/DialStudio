@@ -284,6 +284,26 @@ The development host exposes the checked manifest at `<base>__dialstudio/studio.
 
 Vite, the Next.js proxy and the server for unbundled sites use these rules during development. A page opened directly without a Work selection and a production build still use the default Work. Page source and the defaults declared in it are shared when different Works use the same module.
 
+### Choosing a Work
+
+Subject commands use the nearest project with `dialstudio/studio.json` or `dialstudio/works/`, unless you supply `--root <project>`. Without a manifest, only `default` is available. With a manifest, omit `--work` only if the manifest lists `default`. The id must match exactly, even on case-insensitive disks. A missing Subject in the selected Work stays missing even if another Work has it.
+
+```sh
+dialstudio list --work day
+dialstudio get card.radius --work=night --json
+dialstudio batch --work night '[["label","card.radius","圆角"],["set","card:圆角","20"]]'
+```
+
+For edits, put `--` before the first positional argument to end global options. In `list`, `--` remains a search term. For example, `dialstudio set --work day -- hero.title --work=night` sets the title in `day` to the text `--work=night`. In `set`, put `--work day` before, after or between complete key/value pairs. In a value position, `--` is literal text and a bare `--work` remains a color token or literal text, as in `dialstudio set hero.tint --work hero.size 42 --json`. In a batch, put the separator in the step that needs it.
+
+The Work selection covers every step of a batch. Its value changes form one undo step in that Work, even across Subjects. Undo leaves labels and other structure in place.
+
+- `list` and `get` read the selected Work. `set`, `move`, `label`, `hint`, `section`, `archive`, `restore` and `discard` change only its Subject files. Only pages editing that Work receive the command's value changes.
+- `add` and `copy` create or update Subject data in the selected Work and add declarations to the shared source. Other Works using the code see the declarations on a hot update or reload. Give controls their labels, hints and Sections separately in each Work.
+- `save` (including `--all`) and **Save changes** in the workbench use the selected Work's current values as new defaults in the shared source. Untouched controls in other Works follow the new defaults on reconciliation. Tuned values stay independent.
+
+Source edits take a project-wide publication guard. The CLI also takes the selected Work's guard while it publishes Subject files. Value edits in other Works can continue. After waiting, writers recheck the Work and the source files they relied on, including imports and re-exports. Vite resolves imports again through its plugins. The CLI and standalone writer use the current files and project aliases. The CLI rechecks its Subject files after staging. If an input changed, inspect the reported conflict and retry against the current files. External editors do not take these guards.
+
 ## Current values
 
 Every Subject has a key, its `id`, which reconnects it across mounts. Several places that declare the same key with the same label and controls are one Subject rendered several times and share one set of values. A different declaration under a key already taken throws in development (a warning in production, where the most recent one is used). In a production build a missing `id` is not checked: that panel gets a generated one and starts fresh when it is mounted again.
@@ -430,7 +450,7 @@ Use `batch` for one request that mixes value and layout edits, or a known sequen
 dialstudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"],["get","card.radius"]]'
 ```
 
-The second step sees the new label and the third sees the new value. Text replies appear in order after success. Put `--root` and `--json` on `batch` itself. JSON output is an array of the individual JSON replies. A text step may use `--brief` on `list` or an organizing command.
+The second step sees the new label and the third sees the new value. Text replies appear in order after success. Put `--root`, `--work` and `--json` on `batch` itself. JSON output is an array of the individual JSON replies. A text step may use `--brief` on `list` or an organizing command.
 
 Validation happens in memory. A rejected step reports its position, starting at 1, without publishing earlier edits or replies. The CLI checks for intervening edits to the files it is about to replace, then publishes at most one file per changed Subject. If a running page writes during staging, the CLI rechecks the affected files and stops on a conflict. A page waiting for a CLI write merges its own pending values with the result. A net no-op leaves the file intact. Undo restores the previous values in one step and leaves the new structure in place. Use separate commands if the user needs intermediate states or separate undo steps. Source edits, Save, archive, restore and discard use their own commands.
 

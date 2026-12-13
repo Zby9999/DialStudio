@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { until } from './host-checks.mjs';
+
+/** Several Works can use the same page and its source. */
+export function listWorks(project, ...ids) {
+  fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
+    works: ids.map(id => ({ id, title: id, url: '/' })),
+  }));
+}
 
 /** Every host fixture exposes Hero size as a 0–100 slider in the real sidebar. */
 export const sizeSlider = page => page.getByRole('slider', { name: 'Size', exact: true });

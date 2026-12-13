@@ -3,7 +3,7 @@
 //   dialstudio add hero.gap slider 8 0 32 --label 间距 --section 布局 --hint 标题与正文之间
 //
 // puts `gap: [8, 0, 32]` into the config of the Subject whose key is `hero` (found by key in the source, never by
-// line), writes the label, hint and Section into dialstudio/works/default/hero.json (`structure`, docs/adr/0003),
+// line), writes the label, hint and Section into dialstudio/works/<work>/hero.json (`structure`, docs/adr/0003),
 // together with the value, default and declaration the page would write, and prints the path to read it by. The
 // agent then only wires the value into its component.
 //
@@ -30,7 +30,7 @@ import { checkButton, checkLabel, checkPlacement } from './rules';
 import { labelKindOf } from '../label-limits';
 import { REMOVED_PAD_AXIS } from '../pair';
 import { comesBackAs, parseRetired } from '../store/retired';
-import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, subjectFilePath, writeSubjectChanges, type FileEdit, type Json, type Subject } from './subjects';
+import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, subjectFilePath, writeSubjectChanges, type FileEdit, type Json, type Subject, type Work } from './subjects';
 
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>] [--json]
                                                     add a control: declared in the source, labelled and placed in the
@@ -73,13 +73,13 @@ type Spec = {
 /** A Subject declaration in the source. */
 type Site = { key: string; site: CallSite; rel: string; line: number };
 
-export async function add(project: string, cwd: string, args: string[], json: boolean, subjects: Subject[]): Promise<string> {
+export async function add(work: Work, cwd: string, args: string[], json: boolean, subjects: Subject[]): Promise<string> {
   const { positional, options } = parseAddOptions(args);
   const [target, type, ...values] = positional;
   if (!target) throw new CommandError(`usage:\n${ADD_USAGE}`, 2);
   return target.includes('.')
-    ? addControl(project, target, type, values, options, json, subjects)
-    : addSubject(project, cwd, target, positional.slice(1), options, json, subjects);
+    ? addControl(work, target, type, values, options, json, subjects)
+    : addSubject(work, cwd, target, positional.slice(1), options, json, subjects);
 }
 
 function parseAddOptions(args: string[]): { positional: string[]; options: Options } {
@@ -105,7 +105,8 @@ function parseAddOptions(args: string[]): { positional: string[]; options: Optio
 
 // ---------- add a control ----------
 
-async function addControl(project: string, target: string, type: string | undefined, values: string[], options: Options, json: boolean, subjects: Subject[]): Promise<string> {
+async function addControl(work: Work, target: string, type: string | undefined, values: string[], options: Options, json: boolean, subjects: Subject[]): Promise<string> {
+  const project = work.root;
   const dot = target.indexOf('.');
   const subjectKey = target.slice(0, dot);
   const key = target.slice(dot + 1);
@@ -129,7 +130,7 @@ async function addControl(project: string, target: string, type: string | undefi
   const section = options.section === undefined ? null : checkLabel('section', options.section, target);
   const hint = options.hint?.trim() ? options.hint : null;
 
-  const scan = await scanSource(project);
+  const scan = await scanSource(work);
   const sites = scan.sites.filter((site) => site.key === subjectKey);
   const subject = subjects.find((candidate) => candidate.key === subjectKey);
   if (!sites.length && !(options.noCode && subject)) throw noSubject(subjectKey, scan.sites);
@@ -137,7 +138,6 @@ async function addControl(project: string, target: string, type: string | undefi
   // The key must be new: in every config object of the Subject, and in the declaration the page last wrote.
   const configs: { mod: Mod; obj: N; site: Site }[] = [];
   for (const site of sites) {
-    scan.loader.configFiles.add(site.site.mod.file);
     const node = site.site.configNode;
     const found = node ? derefNode(scan.loader, site.site.mod, node) : null;
     if (!found?.ok || found.node.type !== 'ObjectExpression') {
@@ -193,7 +193,7 @@ async function addControl(project: string, target: string, type: string | undefi
 
   // Subject file: value, default, declaration, label, hint, Section.
   const subjectLabel = sites.map((site) => site.site.name).find((name): name is string => typeof name === 'string') ?? subject?.label ?? subjectKey;
-  const { restored, ...subjectWrite } = subjectFileWithControl(project, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section, names);
+  const { restored, ...subjectWrite } = subjectFileWithControl(work, subjectKey, subject, subjectLabel, key, spec, { label, hint }, section, names);
   writes.unshift(subjectWrite);
   await scan.publish(writes, `adding ${subjectKey}.${key}`, subject);
 
@@ -216,11 +216,12 @@ async function addControl(project: string, target: string, type: string | undefi
  * from, so the page reconciles it against the new default as it would on its own; `restored` lists those.
  */
 function subjectFileWithControl(
-  project: string, subjectKey: string, subject: Subject | undefined, subjectLabel: string,
+  work: Work, subjectKey: string, subject: Subject | undefined, subjectLabel: string,
   key: string, spec: Spec, words: { label: string; hint: string | null }, section: string | null, names: string[] = [],
 ): { file: string; text: string; restored: { key: string; value: Json }[] } {
   if (!FILE_KEY.test(subjectKey)) throw new CommandError(`Subject key ${JSON.stringify(subjectKey)} can't name a file; fix its { id } in the source first`);
-  const filePath = subjectFilePath(project, subjectKey);
+  const project = work.root;
+  const filePath = subjectFilePath(work, subjectKey);
   if (!subject && fs.existsSync(filePath)) throw new CommandError(`${rel(project, filePath)} is not a Subject file the command can read; fix or remove it first`);
   const file: Record<string, Json> = subject
     ? structuredClone(subject.file)
@@ -472,17 +473,18 @@ function valueNames(target: string, subjectKey: string, members: { key: string }
 
 // ---------- add a Subject ----------
 
-async function addSubject(project: string, cwd: string, key: string, extra: string[], options: Options, json: boolean, subjects: Subject[]): Promise<string> {
+async function addSubject(work: Work, cwd: string, key: string, extra: string[], options: Options, json: boolean, subjects: Subject[]): Promise<string> {
+  const project = work.root;
   if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);
   if (extra.length) throw new CommandError(`a new Subject takes no type or value (${extra.join(' ')}); add its controls afterwards with: dialstudio add ${key}.<control> <type> ...`, 2);
   if (options.label === undefined) throw new CommandError(`${key} needs --label <English label>: the name people see in the sidebar`, 2);
   const label = checkLabel('subject', options.label, key);
   if ((options.file === undefined) === (options.beside === undefined)) throw new CommandError('say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
 
-  const scan = await scanSource(project);
+  const scan = await scanSource(work, { newSubject: true });
   const existing = scan.sites.find((site) => site.key === key);
   if (existing) throw new CommandError(`Subject "${key}" already exists (${existing.rel}:${existing.line})`);
-  const filePath = subjectFilePath(project, key);
+  const filePath = subjectFilePath(work, key);
   if (subjects.some((subject) => subject.key === key) || fs.existsSync(filePath)) throw new CommandError(`Subject "${key}" already has a file (${rel(project, filePath)})`);
 
   let mod: Mod;
@@ -594,27 +596,21 @@ function variableName(key: string, text: string): string {
 
 // ---------- the source, as the command sees it ----------
 
-// Subject IDs and configs can both come from imports and re-exports. Track
-// the modules followed to resolve them, including IDs read during discovery.
-class ConfigLoader extends Loader {
-  readonly configFiles = new Set<string>();
-  override target(importer: string, source: string) {
-    const mod = super.target(importer, source);
-    if (mod) this.configFiles.add(mod.file);
-    return mod;
-  }
-}
-
 /** Every Subject declaration in the project's source (useDialKit, createDialKit and the controllers, with an `id`). */
-async function scanSource(project: string) {
+async function scanSource(work: Work, { newSubject = false } = {}) {
+  const project = work.root;
   const host = createFsHost(project);
-  const loader = new ConfigLoader(host);
+  const loader = new Loader(host);
   const sites: Site[] = [];
   for (const file of await host.candidates()) {
     // A preceding import may have loaded this module already. Keep the text
     // the parser saw as the host's baseline for the final comparison.
     const text = loader.loaded.get(file)?.text ?? (host.read(file) as string | null);
-    if (text === null || !DECLARING.test(text)) continue;
+    if (text === null) continue;
+    // A new key must be absent project-wide. Another Work can place its
+    // first Subject in a module that contained no call during this scan.
+    if (newSubject) host.dependOn?.(file);
+    if (!DECLARING.test(text)) continue;
     const mod = await loader.preload(file);
     if (!mod) continue;
     for (const site of findCallSites(loader, mod)) {
@@ -622,25 +618,14 @@ async function scanSource(project: string) {
       sites.push({ key: site.id, site, rel: rel(project, file), line: lineOf(mod.text, site.node.start) });
     }
   }
-  // Two Subjects can share a source module. Check the host's original text
-  // before staging and again under the publication guard, after any wait.
   function publish(writes: FileEdit[], what: string, original?: Subject) {
     const [target, ...sources] = writes;
-    const files = new Set([...loader.configFiles, ...sources.map(source => source.file)]);
-    function checkSources() {
-      for (const file of files) {
-        const why = host.writable(file);
-        if (why) throw new CommandError(`${rel(project, file)} can't be written: ${why}`);
-      }
-    }
-    checkSources();
-    return writeSubjectChanges(writes, () => {
+    return writeSubjectChanges(work, [target], () => {
       if (original) checkUnchanged(original, what);
-      if (original?.filePath !== target.file && fs.existsSync(target.file)) {
+      if (original?.filePath !== target.file && fs.lstatSync(target.file, { throwIfNoEntry: false })) {
         throw new CommandError(`${rel(project, target.file)} appeared while ${what}. Run the command again.`);
       }
-      checkSources();
-    });
+    }, { host, sources });
   }
   return { host, loader, sites, publish };
 }
@@ -675,7 +660,8 @@ export const COPY_USAGE = `  dialstudio copy <subject> <new key> --label <Englis
  * hero's options with the new id, and gives it a Subject file that starts as a copy of hero's: values, defaults,
  * declaration and structure. From then on its values are its own.
  */
-export async function copy(project: string, args: string[], json: boolean, subjects: Subject[]): Promise<string> {
+export async function copy(work: Work, args: string[], json: boolean, subjects: Subject[]): Promise<string> {
+  const project = work.root;
   const { positional, options } = parseAddOptions(args);
   if (positional.length !== 2) throw new CommandError('usage: dialstudio copy <subject> <new key> --label <English label>', 2);
   const [from, key] = positional;
@@ -685,14 +671,14 @@ export async function copy(project: string, args: string[], json: boolean, subje
   if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);
   if (options.label === undefined) throw new CommandError(`${key} needs --label <English label>: the name people see in the sidebar`, 2);
   const label = checkLabel('subject', options.label, key);
-  const scan = await scanSource(project);
+  const scan = await scanSource(work, { newSubject: true });
   if (!subjects.some((subject) => subject.key === from) && scan.sites.some((site) => site.key === from)) {
     throw new CommandError(`${from} has no Subject file yet to copy values from; open the page with the dev server once`);
   }
   const original = findSubject(subjects, from);
   const existing = scan.sites.find((site) => site.key === key);
   if (existing) throw new CommandError(`Subject "${key}" already exists (${existing.rel}:${existing.line})`);
-  const filePath = subjectFilePath(project, key);
+  const filePath = subjectFilePath(work, key);
   if (subjects.some((subject) => subject.key === key) || fs.existsSync(filePath)) throw new CommandError(`Subject "${key}" already has a file (${rel(project, filePath)})`);
   const beside = scan.sites.find((site) => site.key === from);
   if (!beside) throw noSubject(from, scan.sites);
@@ -701,6 +687,9 @@ export async function copy(project: string, args: string[], json: boolean, subje
   const mod = site.mod;
   const quote = stringQuote(site.nameNode);
   const callee = unwrap(site.node.callee)!;
+  // A copy may reuse an imported config. Track the chain even though the
+  // declaration below copies the local name verbatim.
+  if (site.configNode) derefNode(scan.loader, mod, site.configNode);
   const config = site.configNode ? mod.text.slice(site.configNode.start, site.configNode.end) : '{}';
   const name = variableName(key, mod.text);
   const statement = `const ${name} = ${mod.text.slice(callee.start, callee.end)}(${fmtString(label, quote)}, ${config}, ${optionsWithId(mod, site.node.arguments?.[2], key, quote)});`;

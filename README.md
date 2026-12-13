@@ -170,6 +170,8 @@ Organizing is data too: `dialstudio move`, `label`, `hint` and `section` move an
 
 Use [a Studio manifest](docs/reference.md#studio-manifest) to give several pages independent tuning, or to compare two sets of values on the same page. During development each named Work uses its own directory in `dialstudio/works/`. Open `__dialstudio?work=day` under your server’s base path to edit the Work named `day`. Single-page projects need no manifest and keep their existing `default` directory.
 
+Run `dialstudio set card.radius 40 --work day` or `dialstudio list --work=day` to target the same Work. Put `--work` on `batch` itself. Omit it only when the project has a `default` Work. Current values, control labels, hints, Sections and archive state belong to that Work. Subject labels are shared in source code. **Add** and **Copy** change declarations in shared code. **Save** changes the defaults for every Work using that code. See [Work selection and concurrent edits](docs/reference.md#choosing-a-work).
+
 ### Sections, labels and hints
 
 Which Section a control is in, the order, its label and its hint live next to the values, under `structure` in the Subject's file:

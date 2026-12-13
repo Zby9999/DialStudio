@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { listWorks } from './lib/studio-workbench.mjs';
 import { checkSuccessiveSets } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
@@ -21,7 +22,7 @@ const scratch = path.join(root, '.test-projects');
 fs.mkdirSync(scratch, { recursive: true });
 const project = fs.mkdtempSync(path.join(scratch, 'undo-'));
 fs.cpSync(path.join(root, 'scripts/fixtures/undo'), project, { recursive: true });
-const fileValues = (key) => JSON.parse(fs.readFileSync(path.join(project, `dialstudio/works/default/${key}.json`), 'utf8')).values;
+const fileValues = (key, work = 'default') => JSON.parse(fs.readFileSync(path.join(project, `dialstudio/works/${work}/${key}.json`), 'utf8')).values;
 
 const dist = (entry) => path.join(root, 'dist', entry);
 const server = await createServer({
@@ -45,6 +46,7 @@ const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
 function dialstudio(...args) {
   const result = spawnSync(process.execPath, [cli, ...args], { cwd: project, encoding: 'utf8' });
   assert.equal(result.status, 0, `dialstudio ${args.join(' ')} succeeds (${result.stderr})`);
+  return result.stdout;
 }
 async function until(check, message, timeout = 5000) {
   const end = Date.now() + timeout;
@@ -276,6 +278,86 @@ try {
     await until(async () => (await matches(gap, 18)) && fileValues('hero').gap === gap,
       `separate commands with one timestamp still undo separately to ${gap}`);
   }
+
+  // The same stage in a named Work has its own history and file notifications.
+  listWorks(project, 'default', 'night');
+  const night = await browser.newPage();
+  night.on('pageerror', error => errors.push(error.message));
+  await night.goto(`${origin}/__dialstudio?work=night`);
+  const output = night.frameLocator('iframe[data-dialstudio-stage]').locator('#out');
+  async function checkBatch(gap, pad) {
+    await until(async () => {
+      const visible = JSON.parse(await output.innerText());
+      const box = fileValues('box', 'night');
+      return visible.gap === gap && visible.padLeft === pad && visible.padRight === pad &&
+        fileValues('hero', 'night').gap === gap && box.padLeft === pad && box.padRight === pad;
+    }, `night shows gap ${gap} and padding ${pad} on stage and disk`);
+    assert.equal((await shown()).gap, 10);
+    assert.equal((await shown()).padLeft, 18);
+    assert.equal(fileValues('hero').gap, 10);
+    assert.equal(fileValues('box').padLeft, 18);
+  }
+  await checkBatch(8, 16);
+  dialstudio('batch', '--work=night', JSON.stringify([
+    ['label', 'hero.gap', '夜间距'], ['set', 'hero:夜间距', '14'], ['set', 'box.padLeft', '25'],
+  ]));
+  const namedGap = night.getByRole('slider', { name: '夜间距', exact: true });
+  await namedGap.waitFor();
+  await checkBatch(14, 25);
+  await output.click();
+  await night.keyboard.press(`${mod}+z`);
+  await checkBatch(8, 16);
+  assert.equal(await namedGap.getAttribute('aria-valuenow'), '8');
+  await night.keyboard.press(`${mod}+Shift+z`);
+  await checkBatch(14, 25);
+  assert.equal(await namedGap.getAttribute('aria-valuenow'), '14');
+  assert.ok(await updated.isVisible());
+  console.log('A named batch undoes and redoes across two Subjects on stage and disk, leaving both Works’ labels intact.');
+
+  // A literal title must leave the trailing Work selector intact.
+  const nightTitle = night.locator('[data-dialstudio-sidebar]').getByRole('textbox', { name: 'Title', exact: true });
+  async function checkTitle(title) {
+    await until(async () => JSON.parse(await output.innerText()).title === title &&
+      await nightTitle.inputValue() === title && fileValues('hero', 'night').title === title,
+      `night shows ${title} in the sidebar, on stage and on disk`);
+    assert.equal((await shown()).title, 'Hello');
+    assert.equal(fileValues('hero').title, 'Hello');
+  }
+  await checkTitle('Hello');
+  dialstudio('set', 'hero.title', '--', '--work=night');
+  assert.equal(fileValues('hero').title, 'Hello');
+  await checkTitle('--');
+  await night.keyboard.press(`${mod}+z`);
+  await checkTitle('Hello');
+  await night.keyboard.press(`${mod}+Shift+z`);
+  await checkTitle('--');
+  console.log('A literal -- title and its keyboard undo and redo stay in the selected Work.');
+
+  // The page declares a CSS variable with the same name as the selector.
+  const swatchRow = night.locator('.dialkit-control[data-dial-path="tint"]');
+  const workToken = night.getByRole('dialog').getByRole('button', { name: '--work', exact: true });
+  async function checkTint(tint) {
+    await until(async () => JSON.parse(await output.innerText()).tint === tint &&
+      fileValues('hero', 'night').tint === tint, `night shows ${tint} on stage and disk`);
+    await swatchRow.locator('.dialkit-color-swatch').click();
+    await workToken.waitFor();
+    assert.equal(await workToken.getAttribute('aria-pressed'), String(tint === 'var(--work)'));
+    await night.keyboard.press('Escape');
+    await workToken.waitFor({ state: 'detached' });
+    assert.equal((await shown()).tint, '#ff0000');
+    assert.equal(fileValues('hero').tint, '#ff0000');
+  }
+  await checkTint('#ff0000');
+  const reply = dialstudio('set', 'hero.tint', '--work', '--work', 'night', '--json');
+  assert.deepEqual(JSON.parse(reply), [{ path: 'hero.tint', from: '#ff0000', to: 'var(--work)' }]);
+  await checkTint('var(--work)');
+  await output.click();
+  await night.keyboard.press(`${mod}+z`);
+  await checkTint('#ff0000');
+  await output.click();
+  await night.keyboard.press(`${mod}+Shift+z`);
+  await checkTint('var(--work)');
+  console.log('The --work color token follows CLI set, undo and redo in the named Work only.');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');

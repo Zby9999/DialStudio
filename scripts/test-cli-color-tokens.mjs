@@ -83,6 +83,32 @@ try {
     fails(['set', 'hero.tint', '--brand'], 'hero.tint: no color tokens known yet; open the page with the dev server once so it lists them');
   });
 
+  test('set: the Work option can also be a literal color token or text', () => {
+    setTokens(['--work']);
+    ok(['set', 'hero.tint', '--work']);
+    assert.equal(hero().values.tint, 'var(--work)');
+    ok(['set', '--work=default', '--', 'hero.title', '--work=night']);
+    assert.equal(hero().values.title, '--work=night');
+    ok(['batch', '--work', 'default', JSON.stringify([['set', '--', 'hero.title', '--work']])]);
+    assert.equal(hero().values.title, '--work');
+  });
+
+  test('set: --work in a value position survives JSON, later controls and a Work selection', () => {
+    setTokens(['--work']);
+    ok(['set', 'hero.tint', '#123456']);
+    assert.deepEqual(JSON.parse(ok(['set', 'hero.tint', '--work', '--json'])), [
+      { path: 'hero.tint', from: '#123456', to: 'var(--work)' },
+    ]);
+    ok(['set', 'hero.tint', '#abcdef']);
+    ok(['set', 'hero.tint', '--work', 'hero.size', '42']);
+    assert.equal(hero().values.tint, 'var(--work)');
+    assert.equal(hero().values.size, 42);
+    ok(['set', 'hero.tint', '--work', '--work', 'default', 'hero.title', '--work', '--json']);
+    assert.equal(hero().values.title, '--work');
+    ok(['batch', '--work=default', JSON.stringify([['set', 'hero.tint', '--work', 'hero.size', '41']])]);
+    assert.equal(hero().values.size, 41);
+  });
+
   console.log(`CLI color tokens: ${passed} checks passed`);
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });

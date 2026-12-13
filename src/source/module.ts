@@ -236,7 +236,9 @@ export class Loader {
   readonly importTargets = new Map<string, Map<string, string>>();
   target(importer: string, source: string): Mod | null {
     const f = this.importTargets.get(importer)?.get(source);
-    return f ? this.loaded.get(f) ?? null : null;
+    const mod = f && this.loaded.get(f);
+    if (mod) this.host.dependOn?.(mod.file);
+    return mod || null;
   }
 }
 
@@ -517,6 +519,7 @@ export function findCallSites(loader: Loader | null, mod: Mod): CallSite[] {
     for (const c of children(n)) visit(c);
   };
   visit(mod.ast.program);
+  if (sites.length) loader?.host.dependOn?.(mod.file);
   return sites;
 }
 

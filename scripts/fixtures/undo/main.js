@@ -10,7 +10,7 @@ function App() {
     gap: [8, 0, 32, 1],
     title: { type: 'text', default: 'Hello' },
     visible: true,
-    tint: { type: 'color', default: '#ff0000', tokens: ['--brand', '--ink'] },
+    tint: { type: 'color', default: '#ff0000', tokens: ['--brand', '--ink', '--work'] },
   }, { id: 'hero' });
   const box = useDialKit('Box', {
     padding: { type: 'pair', of: { padLeft: 16, padRight: 16 }, range: [0, 64, 1], lock: 'locked' },

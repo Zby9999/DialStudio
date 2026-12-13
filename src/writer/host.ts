@@ -54,19 +54,24 @@ export function createFsHost(root: string, options: FsHostOptions = {}): Writing
   };
   const firstFile = (base: string) => fileCandidates(base).find((file) => files.isProjectFile(file)) ?? null;
   let aliases: PathAliases | undefined;
+  function resolve(specifier: string, importer: string) {
+    const clean = specifier.split(/[?#]/)[0];
+    if (clean.startsWith('.')) return firstFile(path.resolve(path.dirname(importer), clean));
+    if (clean.startsWith('/')) return firstFile(path.join(files.realRoot, clean));
+    aliases ??= readPathAliases(root);
+    for (const base of aliasTargets(aliases, clean)) {
+      const file = firstFile(base);
+      if (file) return file;
+    }
+    return null;
+  }
   return createSourceHost(files, {
     candidates: () => walk().sources,
     unsupported: () => walk().unsupported,
-    resolve(specifier, importer) {
-      const clean = specifier.split(/[?#]/)[0];
-      if (clean.startsWith('.')) return firstFile(path.resolve(path.dirname(importer), clean));
-      if (clean.startsWith('/')) return firstFile(path.join(files.realRoot, clean));
-      aliases ??= readPathAliases(root);
-      for (const base of aliasTargets(aliases, clean)) {
-        const file = firstFile(base);
-        if (file) return file;
-      }
-      return null;
+    resolve,
+    checkImports(imports) {
+      aliases = undefined;
+      for (const { specifier, importer, verify } of imports) verify(resolve(specifier, importer));
     },
   });
 }

@@ -10,6 +10,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { checkChangeBeforeConnect, checkHost, checkRetired } from './lib/host-checks.mjs';
+import { startWriter } from '../dist/host/index.js';
+import { checkRedirectedImport, heroControls, heroConfig } from './lib/cli-workbench.mjs';
+import { listWorks } from './lib/studio-workbench.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -54,7 +57,7 @@ function request(url, { method = 'GET', headers = {}, body, full = false } = {})
   });
 }
 
-let browser;
+let browser, writer;
 try {
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const start = Date.now();
@@ -66,7 +69,7 @@ try {
   const origin = new URL(workbench).origin;
   assert.match(origin, /^http:\/\/localhost:\d+$/, 'the workbench is on localhost');
 
-  const { latency } = await checkHost({ browser, origin, project, cli, host: 'bundler-free' });
+  const { bench, latency } = await checkHost({ browser, origin, project, cli, host: 'bundler-free' });
 
   // What the server refuses: a foreign Host (DNS rebinding), a write from another origin or without JSON,
   // dot-files, and anything outside the folder.
@@ -94,12 +97,40 @@ try {
     other: { key: 'gap', value: 12 },
   });
 
+  writer = await startWriter({ root: project, origin, token: false });
+  await checkAliasChange(bench, origin, writer.port);
   console.log(`Bundler-free site: dialstudio serve gives the workbench and Subject files; a drag is kept, set reaches the page in ${latency} ms without a reload, values survive a reload, the file matches the other hosts, foreign requests are refused`);
 } finally {
   await browser?.close();
+  await writer?.close();
   server.kill('SIGTERM');
   await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
   if (server.exitCode === null) server.kill('SIGKILL');
   fs.rmSync(project, { recursive: true, force: true });
   fs.rmSync(outside, { recursive: true, force: true });
+}
+
+// Load the same vanilla page with a shared config. Chrome uses an import map,
+// and the standalone source writer resolves the same import via jsconfig.
+async function checkAliasChange(page, origin, port) {
+  const read = name => fs.readFileSync(path.join(project, name), 'utf8');
+  const write = (name, text) => fs.writeFileSync(path.join(project, name), text);
+  write('config.js', heroConfig);
+  write('other.js', heroConfig);
+  write('app.js', "import { settings } from '@config';\n" + read('app.js').replace(heroControls, 'settings'));
+  write('index.html', read('index.html').replace('<head>', `<head><script>globalThis.DIALKIT_WRITER = ${port};</script>`).replace('<script src="app.js">',
+    '<script type="importmap">{"imports":{"@config":"./config.js"}}</script><script type="module" src="app.js">'));
+  const pointTo = file => write('.paths.json', JSON.stringify({ compilerOptions: { paths: { '@config': [file] } } }));
+  write('jsconfig.json', JSON.stringify({ extends: './.paths.json' }));
+  pointTo('./config.js');
+  listWorks(project, 'default', 'night');
+  await page.frameLocator('iframe[data-dialstudio-stage]').locator('script[type=importmap]').waitFor({ state: 'attached' });
+  await page.goto(origin + '/__dialstudio?work=night');
+  await checkRedirectedImport(page, project, 'night', {
+    redirect: () => pointTo('./other.js'),
+    restore: () => pointTo('./config.js'),
+    other: 'other.js',
+    reason: /@config.*resolves differently/,
+  });
+  assert.equal(read('other.js'), heroConfig);
 }

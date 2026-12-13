@@ -11,6 +11,7 @@
 //   - the reply (paths relative to the project) and the terminal lines.
 import fs from 'node:fs';
 import path from 'node:path';
+import { publishSubjects } from '../writer/subject-publication';
 import { loadStudio } from '../studio/manifest';
 import { applyToSource, isNum, isObj } from '../source';
 import type { ApplyEdit, ApplyRequest, ApplyResult, ApplyResultEntry, SourceHost } from '../source';
@@ -136,6 +137,13 @@ export function projectFiles(rules: ProjectRules): ProjectFiles {
   };
 }
 
+interface ImportCheck {
+  target: string | null;
+  specifier: string;
+  importer: string;
+  verify(current: string | null): void;
+}
+
 /** What each host supplies; the rules above judge everything it returns. */
 export interface HostSource {
   /** Files that may hold the call site, before the project-file rules. Never paths from the page. */
@@ -144,10 +152,18 @@ export interface HostSource {
   unsupported?(): Iterable<string>;
   /** Resolve an import specifier to a file; the result still has to be a project file. */
   resolve(specifier: string, importer: string): string | null | Promise<string | null>;
+  /** Check disk resolution immediately before publication, after any asynchronous work. */
+  checkImports?(imports: ImportCheck[]): void;
+  /** A plugin resolver can await its own hooks under the project guard. */
+  checkAsyncImports?(imports: ImportCheck[]): Promise<void>;
 }
 
 export type WritingHost = SourceHost & {
   files: ProjectFiles;
+  /** Vite resolves through asynchronous plugins, before the final synchronous checks. */
+  checkAsyncImports?(outputs: { file: string }[]): Promise<void>;
+  /** Recheck the scan's inputs as well as every output before the first write. */
+  checkSources(outputs: { file: string }[]): void;
   /** Why `file` must not be written now (null: it may): read by this request, still a project file, unchanged since. */
   writable(file: string): string | null;
   /** Project files of a type the core cannot parse whose text names the panel next to a DialKit import. */
@@ -156,13 +172,24 @@ export type WritingHost = SourceHost & {
 
 export function createSourceHost(files: ProjectFiles, source: HostSource): WritingHost {
   const texts = new Map<string, string>();
+  const dependencies = new Set<string>();
+  const imports: ImportCheck[] = [];
+  const { checkAsyncImports } = source;
+  const inputs = (outputs: { file: string }[]) => new Set([...dependencies, ...outputs.map(edit => edit.file)]);
+  const relevant = (files: Set<string>) => imports.filter(({ importer, target }) =>
+    files.has(importer) || (target && files.has(target)));
   return {
     files,
+    checkAsyncImports: checkAsyncImports && (outputs => checkAsyncImports(relevant(inputs(outputs)))),
     async candidates() {
       return [...new Set(await source.candidates())].filter((file) => files.isProjectFile(file));
     },
     read(file) {
       if (!files.isProjectFile(file)) return null;
+      // A later candidate may already have been parsed through an import.
+      // Its first read must stay the baseline through publication.
+      const previous = texts.get(file);
+      if (previous !== undefined) return previous;
       try {
         const text = fs.readFileSync(file, 'utf8');
         texts.set(file, text);
@@ -174,9 +201,30 @@ export function createSourceHost(files: ProjectFiles, source: HostSource): Writi
     async resolve(specifier, importer) {
       try {
         const file = await source.resolve(specifier, importer);
-        return file && files.isProjectFile(file) ? file : null;
+        const target = file && files.isProjectFile(file) ? file : null;
+        const resolved = target && realpath(target);
+        // An alias, symlink or earlier extension candidate can redirect an
+        // import without changing either module's contents.
+        imports.push({ specifier, importer, target, verify(current) {
+          const next = current && files.isProjectFile(current) ? current : null;
+          if (next !== target || (next && realpath(next) !== resolved)) {
+            throw new Error(`Import ${JSON.stringify(specifier)} in ${relative(files, importer)} resolves differently on disk. Try again.`);
+          }
+        } });
+        return target;
       } catch {
         return null;
+      }
+    },
+    dependOn(file) {
+      dependencies.add(file);
+    },
+    checkSources(outputs) {
+      const filesToCheck = inputs(outputs);
+      source.checkImports?.(relevant(filesToCheck));
+      for (const file of filesToCheck) {
+        const why = this.writable(file);
+        if (why) throw new Error(`${relative(files, file)} can't be written (${why}); run the command again`);
       }
     },
     writable(file) {
@@ -244,18 +292,21 @@ export async function saveRequest(request: ApplyRequest, host: WritingHost, logg
   }
 
   const failedFiles = new Map<string, string>();
-  for (const { file } of result.files) {
-    const why = host.writable(file);
-    if (why) failedFiles.set(file, why);
-  }
   const written = new Set<string>();
-  for (const { file, text } of result.files) {
-    if (failedFiles.has(file)) continue;
+  if (result.files.length) {
     try {
-      fs.writeFileSync(file, text);
-      written.add(file);
+      await publishSubjects(host.files.realRoot, async () => {
+        if (host.checkAsyncImports) await host.checkAsyncImports(result.files);
+        checkWork();
+        host.checkSources(result.files);
+        for (const { file, text } of result.files) {
+          fs.writeFileSync(file, text);
+          written.add(file);
+        }
+      });
     } catch (error) {
-      failedFiles.set(file, (error as NodeJS.ErrnoException).code ?? (error as Error).message);
+      const reason = error instanceof Error ? error.message : String(error);
+      for (const { file } of result.files) if (!written.has(file)) failedFiles.set(file, reason);
     }
   }
   const results = result.results.map((entry): ApplyResultEntry => {

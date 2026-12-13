@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { listWorks } from './lib/studio-workbench.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const cli = path.join(root, 'dist/writer/cli.js');
@@ -256,6 +257,34 @@ try {
     for (const form of ['dialstudio list', 'dialstudio get', 'dialstudio set', 'dialstudio [--no-save]']) assert.ok(help.includes(form), `--help mentions ${form}`);
     const wrapped = run(['--no-save', '--', process.execPath, '-e', 'process.exit(3)']);
     assert.equal(wrapped.code, 3, 'the wrapped command runs and its exit code passes through');
+  });
+
+  test('list: -- can be a filter followed by JSON and project options', () => {
+    assert.equal(ok(['list', '--', '--json', '--root=.']), ok(['list', '--json', '--']));
+  });
+
+  test('set: literal -- leaves the following JSON and Work options intact', () => {
+    const night = path.join(project, 'dialstudio/works/night');
+    fs.mkdirSync(night);
+    fs.copyFileSync(path.join(works, 'hero.json'), path.join(night, 'hero.json'));
+    listWorks(project, 'default', 'night');
+    const before = fileText('hero');
+    const previous = file('hero').values.title;
+    const selected = ok(['set', 'hero.title', '--', '--work=night']);
+    const after = fileText('hero');
+    const title = JSON.parse(fs.readFileSync(path.join(night, 'hero.json'), 'utf8')).values.title;
+    const json = ok(['set', 'hero.title', '--', '--json']);
+    assert.deepEqual({ selected, title, json, current: file('hero').values.title }, {
+      selected: `hero.title ${JSON.stringify(previous)} → "--"\n`, title: '--',
+      json: JSON.stringify([{ path: 'hero.title', from: previous, to: '--' }]) + '\n', current: '--',
+    });
+    assert.equal(after, before);
+    const other = path.join(scratch, 'other');
+    fs.cpSync(path.join(root, 'scripts/fixtures/cli-project'), other, { recursive: true });
+    const unchanged = fileText('hero');
+    ok(['set', 'hero.title', '--', '--root=../other']);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(other, 'dialstudio/works/default/hero.json'), 'utf8')).values.title, '--');
+    assert.equal(fileText('hero'), unchanged);
   });
 
   console.log(`✓ ${passed} command-line tests passed`);

@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { listWorks } from './lib/studio-workbench.mjs';
+import { checkWorkCommands, checkRedirectedImport, heroControls, heroConfig } from './lib/cli-workbench.mjs';
 import { heroFileText } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
@@ -187,6 +189,35 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`Command line, live: set reaches the page in ${latency} ms with no reload or hot update, flashes the control, the user wins a drag, React, vanilla and the workbench passed`);
+  await Promise.all([page.close(), vanilla.close(), bench.close()]);
+  await checkWorkCommands({ browser, base, project, cli });
+
+  // Each new Work imports ./config. Earlier extensions and direct files
+  // can take precedence over a previously loaded file or directory index.
+  const original = fs.readFileSync(path.join(root, 'scripts/fixtures/cli-live/main.js'), 'utf8');
+  for (const [work, target, other] of [
+    ['directory', 'config/index.js', 'config/index.mjs'],
+    ['direct', 'config/index.js', 'config.js'],
+    ['print', 'config.js', 'config.mjs'],
+  ]) {
+    await server.close();
+    fs.mkdirSync(path.join(project, 'config'), { recursive: true });
+    fs.writeFileSync(path.join(project, 'main.js'), "import { settings } from './config';\n" + original.replace(heroControls, 'settings'));
+    fs.writeFileSync(path.join(project, target), heroConfig);
+    listWorks(project, 'day', 'night', work);
+    await server.restart();
+    const view = await browser.newPage();
+    await view.goto(new URL('__dialstudio?work=' + work, server.resolvedUrls.local[0]).href);
+    await view.getByRole('slider', { name: 'Size', exact: true }).waitFor();
+    await server.waitForRequestsIdle();
+    const earlier = path.join(project, other);
+    await checkRedirectedImport(view, project, work, {
+      redirect: () => fs.writeFileSync(earlier, heroConfig),
+      restore: () => fs.unlinkSync(earlier),
+      target, other, reason: /config.*resolves differently/,
+    });
+    assert.equal(fs.existsSync(earlier), false);
+  }
 } finally {
   await browser.close();
   await server.close();
