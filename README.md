@@ -168,7 +168,7 @@ Organizing is data too: `dialstudio move`, `label`, `hint` and `section` move an
 
 ### Projects with multiple Works
 
-Use [a Studio manifest](docs/reference.md#studio-manifest) to give several pages independent tuning, or to compare two sets of values on the same page. During development each named Work uses its own directory in `dialstudio/works/`. Single-page projects need no manifest and keep their existing `default` directory.
+Use [a Studio manifest](docs/reference.md#studio-manifest) to give several pages independent tuning, or to compare two sets of values on the same page. During development each named Work uses its own directory in `dialstudio/works/`. Open `__dialstudio?work=day` under your server’s base path to edit the Work named `day`. Single-page projects need no manifest and keep their existing `default` directory.
 
 ### Sections, labels and hints
 

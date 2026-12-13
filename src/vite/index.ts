@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import MagicString from 'magic-string';
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 import { createSourceHost, isLoopback, isObj, parseRequest, projectFiles, saveOffLine, saveOffReason, saveOnLine, saveRequest, type Logger, type Reply as SaveReply } from '../host';
-import { APPLY_EVENT, RESULT_EVENT, clientCode } from './client';
+import { APPLY_EVENT, RESULT_EVENT, classicClientCode, clientCode } from './client';
 import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite } from './subject-files';
 import { createStudioHost, type StudioHost } from './studio';
 import { DEFAULT_WORK, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT } from '../writer/protocol';
@@ -123,14 +123,18 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
   const html: Plugin = {
     name: 'dialkit:html',
     apply: 'serve',
-    transformIndexHtml(_html, context) {
+    transformIndexHtml(html, context) {
       if (!enabled) return;
       if (context.filename) pages.add(context.filename);
       const base = context.server?.config.base || '/';
       // First in <head>, so the writer is there before the app's own scripts run. Same URL as the transform's
       // import resolves to, so a page that gets both still runs the client once.
       const src = `${base.replace(/\/?$/, '/')}@id/__x00__${SOURCE_WRITER_ID}`;
-      return [{ tag: 'script', attrs: { type: 'module', src }, injectTo: 'head-prepend' }];
+      const module = { tag: 'script', attrs: { type: 'module', src }, injectTo: 'head-prepend' as const };
+      if (studio && /<script\b(?![^>]*\btype\s*=\s*["']?module\b)/i.test(html)) {
+        return [{ tag: 'script', children: classicClientCode(studio.defaults(), base), injectTo: 'head-prepend' }, module];
+      }
+      return [module];
     },
   };
   // Its own plugin with `enforce: 'post'`: after the framework plugins have compiled .svelte/.vue/.astro/JSX to JS,
@@ -347,7 +351,7 @@ function serveWorkbench(server: ViteDevServer, studio: StudioHost, base: string,
   const files = WORKBENCH_FILES;
   server.middlewares.use((req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-    const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+    const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
     const send = (type: string, body: string | Buffer) => {
       res.statusCode = 200;
       res.setHeader('Content-Type', `${type}; charset=utf-8`);
@@ -365,7 +369,7 @@ function serveWorkbench(server: ViteDevServer, studio: StudioHost, base: string,
       res.writeHead(403).end();
       return;
     }
-    if (studio.serve(name, req.method, res)) return;
+    if (studio.serve(name, req.method, res, { selected: searchParams.has('work') })) return;
     const entry = Object.hasOwn(files, name) ? files[name] : undefined;
     if (!entry) {
       res.statusCode = 404;

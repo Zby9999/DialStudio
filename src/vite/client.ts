@@ -31,13 +31,46 @@ export const WRITE_INTERVAL_MS = 200;
  *   coalesced per Subject and changes on disk pushed back. A capture only reads.
  * - The source writer for Save changes (unless `save` is off).
  */
+// A classic script may register a Subject before the first type=module
+// script runs. Initialize its bridge now and attach the module's HMR
+// transport in order once Vite makes it available.
+const EARLY = "Symbol.for('dialstudio.connectVite')";
+
+export function classicClientCode(subjects: Record<string, string>, base: string): string {
+  return `(() => {
+  const waiting = [];
+  let transport;
+  const channel = {};
+  for (const method of ['on', 'send', 'ready']) {
+    channel[method] = (...args) => {
+      if (transport) transport[method](...args);
+      else waiting.push(() => transport[method](...args));
+    };
+  }
+  globalThis[${EARLY}] = client => {
+    transport = client;
+    for (const attach of waiting.splice(0)) attach();
+  };
+${subjectBridgeCode(subjects, base)}
+})();`;
+}
+
 export function clientCode({ save, subjects, base }: { save: boolean; subjects: Record<string, string>; base: string }): string {
   return `const hot = import.meta.hot;
 if (hot && typeof window !== 'undefined') {
   // Vite's client holds back what is sent before its socket opens and sends it once open, so the files are asked
   // for once, as soon as the socket is there. Vite reloads the page when the server comes back after a restart.
   const channel = { send: (event, data) => hot.send(event, data), on: (event, listener) => hot.on(event, listener), ready: (listener) => listener() };
-${subjectBridgeCode(subjects, base, save)}
+  const early = globalThis[${EARLY}];
+  if (early) {
+    delete globalThis[${EARLY}];
+    early(channel);
+  } else {
+${subjectBridgeCode(subjects, base)}
+  }
+${save ? `  if (!globalThis[Symbol.for(${JSON.stringify(SUBJECT_FILES_KEY)})]?.readOnly) {
+${writerCode}
+  }` : ''}
 }
 `;
 }
@@ -53,7 +86,7 @@ function scriptJson(value: unknown): string {
  * channel connects (once it can both send and hear). Vite's HMR socket is one; the dev proxy for
  * Next.js and bundler-free sites (src/proxy) gives another over HTTP. Messages and their order are the same.
  */
-export function subjectBridgeCode(subjects: Record<string, string>, base = '/', save = false): string {
+export function subjectBridgeCode(subjects: Record<string, string>, base = '/'): string {
   const path = base + WORKBENCH_PATH + '/subjects/';
   return `(() => {
   const FILES = Symbol.for(${JSON.stringify(SUBJECT_FILES_KEY)});
@@ -65,9 +98,9 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/', 
   const identity = selected == null ? { work } : { work, named: true };
   const preview = frame?.hasAttribute('data-dialstudio-preview');
   const initial = () => {
+    frame?.removeAttribute('data-dialstudio-snapshot');
     if (selected == null) return Object.entries(${scriptJson(subjects)});
     // Read before registration even if another Work uses the same page.
-    frame.removeAttribute('data-dialstudio-snapshot');
     if (!${FILE_KEY}.test(work)) return null;
     const url = new URL(${scriptJson(path)} + work, window.location.origin);
     const entries = files => {
@@ -265,7 +298,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/', 
   };
   let retrySync;
   channel.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
-    if (!change || change.work !== work || (selected != null && change.implicitOnly)) return;
+    if (!change || change.work !== work || (selected != null ? change.implicitOnly : change.namedOnly)) return;
     if (change.resync && selected != null && (!change.to || change.to === page)) {
       if (!retrySync) retrySync = setTimeout(() => {
         retrySync = undefined;
@@ -314,7 +347,6 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/', 
   // Leaving the page sends what is still waiting.
   window.addEventListener('pagehide', flush);
   globalThis[FILES] ??= bridge;
-${save ? writerCode : ''}
 })();
 `;
 }

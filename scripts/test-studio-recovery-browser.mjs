@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startDevProxy } from '../dist/host/index.js';
-import { heroFileText, until } from './lib/host-checks.mjs';
+import { dialstudio, heroFileText, until } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -72,6 +72,12 @@ try {
   await bench.frameLocator('iframe[data-dialstudio-stage]').getByRole('alertdialog').waitFor({ timeout: 4500 });
   await bench.waitForTimeout(220);
   assert.equal(await bench.getByRole('slider').count(), 0, 'temporary values are not editable');
+  await stage.evaluate(frame => {
+    delete frame.dataset.dialstudioWork;
+    frame.contentWindow.location.reload();
+  });
+  await bench.getByRole('slider').first().waitFor({timeout: 2800});
+  assert.equal(await stage.getAttribute('data-dialstudio-snapshot'), null);
   await bench.close();
   const [a, preview] = await Promise.all([open('first'), open('first', true)]);
   await a.page.frameLocator('iframe[name=scene]').getByRole('alertdialog').waitFor();
@@ -113,12 +119,21 @@ try {
   await b.set(19);
   await until(() => read('second') === 19, 'the second Work publishes after reconnect');
   assert.equal(read('first'), 64);
+  // A page edit reaches staging while another writer owns the guard.
+  // Revoke membership before the staged rename gets its turn.
+  const dir = path.dirname(file('first'));
+  const lock = fs.mkdtempSync(path.join(dir, '.dialstudio-publish-' + process.pid + '-'));
+  await a.set(51);
+  await until(() => fs.readdirSync(dir).some(name => name.endsWith('.tmp')), 'the page staged its edit');
   list('second');
+  fs.rmdirSync(lock);
+  await until(() => fs.readdirSync(dir).every(name => !name.endsWith('.tmp')), 'the edit settled');
+  assert.equal(read('first'), 64, 'withdrawal cancels even a queued write');
   write('first', 57);
   write('second', 22);
   await b.expect(22);
   await a.page.waitForTimeout(220);
-  assert.equal(await a.size(), 64, 'withdrawn Works receive no further notifications');
+  assert.equal(await a.size(), 51, 'withdrawn Works receive no further notifications');
   await a.set(24);
   await a.page.waitForTimeout(350);
   assert.equal(read('first'), 57, 'withdrawn Works cannot write');
@@ -129,11 +144,32 @@ try {
   const [named, legacy] = await Promise.all([open('default'), open(null)]);
   await named.expect(27);
   await legacy.expect(27);
+  await named.page.evaluate(() => {
+    const child = window.frames.scene;
+    child.events = [];
+    child[Symbol.for('dialstudio.subjectFiles')].subscribe((id, file, time, command) => {
+      if (command && id === 'hero') child.events.push(file.values.size);
+    });
+  });
+  fs.unlinkSync(manifest);
+  const cli = path.join(root, 'dist/writer/cli.js');
+  for (const value of ['36', '27']) dialstudio(cli, project, 'set', 'hero.size', value);
+  await legacy.expect(27);
+  await named.page.waitForTimeout(180);
+  assert.deepEqual(await named.page.evaluate(() => window.frames.scene.events), []);
+  list('second', 'default');
+  await named.page.waitForFunction(() => window.frames.scene.events.length >= 2, null, {timeout: 3500});
+  assert.deepEqual(await named.page.evaluate(() => window.frames.scene.events), [36, 27], 'interrupted saves retain both command boundaries');
   list('second');
   write('default', 31);
   await legacy.expect(31);
   await named.page.waitForTimeout(250);
   assert.equal(await named.size(), 27, 'a withdrawn explicit default stops following legacy edits');
+  await proxy.close();
+  proxy = await serve(port);
+  // Wait for established clients to rejoin a host with no named Work cache.
+  write('second', 23);
+  await b.expect(23);
   await legacy.set(33);
   await until(() => read('default') === 33, 'legacy changes are independent of membership');
   await named.page.waitForTimeout(250);

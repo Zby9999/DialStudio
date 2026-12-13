@@ -2,13 +2,14 @@
 // watcher baseline and command inbox even when many pages open the same Work.
 import type { ServerResponse } from 'node:http';
 import { loadStudio, workDirectory } from '../studio/manifest';
-import { DEFAULT_WORK, FILE_KEY } from '../writer/protocol';
+import { DEFAULT_WORK, FILE_KEY, VALUE_HISTORY_LIMIT } from '../writer/protocol';
 import { createSubjectFiles, watchReplacements, type SubjectFiles } from './subject-files';
 
 type Watch = (files: SubjectFiles, report: (file: string) => void) => () => void;
 type SyncNotice = { resync: true; to?: string };
 type Publication = { subject: string; text: string | null; writtenAt?: number | null; commandId?: string; from?: string | null };
-type Notify = (work: string, change: (Publication & { implicitOnly?: true }) | SyncNotice | null) => void;
+type Pending = { baseline: Map<string, Publication>; steps: Publication[][] };
+type Notify = (work: string, change: (Publication & { implicitOnly?: true; namedOnly?: true }) | SyncNotice | null) => void;
 export type StudioHost = ReturnType<typeof createStudioHost>;
 
 export function createStudioHost(root: string, watch: Watch, notify: Notify) {
@@ -20,28 +21,61 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
   }>();
   let clients = 0;
 
+  // The implicit default remains writable even if the manifest disappears.
+  // Hold its named delivery separately so revalidation keeps command boundaries.
+  const queued = new Map<string, Pending>();
+  function hold(work: string, change: Publication) {
+    let pending = queued.get(work);
+    if (!pending) {
+      pending = { baseline: new Map(), steps: [] };
+      queued.set(work, pending);
+    }
+    const { steps, baseline } = pending;
+    const last = steps.at(-1);
+    if (change.commandId && last?.[0]?.commandId === change.commandId) last.push(change);
+    else steps.push([change]);
+    // Count commands, not files. Retain the last value of every Subject
+    // before the undo window as the common starting point for replay.
+    if (steps.length > VALUE_HISTORY_LIMIT) {
+      for (const earlier of steps.shift()!) baseline.set(earlier.subject, earlier);
+    }
+  }
+  const namedReaders = new Set<string>();
   function listed(work: string) {
-    return loadStudio(root, { required: true }).works.some(entry => entry.id === work);
+    const authorized = loadStudio(root, { required: true }).works.some(entry => entry.id === work);
+    const held = queued.get(work);
+    if (held) {
+      queued.delete(work);
+      if (authorized) {
+        const replay = (change: Publication) => notify(work, { ...change, namedOnly: true });
+        held.baseline.forEach(replay);
+        for (const step of held.steps) step.forEach(replay);
+      }
+    }
+    return authorized;
   }
 
-  // A direct page still follows default even if a Studio no longer lists
-  // it. Named frames take both watcher and live page edits only while listed.
   function publish(work: string, change: Publication | null) {
-    if (!change || (work === DEFAULT_WORK && !namedDefault)) return notify(work, change);
-    let authorized = false;
-    try { authorized = listed(work); }
-    catch { notify(work, { resync: true }); }
-    if (authorized) notify(work, change);
-    else if (work === DEFAULT_WORK) notify(work, { ...change, implicitOnly: true });
+    if (!change) return notify(work, null);
+    // Never send an implicit default update to an explicit frame until the
+    // current manifest authorizes it, including just after a server restart.
+    if (namedReaders.has(work)) {
+      try {
+        if (listed(work)) return notify(work, change);
+      } catch {
+        hold(work, change);
+        notify(work, { resync: true });
+      }
+    }
+    if (work === DEFAULT_WORK) notify(work, { ...change, implicitOnly: true });
   }
 
-  let namedDefault = false;
   function select(work: unknown, { live = true, named = false } = {}) {
     if (typeof work !== 'string') return;
     // Recheck even a known Work. A manifest edit can withdraw it, or a
     // directory can be replaced by a link while its page is still open.
     if ((named || work !== DEFAULT_WORK) && !listed(work)) return;
-    if (named && work === DEFAULT_WORK) namedDefault = true;
+    if (live && (named || work !== DEFAULT_WORK)) namedReaders.add(work);
     workDirectory(root, work);
     const existing = active.get(work);
     if (existing) return existing.files;
@@ -61,6 +95,8 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
       if (++clients === 1) for (const entry of active.values()) entry.disconnect = entry.connect();
       return () => {
         if (--clients) return;
+        queued.clear();
+        namedReaders.clear();
         for (const entry of active.values()) {
           entry.disconnect?.();
           entry.disconnect = undefined;
@@ -73,17 +109,39 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
         entry.stop();
       }
       active.clear();
+      queued.clear();
+      namedReaders.clear();
     },
     forMessage(data: unknown) {
       if (!data || typeof data !== 'object' || !('work' in data)) return;
+      const { work } = data;
+      if (typeof work !== 'string' || !FILE_KEY.test(work)) return;
+      const named = work !== DEFAULT_WORK || ('named' in data && data.named === true);
+      const retry = () => {
+        if ('from' in data && typeof data.from === 'string') notify(work, { resync: true, to: data.from });
+      };
+      const recheck = () => {
+        let allowed;
+        try { allowed = listed(work); }
+        catch (error) { retry(); throw error; }
+        if (!allowed) throw new Error('the Work is no longer listed');
+      };
       try {
-        return select(data.work, { named: 'named' in data && data.named === true });
+        const files = select(work, { named });
+        if (!files || !named) return files;
+        // The membership observed when a request enters the queue can change
+        // while a writer owns the guard. Check again inside the publication.
+        return {
+          ...files,
+          write(subject, text, base) { return files.write(subject, text, base, recheck); },
+          async snapshot() {
+            const snapshot = await files.snapshot();
+            recheck();
+            return snapshot;
+          },
+        } satisfies SubjectFiles;
       } catch {
-        // A partial manifest is not a permanent refusal. The sender still
-        // holds its unsaved values and can reconcile when validation succeeds.
-        if (typeof data.work === 'string' && FILE_KEY.test(data.work) && 'from' in data && typeof data.from === 'string') {
-          notify(data.work, { resync: true, to: data.from });
-        }
+        retry();
         return;
       }
     },
@@ -92,7 +150,7 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
     },
     /** GET/HEAD under the workbench prefix. Only a named frame needs a
      * separate initial read. Use the same ordered snapshot as a reconnect. */
-    serve(name: string, method: string, res: ServerResponse) {
+    serve(name: string, method: string, res: ServerResponse, { selected = false } = {}) {
       if (name !== 'studio.json' && !name.startsWith('subjects/')) return false;
       const send = (status: number, body: unknown) => {
         res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -100,11 +158,14 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
       };
       const fail = (error: unknown) => send(500, { error: error instanceof Error ? error.message : String(error) });
       try {
-        if (name === 'studio.json') send(200, loadStudio(root));
+        if (name === 'studio.json') send(200, loadStudio(root, { required: selected }));
         else {
           const files = select(name.slice('subjects/'.length), { live: false, named: true });
           if (!files) send(404, { error: 'Unknown Work' });
-          else files.snapshot().then(snapshot => send(200, snapshot), fail);
+          else files.snapshot().then(snapshot => {
+            if (listed(files.work)) send(200, snapshot);
+            else send(404, { error: 'Unknown Work' });
+          }).catch(fail);
         }
       } catch (error) { fail(error); }
       return true;

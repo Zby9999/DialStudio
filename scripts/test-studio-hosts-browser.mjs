@@ -38,6 +38,14 @@ try {
         }
       });
     </script></body>`);
+  // A parser-blocking site registers the Subject before Vite's module
+  // scripts run. The initial values and the live bridge must both be ready.
+  fs.writeFileSync(path.join(project, 'classic.html'), `<!doctype html><head></head><body>
+    <script src="./vendor.js"></script>
+    <script>
+      window.hero = DialKit.createDialKit('Hero', {size: [40, 0, 100, 1], gap: [8, 0, 32, 1]}, {id: 'hero'});
+      window.first = hero.values.size;
+    </script></body>`);
   write('default', 10);
   write('one', 20);
   write('two', 30);
@@ -65,6 +73,27 @@ try {
   await check(studio);
 
   browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const classic = await browser.newPage();
+  classic.on('pageerror', error => errors.push(error.message));
+  await classic.goto(hosts[0]);
+  await classic.evaluate(() => {
+    for (const work of ['one', 'two', 'preview', 'legacy']) {
+      const frame = document.createElement('iframe');
+      frame.name = work;
+      if (work !== 'legacy') frame.dataset.dialstudioWork = work === 'preview' ? 'one' : work;
+      if (work === 'preview') frame.dataset.dialstudioPreview = '';
+      frame.src = './classic.html';
+      document.body.append(frame);
+    }
+  });
+  await classic.waitForFunction(() => Array.from(window.frames).every(frame => frame.hero));
+  assert.deepEqual(await classic.evaluate(() => Array.from(window.frames, frame => frame.first)), [20, 30, 20, 10]);
+  await classic.frame({name: 'one'}).evaluate(() => hero.setValue('size', 29));
+  await until(() => read('one') === 29, 'the early bridge attaches to the Vite socket');
+  assert.equal(read('default'), 10);
+  assert.equal(await classic.frame({name: 'preview'}).evaluate(() => !!window[Symbol.for('dialkit.sourceWriter')]), false);
+  await classic.close();
+  write('one', 20);
   const pages = [];
   for (const host of hosts) {
     const page = await browser.newPage();

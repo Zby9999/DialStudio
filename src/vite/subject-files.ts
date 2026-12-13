@@ -36,7 +36,7 @@ export interface SubjectFiles {
    * something else, someone wrote it in between (`dialstudio set` mid-drag). If the file already matches the
    * request, confirm it so the sender can advance its base. Otherwise return the file with `external` for merging.
    */
-  write(subject: string, text: string, base?: string | null): Promise<{ text: string | null; external: boolean; writtenAt?: number | null } | null>;
+  write(subject: string, text: string, base?: string | null, beforePublish?: () => void): Promise<{ text: string | null; external: boolean; writtenAt?: number | null } | null>;
   /**
    * Every Subject file of the work as it is now, with its mtime, for a page catching up (SUBJECT_SYNC_EVENT). Read
    * once the writes queued before the call have landed, so it is never older than what they told their pages.
@@ -214,7 +214,7 @@ export function createSubjectFiles(root: string, work = DEFAULT_WORK): SubjectFi
     baseline() {
       for (const [subject, text] of readAll()) known.set(subject, text);
     },
-    write(subject, text, base) {
+    write(subject, text, base, beforePublish) {
       if (!FILE_KEY.test(subject)) return Promise.reject(new Error(`"${subject}" can't name a Subject file`));
       if (text.length > MAX_SUBJECT_FILE) return Promise.reject(new Error(`the file for "${subject}" would be over ${MAX_SUBJECT_FILE} bytes`));
       const compact = compactSubjectText(text);
@@ -265,6 +265,7 @@ export function createSubjectFiles(root: string, work = DEFAULT_WORK): SubjectFi
           return await publishSubjects(dir, () => {
             const current = currentFile();
             if (current !== onDisk) return observed(current);
+            beforePublish?.();
             fs.renameSync(temp, file);
             published = true;
             known.set(subject, compact);

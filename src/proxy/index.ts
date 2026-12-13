@@ -122,14 +122,14 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     const url = new URL(req.url ?? '/', 'http://localhost');
     const pathname = url.pathname;
     if (pathname === PREFIX || pathname.startsWith(PREFIX + '/')) {
-      handleOwn(req, res, pathname);
+      handleOwn(req, res, url);
       return;
     }
     if (served) serveFile(req, res, served, pathname, url.search, htmlPrelude, logger);
     else forward(req, res, options.target!.port, htmlPrelude, logger);
   });
 
-  const handleOwn = (req: http.IncomingMessage, res: http.ServerResponse, pathname: string) => {
+  const handleOwn = (req: http.IncomingMessage, res: http.ServerResponse, { pathname, searchParams }: URL) => {
     const send = (status: number, type: string, body: string | Buffer) => {
       res.writeHead(status, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-cache' });
       res.end(req.method === 'HEAD' ? undefined : body);
@@ -155,7 +155,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       return;
     }
     const name = pathname.slice(PREFIX.length + 1);
-    if (studio.serve(name, req.method, res)) return;
+    if (studio.serve(name, req.method, res, { selected: searchParams.has('work') })) return;
     const entry = Object.hasOwn(WORKBENCH_FILES, name) ? WORKBENCH_FILES[name] : undefined;
     if (!entry) {
       res.writeHead(404).end();
