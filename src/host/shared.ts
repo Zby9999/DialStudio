@@ -11,6 +11,7 @@
 //   - the reply (paths relative to the project) and the terminal lines.
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadStudio } from '../studio/manifest';
 import { applyToSource, isNum, isObj } from '../source';
 import type { ApplyEdit, ApplyRequest, ApplyResult, ApplyResultEntry, SourceHost } from '../source';
 
@@ -212,10 +213,20 @@ export function createSourceHost(files: ProjectFiles, source: HostSource): Writi
  * no partial write. Synchronous from the first write to the returned reply, so a caller that sends the reply in the
  * same tick gets it out before any file watcher reacts (the page marks the values saved before the hot update).
  */
-export async function saveRequest(request: ApplyRequest, host: WritingHost, logger: Logger): Promise<Reply> {
+export async function saveRequest(request: ApplyRequest, host: WritingHost, logger: Logger, work?: unknown): Promise<Reply> {
+  // Legacy clients have no selection. A named page keeps the identity it
+  // mounted with, even if the same address is still used by another Work.
+  const checkWork = () => {
+    if (work === undefined) return;
+    if (typeof work !== 'string' || !loadStudio(host.files.root, { required: true }).works.some(entry => entry.id === work)) {
+      throw new Error(`Work ${JSON.stringify(work)} is no longer listed.`);
+    }
+  };
   let result: ApplyResult;
   try {
+    checkWork();
     result = await applyToSource(request, host);
+    checkWork();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error(`[dialstudio] Save changes failed for "${request.name}": ${message}`);

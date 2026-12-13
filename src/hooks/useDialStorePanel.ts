@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import { connectStageWriter } from '../workbench/stage';
 import { DialStore } from '../store/DialStore';
 import { isDevDefault } from '../env';
 import type { DialConfig, DialValue, ShortcutConfig } from '../store/DialStore';
@@ -51,6 +52,7 @@ export function useDialStorePanel(
       defaultCollapsed: optionsRef.current.defaultCollapsed,
       kind: optionsRef.current.kind,
     });
+    connectStageWriter();
     return () => DialStore.unregisterPanel(panelId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasStableId, panelId]);

@@ -8,7 +8,7 @@
 //     inlines that variable), or the page set globalThis.DIALKIT_WRITER itself (no bundler);
 //   - and the page is on a loopback hostname (a deployed site never contacts a visitor's machine);
 //   - and the build is not a production build (process.env.NODE_ENV, where the bundler defines it).
-// It is started by subscribeSourceWriter(), not on import.
+// A live stage or its standalone toolbar starts the connection on demand.
 // Only then does it make one GET to the writer, and it registers the writer if that answers.
 import type { SourceWriter, SourceWriterReply } from '../source-writer';
 import { APPLY_PATH, PING_PATH, SOURCE_WRITER_EVENT, SOURCE_WRITER_KEY, SUBJECT_FILES_KEY, TOKEN_HEADER, isLoopbackHostname, parseWriterConfig } from './protocol';
@@ -35,8 +35,8 @@ function configured(): string | undefined {
 }
 
 /**
- * Called from subscribeSourceWriter() (src/source-writer.ts), i.e. when a DialKit toolbar first asks whether a writer
- * exists, so it runs only on pages that show DialKit, and is a real call rather than a side-effect import that
+ * Called when a DialKit toolbar asks about a writer or a Subject mounts in a live stage.
+ * It runs only on pages that show DialKit, and is a real call rather than a side-effect import that
  * `sideEffects: false` tree shaking could drop. Safe to call any number of times.
  */
 export function startHttpSourceWriter(): void {
@@ -50,7 +50,8 @@ export function startHttpSourceWriter(): void {
   const g = globalThis as Record<symbol, unknown>;
   // The dev bridge makes captures and unrecognised Works read-only for
   // the lifetime of the document, even if its frame has since changed.
-  if ((g[Symbol.for(SUBJECT_FILES_KEY)] as { readOnly?: boolean } | undefined)?.readOnly) return;
+  const bridge = g[Symbol.for(SUBJECT_FILES_KEY)] as { readOnly?: boolean; selectedWork?: string } | undefined;
+  if (bridge?.readOnly) return;
   if (window.frameElement?.hasAttribute('data-dialstudio-preview')) return;
   // Every copy of DialKit on the page carries this module; one writer is enough.
   if (g[STARTED]) return;
@@ -76,7 +77,7 @@ export function startHttpSourceWriter(): void {
         response = await fetch(base + APPLY_PATH, {
           method: 'POST',
           headers: { ...headers, 'content-type': 'application/json' },
-          body: JSON.stringify({ request }),
+          body: JSON.stringify({ request, work: bridge?.selectedWork }),
           signal: controller.signal,
           credentials: 'omit',
           cache: 'no-store',

@@ -236,6 +236,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
     return { ...rest, ...owned, values: entries('values'), ...(Object.keys(retired).length ? { retired } : {}) };
   };
   const bridge = {
+    selectedWork: selected ?? undefined,
     read(subject) {
       const text = texts.get(subject);
       return text === undefined ? null : JSON.parse(text);
@@ -363,13 +364,14 @@ const writerCode = `  const KEY = Symbol.for(${JSON.stringify(SOURCE_WRITER_KEY)
     clearTimeout(entry.timer);
     entry[fn](value);
   };
+  const work = globalThis[Symbol.for(${JSON.stringify(SUBJECT_FILES_KEY)})]?.selectedWork;
   const writer = {
     apply(request) {
       return new Promise((resolve, reject) => {
         const id = prefix + '-' + ++seq;
         const timer = setTimeout(() => settle(id, 'reject', new Error('the dev server did not answer')), ${TIMEOUT_MS});
         waiting.set(id, { resolve, reject, timer });
-        hot.send(${JSON.stringify(APPLY_EVENT)}, { id, request });
+        hot.send(${JSON.stringify(APPLY_EVENT)}, { id, request, work });
       });
     },
   };

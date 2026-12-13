@@ -300,7 +300,8 @@ async function handleSave(server: ViteDevServer, data: unknown, reply: (payload:
     error: (message) => config.logger.error(message, { timestamp: true }),
   };
   // The reply leaves in the same tick as the last write, before the watcher sees the change.
-  reply({ id, ...(await saveRequest(request, createViteHost(server, config, pages, await workspaceRootOf(config.root)), logger)) });
+  const host = createViteHost(server, config, pages, await workspaceRootOf(config.root));
+  reply({ id, ...(await saveRequest(request, host, logger, isObj(data) ? data.work : undefined)) });
 }
 
 /** Keep a Subject's file the page sent. Only from this computer, like Save changes. */

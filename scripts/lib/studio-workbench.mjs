@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { until } from './host-checks.mjs';
+
+/** Every host fixture exposes Hero size as a 0–100 slider in the real sidebar. */
+export const sizeSlider = page => page.getByRole('slider', { name: 'Size', exact: true });
+
+export async function dragSize(page, fraction) {
+  const slider = sizeSlider(page);
+  const start = Number(await slider.getAttribute('aria-valuenow'));
+  const box = await slider.boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * start / 100, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * fraction, y, { steps: 9 });
+  await page.mouse.up();
+  const value = Number(await slider.getAttribute('aria-valuenow'));
+  assert.ok(Math.abs(value - start) > 8);
+  return value;
+}
+
+/** A withdrawal after a real edit prevents even the already connected
+ * writer from publishing to the shared page. Verify the refusal and bytes. */
+export async function checkWithdrawnSave(page, source) {
+  const before = fs.readFileSync(source, 'utf8');
+  const save = page.locator('button[data-action="save"]');
+  await save.click({ timeout: 7000 });
+  await until(async () => {
+    return fs.readFileSync(source, 'utf8') !== before || await save.getAttribute('data-state') === 'failed';
+  }, 'Save must reject a withdrawn Work');
+  assert.equal(fs.readFileSync(source, 'utf8'), before, 'a withdrawn Work cannot update a shared source file');
+  const title = await save.getAttribute('title') ?? await save.getAttribute('data-dial-title');
+  assert.match(title, /Work .*no longer listed/);
+}
