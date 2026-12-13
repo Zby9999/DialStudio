@@ -41,7 +41,7 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
     }
   }
   const namedReaders = new Set<string>();
-  function listed(work: string) {
+  function checkMembershipAndReplay(work: string) {
     const authorized = loadStudio(root, { required: true }).works.some(entry => entry.id === work);
     const held = queued.get(work);
     if (held) {
@@ -61,7 +61,7 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
     // current manifest authorizes it, including just after a server restart.
     if (namedReaders.has(work)) {
       try {
-        if (listed(work)) return notify(work, change);
+        if (checkMembershipAndReplay(work)) return notify(work, change);
       } catch {
         hold(work, change);
         notify(work, { resync: true });
@@ -74,7 +74,7 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
     if (typeof work !== 'string') return;
     // Recheck even a known Work. A manifest edit can withdraw it, or a
     // directory can be replaced by a link while its page is still open.
-    if ((named || work !== DEFAULT_WORK) && !listed(work)) return;
+    if ((named || work !== DEFAULT_WORK) && !checkMembershipAndReplay(work)) return;
     if (live && (named || work !== DEFAULT_WORK)) namedReaders.add(work);
     workDirectory(root, work);
     const existing = active.get(work);
@@ -122,7 +122,7 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
       };
       const recheck = () => {
         let allowed;
-        try { allowed = listed(work); }
+        try { allowed = checkMembershipAndReplay(work); }
         catch (error) { retry(); throw error; }
         if (!allowed) throw new Error('the Work is no longer listed');
       };
@@ -163,7 +163,7 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
           const files = select(name.slice('subjects/'.length), { live: false, named: true });
           if (!files) send(404, { error: 'Unknown Work' });
           else files.snapshot().then(snapshot => {
-            if (listed(files.work)) send(200, snapshot);
+            if (checkMembershipAndReplay(files.work)) send(200, snapshot);
             else send(404, { error: 'Unknown Work' });
           }).catch(fail);
         }

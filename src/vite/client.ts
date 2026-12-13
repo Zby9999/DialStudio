@@ -132,6 +132,8 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
         if (frame.dataset.dialstudioSnapshot !== 'retrying') return;
         report = document.createElement('dialog');
         report.setAttribute('role', 'alertdialog');
+        // A stage can host a light page without loading workbench styles.
+        report.style.colorScheme = 'dark';
         report.textContent = 'Could not load Work "' + work + '". Retrying…';
         document.body.append(report);
         report.showModal();

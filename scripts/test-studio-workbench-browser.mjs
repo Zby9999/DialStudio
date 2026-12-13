@@ -121,7 +121,10 @@ try {
   const tuned = fs.readFileSync(file('one'));
   fs.writeFileSync(file('one'), '{"values":');
   const retry = await open(proxy.origin, 'one');
-  await retry.stage.getByRole('alertdialog').waitFor();
+  const dialog = retry.stage.getByRole('alertdialog');
+  await dialog.waitFor();
+  assert.equal(await dialog.evaluate(el => getComputedStyle(el).colorScheme), 'dark');
+  assert.equal(await retry.stage.locator('body').evaluate(el => getComputedStyle(el).colorScheme), 'normal');
   assert.equal(await retry.slider.count(), 0);
   await retry.page.getByRole('button', {name:'Collapse sidebar'}).click();
   await retry.page.getByRole('button', {name:'Expand sidebar'}).click();
@@ -163,7 +166,13 @@ try {
   await proxy.close();
   fs.writeFileSync(file('one'), heroFileText({ size: 57, gap: 8 }));
   fs.writeFileSync(file('default'), heroFileText({ size: 33, gap: 8 }));
+  const reconnected = named.page.waitForResponse(response => {
+    if (!response.url().endsWith('/__dialstudio/write') || response.request().method() !== 'POST') return false;
+    const { event, data } = response.request().postDataJSON();
+    return event === 'dialstudio:subject-sync' && data.work === 'default' && data.named;
+  }, { timeout: 12000 });
   proxy = await startDevProxy({ root: project, serve: project, port });
+  await reconnected;
   await retry.reaches(57);
   await legacy.reaches(33);
   const isolated = await legacy.drag(0.77);
