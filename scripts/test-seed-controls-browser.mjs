@@ -32,6 +32,17 @@ export const CONFIG = {
   cover: { type: 'image', options: ['red.svg', 'blue.svg'], default: 'red.svg' },
   enter: { type: 'spring', visualDuration: 0.4, bounce: 0.2 },
 };`);
+// Keep the React declaration local to its call so both writers can edit it.
+// An independent plain Seed and a Subject without a Seed share this Work.
+const main = path.join(project, 'main.js');
+const config = fs.readFileSync(path.join(project, 'config.js'), 'utf8').split('CONFIG = ')[1].trim().slice(0, -1);
+fs.writeFileSync(main, fs.readFileSync(main, 'utf8')
+  .replace("import { CONFIG } from './config.js';", '')
+  .replace("useDialKit('Card', CONFIG", "useDialKit('Card', " + config)
+  .replace("return React.createElement('output'", `const paper = useDialKit('Paper', { palette: { type: 'seed' } }, { id: 'paper' });
+  const frame = useDialKit('Frame', { width: [12, 0, 20, 1] }, { id: 'frame' });
+  return React.createElement('output'`)
+  .replace('String(v.size)', '[v.size, paper.palette, frame.width].join("/")'));
 const server = await createServer({ root: project, configFile: false, logLevel: 'error',
   server: { host: '127.0.0.1', port: 0 }, plugins: [dialkit()],
   resolve: { alias: ['vanilla/styles.css', 'styles.css', 'vanilla', ''].map(name => ({
@@ -73,7 +84,8 @@ async function run(subject, url) {
   page.setDefaultTimeout(5000);
   page.on('pageerror', e => errors.push(e.message));
   const read = () => JSON.parse(fs.readFileSync(path.join(project, 'dialstudio/works/default', subject + '.json')));
-  const set = (key, v) => dialstudio(path.join(root, 'dist/writer/cli.js'), project, 'set', subject + '.' + key, String(v));
+  const cli = (...args) => dialstudio(path.join(root, 'dist/writer/cli.js'), project, ...args);
+  const set = (key, v) => cli('set', subject + '.' + key, String(v));
   const slider = name => page.getByRole('slider', { name, exact: true });
   const size = slider('Size');
   await page.goto(server.resolvedUrls.local[0] + url);
@@ -88,6 +100,15 @@ async function run(subject, url) {
   assert.equal(await value(duration), 0.35);
   await mode('Time');
   await until(() => read().values.enter.bounce === 0.45, 'Time mode remembered');
+  if (subject === 'card') {
+    cli('set', 'paper.palette', '4');
+    await page.frameLocator('iframe.dialstudio-stage').getByText('38/4/12').waitFor();
+    await mode('Easing');
+    assert.equal(await value(duration), 0.3, 'a sibling Seed also starts a separate cache');
+    await mode('Time');
+    cli('set', 'paper.palette', '0');
+    await page.frameLocator('iframe.dialstudio-stage').getByText('38/0/12').waitFor();
+  }
   set('pattern', 8);
   await until(async () => await value(size) === 32, 'next Seed');
   await mode('Easing');
@@ -154,6 +175,39 @@ async function run(subject, url) {
   await dot(pair.last(), 72);
   await detent(page, pair.last(), 72);
   assert.equal(await value(pair.first()), 38);
+  if (subject === 'card') {
+    await page.keyboard.press('ControlOrMeta+z');
+    await until(async () => await value(pair.last()) === 38, 'undo the independent drag');
+    await page.keyboard.press('ControlOrMeta+z');
+    await until(async () => await lock.getAttribute('aria-pressed') === 'true', 'undo unlocking');
+    await dot(pair.last(), 38);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await dot(pair.last(), 72);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await until(async () => await value(pair.last()) === 72, 'redo the independent drag');
+    const save = page.locator('button[data-action="save"]');
+    const saved = () => JSON.parse(cli('save', 'card', '--json'))[0].saved.map(entry => entry.path);
+    await until(() => read().values.right === 72 && read().values.padding === false, 'Pair settled');
+    assert.ok(await save.isEnabled());
+    assert.deepEqual(saved(), ['card.pattern']);
+    await until(() => save.isDisabled(), 'only generated values remain');
+    assert.deepEqual(saved(), []);
+    cli('set', 'card.title', 'Edited', 'card.size', '81');
+    await until(async () => await value(size) === 81 && await save.isEnabled(), 'two eligible edits');
+    await save.click();
+    await until(() => read().defaults.size === 81 && read().defaults.title === 'Edited', 'sidebar saved both edits');
+    await until(() => save.isDisabled(), 'values equal to source are ineligible');
+    assert.deepEqual(saved(), []);
+    await dot(size, 32);
+    await reset('Title').click();
+    await until(() => read().values.title === 'Print 8', 'generated title after Save');
+    await detent(page, size, 32);
+    await until(() => read().values.size === 32, 'generated Size after Save');
+    assert.ok(await save.isDisabled());
+    assert.deepEqual(saved(), []);
+    assert.equal(read().defaults.size, 81);
+    assert.equal(read().defaults.title, 'Edited');
+  }
   await page.close();
   console.log(subject, 'Seed defaults and 12px detent passed');
 }

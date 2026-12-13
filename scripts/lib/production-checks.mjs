@@ -3,6 +3,7 @@
 // it in #size and #gap; the test gives it a Subject file whose current values differ from the defaults.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { heroFileText } from './host-checks.mjs';
 
@@ -81,4 +82,30 @@ export async function checkProductionPage(browser, url, label) {
   assert.deepEqual(workbench, [], `${label}: nothing is asked of the workbench or a font service`);
   assert.deepEqual(errors, [], `${label}: no page errors`);
   return page;
+}
+
+const root = path.resolve(import.meta.dirname, "../..");
+/** Install the built package into `project` as npm would: package.json and dist/. */
+export function installPackage(project) {
+  const pkg = path.join(project, 'node_modules/dialstudio');
+  fs.mkdirSync(pkg, { recursive: true });
+  fs.copyFileSync(path.join(root, 'package.json'), path.join(pkg, 'package.json'));
+  fs.cpSync(path.join(root, 'dist'), path.join(pkg, 'dist'), { recursive: true });
+}
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+/** A plain static server for `dir`, as a host serves a deployed site: no proxy, nothing injected. */
+export async function serveStatic(dir) {
+  const server = http.createServer((req, res) => {
+    let pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (pathname.endsWith('/')) pathname += 'index.html';
+    const file = path.join(dir, path.normalize(pathname));
+    if (!file.startsWith(dir + path.sep)) return res.writeHead(403).end();
+    fs.readFile(file, (error, body) => {
+      if (error) return res.writeHead(404).end();
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(body);
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { server, url: `http://127.0.0.1:${server.address().port}/` };
 }
