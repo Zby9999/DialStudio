@@ -9,10 +9,10 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { checkChangeBeforeConnect, checkHost, checkRetired, until } from './lib/host-checks.mjs';
+import { checkChangeBeforeConnect, checkHost, checkRetired } from './lib/host-checks.mjs';
 import { startWriter } from '../dist/host/index.js';
-import { clickSaveWhileBusy } from './lib/cli-workbench.mjs';
-import { dragSize, listWorks, sizeSlider } from './lib/studio-workbench.mjs';
+import { checkRedirectedImport, heroControls, heroConfig } from './lib/cli-workbench.mjs';
+import { listWorks } from './lib/studio-workbench.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -115,11 +115,9 @@ try {
 async function checkAliasChange(page, origin, port) {
   const read = name => fs.readFileSync(path.join(project, name), 'utf8');
   const write = (name, text) => fs.writeFileSync(path.join(project, name), text);
-  const controls = '{ size: [40, 0, 100, 1], gap: [8, 0, 32, 1] }';
-  const config = `export const settings = ${controls};\n`;
-  write('config.js', config);
-  write('other.js', config);
-  write('app.js', "import { settings } from '@config';\n" + read('app.js').replace(controls, 'settings'));
+  write('config.js', heroConfig);
+  write('other.js', heroConfig);
+  write('app.js', "import { settings } from '@config';\n" + read('app.js').replace(heroControls, 'settings'));
   write('index.html', read('index.html').replace('<head>', `<head><script>globalThis.DIALKIT_WRITER = ${port};</script>`).replace('<script src="app.js">',
     '<script type="importmap">{"imports":{"@config":"./config.js"}}</script><script type="module" src="app.js">'));
   const pointTo = file => write('.paths.json', JSON.stringify({ compilerOptions: { paths: { '@config': [file] } } }));
@@ -128,31 +126,11 @@ async function checkAliasChange(page, origin, port) {
   listWorks(project, 'default', 'night');
   await page.frameLocator('iframe[data-dialstudio-stage]').locator('script[type=importmap]').waitFor({ state: 'attached' });
   await page.goto(origin + '/__dialstudio?work=night');
-  const shown = page.frameLocator('iframe[data-dialstudio-stage]').locator('#size');
-  const subject = () => JSON.parse(read('dialstudio/works/night/hero.json'));
-  await until(async () => subject().values.size === 40 && await shown.innerText() === '40', 'night loaded the imported config');
-  const size = await dragSize(page, 0.75);
-  await until(async () => subject().values.size === size && Number(await shown.innerText()) === size, 'night kept its drag');
-  const save = page.locator('button[data-action="save"]');
-  const guard = fs.mkdtempSync(path.join(project, '.dialstudio-publish-' + process.pid + '-'));
-  try {
-    await clickSaveWhileBusy(project, save, () => read('config.js'), guard);
-    pointTo('./other.js');
-  } finally {
-    fs.rmdirSync(guard);
-  }
-  await until(async () => await save.getAttribute('data-state') === 'failed' || read('config.js') !== config,
-    'Save reported the result after the alias changed');
-  assert.equal(read('config.js'), config);
-  assert.equal(read('other.js'), config);
-  assert.match(await save.getAttribute('title') ?? await save.getAttribute('data-dial-title'), /@config.*resolves differently/);
-  assert.equal(subject().defaults.size, 40);
-  assert.equal(subject().values.size, size);
-  assert.equal(await sizeSlider(page).getAttribute('aria-valuenow'), String(size));
-  pointTo('./config.js');
-  await save.click();
-  await until(() => read('config.js') === config.replace('[40,', '[' + size + ','), 'retry saved the original config');
-  assert.equal(read('other.js'), config);
-  await page.close();
-  console.log('A named workbench refuses a redirected import, keeps its drag and saves once the alias is restored.');
+  await checkRedirectedImport(page, project, 'night', {
+    redirect: () => pointTo('./other.js'),
+    restore: () => pointTo('./config.js'),
+    other: 'other.js',
+    reason: /@config.*resolves differently/,
+  });
+  assert.equal(read('other.js'), heroConfig);
 }

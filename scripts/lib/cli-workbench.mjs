@@ -120,6 +120,7 @@ export async function checkWorkCommands({ browser, base, project, cli }) {
   assert.match(await save.getAttribute('title') ?? await save.getAttribute('data-dial-title'), /Work .*no longer listed/);
   assert.equal(source(), before);
   assert.equal(read('day').defaults.size, tuned);
+  await Promise.all([day.page.close(), night.page.close()]);
   assert.deepEqual(errors, []);
   console.log('✓ Withdrawing a Work while its Save waits leaves the shared source unchanged');
 }
@@ -139,4 +140,39 @@ export async function clickSaveWhileBusy(project, save, source, guard = '') {
   } finally {
     watcher.close();
   }
+}
+
+export const heroControls = '{ size: [40, 0, 100, 1], gap: [8, 0, 32, 1] }';
+export const heroConfig = `export const settings = ${heroControls};\n`;
+
+// A Vite extension change and a standalone alias change both redirect a
+// loaded import without touching either the declaring module or its config.
+export async function checkRedirectedImport(page, project, work, { redirect, restore, other, reason }) {
+  const read = name => fs.readFileSync(path.join(project, name), 'utf8');
+  const shown = page.frameLocator('iframe[data-dialstudio-stage]').locator('#size');
+  const subject = () => JSON.parse(read(`dialstudio/works/${work}/hero.json`));
+  await until(async () => subject().values.size === 40 && await shown.innerText() === '40', 'the Work loaded the imported config');
+  const size = await dragSize(page, 0.75);
+  await until(async () => subject().values.size === size && Number(await shown.innerText()) === size, 'the Work kept its drag');
+  const save = page.locator('button[data-action="save"]');
+  const guard = fs.mkdtempSync(path.join(project, '.dialstudio-publish-' + process.pid + '-'));
+  try {
+    await clickSaveWhileBusy(project, save, () => read('config.js'), guard);
+    redirect();
+  } finally {
+    fs.rmdirSync(guard);
+  }
+  await until(async () => await save.getAttribute('data-state') === 'failed' || read('config.js') !== heroConfig,
+    'Save reported the result after import resolution changed');
+  assert.equal(read('config.js'), heroConfig);
+  assert.equal(read(other), heroConfig);
+  assert.match(await save.getAttribute('title') ?? await save.getAttribute('data-dial-title'), reason);
+  assert.equal(subject().defaults.size, 40);
+  assert.equal(subject().values.size, size);
+  assert.equal(await sizeSlider(page).getAttribute('aria-valuenow'), String(size));
+  restore();
+  await save.click();
+  await until(() => read('config.js') === heroConfig.replace('[40,', '[' + size + ','), 'retry saved the original config');
+  await page.close();
+  console.log('A named workbench refuses a redirected import, keeps its drag and saves once the import is restored.');
 }

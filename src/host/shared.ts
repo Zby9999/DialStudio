@@ -137,6 +137,13 @@ export function projectFiles(rules: ProjectRules): ProjectFiles {
   };
 }
 
+interface ImportCheck {
+  target: string | null;
+  specifier: string;
+  importer: string;
+  verify(current: string | null): void;
+}
+
 /** What each host supplies; the rules above judge everything it returns. */
 export interface HostSource {
   /** Files that may hold the call site, before the project-file rules. Never paths from the page. */
@@ -145,12 +152,16 @@ export interface HostSource {
   unsupported?(): Iterable<string>;
   /** Resolve an import specifier to a file; the result still has to be a project file. */
   resolve(specifier: string, importer: string): string | null | Promise<string | null>;
-  /** A disk resolver must still reach the same inputs once the publication guard opens. */
-  checkImports?(inputs: ReadonlySet<string>): void;
+  /** Check disk resolution immediately before publication, after any asynchronous work. */
+  checkImports?(imports: ImportCheck[]): void;
+  /** A plugin resolver can await its own hooks under the project guard. */
+  checkAsyncImports?(imports: ImportCheck[]): Promise<void>;
 }
 
 export type WritingHost = SourceHost & {
   files: ProjectFiles;
+  /** Vite resolves through asynchronous plugins, before the final synchronous checks. */
+  checkAsyncImports?(outputs: { file: string }[]): Promise<void>;
   /** Recheck the scan's inputs as well as every output before the first write. */
   checkSources(outputs: { file: string }[]): void;
   /** Why `file` must not be written now (null: it may): read by this request, still a project file, unchanged since. */
@@ -162,8 +173,14 @@ export type WritingHost = SourceHost & {
 export function createSourceHost(files: ProjectFiles, source: HostSource): WritingHost {
   const texts = new Map<string, string>();
   const dependencies = new Set<string>();
+  const imports: ImportCheck[] = [];
+  const { checkAsyncImports } = source;
+  const inputs = (outputs: { file: string }[]) => new Set([...dependencies, ...outputs.map(edit => edit.file)]);
+  const relevant = (files: Set<string>) => imports.filter(({ importer, target }) =>
+    files.has(importer) || (target && files.has(target)));
   return {
     files,
+    checkAsyncImports: checkAsyncImports && (outputs => checkAsyncImports(relevant(inputs(outputs)))),
     async candidates() {
       return [...new Set(await source.candidates())].filter((file) => files.isProjectFile(file));
     },
@@ -184,7 +201,17 @@ export function createSourceHost(files: ProjectFiles, source: HostSource): Writi
     async resolve(specifier, importer) {
       try {
         const file = await source.resolve(specifier, importer);
-        return file && files.isProjectFile(file) ? file : null;
+        const target = file && files.isProjectFile(file) ? file : null;
+        const resolved = target && realpath(target);
+        // An alias, symlink or earlier extension candidate can redirect an
+        // import without changing either module's contents.
+        imports.push({ specifier, importer, target, verify(current) {
+          const next = current && files.isProjectFile(current) ? current : null;
+          if (next !== target || (next && realpath(next) !== resolved)) {
+            throw new Error(`Import ${JSON.stringify(specifier)} in ${relative(files, importer)} resolves differently on disk. Try again.`);
+          }
+        } });
+        return target;
       } catch {
         return null;
       }
@@ -193,9 +220,9 @@ export function createSourceHost(files: ProjectFiles, source: HostSource): Writi
       dependencies.add(file);
     },
     checkSources(outputs) {
-      const inputs = new Set([...dependencies, ...outputs.map(edit => edit.file)]);
-      source.checkImports?.(inputs);
-      for (const file of inputs) {
+      const filesToCheck = inputs(outputs);
+      source.checkImports?.(relevant(filesToCheck));
+      for (const file of filesToCheck) {
         const why = this.writable(file);
         if (why) throw new Error(`${relative(files, file)} can't be written (${why}); run the command again`);
       }
@@ -268,7 +295,8 @@ export async function saveRequest(request: ApplyRequest, host: WritingHost, logg
   const written = new Set<string>();
   if (result.files.length) {
     try {
-      await publishSubjects(host.files.realRoot, () => {
+      await publishSubjects(host.files.realRoot, async () => {
+        if (host.checkAsyncImports) await host.checkAsyncImports(result.files);
         checkWork();
         host.checkSources(result.files);
         for (const { file, text } of result.files) {

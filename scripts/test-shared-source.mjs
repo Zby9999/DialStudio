@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { listWorks } from './lib/studio-workbench.mjs';
 import { duringPublication } from './lib/paused-publication.mjs';
 
 const cli = path.resolve(import.meta.dirname, '../dist/writer/cli.js');
@@ -19,9 +20,7 @@ function fixture() {
   const read = file => fs.readFileSync(path.join(cwd, file), 'utf8');
   fs.cpSync(path.join(import.meta.dirname, 'fixtures/cli-add'), cwd, { recursive: true });
   fs.cpSync(work('default'), work('night'), { recursive: true });
-  fs.writeFileSync(path.join(studio, 'studio.json'), JSON.stringify({
-    works: ['default', 'night'].map(id => ({ id, title: id, url: '/' })),
-  }));
+  listWorks(cwd, 'default', 'night');
   return { cwd, work, read };
 }
 

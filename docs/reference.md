@@ -302,7 +302,7 @@ The Work selection covers every step of a batch. Its value changes form one undo
 - `add` and `copy` create or update Subject data in the selected Work and add declarations to the shared source. Other Works using the code see the declarations on a hot update or reload. Give controls their labels, hints and Sections separately in each Work.
 - `save` (including `--all`) and **Save changes** in the workbench use the selected Work's current values as new defaults in the shared source. Untouched controls in other Works follow the new defaults on reconciliation. Tuned values stay independent.
 
-Source edits take a project-wide publication guard. The CLI also takes the selected Work's guard while it publishes Subject files. Value edits in other Works can continue. After waiting, writers recheck the Work and the source files they relied on, including imports and re-exports. The CLI and standalone writer also resolve imports again using the current files and project aliases. The CLI rechecks its Subject files after staging. If an input changed, inspect the reported conflict and retry against the current files. External editors do not take these guards.
+Source edits take a project-wide publication guard. The CLI also takes the selected Work's guard while it publishes Subject files. Value edits in other Works can continue. After waiting, writers recheck the Work and the source files they relied on, including imports and re-exports. Vite resolves imports again through its plugins. The CLI and standalone writer use the current files and project aliases. The CLI rechecks its Subject files after staging. If an input changed, inspect the reported conflict and retry against the current files. External editors do not take these guards.
 
 ## Current values
 

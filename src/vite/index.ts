@@ -421,15 +421,40 @@ function createViteHost(server: ViteDevServer, config: ResolvedConfig, pages: Se
     exclude: [config.build?.outDir, config.cacheDir, config.publicDir],
   });
   const graphFiles = () => moduleGraphs(server).flatMap((graph) => [...graph.fileToModulesMap.keys()]);
+  // Vite can still have the previous answer cached until its watcher sees
+  // a new file. Remember absent higher-priority siblings of ./config, etc.
+  const missing = new Map<string, string[]>();
+  const extensions = config.resolve.extensions ?? [];
+  async function resolve(specifier: string, importer: string) {
+    // Relative and root-relative imports as Vite resolves them; a bare specifier only through one of Vite's own
+    // aliases (`@/`, `~/`, `$lib`), so resolving a package never reaches the dependency optimizer.
+    if (!/^[./]/.test(specifier) && !matchesAlias(config, specifier)) return null;
+    const resolved = await resolver(server).resolveId(specifier, importer);
+    return resolved?.id.split('?')[0] ?? null;
+  }
   return createSourceHost(files, {
     candidates: () => [...pages, ...graphFiles()],
     unsupported: graphFiles,
     async resolve(specifier, importer) {
-      // Relative and root-relative imports as Vite resolves them; a bare specifier only through one of Vite's own
-      // aliases (`@/`, `~/`, `$lib`), so resolving a package never reaches the dependency optimizer.
-      if (!/^[./]/.test(specifier) && !matchesAlias(config, specifier)) return null;
-      const resolved = await resolver(server).resolveId(specifier, importer);
-      return resolved?.id.split('?')[0] ?? null;
+      const target = await resolve(specifier, importer);
+      if (target && files.isProjectFile(target) && !missing.has(target)) {
+        const ext = path.extname(target);
+        const stem = target.slice(0, -ext.length);
+        const index = extensions.indexOf(ext);
+        if (index > 0 && path.basename(stem) === path.basename(specifier.split(/[?#]/)[0])) {
+          missing.set(target, extensions.slice(0, index).map(suffix => stem + suffix).filter(file => !files.isProjectFile(file)));
+        }
+      }
+      return target;
+    },
+    checkImports(imports) {
+      for (const { target, verify } of imports) {
+        const earlier = target && missing.get(target)?.find(file => files.isProjectFile(file));
+        if (earlier) verify(earlier);
+      }
+    },
+    async checkAsyncImports(imports) {
+      for (const { specifier, importer, verify } of imports) verify(await resolve(specifier, importer));
     },
   });
 }

@@ -8,7 +8,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
-import { checkWorkCommands } from './lib/cli-workbench.mjs';
+import { listWorks } from './lib/studio-workbench.mjs';
+import { checkWorkCommands, checkRedirectedImport, heroControls, heroConfig } from './lib/cli-workbench.mjs';
 import { heroFileText } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
@@ -190,6 +191,26 @@ try {
   console.log(`Command line, live: set reaches the page in ${latency} ms with no reload or hot update, flashes the control, the user wins a drag, React, vanilla and the workbench passed`);
   await Promise.all([page.close(), vanilla.close(), bench.close()]);
   await checkWorkCommands({ browser, base, project, cli });
+
+  // Vite resolves ./config to config.mjs before config.js when both exist.
+  await server.close();
+  const original = fs.readFileSync(path.join(root, 'scripts/fixtures/cli-live/main.js'), 'utf8');
+  fs.writeFileSync(path.join(project, 'main.js'), "import { settings } from './config';\n" + original.replace(heroControls, 'settings'));
+  fs.writeFileSync(path.join(project, 'config.js'), heroConfig);
+  listWorks(project, 'day', 'night', 'print');
+  await server.restart();
+  const print = await browser.newPage();
+  await print.goto(new URL('__dialstudio?work=print', server.resolvedUrls.local[0]).href);
+  await print.getByRole('slider', { name: 'Size', exact: true }).waitFor();
+  await server.waitForRequestsIdle();
+  const earlier = path.join(project, 'config.mjs');
+  await checkRedirectedImport(print, project, 'print', {
+    redirect: () => fs.writeFileSync(earlier, heroConfig),
+    restore: () => fs.unlinkSync(earlier),
+    other: 'config.mjs',
+    reason: /config.*resolves differently/,
+  });
+  assert.equal(fs.existsSync(earlier), false);
 } finally {
   await browser.close();
   await server.close();

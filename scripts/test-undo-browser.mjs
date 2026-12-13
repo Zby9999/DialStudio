@@ -46,6 +46,7 @@ const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
 function dialstudio(...args) {
   const result = spawnSync(process.execPath, [cli, ...args], { cwd: project, encoding: 'utf8' });
   assert.equal(result.status, 0, `dialstudio ${args.join(' ')} succeeds (${result.stderr})`);
+  return result.stdout;
 }
 async function until(check, message, timeout = 5000) {
   const end = Date.now() + timeout;
@@ -331,6 +332,32 @@ try {
   await night.keyboard.press(`${mod}+Shift+z`);
   await checkTitle('--');
   console.log('A literal -- title and its keyboard undo and redo stay in the selected Work.');
+
+  // The page declares a CSS variable with the same name as the selector.
+  const swatchRow = night.locator('.dialkit-control[data-dial-path="tint"]');
+  const workToken = night.getByRole('dialog').getByRole('button', { name: '--work', exact: true });
+  async function checkTint(tint) {
+    await until(async () => JSON.parse(await output.innerText()).tint === tint &&
+      fileValues('hero', 'night').tint === tint, `night shows ${tint} on stage and disk`);
+    await swatchRow.locator('.dialkit-color-swatch').click();
+    await workToken.waitFor();
+    assert.equal(await workToken.getAttribute('aria-pressed'), String(tint === 'var(--work)'));
+    await night.keyboard.press('Escape');
+    await workToken.waitFor({ state: 'detached' });
+    assert.equal((await shown()).tint, '#ff0000');
+    assert.equal(fileValues('hero').tint, '#ff0000');
+  }
+  await checkTint('#ff0000');
+  const reply = dialstudio('set', 'hero.tint', '--work', '--work', 'night', '--json');
+  assert.deepEqual(JSON.parse(reply), [{ path: 'hero.tint', from: '#ff0000', to: 'var(--work)' }]);
+  await checkTint('var(--work)');
+  await output.click();
+  await night.keyboard.press(`${mod}+z`);
+  await checkTint('#ff0000');
+  await output.click();
+  await night.keyboard.press(`${mod}+Shift+z`);
+  await checkTint('var(--work)');
+  console.log('The --work color token follows CLI set, undo and redo in the named Work only.');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');
