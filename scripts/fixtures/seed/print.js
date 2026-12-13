@@ -6,7 +6,7 @@ const mountPaper = () => DialKit.createDialKit('Paper', {
   palette: { type: 'seed' },
   gap: [32, 0, 100, 1],
 }, { id: 'paper' });
-let paper = mountPaper();
+let paper = location.search.includes('ink-only') ? null : mountPaper();
 const versionProps = () => ({
   panelId: ink.id,
   presets: DialKit.DialStore.getPresets(ink.id),
@@ -18,7 +18,7 @@ function draw() {
   paint(ink.values, paper?.values);
 }
 ink.subscribe(draw);
-paper.subscribe(draw);
+paper?.subscribe(draw);
 const step = direction => ink.setValue('pattern', ink.values.pattern + direction);
 document.querySelector('#previous').onclick = () => step(-1);
 document.querySelector('#next').onclick = () => step(1);

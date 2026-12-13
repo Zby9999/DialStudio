@@ -23,7 +23,7 @@ const slider = (page, name) => page.getByRole('slider', { name, exact: true });
 const traces = new Map();
 const errors = [];
 let browser, proxy, context, vite;
-async function open(address = proxy.workbench) {
+async function open(address = proxy.workbench, work = 'print') {
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   traces.set(page, []);
@@ -31,7 +31,7 @@ async function open(address = proxy.workbench) {
     if (msg.text().startsWith('Print ')) traces.get(page).push(msg.text().slice(6));
   });
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto(address + '?work=print');
+  await page.goto(address + '?work=' + work);
   await slider(page, 'Size').waitFor();
   return page;
 }
@@ -84,13 +84,93 @@ async function drag(page, name, positions, onHold) {
 try {
   fs.cpSync(path.join(root, 'scripts/fixtures/seed'), project, { recursive: true });
   fs.mkdirSync(dir('print'), { recursive: true });
-  listWorks(project, 'print', 'other');
+  fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
+    works: ['print', 'other', 'layers', 'large', 'legacy'].map(id => ({ id, title: id, url: id === 'layers' ? '/?ink-only' : '/' })),
+  }));
+  fs.mkdirSync(dir('legacy'));
+  fs.writeFileSync(path.join(dir('legacy'), 'title.json'), JSON.stringify({ values: { size: 60 } }));
+  fs.mkdirSync(dir('large'));
+  for (const [id, seed, key] of [['ink', 'pattern', 'size'], ['paper', 'palette', 'gap']]) {
+    const values = id === 'ink' ? { pattern: 7, size: 62 } : { palette: 0, gap: 32 };
+    fs.writeFileSync(path.join(dir('large'), id + '.json'), JSON.stringify({
+      values, defaults: values,
+      declared: { label: id, controls: { [seed]: { type: 'seed' }, [key]: { type: 'slider' } } },
+    }));
+  }
+  for (const key of ['line', 'title']) {
+    fs.writeFileSync(path.join(dir('large'), key + '.json'), JSON.stringify({
+      values: { copy: 'A'.repeat(270000) }, defaults: { copy: 'B'.repeat(270000) },
+      declared: { label: 'Text', controls: { copy: { type: 'text' } } },
+    }));
+  }
   for (const [source, target] of [['browser.global.js', 'vendor.js'], ['styles.css', 'styles.css']]) {
     fs.copyFileSync(path.join(root, 'dist/vanilla', source), path.join(project, target));
   }
   proxy = await startDevProxy({ root: project, serve: project });
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  // Until a legacy sibling has a default the Work cannot safely switch.
+  {
+    const a = await open(proxy.workbench, 'legacy');
+    await check([a], [7, 62, 0, 32], 'legacy');
+    const b = await open(proxy.workbench, 'legacy');
+    await click(a, 'Next');
+    await a.waitForTimeout(400);
+    await check([a, b], [7, 62, 0, 32], 'legacy');
+    assert.deepEqual(read('title', 'legacy').values, { size: 60 });
+    await Promise.all([a.close(), b.close()]);
+  }
+
+  // The total size of valid Subject files can exceed the single-file POST limit.
+  {
+    const a = await open(proxy.workbench, 'large');
+    await check([a], [7, 62, 0, 32], 'large');
+    const b = await open(proxy.workbench, 'large');
+    const response = a.waitForResponse(res => res.url().endsWith('/__dialstudio/write') &&
+      res.request().postDataJSON().event === 'dialstudio:subject-write');
+    await click(a, 'Next');
+    const result = await response;
+    console.log('Grouped request bytes and status', result.request().postDataBuffer().length, result.status());
+    assert.ok(result.request().postDataBuffer().length > 2_004_096);
+    assert.equal(result.status(), 204);
+    await check([a, b], [8, 62, 0, 32], 'large');
+    for (const key of ['line', 'title']) assert.ok(read(key, 'large').values.copy === 'B'.repeat(270000));
+    await b.keyboard.press('ControlOrMeta+z');
+    await check([a, b], [7, 62, 0, 32], 'large');
+    for (const key of ['line', 'title']) assert.ok(read(key, 'large').values.copy === 'A'.repeat(270000));
+    await Promise.all([a.close(), b.close()]);
+  }
+
+  // Paper is still part of the Work before it mounts in this visit.
+  {
+    const peer = await open(proxy.workbench, 'layers');
+    await click(peer, 'Toggle paper');
+    await check([peer], [7, 62, 0, 32], 'layers');
+    await click(peer, 'Next palette');
+    await check([peer], [7, 62, 1, 32], 'layers');
+    await peer.locator('[data-dialstudio-subjects] [data-subject="paper"]').click();
+    const tuned = await drag(peer, 'Gap', [59]);
+    await check([peer], [7, 62, 1, tuned], 'layers');
+    const page = await open(proxy.workbench, 'layers');
+    await page.getByRole('button', { name: 'Back to Multiview' }).click();
+    await cover(page, 'layers');
+    await stage(page).getByText('7/62//', { exact: true }).waitFor();
+    await click(page, 'Next');
+    await stage(page).getByText('8/62//', { exact: true }).waitFor();
+    await check([peer], [8, 62, 1, 32], 'layers');
+    await page.keyboard.press('ControlOrMeta+z');
+    await check([peer], [7, 62, 1, tuned], 'layers');
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await check([peer], [8, 62, 1, 32], 'layers');
+    await click(page, 'Toggle paper');
+    await check([page, peer], [8, 62, 1, 32], 'layers');
+    await click(page, 'Previous');
+    await check([page, peer], [7, 62, 1, tuned], 'layers');
+    await peer.locator('[data-dialstudio-subjects] [data-subject="ink"]').click();
+    await slider(peer, 'Size').waitFor();
+    await Promise.all([peer.close(), page.close()]);
+  }
+
   const a = await open();
   const base = [7, 62, 0, 32];
   await check([a], base);
@@ -188,7 +268,15 @@ try {
   await check(tabs, base);
   await redo(a);
   await check(tabs, [6, 56, 0, 41]);
-  console.log('Reset and preset selection passed.');
+  await undo(a);
+  await check(tabs, base);
+  await click(a, 'Versions');
+  await click(a, 'V1');
+  await check(tabs, base);
+  await click(a, 'Versions');
+  await click(a, 'V2');
+  await check(tabs, [6, 56, 0, 41]);
+  console.log('Reset and preset selection, undo, V1 and V2 passed.');
 
   // A fresh host has no inactive drafts. Resetting the chosen Seed to its
   // defaults has also replaced the old 7/83 draft, even for a live peer.

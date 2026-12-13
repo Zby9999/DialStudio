@@ -6,6 +6,7 @@
 // it to the page, which shows the new value without a reload or a hot update and highlights the control
 // (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
 // simply there for the next page load.
+import { missingVariantDefault } from '../seed';
 import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
 import { DISCARD_USAGE, discard } from './discard';
 import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize } from './organize';
@@ -266,10 +267,12 @@ function set(subjects: Subject[], args: string[], json: boolean, stage: StageSub
       const change = changes.find((candidate) => candidate.subject === subject && candidate.control.key === note.on);
       if (change) change.note = change.note ? `${change.note}; ${note.text}` : note.text;
     }
+    if (defaults) for (const [key, value] of Object.entries(defaults)) {
+      if (!Object.hasOwn(values, key)) values[key] = value;
+    }
     if (defaults) for (const control of subject.controls) {
       const key = control.key;
       if (!Object.hasOwn(defaults, key)) continue;
-      if (!Object.hasOwn(values, key)) values[key] = defaults[key];
       if (!sameJson(control.value, values[key]) && !changes.some(change => change.control === control)) {
         changes.push({ subject, control, value: values[key], note: 'new Seed' });
       }
@@ -285,16 +288,14 @@ function set(subjects: Subject[], args: string[], json: boolean, stage: StageSub
     : `${control.path} ${show(control.value)} → ${show(value)}${note ? ` (${note})` : ''}\n`).join('');
 }
 
-/** Never carry a tuned value to an unrelated Seed, or change undeclared data. */
 function variantDefaults(subject: Subject) {
   const defaults: Record<string, Control['value']> = Object.create(null);
   const initial = subject.file.defaults;
-  if (!initial || typeof initial !== 'object' || Array.isArray(initial)) return defaults;
-  for (const control of subject.controls) {
-    if (!control.declared || control.type === 'seed') continue;
-    if (Object.hasOwn(subject.file.values, control.key) && Object.hasOwn(initial, control.key)) {
-      defaults[control.key] = control.default;
-    }
+  const seed = subject.controls.find(control => control.type === 'seed')?.key;
+  const error = missingVariantDefault(subject.key, subject.file.values, initial, seed);
+  if (error) throw new CommandError(error);
+  if (initial && typeof initial === 'object' && !Array.isArray(initial)) {
+    for (const key of Object.keys(subject.file.values)) if (key !== seed) defaults[key] = initial[key];
   }
   return defaults;
 }

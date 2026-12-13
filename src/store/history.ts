@@ -1,5 +1,5 @@
 // Undo and redo of current values (Ticket #16). One history per store, so per page in the stage: every Subject
-// on that page shares it, in the order the changes happened. It records values only, never structure (Sections,
+// on that page shares it, in the order the changes happened. It records values and the active preset for Seed switches, never structure (Sections,
 // labels, moves), and lives only as long as the page: it is not kept anywhere.
 //
 // What makes one step:
@@ -10,9 +10,10 @@
 import type { DialValue } from './DialStore';
 import { VALUE_HISTORY_LIMIT } from '../writer/protocol';
 
-export type HistoryChange = { panelId: string; path: string; before: DialValue; after: DialValue };
+export type PresetSelection = { before: string | null; after: string | null };
+export type HistoryChange = { panelId: string; path: string; before: DialValue; after: DialValue; preset?: PresetSelection };
 /** A value to put back: `before` of each change on undo, `after` on redo. */
-export type HistoryApply = { panelId: string; path: string; value: DialValue };
+export type HistoryApply = { panelId: string; path: string; value: DialValue; preset?: string | null };
 
 type Step = Map<string, HistoryChange> & { gesture?: string };
 
@@ -104,7 +105,7 @@ export class ValueHistory {
     const step = this.done.pop();
     if (!step) return null;
     this.undone.push(step);
-    return [...step.values()].map(({ panelId, path, before }) => ({ panelId, path, value: before }));
+    return [...step.values()].map(({ panelId, path, before, preset }) => ({ panelId, path, value: before, preset: preset?.before }));
   }
 
   /** The values to put back to redo the last undone step, or null when there is none. */
@@ -114,6 +115,6 @@ export class ValueHistory {
     const step = this.undone.pop();
     if (!step) return null;
     this.done.push(step);
-    return [...step.values()].map(({ panelId, path, after }) => ({ panelId, path, value: after }));
+    return [...step.values()].map(({ panelId, path, after, preset }) => ({ panelId, path, value: after, preset: preset?.after }));
   }
 }

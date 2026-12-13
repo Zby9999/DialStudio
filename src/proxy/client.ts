@@ -39,19 +39,22 @@ const channel = (() => {
   let leaving = false;
   window.addEventListener('pagehide', () => { leaving = true; });
   window.addEventListener('pageshow', () => { leaving = false; });
-  const post = (body) => fetch(${JSON.stringify(WRITE_PATH)}, {
+  const post = (body, batch) => fetch(${JSON.stringify(WRITE_PATH)}, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...(batch && { 'x-dialstudio-batch': '1' }) },
     body,
     credentials: 'same-origin',
     cache: 'no-store',
     keepalive: body.length < 60000,
-  }).then(() => {}, () => {});
+  }).then(response => {
+    if (response.status === 413) console.error('[dialstudio] This selection is too large for the proxy. Changes were not saved.');
+  }, () => {});
   return {
     send(event, data) {
       const body = JSON.stringify({ event, data });
-      if (leaving) post(body);
-      else chain = chain.then(() => post(body));
+      const batch = Array.isArray(data.edits);
+      if (leaving) post(body, batch);
+      else chain = chain.then(() => post(body, batch));
     },
     on(event, listener) {
       if (!listeners.has(event)) listeners.set(event, []);

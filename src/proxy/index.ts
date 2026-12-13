@@ -26,6 +26,10 @@ import { MAX_SUBJECT_FILE, STUDIO_DIR, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_E
 
 /** The largest write body: a Subject file as a JSON string inside the message (escaping can double it), plus the envelope. */
 const MAX_WRITE_BODY = MAX_SUBJECT_FILE * 2 + 4096;
+// A selection carries both the old and new texts of every Subject. Bound
+// memory per request independently of the file count claimed by a client.
+// parseSubjectWrite still checks each individual Subject.
+const MAX_BATCH_BODY = 64 * 1024 * 1024;
 import { EVENTS_PATH, SOURCE_CHANGED_EVENT, WRITE_PATH, proxyClientCode } from './client';
 
 export interface DevProxyOptions {
@@ -176,12 +180,13 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       req.resume();
       return;
     }
+    const limit = req.headers['x-dialstudio-batch'] === '1' ? MAX_BATCH_BODY : MAX_WRITE_BODY;
     const chunks: Buffer[] = [];
     let size = 0;
     let aborted = false;
     req.on('data', (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_WRITE_BODY && !aborted) {
+      if (size > limit && !aborted) {
         aborted = true;
         res.writeHead(413, { connection: 'close' }).end();
         req.destroy();

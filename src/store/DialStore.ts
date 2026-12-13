@@ -1,4 +1,4 @@
-import { isSeed, SEED_RANGE, type SeedConfig } from '../seed';
+import { isSeed, missingVariantDefault, SEED_RANGE, type SeedConfig } from '../seed';
 export type { SeedConfig } from '../seed';
 import { inferStep, roundValue } from '../numeric';
 import { parseColor } from '../color';
@@ -9,8 +9,8 @@ import { labelErrors } from './label-check';
 import { arrange, isArchived } from './structure';
 import { isDevDefault } from '../env';
 import { isPlaybackName, PLAYBACK_BUTTON_REFUSAL } from '../playbar/names';
-import { ValueHistory, type HistoryChange } from './history';
-import { rememberEdits, variantKey, type SeedTarget, type VariantEdits, type Values } from './variant-edits';
+import { ValueHistory, type HistoryChange, type HistoryApply, type PresetSelection } from './history';
+import { fileSeed, rememberEdits, variantKey, type SeedTarget, type VariantEdits, type Values } from './variant-edits';
 import { PlaybarStore } from '../playbar/store';
 
 /** How long unheld Transition changes must pause before the page replays (#58): longer than a key's repeat interval. */
@@ -238,6 +238,8 @@ type SubjectFileChange = {
  * are kept: without a bridge (a production build, a page no dev server serves) values live in memory.
  */
 export interface SubjectFileBridge {
+  /** Files already in this Work, including Subjects not yet mounted on this visit. */
+  subjects?(): Iterable<string>;
   /** The Subject's file as it is on disk, or null when it has none. */
   read(subject: string): SubjectFile | null;
   /** Keep a Subject's file. The bridge coalesces writes and skips ones that change nothing. */
@@ -765,6 +767,8 @@ class DialStoreClass {
   /** A retained Subject still belongs to the selected variant while absent from the sidebar.
    * Keep its declaration for reconciling values and writing the file, never its controller. */
   private detachedSubjects = new Map<string, PanelConfig>();
+  /** Until first registration, the file supplies both current values and defaults. */
+  private unmountedFiles = new Map<string, SubjectFile>();
   /** Panels declared with an `id` option. Every adapter retains exactly those. The id is the Subject key its file is named by. */
   private explicitIds: Set<string> = new Set();
   /** getInitialValues' answers, per Subject, with what they were computed from. */
@@ -806,6 +810,7 @@ class DialStoreClass {
     const { defaultValues } = parsed;
     this.restoreReleasedPanel(id, name, options, parsed.controlsByPath);
     this.detachedSubjects.delete(id);
+    this.unmountedFiles.delete(id);
     if (!this.panelOrder.has(id)) this.panelOrder.set(id, this.nextPanelOrder++);
     if (options.adoptByName) this.adoptsByName.add(id);
     else this.adoptsByName.delete(id);
@@ -1076,7 +1081,16 @@ class DialStoreClass {
   }
 
   private hasDetachedVariants(): boolean {
-    return this.detachedSubjects.size > 0 && this.variantSubjects().some(panel => this.seedControl(panel));
+    return (this.detachedSubjects.size > 0 || this.unmountedFiles.size > 0) && this.variantSeeds().length > 0;
+  }
+
+  private variantSeeds(): SeedTarget[] {
+    const result = this.seedsFor(this.variantSubjects());
+    for (const [id, file] of this.unmountedFiles) {
+      const seed = fileSeed(id, file);
+      if (seed) result.push(seed);
+    }
+    return result;
   }
 
   /** Only mounted Subjects can offer a Seed in the workbench. */
@@ -1100,29 +1114,51 @@ class DialStoreClass {
     return result;
   }
 
+  private canSelectVariant(): boolean {
+    for (const [id, file] of this.unmountedFiles) {
+      const error = missingVariantDefault(id, file.values, file.defaults, fileSeed(id, file)?.path);
+      if (error) {
+        warnOnce(error);
+        return false;
+      }
+    }
+    return true;
+  }
+
   /** Read-only inputs for an independent rendering of a Seed. Never apply a preview to a live panel. */
   variantValues(panelId: string, seed: number): Map<string, Values> {
-    const subjects = this.variantSubjects();
-    const seeds = this.seedsFor(subjects);
+    const seeds = this.variantSeeds();
     const target = seeds.find(({ id }) => id === panelId);
     const current = !target || target.value === seed || !isSeed(seed);
     if (target && !current) target.value = seed;
     const edits = this.variants.get(variantKey(seeds));
     const result = new Map<string, Values>();
-    for (const panel of subjects) {
+    for (const panel of this.variantSubjects()) {
       const { id } = panel;
       const values = current ? cloneDialValue(panel.values) : this.reconciledValues(
         this.defaultValues.get(id)!, edits?.get(id) ?? {}, this.controlsByPanel.get(panel)!,
       );
       result.set(id, values);
     }
+    for (const [id, file] of this.unmountedFiles) {
+      // Only keys that still belong to the file can take back a remembered edit.
+      const remembered = edits?.get(id);
+      const values = current ? file.values : Object.fromEntries(Object.keys(file.values).flatMap(path => {
+        const value = remembered?.[path] ?? file.defaults?.[path];
+        return value === undefined ? [] : [[path, value]];
+      }));
+      result.set(id, cloneDialValue(values));
+    }
     for (const { id, path, value } of seeds) result.get(id)![path] = value;
     return result;
   }
 
   private rememberVariant(): void {
-    const subjects = this.variantSubjects();
-    rememberEdits(this.variants, this.seedsFor(subjects), subjects, this.defaultValues, sameDialValue);
+    const subjects = [
+      ...this.variantSubjects().map(({ id, values }) => ({ id, values, defaults: this.defaultValues.get(id) })),
+      ...Array.from(this.unmountedFiles, ([id, { values, defaults }]) => ({ id, values, defaults })),
+    ];
+    rememberEdits(this.variants, this.variantSeeds(), subjects, sameDialValue);
   }
 
   updateValue(panelId: string, path: string, value: DialValue): void {
@@ -1137,6 +1173,7 @@ class DialStoreClass {
     const before = { ...panel.values };
     const seed = Object.entries(updates).find(([path, value]) =>
       controls?.get(path)?.type === 'seed' && isSeed(value) && value !== before[path]);
+    if (seed && !this.canSelectVariant()) return;
     const variant = seed && this.variantValues(panelId, seed[1] as number);
     if (variant) {
       this.rememberVariant();
@@ -1173,13 +1210,17 @@ class DialStoreClass {
     if ([...touched].some((path) => controls?.get(path)?.type === 'transition')) this.transitionSettled();
   }
 
-  private commitSelection(panel: PanelConfig, before: Values, variant?: Map<string, Values>, typing?: string): void {
+  private commitSelection(panel: PanelConfig, before: Values, variant?: Map<string, Values>, typing?: string, preset?: PresetSelection): void {
     const panelId = panel.id;
     const changes = changesBetween(panelId, before, panel.values);
+    if (preset) {
+      const seed = changes.find(change => change.path === this.seedControl(panel)?.path);
+      if (seed) seed.preset = preset;
+    }
     if (variant) {
       for (const [id, values] of variant) {
         if (id === panelId) continue;
-        const subject = this.subject(id)!;
+        const subject = this.subject(id) ?? this.unmountedFiles.get(id)!;
         changes.push(...changesBetween(id, subject.values, values));
         subject.values = values;
       }
@@ -1213,21 +1254,24 @@ class DialStoreClass {
 
     this.writeEditsToVersion(panelId);
     this.baseValues.set(panelId, cloneDialValue(defaults));
-    this.activePreset.set(panelId, null);
-    this.replaceVersion(panel, defaults);
+    this.replaceVersion(panel, defaults, null);
   }
 
   /** A reset or preset supplies this Subject in full. Only a change of Seed
    * selects sibling values and creates a history step. */
-  private replaceVersion(panel: PanelConfig, values: Values): void {
+  private replaceVersion(panel: PanelConfig, values: Values, preset: string | null): void {
     const before = panel.values;
     const seed = this.seedControl(panel);
     const next = seed && values[seed.path];
-    if (seed && isSeed(next) && next !== before[seed.path]) {
+    const selecting = seed && isSeed(next) && next !== before[seed.path];
+    if (selecting && !this.canSelectVariant()) return;
+    const previous = this.getActivePresetId(panel.id);
+    this.activePreset.set(panel.id, preset);
+    if (selecting) {
       this.rememberVariant();
       const variant = this.variantValues(panel.id, next);
       panel.values = cloneDialValue(values);
-      this.commitSelection(panel, before, variant);
+      this.commitSelection(panel, before, variant, undefined, { before: previous, after: preset });
     } else {
       panel.values = cloneDialValue(values);
       this.commit(panel.id);
@@ -1384,8 +1428,7 @@ class DialStoreClass {
     if (!preset) return;
 
     this.writeEditsToVersion(panelId);
-    this.activePreset.set(panelId, presetId);
-    this.replaceVersion(panel, preset.values);
+    this.replaceVersion(panel, preset.values, presetId);
   }
 
   deletePreset(panelId: string, presetId: string): void {
@@ -1399,7 +1442,7 @@ class DialStoreClass {
       this.activePreset.set(panelId, null);
       const panel = this.panels.get(panelId);
       const base = this.baseValues.get(panelId);
-      if (panel && base) return this.replaceVersion(panel, base);
+      if (panel && base) return this.replaceVersion(panel, base, null);
     }
 
     this.commit(panelId);
@@ -1437,9 +1480,11 @@ class DialStoreClass {
     const panel = this.panels.get(panelId);
     const base = this.baseValues.get(panelId);
     this.writeEditsToVersion(panelId);
-    this.activePreset.set(panelId, null);
-    if (panel && base) this.replaceVersion(panel, base);
-    else this.commit(panelId);
+    if (panel && base) this.replaceVersion(panel, base, null);
+    else {
+      this.activePreset.set(panelId, null);
+      this.commit(panelId);
+    }
   }
 
   /** Whether the visible values differ from what the selected version holds. */
@@ -1679,6 +1724,11 @@ class DialStoreClass {
 
   /** Keep the panel's values in its Subject file, with its declaration mirrored for the command line. */
   private writeSubjectFile(id: string): void {
+    const unmounted = this.unmountedFiles.get(id);
+    if (unmounted) {
+      this.followedBridge?.write(id, unmounted, this.heldControls.size ? this.gesture : undefined);
+      return;
+    }
     const bridge = this.subjectBridge(id);
     const values = this.snapshots.get(id);
     const panel = this.subject(id);
@@ -1702,6 +1752,12 @@ class DialStoreClass {
     if (this.followedBridge === bridge) return;
     this.stopFollowing?.();
     this.followedBridge = bridge;
+    this.unmountedFiles.clear();
+    for (const id of bridge.subjects?.() ?? []) {
+      if (this.explicitIds.has(id)) continue;
+      const file = bridge.read(id);
+      if (file) this.unmountedFiles.set(id, file);
+    }
     this.stopFollowing = bridge.subscribeBatch
       ? bridge.subscribeBatch(changes => this.adoptSubjectFiles(changes))
       : bridge.subscribe((subject, file, writtenAt, commandId) =>
@@ -1762,11 +1818,24 @@ class DialStoreClass {
   private adoptSubjectFiles(changes: SubjectFileChange[]): void {
     const includeDetached = this.hasDetachedVariants();
     const prepared = changes.map(change => this.prepareSubjectFile(change, includeDetached)).filter(change => change !== undefined);
-    const selection = prepared.some(change => change.selection);
+    const unmounted = changes.filter(({ subject }) => !this.explicitIds.has(subject));
+    const selection = prepared.some(change => change.selection) || unmounted.some(({ subject, file }) => {
+      const previous = this.unmountedFiles.get(subject);
+      return previous && file && fileSeed(subject, previous)?.value !== fileSeed(subject, file)?.value;
+    });
     if (selection) {
       this.rememberVariant();
       // A drag continuing after this selection starts a separate step in the new variant.
       if (this.heldControls.size) this.beginGesture();
+    }
+
+    for (const { subject, file, writtenAt, commandId } of unmounted) {
+      const previous = this.unmountedFiles.get(subject);
+      if (previous && file && (includeDetached || selection)) {
+        this.history.record(changesBetween(subject, previous.values, file.values), { from: 'file', revision: commandId ?? writtenAt });
+      }
+      if (file) this.unmountedFiles.set(subject, file);
+      else this.unmountedFiles.delete(subject);
     }
 
     const notifications = new Map<string, string[]>();
@@ -1972,7 +2041,7 @@ class DialStoreClass {
   }
 
   /** Take steps until one puts something back; a step whose Subjects have all left the page is passed over. */
-  private stepHistory(take: () => { panelId: string; path: string; value: DialValue }[] | null): boolean {
+  private stepHistory(take: () => HistoryApply[] | null): boolean {
     // Mid-drag the history waits: the drag is still one step in the making.
     if (this.heldControls.size > 0) return false;
     for (;;) {
@@ -1982,25 +2051,37 @@ class DialStoreClass {
     }
   }
 
-  private applyHistory(values: { panelId: string; path: string; value: DialValue }[]): boolean {
+  private applyHistory(values: HistoryApply[]): boolean {
     const touched = new Set<string>();
     const includeDetached = this.hasDetachedVariants();
     if (values.some(({ panelId, path }) => {
       const panel = this.subject(panelId);
-      return panel && this.controlsByPanel.get(panel)?.get(path)?.type === 'seed';
+      if (panel) return this.controlsByPanel.get(panel)?.get(path)?.type === 'seed';
+      return this.unmountedFiles.get(panelId)?.declared?.controls?.[path]?.type === 'seed';
     })) this.rememberVariant();
     let transition = false;
-    for (const { panelId, path, value } of values) {
+    for (const { panelId, path, value, preset } of values) {
       const panel = includeDetached ? this.subject(panelId) : this.panels.get(panelId);
+      const file = this.unmountedFiles.get(panelId);
+      if (file && Object.prototype.hasOwnProperty.call(file.values, path)) {
+        file.values[path] = cloneDialValue(value);
+        touched.add(panelId);
+        continue;
+      }
       // A Subject no longer on the page, or a control no longer declared: nothing to put back there.
       if (!panel || !Object.prototype.hasOwnProperty.call(panel.values, path)) continue;
+      if (preset !== undefined) {
+        const available = this.presets.get(panelId)?.some(item => item.id === preset);
+        this.activePreset.set(panelId, available ? preset : null);
+      }
       panel.values[path] = cloneDialValue(value);
       touched.add(panelId);
       if (this.controlsByPanel.get(panel)?.get(path)?.type === 'transition') transition = true;
     }
     for (const panelId of touched) {
       // A pair locked by something the history did not see (a lock newly declared in code) stays equal.
-      const panel = this.subject(panelId)!;
+      const panel = this.subject(panelId);
+      if (!panel) continue;
       const controls = this.controlsByPanel.get(panel);
       if (controls) keepLockedPairsEqual(controls, panel.values);
     }

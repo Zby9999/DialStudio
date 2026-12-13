@@ -36,8 +36,14 @@ try {
   fs.writeFileSync(incomplete, '{"values":');
   run(['set', 'backdrop.pattern', '17'], /background.json/);
   assert.equal(fs.readFileSync(incomplete, 'utf8'), '{"values":');
+  fs.writeFileSync(incomplete, JSON.stringify({ values: { size: 60 }, defaults: { size: 40 } }));
+  run(['set', 'backdrop.pattern', '17']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(incomplete)).values, { size: 40 });
+  fs.writeFileSync(incomplete, JSON.stringify({ values: { size: 60 } }));
+  run(['set', 'backdrop.pattern', '18'], /background.size.*default/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(incomplete)).values, { size: 60 });
   fs.unlinkSync(incomplete);
-  run(['set', 'backdrop.blur', '8']);
+  run(['set', 'backdrop.blur', '8', 'hero.size', '60']);
   const selected = JSON.parse(run(['set', 'backdrop:种子', '65', '--json']));
   assert.equal(JSON.parse(subject()).values.blur, 4, 'a fresh Seed gets a fresh set of parameters');
   assert.equal(paper().values.size, 40, 'sibling controls switch with the Seed');

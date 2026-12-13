@@ -273,6 +273,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
   };
   const bridge = {
     selectedWork: selected ?? undefined,
+    subjects: () => texts.keys(),
     read(subject) {
       const text = texts.get(subject);
       return text === undefined ? null : JSON.parse(text);
