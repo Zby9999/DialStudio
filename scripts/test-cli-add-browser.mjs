@@ -10,6 +10,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { dragSize, sizeSlider } from './lib/studio-workbench.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -108,6 +109,67 @@ try {
     return row('panel', 'size').count();
   }, 'the new Subject\'s control is in the sidebar');
   await sidebar.getByRole('slider', { name: '尺寸', exact: true }).waitFor();
+
+  // Two live Works share the React module. Add publishes one declaration,
+  // while each Work supplies its own label and current value.
+  fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
+    works: ['day', 'night'].map(id => ({ id, title: id, url: '/' })),
+  }));
+  const night = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  night.on('pageerror', error => errors.push(error.message));
+  const named = (id, key) => JSON.parse(fs.readFileSync(path.join(project, 'dialstudio/works', id, key + '.json'), 'utf8'));
+  const source = () => fs.readFileSync(path.join(project, 'main.js'), 'utf8');
+  const views = [[bench, 'day'], [night, 'night']];
+  for (const [page, id] of views) {
+    await page.goto(new URL('__dialstudio?work=' + id, base).href);
+    await sizeSlider(page).waitFor();
+    await until(() => named(id, 'hero').declared.controls.size, id + ' has a Hero file');
+  }
+  dialstudio('add', 'hero.glow', 'slider', '7', '0', '20', '1', '--label', '光晕', '--work', 'day');
+  assert.match(source(), /glow: \[7, 0, 20, 1\]/);
+  async function glow(page, id, key, label, value) {
+    const control = page.getByRole('slider', { name: label, exact: true });
+    await control.waitFor({ timeout: 10000 });
+    await until(async () => {
+      const subject = named(id, key);
+      return subject.declared.controls.glow?.type === 'slider' && subject.defaults.glow === 7 &&
+        subject.values.glow === value && Number(await control.getAttribute('aria-valuenow')) === value;
+    }, id + ' ' + key + ' shows ' + label + ' at ' + value + ' in the sidebar and file');
+    assert.equal(named(id, key).structure?.controls?.glow?.label, label === 'Glow' ? undefined : label);
+  }
+  await glow(bench, 'day', 'hero', '光晕', 7);
+  await glow(night, 'night', 'hero', 'Glow', 7);
+  const daySize = await dragSize(bench, 0.76);
+  await until(() => named('day', 'hero').values.size === daySize, 'day kept the drag');
+  dialstudio('set', 'hero.glow', '17', '--work=day');
+  dialstudio('batch', '--work=night', JSON.stringify([['label', 'hero.glow', '夜光'], ['set', 'hero.glow', '9']]));
+  await glow(bench, 'day', 'hero', '光晕', 17);
+  await glow(night, 'night', 'hero', '夜光', 9);
+
+  // Copy starts with the selected Work's data. The other Work registers
+  // the new declaration at its defaults, without inheriting either label.
+  dialstudio('copy', 'hero', 'shadow', '--label', 'Shadow', '--work=day');
+  assert.match(source(), /id: 'shadow'/);
+  for (const [page, id] of views) {
+    const pick = page.locator('[data-dialstudio-subjects] [data-subject="shadow"]');
+    await pick.hover();
+    await pick.click();
+    const day = id === 'day';
+    await glow(page, id, 'shadow', day ? '光晕' : 'Glow', day ? 17 : 7);
+    const expected = day ? daySize : 40;
+    assert.equal(Number(await sizeSlider(page).getAttribute('aria-valuenow')), expected);
+    assert.equal(named(id, 'shadow').values.size, expected);
+    assert.equal(named(id, 'hero').values.glow, day ? 17 : 9);
+    assert.equal(named(id, 'hero').structure.controls.glow.label, day ? '光晕' : '夜光');
+    assert.equal(Number(await page.frameLocator('iframe[data-dialstudio-stage]').locator('#size').innerText()), expected);
+  }
+  const copySize = await dragSize(night, 0.16);
+  await until(() => named('night', 'shadow').values.size === copySize, 'the copy keeps independent edits');
+  assert.equal(named('night', 'hero').values.size, 40);
+  assert.equal(named('day', 'shadow').values.size, daySize);
+  assert.equal(Number(await sizeSlider(bench).getAttribute('aria-valuenow')), daySize);
+  await night.close();
+  console.log('Named Add and Copy share declarations across two workbenches and isolate labels and current values on disk.');
 
   // A site with no bundler, served by `dialstudio serve`: no hot update, the page reloads itself.
   const site = fs.mkdtempSync(path.join(scratch, 'cli-add-site-'));
