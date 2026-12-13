@@ -144,7 +144,12 @@ export function listenForCommands(work: string, hear: (subject: string, text: st
       });
       watcher.on('error', () => watcher?.close());
     } catch { /* The work directory watcher drains notices as well. */ }
+    // The OS can start watching after a command has already arrived. Do one
+    // catch-up pass for this registration, even if no later event wakes it.
+    const catchUp = setTimeout(drain, 100);
+    catchUp.unref();
     const close = () => {
+      clearTimeout(catchUp);
       clearInterval(renewal);
       watcher?.close();
       if (!openInboxes.delete(close)) return;

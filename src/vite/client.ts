@@ -66,52 +66,67 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/', 
   const preview = frame?.hasAttribute('data-dialstudio-preview');
   const initial = () => {
     if (selected == null) return Object.entries(${scriptJson(subjects)});
-    // The same HTML and module may serve any Work. One same-origin read before
-    // registration keeps first render synchronous without embedding every Work.
+    // Read before registration even if another Work uses the same page.
+    frame.removeAttribute('data-dialstudio-snapshot');
     if (!${FILE_KEY}.test(work)) return null;
     const url = new URL(${scriptJson(path)} + work, window.location.origin);
     const entries = files => {
       if (!files || Array.isArray(files) || typeof files !== 'object') throw new Error('Invalid Work snapshot');
-      const result = [];
-      for (const [key, file] of Object.entries(files)) {
-        if (file?.text === null) continue; // Half-saved by an editor.
+      return Object.entries(files).map(([key, file]) => {
+        // Incomplete files are present. An empty registration could overwrite
+        // recovered tuning with defaults, so wait for a complete first read.
         if (typeof file?.text !== 'string' || !JSON.parse(file.text)?.values) throw new Error('Invalid Subject snapshot');
-        result.push([key, file.text]);
-      }
-      return result;
+        return [key, file.text];
+      });
     };
-    for (let attempt = 0; attempt < (preview ? 1 : 2); attempt++) {
-      try {
-        const request = new XMLHttpRequest();
-        request.open('GET', url, false);
-        request.send();
-        if (request.status === 404 && JSON.parse(request.responseText)?.error === 'Unknown Work') return null;
-        if (request.status === 200) return entries(JSON.parse(request.responseText));
-      } catch {}
-    }
-    // Never connect an empty registration to a later snapshot. Start a new
-    // document after recovery so the first editable render already has the files.
+    const withdrawn = () => {
+      frame.dataset.dialstudioSnapshot = 'withdrawn';
+      return null;
+    };
+    try {
+      const request = new XMLHttpRequest();
+      request.open('GET', url, false);
+      request.send();
+      if (request.status === 404) return withdrawn();
+      if (request.status === 200) return entries(JSON.parse(request.responseText));
+    } catch {}
+    frame.dataset.dialstudioSnapshot = 'retrying';
+    // Keep navigation available. The message belongs only to this stage and
+    // never appears in a Cover. A recovered page registers from disk afresh.
+    let report;
     if (!preview) {
-      const doc = frame.ownerDocument;
-      const report = doc.createElement('dialog');
-      report.setAttribute('role', 'alertdialog');
-      report.textContent = 'Could not load Work "' + work + '". Retrying…';
-      report.oncancel = event => event.preventDefault();
-      doc.body.append(report);
-      report.showModal();
-      window.addEventListener('pagehide', () => report.remove(), { once: true });
-      const retry = async () => {
-        try {
-          const response = await fetch(url, { cache: 'no-store' });
-          if (response.ok) {
-            entries(await response.json());
-            return window.location.reload();
-          }
-        } catch {}
-        setTimeout(retry, 1500);
+      const show = () => {
+        if (frame.dataset.dialstudioSnapshot !== 'retrying') return;
+        report = document.createElement('dialog');
+        report.setAttribute('role', 'alertdialog');
+        report.textContent = 'Could not load Work "' + work + '". Retrying…';
+        document.body.append(report);
+        report.showModal();
       };
-      setTimeout(retry, 1000);
+      if (document.body) show();
+      else document.addEventListener('DOMContentLoaded', show, { once: true });
     }
+    const retry = async () => {
+      if (!frame.isConnected || frame.contentWindow !== window) return;
+      try {
+        const response = await fetch(url, { cache: 'no-store' });
+        if (response.status === 404) {
+          withdrawn();
+          if (report) {
+            report.close();
+            report.textContent = 'Work "' + work + '" is no longer in this Studio.';
+            report.show();
+          }
+          return;
+        }
+        if (response.ok) {
+          entries(await response.json());
+          return window.location.reload();
+        }
+      } catch {}
+      setTimeout(retry, 1500);
+    };
+    setTimeout(retry, 500);
     return null;
   };
   const embedded = initial();
@@ -244,8 +259,21 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/', 
       try { listener(subject, file, writtenAt, commandId); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
     }
   };
+  const sync = () => {
+    retried.clear();
+    channel.send(${JSON.stringify(SUBJECT_SYNC_EVENT)}, { ...identity, from: page });
+  };
+  let retrySync;
   channel.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
-    if (!change || change.work !== work || typeof change.subject !== 'string') return;
+    if (!change || change.work !== work) return;
+    if (change.resync && (!change.to || change.to === page)) {
+      if (!retrySync) retrySync = setTimeout(() => {
+        retrySync = undefined;
+        sync();
+      }, 500);
+      return;
+    }
+    if (typeof change.subject !== 'string') return;
     const subject = change.subject;
     const text = typeof change.text === 'string' ? change.text : null;
     if (change.from === page) {
@@ -282,10 +310,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/', 
       adopt(subject, file ? file.text : null, file && typeof file.writtenAt === 'number' ? file.writtenAt : null);
     }
   });
-  channel.ready(() => {
-    retried.clear();
-    channel.send(${JSON.stringify(SUBJECT_SYNC_EVENT)}, { ...identity, from: page });
-  });
+  channel.ready(sync);
   // Leaving the page sends what is still waiting.
   window.addEventListener('pagehide', flush);
   globalThis[FILES] ??= bridge;

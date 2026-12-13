@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WORKBENCH_PATH } from '../workbench/protocol';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR } from '../writer/protocol';
-
+import { parseAspect } from './aspect';
 import type { StudioManifest, StudioWork } from './types';
 export type { StudioManifest, StudioWork } from './types';
 
@@ -13,11 +13,15 @@ function directory(parent: string, name: string): string {
   return dir;
 }
 
-/** Check each existing component, including dangling links. A Work may have no files yet. */
-export function workDirectory(root: string, id: string): string {
+function checkId(id: string) {
   if (typeof id !== 'string' || !FILE_KEY.test(id) || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(id)) {
     throw new Error(`invalid Work id ${JSON.stringify(id)}`);
   }
+}
+
+/** Check each existing component again at the point of use. A Work may have no files yet. */
+export function workDirectory(root: string, id: string): string {
+  checkId(id);
   const works = directory(directory(root, STUDIO_DIR), 'works');
   const dir = directory(works, id);
   if (fs.existsSync(dir) && !fs.readdirSync(works).includes(id)) throw new Error(`Work id "${id}" differs from its directory in case`);
@@ -45,6 +49,12 @@ export function loadStudio(root: string): StudioManifest {
     if (!stat.isFile()) throw new Error('expected a regular file, not a directory or symlink');
     const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!Array.isArray(manifest?.works)) throw new Error('expected a works array');
+    // Inspect one directory listing for the entire manifest. Looking up each
+    // Work separately would scan the full directory on every entry.
+    const parent = directory(path.dirname(file), 'works');
+    const children = fs.existsSync(parent) ? fs.readdirSync(parent, { withFileTypes: true }) : [];
+    const names = new Map(children.map(child => [child.name, child]));
+    const folded = new Set(children.map(child => child.name.toLowerCase()));
     const seen = new Set<string>();
     const works = manifest.works.map((entry: Partial<StudioWork> | null, i: number) => {
       const { id, title, url, aspect } = entry ?? {};
@@ -53,17 +63,17 @@ export function loadStudio(root: string): StudioManifest {
       const key = id.toLowerCase();
       if (seen.has(key) || (key === DEFAULT_WORK && id !== key)) throw new Error(`duplicate Work id "${id}" (ignoring case)`);
       seen.add(key);
-      workDirectory(root, id);
+      checkId(id);
+      const existing = names.get(id);
+      if (existing && !existing.isDirectory()) throw new Error(`Work "${id}" must be a directory, not a file or symlink`);
+      if (!existing && folded.has(key)) throw new Error(`Work id "${id}" differs from its directory in case`);
       if (typeof title !== 'string' || !title.trim()) throw new Error(`${at}.title must be a nonempty string`);
       if (!pageUrl(url)) throw new Error(`${at}.url must be a safe root-relative page path outside the workbench`);
       const work: StudioWork = { id, title: title.trim(), url };
       if (aspect !== undefined) {
-        const ratio = typeof aspect === 'string' && /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/.exec(aspect);
-        const value = ratio ? Number(ratio[1]) / Number(ratio[2]) : 0;
-        if (!ratio || !Number.isFinite(value) || value <= 0) {
-          throw new Error(`${at}.aspect must be positive width:height, such as "16:10"`);
-        }
-        work.aspect = `${ratio[1]}:${ratio[2]}`;
+        const parsed = parseAspect(aspect);
+        if (!parsed) throw new Error(`${at}.aspect must be positive width:height, such as "16:10"`);
+        work.aspect = parsed.normalized;
       }
       return work;
     });

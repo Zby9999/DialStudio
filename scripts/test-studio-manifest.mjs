@@ -28,7 +28,7 @@ try {
   for (const invalid of [
     ...['http://example.org/', '//example.org', '/\\example.org', '/%2fexample.org', '../a', '/a/../b', '/a/%2e./b',
       '/%252e%252e', '/%00', '/bad%', '/__dialstudio?url=/', '/base/%5F_dialstudio/', 'data:text/html,', null].map(url => ({ url })),
-    ...['0:1', '1:0', '1', '1:-1', 'Infinity:2', 2, null].map(aspect => ({ aspect })),
+    ...['0:1', '1:0', '1', '1:-1', 'Infinity:2', '9'.repeat(400) + ':1', 2, null].map(aspect => ({ aspect })),
     { title: '  ' }, { title: 0 }, { id: 'one' }, { id: 'ONE' }, { id: 'Default' }, { id: '../two' },
   ]) {
     put(one, { ...two, ...invalid });
