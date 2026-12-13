@@ -1,3 +1,4 @@
+import { pairDefault } from '../default-marker';
 import type { ControlMeta } from '../store/DialStore';
 import { DialStore } from '../store/DialStore';
 import { Slider } from './Slider';
@@ -31,7 +32,7 @@ export function PairControl({ panelId, control, values, defaults }: PairControlP
         min={member.min}
         max={member.max}
         step={member.step}
-        defaultValue={typeof defaults?.[member.path] === 'number' ? defaults[member.path] as number : undefined}
+        defaultValue={pairDefault(control, member.path, values, defaults)}
       />
     </div>
   );

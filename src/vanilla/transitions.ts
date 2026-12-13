@@ -1,4 +1,5 @@
-import { DialStore, SPRING_DEFAULTS, transitionFieldDefault, transitionModeOf, type SpringConfig, type EasingConfig, type TransitionConfig } from '../store/DialStore';
+import { createTransitionModes } from '../transition-modes';
+import { DialStore, SPRING_DEFAULTS, transitionFieldDefault, type SpringConfig, type EasingConfig, type TransitionConfig } from '../store/DialStore';
 import { mountEasingVisualization } from '../easing-control';
 import { formatEase, parseEase } from '../easing-geometry';
 import { springParams, springProgress } from '../transition-math';
@@ -61,22 +62,12 @@ export function mountTransitionControl(host: HTMLElement, initial: TransitionCon
   }[] = [];
   let refresh = () => {
   };
-  const cache: {
-    easing: EasingConfig;
-    simple: SpringConfig;
-    advanced: SpringConfig;
-  } = {
-    easing: props.value.type === 'easing' ? props.value : { type: 'easing', duration: 0.3, ease: [1, -0.4, 0.5, 1] },
-    simple: props.value.type === 'spring' && props.value.visualDuration !== undefined ? props.value : { type: 'spring', visualDuration: 0.3, bounce: 0.2 },
-    advanced: props.value.type === 'spring' && props.value.stiffness !== undefined ? props.value : { type: 'spring', stiffness: 200, damping: 25, mass: 1 },
-  };
+  const modes = createTransitionModes();
+  const currentModes = () => modes(props.panelId, props.path, props.value, props.defaultValue);
+  let cache: ReturnType<typeof currentModes>;
   const currentMode = (): Mode => springOnly ? DialStore.getSpringMode(props.panelId, props.path) : DialStore.getTransitionMode(props.panelId, props.path);
   function render() {
-    // A slot only ever holds a value of its own kind, whatever the mode says.
-    if (props.value.type === 'easing')
-      cache.easing = props.value;
-    else
-      cache[transitionModeOf(props.value) as 'simple' | 'advanced'] = props.value;
+    cache = currentModes();
     const nextMode = currentMode();
     if (mode !== nextMode) {
       mode = nextMode;
@@ -107,7 +98,7 @@ export function mountTransitionControl(host: HTMLElement, initial: TransitionCon
     typeRow.append(element('span', 'dialkit-labeled-control-label', 'Type'));
     body.append(typeRow);
     const segment = mountSegmentedControl<Mode>(typeRow, {
-      options: [...(springOnly ? [] : [{ value: 'easing' as const, label: 'Easing' }]), { value: 'simple', label: 'Time' }, { value: 'advanced', label: 'Physics' }], value: mode, onChange: next => change(cache[next])
+      options: [...(springOnly ? [] : [{ value: 'easing' as const, label: 'Easing' }]), { value: 'simple', label: 'Time' }, { value: 'advanced', label: 'Physics' }], value: mode, onChange: next => change(currentModes()[next])
     });
     controls.push(segment);
     function slider(label: string, key: string, fallback: number, min: number, max: number, step: number, duration = false) {

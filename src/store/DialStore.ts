@@ -1128,6 +1128,11 @@ class DialStoreClass {
     return result;
   }
 
+  /** Includes temporarily unmounted Subjects, just like the tab's edits. */
+  getVariantKey(): string {
+    return variantKey(this.variantSeeds());
+  }
+
   /** Only mounted Subjects can offer a Seed in the workbench. */
   getSeeds(): SeedTarget[] {
     return this.seedsFor(this.getPanels('panel'));
@@ -1273,7 +1278,7 @@ class DialStoreClass {
       if (seed) seed.preset = preset;
     }
     if (variant) {
-      const edits = this.variants.get(variantKey(this.variantSeeds()));
+      const edits = this.variants.get(this.getVariantKey());
       for (const [id, values] of variant) {
         if (id === panelId) continue;
         const file = this.unmountedFiles.get(id);

@@ -16,7 +16,7 @@ interface SliderProps {
   unit?: string;
   shortcut?: ShortcutConfig;
   shortcutActive?: boolean;
-  /** The declared default: marked with a dot on the track, and a drag holds there for a moment (the detent). */
+  /** The effective default: marked with a dot on the track, and a drag holds there for a moment (the detent). */
   defaultValue?: number;
   /** The accessible name, when the label alone is not enough (one value of a pair: "内边距 左"). Defaults to the label. */
   ariaLabel?: string;

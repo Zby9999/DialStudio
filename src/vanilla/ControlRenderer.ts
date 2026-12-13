@@ -8,7 +8,7 @@ import { mountTransitionControl, type TransitionControlProps } from './transitio
 import { subscribeShortcut, type ActiveShortcut } from './shortcuts';
 import { element, svg, type Mounted } from './dom';
 import { controlAttributes } from '../control-presence';
-import { RESETTABLE_ROW_CLASS, RESET_BUTTON_CLASS, resetButtonLabel, resetTarget } from '../default-marker';
+import { controlDefaults, RESETTABLE_ROW_CLASS, RESET_BUTTON_CLASS, resetButtonLabel, resetTarget } from '../default-marker';
 import { iconElement } from '../dial-icon';
 export interface ControlRendererProps {
   panelId: string;
@@ -42,7 +42,7 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
       // A control without a track that is off its default gets a reset button after it, in its row
       // (default-marker.ts). Kept in step with the value on every update.
       const resetButton = (wrapper: HTMLElement) => {
-        const target = () => resetTarget(control, props.values[control.path], DialStore.getDefaults(props.panelId));
+        const target = () => resetTarget(control, props.values[control.path], controlDefaults(props.panelId));
         let button: HTMLButtonElement | undefined;
         return () => {
           const off = target() !== undefined;
@@ -74,7 +74,7 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
         mounted.push({ update() { instance.update(getProps()); syncReset(); }, destroy() { stop?.(); instance.destroy(); wrapper.remove(); } });
       }
       const defaultNumber = () => {
-        const value = DialStore.getDefaults(props.panelId)?.[control.path];
+        const value = controlDefaults(props.panelId)?.[control.path];
         return typeof value === 'number' ? value : undefined;
       };
       switch (control.type) {
@@ -111,7 +111,7 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
           mount(mountPairControl, () => ({ panelId: props.panelId, control, values: props.values }));
           break;
         case 'transition':
-          mount(mountTransitionControl, () => ({ panelId: props.panelId, path: control.path, label: control.label, value: value() as TransitionConfig, defaultValue: DialStore.getDefaults(props.panelId)?.[control.path] as TransitionConfig | undefined, durationControl: props.transitionDuration, onChange: change }));
+          mount(mountTransitionControl, () => ({ panelId: props.panelId, path: control.path, label: control.label, value: value() as TransitionConfig, defaultValue: controlDefaults(props.panelId)?.[control.path] as TransitionConfig | undefined, durationControl: props.transitionDuration, onChange: change }));
           break;
         case 'action': {
           const wrapper = row();
