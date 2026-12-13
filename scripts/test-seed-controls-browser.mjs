@@ -1,6 +1,7 @@
 // Generated controls in the actual workbench and the vanilla page's own floating panel.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { dialkit } from '../dist/vite/index.js';
@@ -18,10 +19,11 @@ for (const file of ['index.html', 'vanilla.html', 'main.js', 'vanilla.js']) {
 fs.writeFileSync(path.join(project, 'config.js'), `
 export const CONFIG = {
   pattern: { type: 'seed', default: 7,
-    rules: { size: { min: 20, max: 44, step: 2 }, accent: { oneOf: ['var(--brand)'] } },
+    rules: { left: { oneOf: [12] }, right: { oneOf: [12] }, size: { min: 20, max: 44, step: 2 }, accent: { oneOf: ['var(--brand)'] } },
     derive: s => ({
-      left: s + 30, right: 80 - s, visible: false, title: 'Print ' + s, shape: 'circle', cover: 'blue.svg',
-      enter: { type: 'spring', visualDuration: 0.6, bounce: 0.45 },
+      ...(s === 7 ? {} : { left: s + 30, right: 80 - s }), visible: false, title: 'Print ' + s, shape: 'circle', cover: 'blue.svg',
+      enter: s < 9 ? { type: 'spring', visualDuration: 0.6, bounce: 0.45 }
+        : { type: 'easing', duration: 0.5, ease: [0, 0, 1, s === 9 ? 0 : 1] },
     }),
   },
   size: [60, 0, 100, 1], gap: [50, 0, 100, 1],
@@ -91,6 +93,20 @@ async function run(subject, url) {
   await page.goto(server.resolvedUrls.local[0] + url);
   await size.waitFor();
   await until(() => read().values.size === 38, 'Seed 7 generated Size');
+  if (subject === 'card') {
+    const save = page.locator('button[data-action="save"]');
+    const lock = page.locator('.dialkit-pair-lock');
+    await lock.click();
+    await until(() => read().values.padding === true, 'locked the generated Pair');
+    const result = spawnSync(process.execPath, [path.join(root, 'dist/writer/cli.js'), 'save', 'card'], {
+      cwd: project, encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stdout + result.stderr, /locked Pair/);
+    assert.ok(await save.isDisabled(), 'no eligible edit when the writer refuses a two-rule Pair lock');
+    await lock.click();
+    await until(() => read().values.padding === false, 'unlocked the generated Pair');
+  }
   const mode = name => page.getByRole('radio', { name, exact: true }).click();
   const duration = slider('Duration');
   await dot(slider('Bounce'), 45);
@@ -208,6 +224,19 @@ async function run(subject, url) {
     assert.equal(read().defaults.size, 81);
     assert.equal(read().defaults.title, 'Edited');
   }
+  const coordinates = page.getByRole('textbox', { name: 'Bézier coordinates' });
+  set('pattern', 9);
+  await until(async () => await coordinates.inputValue() === '0, 0, 1, 0', 'first generated easing');
+  await coordinates.fill('0.2, 0.1, 0.7, 1');
+  set('pattern', 10);
+  await until(() => read().seedState.seed === 10 && !read().seedState.pending, 'second generated easing');
+  await page.keyboard.press('Tab');
+  assert.equal(await coordinates.inputValue(), '0, 0, 1, 1', 'discard the previous choice’s unfinished curve');
+  assert.equal(await reset('Enter').count(), 0);
+  assert.deepEqual(read().values.enter.ease, [0, 0, 1, 1]);
+  await coordinates.fill('0.1, 0.3, 0.7, 1');
+  await coordinates.press('Enter');
+  await until(() => read().values.enter.ease[0] === 0.1, 'a draft within this choice commits normally');
   await page.close();
   console.log(subject, 'Seed defaults and 12px detent passed');
 }

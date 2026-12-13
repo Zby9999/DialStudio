@@ -1,4 +1,4 @@
-import { createTransitionModes } from '../transition-modes';
+import { createTransitionModes, transitionChoice } from '../transition-modes';
 import { formatEase, parseEase } from '../easing-geometry';
 import { SpringConfig, EasingConfig, TransitionConfig, DialStore, SPRING_DEFAULTS, transitionFieldDefault } from '../store/DialStore';
 import { Folder } from './Folder';
@@ -110,7 +110,7 @@ export function TransitionControl({
 
         {isEasing ? (
           <>
-            <EaseTextInput ease={easing.ease} onChange={(newEase) => onChange({ ...easing, ease: newEase })} />
+            <EaseTextInput key={transitionChoice()} ease={easing.ease} onChange={(newEase) => onChange({ ...easing, ease: newEase })} />
           </>
         ) : isSimpleSpring ? (
           <Slider label="Bounce" defaultValue={fieldDefault('bounce')} value={spring.bounce ?? SPRING_DEFAULTS.bounce} onChange={(v) => handleSpringUpdate('bounce', v)} min={0} max={1} step={0.05} />
@@ -128,18 +128,18 @@ export function TransitionControl({
 }
 
 function EaseTextInput({ ease, onChange }: { ease: [number, number, number, number]; onChange: (ease: [number, number, number, number]) => void }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
 
   const handleFocus = () => {
     setDraft(formatEase(ease));
-    setEditing(true);
+    setEditing(transitionChoice());
   };
 
   const handleBlur = () => {
     const parsed = parseEase(draft);
-    if (parsed) onChange(parsed);
-    setEditing(false);
+    if (parsed && editing === transitionChoice()) onChange(parsed);
+    setEditing(null);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

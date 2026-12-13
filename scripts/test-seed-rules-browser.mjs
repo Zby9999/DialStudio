@@ -128,7 +128,17 @@ try {
   assert.match(command, /derive pending/);
   await check(tabs, 9, 44, 48);
   assert.deepEqual(read().seedState.generated, { size: 59 });
-  for (const p of tabs) assert.deepEqual(traces.get(p), ['9/44/0/48']);
+  for (const p of tabs) {
+    assert.deepEqual(traces.get(p), ['9/44/0/48']);
+    assert.equal(await size(p).getAttribute('aria-valuenow'), '44');
+    assert.equal(await p.getByRole('spinbutton').inputValue(), '9');
+    for (const [choice, expected] of [[9, 44], [10, 60]]) {
+      await until(async () => {
+        const [, green] = await printColors(p.locator('[data-seed="' + choice + '"]'));
+        return Math.abs(green - expected) < 10;
+      }, 'both tabs show Cover ' + choice + ' at size ' + expected);
+    }
+  }
   await stage(b).locator('canvas').click();
   await undo(b);
   await check(tabs, 8, tuned);

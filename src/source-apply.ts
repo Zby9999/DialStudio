@@ -4,6 +4,7 @@
 // the rest on the clipboard as the usual Copy prompt. This module also owns
 // what both buttons show: words, icons, timing, and the result held across a
 // remount or reload. source-actions.ts renders them.
+import { lockedPairProblem } from './pair';
 import { saveable } from './seed';
 import { DialStore, sameDialValue } from './store/DialStore';
 import { callListeners, pageSingleton } from './store/shared';
@@ -51,19 +52,34 @@ export interface SourceApplyOptions {
   normalizeCopy?: (values: Record<string, DialValue>) => Record<string, DialValue>;
 }
 
-function sourceEditPaths(panelId: string): string[] {
+function sourceEdits(panelId: string): { paths: string[]; count: number } {
   const values = DialStore.getValues(panelId);
   const defaults = DialStore.getDefaults(panelId);
-  if (!defaults) return [];
+  if (!defaults) return { paths: [], count: 0 };
   const effective = DialStore.getEffectiveDefaults?.(panelId) ?? defaults;
   const controls = controlsByPath(DialStore.getPanel(panelId)?.controls ?? []);
-  return Object.keys(defaults).filter(path => path in values &&
+  const paths = Object.keys(defaults).filter(path => path in values &&
     saveable(controls.get(path)?.control.type === 'seed', values[path], defaults[path], effective[path], sameDialValue));
+  // Keep refused edits in mixed requests so the writer can explain every
+  // skipped value, but a blocked Pair alone cannot enable Save.
+  if (!paths.length) return { paths, count: 0 };
+  const eligible = new Set(paths);
+  const rules = [...controls.values()].find(({ control }) => control.seed)?.control.seed?.rules;
+  for (const path of paths) {
+    const keys = controls.get(path)?.control.pair?.keys;
+    if (!keys || values[path] !== true) continue;
+    const next = keys.map(key => eligible.has(key) ? values[key] : defaults[key]);
+    if (lockedPairProblem(keys, next, rules)) {
+      eligible.delete(path);
+      for (const key of keys) eligible.delete(key);
+    }
+  }
+  return { paths, count: eligible.size };
 }
 
-/** How many values differ from what the source declares; a button disables itself at 0. */
+/** Number of eligible edits before the source writer checks the actual call site. */
 export function countSourceEdits(panelId: string): number {
-  return sourceEditPaths(panelId).length;
+  return sourceEdits(panelId).count;
 }
 
 /** A control, and for one value of a pair the pair's key: its `of` declares the value. */
@@ -89,8 +105,8 @@ function wireControl(entry: ControlAt | undefined): WireControl {
 export async function applyPanelToSource(panelId: string, options: SourceApplyOptions): Promise<SourceApplySummary> {
   const panel = DialStore.getPanel(panelId);
   const defaults = DialStore.getDefaults(panelId);
-  const paths = sourceEditPaths(panelId);
-  if (!panel || !defaults || !paths.length) return { status: 'unchanged', written: 0, skipped: [], copied: false };
+  const { paths, count } = sourceEdits(panelId);
+  if (!panel || !defaults || !count) return { status: 'unchanged', written: 0, skipped: [], copied: false };
 
   // Values as sent: what gets marked applied even if the user keeps tuning meanwhile.
   const values = { ...DialStore.getValues(panelId) };

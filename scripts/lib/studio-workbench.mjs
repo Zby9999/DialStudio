@@ -23,9 +23,11 @@ export function printColors(option) {
     const { naturalWidth: w, naturalHeight: h } = image;
     const ctx = new OffscreenCanvas(w, h).getContext('2d');
     ctx.drawImage(image, 0, 0);
-    const scale = w / document.querySelector('iframe.dialstudio-stage').clientWidth;
+    const stage = document.querySelector('iframe.dialstudio-stage');
+    const scale = w / stage.clientWidth;
+    const { x, y } = stage.contentDocument.querySelector('canvas').getBoundingClientRect();
     const at = (x, y) => ctx.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data;
-    return [at(45, 45)[2], at(248, 168)[1]];
+    return [at(x + 37, y + 37)[2], at(x + 240, y + 160)[1]];
   });
 }
 

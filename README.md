@@ -363,7 +363,7 @@ Save changes writes the selected version's values into the file that declares th
 
 | Save reads | Meaning |
 | --- | --- |
-| **Save changes** (dimmed) | Every value already matches your code; the tooltip says "No changes to save" |
+| **Save changes** (dimmed) | No changes are eligible for Save. Generated values can differ from source. |
 | **Saving…** | The values are being written |
 | **Saved** | Every changed value was written |
 | **Saved 3 of 4** | Some values couldn't be written, such as an uploaded image |

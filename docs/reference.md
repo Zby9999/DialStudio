@@ -816,8 +816,8 @@ With the helper, the panel toolbar shows a wide **Save changes** button and an i
 
 | Save reads | Meaning |
 | --- | --- |
-| **Save changes** | Ready; pressing it writes every value that differs from your code |
-| **Save changes**, dimmed | Every value matches your code; the tooltip says "No changes to save" |
+| **Save changes** | Ready to write the changed Seed and eligible tuning |
+| **Save changes**, dimmed | No changes are eligible for Save. Generated values can differ from source. |
 | **Saving…** | The values are being written; it shows for a moment even when the write is instant |
 | **Saved** | Every changed value was written |
 | **Saved 3 of 4** | Some values were written and the rest couldn't be |

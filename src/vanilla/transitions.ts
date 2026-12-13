@@ -1,4 +1,4 @@
-import { createTransitionModes } from '../transition-modes';
+import { createTransitionModes, transitionChoice } from '../transition-modes';
 import { DialStore, SPRING_DEFAULTS, transitionFieldDefault, type SpringConfig, type EasingConfig, type TransitionConfig } from '../store/DialStore';
 import { mountEasingVisualization } from '../easing-control';
 import { formatEase, parseEase } from '../easing-geometry';
@@ -135,9 +135,11 @@ export function mountTransitionControl(host: HTMLElement, initial: TransitionCon
       input.spellcheck = false;
       row.append(input);
       body.append(row);
+      let choice = transitionChoice();
+      input.addEventListener('focus', () => { choice = transitionChoice(); });
       const commit = () => {
         const ease = parseEase(input.value);
-        if (ease)
+        if (ease && choice === transitionChoice())
           change({ ...cache.easing, ease });
         input.value = formatEase(cache.easing.ease);
       };
@@ -152,8 +154,11 @@ export function mountTransitionControl(host: HTMLElement, initial: TransitionCon
         event.stopPropagation();
       });
       updates.push(() => {
-        if (getActiveElement(input) !== input)
+        const next = transitionChoice();
+        if (getActiveElement(input) !== input || choice !== next) {
+          choice = next;
           input.value = formatEase(cache.easing.ease);
+        }
       });
     }
     else if (mode === 'simple') {

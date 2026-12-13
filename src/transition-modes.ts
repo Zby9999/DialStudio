@@ -3,13 +3,16 @@ import { variantKey } from './store/variant-edits';
 
 type Modes = { easing: EasingConfig; simple: SpringConfig; advanced: SpringConfig };
 
+export function transitionChoice() {
+  return DialStore.getVariantKey?.() ?? variantKey(DialStore.getSeeds?.() ?? []);
+}
+
 /** The mounted editor belongs to one Work. Read the complete choice on each
  * switch, even when a sibling Seed changed without rerendering this Subject. */
 export function createTransitionModes() {
   const choices = new Map<string, Modes>();
   return (panelId: string, path: string, value: TransitionConfig, defaults?: TransitionConfig) => {
-    const choice = DialStore.getVariantKey?.() ?? variantKey(DialStore.getSeeds?.() ?? []);
-    const key = JSON.stringify([panelId, path, choice]);
+    const key = JSON.stringify([panelId, path, transitionChoice()]);
     const modes: Modes = choices.get(key) ?? {
       easing: { type: 'easing', duration: 0.3, ease: [1, -0.4, 0.5, 1] },
       simple: { type: 'spring', visualDuration: 0.3, bounce: 0.2 },
