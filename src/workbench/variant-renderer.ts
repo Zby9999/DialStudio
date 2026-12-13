@@ -34,7 +34,12 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
       const until = Date.now() + 10000;
       while (!signal.aborted && Date.now() < until) {
         const store = registry[Symbol.for(STORE_KEYS.DialStore)];
-        if (store?.getSeeds?.().length) return store;
+        if (store?.getSeeds?.().length) {
+          // A canvas may defer its first draw until the typeface is available.
+          // Wait once per viewport, before requesting the first Seed.
+          await page.fonts.ready;
+          return store;
+        }
         await new Promise(resolve => win.setTimeout(resolve, 32));
       }
       throw new Error('The preview did not register a Seed.');
