@@ -43,6 +43,13 @@ try {
     ok('add', 'backdrop.pattern', 'seed', '7', '--label', 'Seed', '--rules', JSON.stringify(rules));
     ok('set', 'backdrop.padding', 'locked');
     assert.match(refuse('save', 'backdrop'), /locked Pair/);
+    if (rules.right) {
+      fs.writeFileSync(module, source().replace('rules:', 'derive(s) { return {} }, rules:'));
+      const withMethod = read();
+      withMethod.declared.controls.pattern.hasDerive = true;
+      fs.writeFileSync(file, JSON.stringify(withMethod));
+      assert.match(refuse('save', 'backdrop'), /locked Pair/);
+    }
     fs.writeFileSync(file, JSON.stringify(legacy));
     fs.writeFileSync(module, original);
   }
@@ -50,6 +57,16 @@ try {
   ok('set', 'backdrop.padding', 'locked');
   fs.writeFileSync(module, source().replace('right: 4', 'right: 6'));
   assert.match(refuse('save', 'backdrop'), /locked Pair|changed/);
+  fs.writeFileSync(file, JSON.stringify(legacy));
+  fs.writeFileSync(module, original);
+  ok('add', 'backdrop.padding', 'pair', 'left=4', 'right=4', '0', '64', '--label', 'Pad', '--names', 'L,R', '--locked');
+  ok('add', 'backdrop.pattern', 'seed', '7', '--label', 'Seed', '--rules', '{"left":{"oneOf":[12]}}');
+  ok('set', 'backdrop.padding', 'unlocked');
+  ok('save', 'backdrop');
+  assert.deepEqual(JSON.parse(ok('get', 'backdrop', '--json'))[0].seedState.generated, { left: 12 });
+  assert.deepEqual(JSON.parse(ok('save', 'backdrop', '--json'))[0].saved, []);
+  ok('set', 'backdrop.pattern', '8');
+  assert.equal(read().values.right, 4);
   fs.writeFileSync(file, JSON.stringify(legacy));
   fs.writeFileSync(module, original);
   const add = ['add', 'backdrop.pattern', 'seed', '7', '--label', 'Pattern', '--rules'];

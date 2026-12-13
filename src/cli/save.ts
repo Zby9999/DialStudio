@@ -12,7 +12,7 @@
 // A value whose declaration can't be written (built by a function, read from a name other code reads too, an
 // uploaded image, ...) is reported on a line of its own with the reason, and the command exits 1: nothing is
 // skipped silently. Its default stays what it was, in the source and in the file.
-import { currentSeed } from './seed';
+import { currentSeed, provisional } from './seed';
 import { saveable } from '../seed';
 import path from 'node:path';
 import { applyToSource, type ApplyEdit, type ApplyResultEntry, type WireControl } from '../source';
@@ -113,7 +113,21 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
   }
   if (written.length) {
     try {
-      const file = { ...subject.file, defaults: nextDefaults, ...(declared === undefined ? {} : { declared }) };
+      const file: Subject['file'] = { ...subject.file, defaults: nextDefaults, ...(declared === undefined ? {} : { declared }) };
+      // A member rule mirrors to its partner only while the declaration
+      // starts locked. Reconcile untouched members as a hot update would.
+      if (state && written.some(entry => controls.get(entry.path)?.type === 'pair')) {
+        const next = provisional(file, values);
+        if (next && !next.pending) {
+          file.seedState = next;
+          file.values = { ...values };
+          for (const key of new Set([...Object.keys(state.generated), ...Object.keys(next.generated)])) {
+            if (sameJson(values[key], state.generated[key] ?? defaults[key])) {
+              file.values[key] = next.generated[key] ?? nextDefaults[key];
+            }
+          }
+        }
+      }
       const edit = { file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' };
       await writeSubjectChanges(work, [edit], () => {
         checkUnchanged(subject, `saving ${subject.key}`);

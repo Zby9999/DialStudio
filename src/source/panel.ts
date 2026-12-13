@@ -810,6 +810,9 @@ export function writePair(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], pairKey
       return skip('a locked Pair must have equal declared defaults');
     }
     for (const control of Object.values(config)) {
+      if (control === UNKNOWN || (isObj(control) && control.type === UNKNOWN)) {
+        return skip('cannot verify Seed rules for a locked Pair in a dynamic declaration');
+      }
       if (!isObj(control) || control.type !== 'seed' || control.rules === undefined) continue;
       const rules = control.rules;
       if (!isObj(rules) || keys.every(key => Object.hasOwn(rules, key))) {
