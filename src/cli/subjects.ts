@@ -396,7 +396,7 @@ export function planEdits(work: Work, batchSubjects?: Subject[]) {
     }
     await writeSubjectChanges(work, writes, () => {
       for (const { original, what } of applied.values()) checkUnchanged(original, what);
-    }, values);
+    }, { values });
   }
   return { stage, commit };
 }
@@ -405,21 +405,27 @@ export type FileEdit = { file: string; text: string };
 
 /** Subject files go first, followed by any source edits. Keep the same guard
  * through the last rename and use one timestamp for the command's values. */
-export async function writeSubjectChanges(work: Work, writes: FileEdit[], beforePublish: () => void, values: FileEdit[] = []) {
-  if (!writes.length) return;
+export async function writeSubjectChanges(
+  work: Work, subjects: FileEdit[], beforePublish: () => void,
+  { sources = [], values = [] }: { sources?: FileEdit[]; values?: FileEdit[] } = {},
+) {
+  if (!subjects.length && !sources.length) return;
   const { dir } = work;
-  const shared = writes.some(edit => path.dirname(edit.file) !== dir);
   work.check();
   fs.mkdirSync(dir, { recursive: true });
   await publishSubjects(dir, () => {
     work.check();
     const writtenAt = new Date();
-    writeFiles(writes, { dir, writtenAt, beforePublish() {
-      work.check();
-      beforePublish();
-    } });
+    writeFiles([...subjects, ...sources], {
+      subjectCount: subjects.length,
+      writtenAt,
+      beforePublish() {
+        work.check();
+        beforePublish();
+      },
+    });
     if (values.length) notifyCommand(dir, values, writtenAt.getTime());
-  }, shared ? work.root : undefined);
+  }, sources.length ? work.root : undefined);
 }
 
 /** Refuse to write a Subject's file that a running page (a drag) wrote since the command read it. */
@@ -447,7 +453,7 @@ export function isRecord(value: unknown): value is Record<string, Json> {
  * writing aside leaves every file as it was; a failure while renaming puts back the ones already renamed. Each file
  * keeps its permissions. Used when one command changes source and a Subject file together.
  */
-export function writeFiles(writes: FileEdit[], options?: { dir: string; writtenAt: Date; beforePublish(): void }): void {
+export function writeFiles(writes: FileEdit[], options?: { subjectCount: number; writtenAt: Date; beforePublish(): void }): void {
   const staged: { file: string; temp: string; before: string | null }[] = [];
   try {
     for (const { file, text } of writes) {
@@ -457,7 +463,7 @@ export function writeFiles(writes: FileEdit[], options?: { dir: string; writtenA
       if (!existing) fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(temp, text, { flag: 'wx' });
       staged.push({ file, temp, before });
-      if (options && path.dirname(file) === options.dir) fs.utimesSync(temp, options.writtenAt, options.writtenAt);
+      if (options && staged.length <= options.subjectCount) fs.utimesSync(temp, options.writtenAt, options.writtenAt);
       if (existing) fs.chmodSync(temp, existing.mode & 0o7777);
     }
     options?.beforePublish();

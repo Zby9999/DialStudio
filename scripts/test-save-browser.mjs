@@ -210,20 +210,31 @@ try {
 
   // Reverse the CLI/workbench race. Add owns the project guard before Save
   // reads card.js. This fixture accepts the hot update without a full reload.
+  // Place the shared module next to the CLI's Subject file. File location
+  // must never decide whether two source writers coordinate.
+  await page.goto('about:blank');
+  await server.close();
+  const sharedModule = 'dialstudio/works/night/card.js';
+  fs.mkdirSync(path.dirname(path.join(project, sharedModule)), { recursive: true });
+  fs.renameSync(path.join(project, 'card.js'), path.join(project, sharedModule));
+  fs.writeFileSync(path.join(project, 'main.js'), source('main.js').replaceAll('./card.js', './' + sharedModule));
   listWorks(project, 'day', 'night');
   const namedCard = id => JSON.parse(source(`dialstudio/works/${id}/card.json`));
-  await page.goto(`${origin}/__dialstudio?work=day`);
-  await sizeSlider(page).waitFor();
-  const current = await dragSize(page, 0.85);
+  await server.restart();
+  await page.goto(new URL('__dialstudio?work=day', server.resolvedUrls.local[0]).href);
   const rendered = async () => Number(await page.frameLocator('iframe[data-dialstudio-stage]').locator('#size').innerText());
+  await until(async () => namedCard('day').defaults.size === 55 && await rendered() === 55 &&
+    await sizeSlider(page).getAttribute('aria-valuenow') === '55', 'the restarted server rendered the shared module');
+  await server.waitForRequestsIdle();
+  const current = await dragSize(page, 0.85);
   await until(async () => await rendered() === current && namedCard('day').values.size === current, 'day kept its drag');
-  const beforeAdd = source('card.js');
+  const beforeAdd = source(sharedModule);
   const add = ['add', 'card.glow', 'slider', '7', '0', '20', '--label', '光晕', '--work=night'];
-  await duringPublication(project, 'card.js', add, () => clickSaveWhileBusy(project, saveButton, () => source('card.js')));
+  await duringPublication(project, sharedModule, add, () => clickSaveWhileBusy(project, saveButton, () => source(sharedModule)));
   await until(async () => await saveButton.getAttribute('data-state') === 'failed',
     async () => `Save should report the source conflict, saw ${await saveTitle()}`);
   assert.match(await saveTitle(), /card\.js.*changed on disk/);
-  const withGlow = source('card.js');
+  const withGlow = source(sharedModule);
   assert.match(withGlow, /glow: \[7, 0, 20\]/);
   assert.equal(withGlow.replace(/^ +glow: .*\n/m, ''), beforeAdd);
   assert.equal(namedCard('night').values.glow, 7);
@@ -235,7 +246,7 @@ try {
   assert.equal(await sizeSlider(page).getAttribute('aria-valuenow'), String(current));
   await saveButton.click();
   await until(() => namedCard('day').defaults.size === current, 'a retry saves the drag after the hot update');
-  assert.equal(source('card.js'), withGlow.replace('size: [55,', 'size: [' + current + ','));
+  assert.equal(source(sharedModule), withGlow.replace('size: [55,', 'size: [' + current + ','));
   console.log('Named workbench Save visibly refuses stale source after CLI Add, then saves the drag without losing Add.');
 
   assert.deepEqual(errors, [], 'no page errors');

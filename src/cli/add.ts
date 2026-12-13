@@ -623,13 +623,13 @@ async function scanSource(work: Work, { newSubject = false } = {}) {
   function publish(writes: FileEdit[], what: string, original?: Subject) {
     const [target, ...sources] = writes;
     host.checkSources(sources);
-    return writeSubjectChanges(work, writes, () => {
+    return writeSubjectChanges(work, [target], () => {
       if (original) checkUnchanged(original, what);
       if (original?.filePath !== target.file && fs.lstatSync(target.file, { throwIfNoEntry: false })) {
         throw new CommandError(`${rel(project, target.file)} appeared while ${what}. Run the command again.`);
       }
       host.checkSources(sources);
-    });
+    }, { sources });
   }
   return { host, loader, sites, publish };
 }

@@ -46,12 +46,15 @@ try {
     };
   `);
 
-  for (const command of ['copy', 'add', 'save', 'server Save']) {
-    await test(`cross-Work ${command} refuses stale source without publishing a partial edit`, async () => {
+  const commands = ['copy', 'add', 'save', 'server Save'];
+  const locations = ['src/App.tsx', 'dialstudio/works/default/App.tsx'];
+  for (const [module, command] of locations.flatMap(file => commands.map(name => [file, name]))) {
+    await test(`cross-Work ${command} refuses stale ${module} without publishing a partial edit`, async () => {
       const { cwd, work, read } = fixture();
+      if (module !== 'src/App.tsx') fs.renameSync(path.join(cwd, 'src/App.tsx'), path.join(cwd, module));
       const run = (...args) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: 10000 });
       const add = ['add', 'card.pad', 'slider', '8', '0', '32', '--label', '内边距'];
-      const second = await duringPublication(cwd, 'src/App.tsx', add, () => {
+      const second = await duringPublication(cwd, module, add, () => {
         // Value-only operations in another Work must finish even while Add is paused.
         const set = run(cli, 'set', 'hero.size', '75', '--work=night');
         assert.equal(set.status, 0, set.stderr);
@@ -70,7 +73,7 @@ try {
         };
         return run('--require', resume, ...args[command]);
       });
-      const source = read('src/App.tsx');
+      const source = read(module);
       assert.match(source, /pad: \[8, 0, 32\]/);
       assert.equal(JSON.parse(read('dialstudio/works/default/card.json')).values.pad, 8);
       if (command === 'server Save') {
