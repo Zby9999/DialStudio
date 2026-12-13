@@ -52,7 +52,7 @@ export async function capture(doc: Document, edge: number): Promise<string> {
     .find(color => color !== 'rgba(0, 0, 0, 0)') ?? '#fff';
   return domToJpeg(doc.body, {
     width, height, scale, quality: 0.92, backgroundColor, timeout: 1800,
-    filter: node => !(node.nodeType === 1 && (node as Element).matches('script, noscript, vite-error-overlay, nextjs-portal')),
+    filter: node => !(node.nodeType === 1 && (node as Element).matches('script, noscript, vite-error-overlay, nextjs-portal, .dialkit-timeline')),
   });
 }
 

@@ -104,16 +104,31 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
     if (incomplete && !signal.aborted) retry();
   }
 
+  // The iframe shares the browser's history stack. Target the host entry
+  // explicitly, so even a fragment link in the Work cannot consume Back.
+  const navigation = (win as Window & { navigation?: {
+    currentEntry: { key: string };
+    traverseTo(key: string): { committed: Promise<unknown> };
+  } }).navigation;
+
   function open(id: string) {
     const url = new URL(win.location.href);
     url.searchParams.delete('page');
     url.searchParams.set('work', id);
-    win.history.pushState({ fromMultiview: true }, '', url);
+    win.history.pushState({ multiviewKey: navigation?.currentEntry.key }, '', url);
     route();
   }
 
   function back() {
-    if (win.history.state?.fromMultiview) return win.history.back();
+    const key = win.history.state?.multiviewKey;
+    if (key && navigation) {
+      void navigation.traverseTo(key).committed.catch(showOverview);
+    } else showOverview();
+  }
+
+  // A deep link has no preceding Multiview entry. Older browsers also use
+  // this path because they cannot target a specific history entry.
+  function showOverview() {
     const url = new URL(win.location.href);
     url.searchParams.delete('work');
     url.searchParams.delete('page');
