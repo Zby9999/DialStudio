@@ -4,20 +4,25 @@
 // reports files changed by anyone else (an agent, a person, a git checkout) so the page can follow them.
 //
 // No file here is in the module graph, so writing one never triggers a hot update.
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_WORK, FILE_KEY, MAX_SUBJECT_FILE, STUDIO_DIR } from '../writer/protocol';
+import { workDirectory } from '../studio/manifest';
+import { DEFAULT_WORK, FILE_KEY, MAX_SUBJECT_FILE } from '../writer/protocol';
 import { publicationPending, publishSubjects } from '../writer/subject-publication';
 import { listenForCommands } from '../writer/live-commands';
 
 export type SubjectTexts = Record<string, string>;
 /** Every Subject file by Subject: its compact text, or null when the file is there but not a Subject file (half-saved by an editor), and its mtime. */
 export type SubjectSnapshot = Record<string, { text: string | null; writtenAt: number | null }>;
-type SubjectChange = { subject: string; text: string | null; writtenAt: number | null; commandId?: string };
+export type SubjectChange = { subject: string; text: string | null; writtenAt: number | null; commandId?: string };
 
 export interface SubjectFiles {
+  readonly work: string;
   /** `dialstudio/works/<work>`. */
   readonly dir: string;
+  /** The Work directory may have been replaced since this host started. */
+  safe(): boolean;
   /**
    * Every Subject file of the work as compact JSON text, keyed by Subject. Unreadable files are left out.
    * Reading an edit for one page never counts as telling all the other pages about it.
@@ -31,7 +36,7 @@ export interface SubjectFiles {
    * something else, someone wrote it in between (`dialstudio set` mid-drag). If the file already matches the
    * request, confirm it so the sender can advance its base. Otherwise return the file with `external` for merging.
    */
-  write(subject: string, text: string, base?: string | null): Promise<{ text: string | null; external: boolean; writtenAt?: number | null } | null>;
+  write(subject: string, text: string, base?: string | null, beforePublish?: () => void): Promise<{ text: string | null; external: boolean; writtenAt?: number | null } | null>;
   /**
    * Every Subject file of the work as it is now, with its mtime, for a page catching up (SUBJECT_SYNC_EVENT). Read
    * once the writes queued before the call have landed, so it is never older than what they told their pages.
@@ -107,7 +112,7 @@ export function watchReplacements(files: SubjectFiles, notify: (change: SubjectC
   }
   function connect() {
     if (++clients === 1) stop = files.listen(notify);
-    if (clients === 1 && process.platform === 'darwin') {
+    if (clients === 1 && process.platform === 'darwin' && files.safe()) {
       let names: string[] = [];
       try { names = fs.readdirSync(files.dir); } catch { /* the first file may not exist yet */ }
       for (const name of names) {
@@ -133,8 +138,15 @@ function fileTime(file: string): number | null {
   }
 }
 
-export function createSubjectFiles(root: string): SubjectFiles {
-  const dir = path.join(root, STUDIO_DIR, 'works', DEFAULT_WORK);
+export function createSubjectFiles(root: string, work = DEFAULT_WORK): SubjectFiles {
+  const dir = workDirectory(root, work);
+  const safe = () => {
+    try { return workDirectory(root, work) === dir; } catch { return false; }
+  };
+  const regularOrMissing = (file: string) => {
+    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    return !stat || stat.isFile();
+  };
   // A watcher event can be skipped only if every page already knows this text (null for a missing file).
   const known = new Map<string, string | null>();
   let commands: ReturnType<typeof listenForCommands>;
@@ -156,6 +168,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
   const fileOf = (subject: string) => path.join(dir, `${subject}.json`);
   const readCompact = (file: string): string | null => {
     try {
+      if (!regularOrMissing(file)) return null;
       return compactSubjectText(fs.readFileSync(file, 'utf8'));
     } catch {
       return null;
@@ -166,7 +179,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
   const readAll = (): [string, string | null][] => {
     let names: string[] = [];
     try {
-      names = fs.readdirSync(dir);
+      names = fs.readdirSync(workDirectory(root, work));
     } catch {
       return [];
     }
@@ -178,7 +191,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
   };
 
   return {
-    dir,
+    work, dir, safe,
     listen(hear) {
       commands = listenForCommands(dir, (subject, raw, writtenAt, commandId) => {
         const text = compactSubjectText(raw);
@@ -201,7 +214,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
     baseline() {
       for (const [subject, text] of readAll()) known.set(subject, text);
     },
-    write(subject, text, base) {
+    write(subject, text, base, beforePublish) {
       if (!FILE_KEY.test(subject)) return Promise.reject(new Error(`"${subject}" can't name a Subject file`));
       if (text.length > MAX_SUBJECT_FILE) return Promise.reject(new Error(`the file for "${subject}" would be over ${MAX_SUBJECT_FILE} bytes`));
       const compact = compactSubjectText(text);
@@ -217,6 +230,8 @@ export function createSubjectFiles(root: string): SubjectFiles {
           return { text, external: text !== compact, writtenAt: text === null ? null : fileTime(file) };
         };
         const currentFile = () => {
+          workDirectory(root, work);
+          if (!regularOrMissing(file)) throw new Error('expected a regular Subject file, not a symlink');
           commands?.drain();
           const value = readCompact(file);
           if (value === null && fs.existsSync(file)) throw new Error('the Subject file is unreadable');
@@ -237,24 +252,27 @@ export function createSubjectFiles(root: string): SubjectFiles {
           return null;
         }
         await fs.promises.mkdir(dir, { recursive: true });
+        workDirectory(root, work);
         // Pretty, with a trailing newline, for readable diffs; written whole and renamed into place, so a reader
         // (the watcher, git, an agent) never sees half a file.
-        const temp = `${file}.${process.pid}.tmp`;
+        const temp = `${file}.${randomUUID()}.tmp`;
         let published = false;
         try {
-          await fs.promises.writeFile(temp, JSON.stringify(JSON.parse(compact), null, 2) + '\n');
+          await fs.promises.writeFile(temp, JSON.stringify(JSON.parse(compact), null, 2) + '\n', { flag: 'wx' });
+          workDirectory(root, work);
           // Recheck under the same guard as the CLI. Let the page merge any
           // change that landed during staging, including a deletion.
           return await publishSubjects(dir, () => {
             const current = currentFile();
             if (current !== onDisk) return observed(current);
+            beforePublish?.();
             fs.renameSync(temp, file);
             published = true;
             known.set(subject, compact);
             return { text: compact, external: false };
           });
         } finally {
-          if (!published) fs.rmSync(temp, { force: true });
+          if (!published && safe()) fs.rmSync(temp, { force: true });
         }
       }).finally(() => {
         const left = (writing.get(subject) ?? 1) - 1;
@@ -271,7 +289,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
         const files: SubjectSnapshot = {};
         let names: string[] = [];
         try {
-          names = fs.readdirSync(dir);
+          names = fs.readdirSync(workDirectory(root, work));
         } catch (error) {
           // No folder: no Subject has a file yet. Anything else is not an answer the page could trust.
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -280,6 +298,7 @@ export function createSubjectFiles(root: string): SubjectFiles {
           const subject = name.endsWith('.json') ? name.slice(0, -5) : '';
           if (!FILE_KEY.test(subject)) continue;
           const file = path.join(dir, name);
+          if (!regularOrMissing(file)) continue;
           const writtenAt = fileTime(file);
           if (writtenAt === null) continue;
           // Half-saved by an editor is still there: the page keeps what it has, as the watcher does.
@@ -289,11 +308,15 @@ export function createSubjectFiles(root: string): SubjectFiles {
         forgetDifferences((subject) => (Object.hasOwn(files, subject) ? files[subject].text ?? undefined : null));
         return files;
       };
-      return enqueue(() => publicationPending(dir) ? publishSubjects(dir, take) : take());
+      return enqueue(() => {
+        workDirectory(root, work);
+        return publicationPending(dir) ? publishSubjects(dir, take) : take();
+      });
     },
     owns(file) {
       const resolved = path.resolve(file);
-      return path.dirname(resolved) === dir && resolved.endsWith('.json') && FILE_KEY.test(path.basename(resolved, '.json'));
+      if (path.dirname(resolved) !== dir || !resolved.endsWith('.json') || !FILE_KEY.test(path.basename(resolved, '.json'))) return false;
+      try { return safe() && regularOrMissing(resolved); } catch { return false; }
     },
     changed(file) {
       commands?.drain();
@@ -314,12 +337,12 @@ export function createSubjectFiles(root: string): SubjectFiles {
 export type SubjectWrite = { work: string; from: string | null; subject: string; text: string; base: string | null | undefined };
 
 /** The write in a page's message, or a reason it is not one. */
-export function parseSubjectWrite(data: unknown): SubjectWrite | string {
+export function parseSubjectWrite(data: unknown, work = DEFAULT_WORK): SubjectWrite | string {
   if (!isRecord(data)) return 'not an object';
-  if (data.work !== DEFAULT_WORK) return `unknown work ${JSON.stringify(data.work)}`;
+  if (data.work !== work) return `unknown work ${JSON.stringify(data.work)}`;
   if (typeof data.subject !== 'string' || typeof data.text !== 'string') return 'no subject or text';
   return {
-    work: DEFAULT_WORK,
+    work,
     subject: data.subject,
     text: data.text,
     from: typeof data.from === 'string' ? data.from : null,
@@ -332,19 +355,20 @@ export function parseSubjectWrite(data: unknown): SubjectWrite | string {
  * every page, the sender included, as a change from outside (`from: null`).
  */
 export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broadcast: (change: { work: string; from: string | null; subject: string; text: string | null; writtenAt?: number | null }) => void, onError: (message: string) => void): void {
+  if ((write.work ?? DEFAULT_WORK) !== files.work) return onError('the write names another Work');
   files.write(write.subject, write.text, write.base).then((written) => {
-    if (written) broadcast({ work: DEFAULT_WORK, from: written.external ? null : write.from, subject: write.subject, text: written.text, writtenAt: written.writtenAt });
+    if (written) broadcast({ work: files.work, from: written.external ? null : write.from, subject: write.subject, text: written.text, writtenAt: written.writtenAt });
   }, (error) => {
     // The file watcher ignored events while this write was pending. A failed
     // write has no acknowledgement to carry that edit to the other pages.
-    if (FILE_KEY.test(write.subject)) {
+    if (files.safe() && FILE_KEY.test(write.subject)) {
       const file = path.join(files.dir, write.subject + '.json');
       const change = files.changed(file);
-      if (change) broadcast({ work: DEFAULT_WORK, from: null, ...change });
+      if (change) broadcast({ work: files.work, from: null, ...change });
       else if (write.base === null && !fs.existsSync(file)) {
         // A deletion previously announced to other pages doesn't confirm
         // the absence to the page that just tried to create this file.
-        broadcast({ work: DEFAULT_WORK, from: null, subject: write.subject, text: null });
+        broadcast({ work: files.work, from: null, subject: write.subject, text: null });
       }
     }
     onError(`couldn't keep the values of "${write.subject}": ${error instanceof Error ? error.message : error}`);
@@ -358,9 +382,9 @@ export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broad
  * page would take its own write as a change from elsewhere, which its merge leaves as it is.
  */
 export function answerSubjectSync(files: SubjectFiles, data: unknown, reply: (snapshot: { work: string; to: string; files: SubjectSnapshot }) => void, onError: (message: string) => void): void {
-  if (!isRecord(data) || data.work !== DEFAULT_WORK || typeof data.from !== 'string') return;
+  if (!isRecord(data) || data.work !== files.work || typeof data.from !== 'string') return;
   const to = data.from;
-  files.snapshot().then((snapshot) => reply({ work: DEFAULT_WORK, to, files: snapshot }), (error) => {
+  files.snapshot().then((snapshot) => reply({ work: files.work, to, files: snapshot }), (error) => {
     onError(`couldn't read the Subject files for a page: ${error instanceof Error ? error.message : error}`);
   });
 }

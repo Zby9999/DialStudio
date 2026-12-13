@@ -154,7 +154,8 @@ export async function startWriter(options: WriterOptions): Promise<Writer | null
       } catch {
         return send(400, { error: 'invalid request: not JSON' });
       }
-      const request = parseRequest((body as { request?: unknown } | null)?.request);
+      const message = body as { request?: unknown; work?: unknown } | null;
+      const request = parseRequest(message?.request);
       if (typeof request === 'string') return send(200, { error: `invalid request: ${request}` });
       if (!token && !pinned) {
         pinned = allowed;
@@ -162,7 +163,7 @@ export async function startWriter(options: WriterOptions): Promise<Writer | null
       }
       // One at a time, as on the Vite socket. The reply is sent in the same tick as the last write.
       queue = queue
-        .then(() => saveRequest(request, createFsHost(options.root, options), logger))
+        .then(() => saveRequest(request, createFsHost(options.root, options), logger, message?.work))
         .then((reply) => send(200, reply))
         .catch((error) => {
           logger.error(`[dialstudio] Save changes failed: ${error instanceof Error ? error.message : error}`);

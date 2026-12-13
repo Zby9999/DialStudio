@@ -263,11 +263,32 @@ Both write the declaration on the page's root element, which a page can also do 
 - **Production**: there is no stage, so a declaration has no effect; the `production` entries' `useStageAspect` and `setStageAspect` do nothing at all.
 - **Another page in the stage**: the stage keeps its aspect while the next page loads, then takes the new page's declaration when it has loaded; a page without one gets the whole stage area back. A page whose code runs only after it has loaded (Next.js in development) gets the whole stage area until its declaration arrives; put the attribute in its HTML (`<html data-dialstudio-aspect="3:4">` in the root layout) to have the aspect as soon as it has loaded.
 
+## Studio manifest
+
+A Studio groups Works served by one development server. A Work pairs a page URL with its own set of current values. Create `dialstudio/studio.json` in the project root to declare that set.
+
+```json
+{
+  "works": [
+    { "id": "day", "title": "Day", "url": "/scene.html?mode=sky#art", "aspect": "16:9" },
+    { "id": "night", "title": "Night", "url": "/scene.html?mode=sky#art", "aspect": "4:5" }
+  ]
+}
+```
+
+The required `id` names the Work directory. Start with an ASCII letter and use up to 63 additional letters, digits, underscores or hyphens. Work ids are unique ignoring case. Use their exact spelling in commands and paths. The lowercase `default` names the legacy Work. Device names, links in the data path and duplicate ids are rejected. Give each Work a nonempty `title` and a same-origin `url` starting with a single slash. Include any server base path in that URL. Page query parameters and fragments stay intact. The optional `aspect` is a positive width-to-height ratio.
+
+Open `<base>__dialstudio?work=day` to edit a named Work directly. The workbench uses its page URL from the manifest. An unknown id cannot open or update the default Work.
+
+The development host exposes the checked manifest at `<base>__dialstudio/studio.json`. A missing manifest yields an empty list. An invalid manifest reports an error. A stage frame identifies a Work with `data-dialstudio-work`. The bridge reads that id once, before registration, and makes one synchronous same-origin request for the Work's files. An incomplete Subject file or an unavailable host keeps the first render read-only. The page retries and reloads with a complete snapshot before it accepts edits. If a manifest is mid-save during an edit, the live bridge resynchronizes after recovery. A named Work must still be listed when a queued edit commits or when Save changes writes its shared page source. The Vite and standalone writers both check this selection. A frame with `data-dialstudio-preview` reads the same snapshot without subscribing, writing files or installing a source writer.
+
+Vite, the Next.js proxy and the server for unbundled sites use these rules during development. A page opened directly without a Work selection and a production build still use the default Work. Page source and the defaults declared in it are shared when different Works use the same module.
+
 ## Current values
 
 Every Subject has a key, its `id`, which reconnects it across mounts. Several places that declare the same key with the same label and controls are one Subject rendered several times and share one set of values. A different declaration under a key already taken throws in development (a warning in production, where the most recent one is used). In a production build a missing `id` is not checked: that panel gets a generated one and starts fresh when it is mounted again.
 
-While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (Next.js with `withDialKit`, a site without a bundler with `dialstudio serve`; see [the workbench elsewhere](#the-workbench-with-nextjs-and-without-a-bundler)), each change to a Subject's values is kept in `dialstudio/works/default/<id>.json` at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, the Subject's structure, and its declaration as the page last saw it, which the command line checks values against:
+While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (Next.js with `withDialKit`, a site without a bundler with `dialstudio serve`; see [the workbench elsewhere](#the-workbench-with-nextjs-and-without-a-bundler)), each change to a Subject's values is kept in `dialstudio/works/<work>/<id>.json` (using `default` for an implicit Work) at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, the Subject's structure, and its declaration as the page last saw it, which the command line checks values against:
 
 ```json
 {
@@ -284,7 +305,7 @@ While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (N
 }
 ```
 
-The page rewrites `declared` whenever the code changes, and writes `structure` back as it read it; edit `values` and `structure`. A file can also hold `retired`, the tuned values of controls that left the code ([Retired values](#retired-values)). `default` is the project's one work. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. The file is the same on every setup. In development without the plugin or the proxy (a Next.js page opened on `next dev`'s own port, a page another dev server serves), values live in memory for the page's lifetime. A production page reads the files' current values and writes nothing (see [Production](#production)). Open state is never written.
+The page rewrites `declared` whenever the code changes, and writes `structure` back as it read it; edit `values` and `structure`. A file can also hold `retired`, the tuned values of controls that left the code ([Retired values](#retired-values)). Projects without a Studio manifest use a single Work named `default`. A file appears as soon as the page registers the panel; writes during a drag are coalesced to at most one every 200 ms per Subject, and the last values are always written. The files are in no module graph, so writing one never causes a hot update. A reload or a dev server restart reads them back, and an edit to a file on disk shows up in the open page; deleting one returns the panel to its defaults. Commit the folder to keep values with the code. The `id` must start with a letter and use only letters, digits, `-` and `_` (up to 64), or the panel's values stay in memory with a warning; a panel without an `id` is not kept, and warns once. The file is the same on every setup. In development without the plugin or the proxy (a Next.js page opened on `next dev`'s own port, a page another dev server serves), values live in memory for the page's lifetime. A production page reads the files' current values and writes nothing (see [Production](#production)). Open state is never written.
 
 ### The workbench with Next.js and without a bundler
 

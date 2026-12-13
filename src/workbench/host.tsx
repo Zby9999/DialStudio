@@ -9,7 +9,7 @@ import { listenForShortcuts } from '../shortcut-utils';
 import { SOURCE_WRITER_EVENT } from '../writer/protocol';
 import { createWorkbenchKeys, isRedo, isToggleSidebar, isUndo } from './keys';
 import { DialStore } from '../store/DialStore';
-import { PLAYBAR_STORE_KEY, SIDEBAR_CLOSED_ATTRIBUTE, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE } from './protocol';
+import { PLAYBAR_STORE_KEY, SIDEBAR_CLOSED_ATTRIBUTE, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE, WORKBENCH_PATH } from './protocol';
 import { notAnAspect, parseStageAspect } from './aspect';
 import { warnOnce } from '../store/shared';
 import { createPlaybarView } from '../playbar/bar';
@@ -20,6 +20,7 @@ import type { PlaybarSource } from '../playbar/replay';
 import { WorkbenchSidebar } from './Sidebar';
 import { iconElement } from '../dial-icon';
 import { registerPopupStage } from '../dom-root';
+import type { StudioWork } from '../studio/types';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const TOGGLE_KEYS = isMac ? '⌘\\' : 'Ctrl+\\';
@@ -84,7 +85,46 @@ function buildLayout(container: HTMLElement) {
 export function mountWorkbench(container: HTMLElement): void {
   const base = container.dataset.base || '/';
   installTooltips(container.ownerDocument);
+  const requested = new URLSearchParams(window.location.search).get('work');
+  if (requested === null) mountPage(container, base);
+  else void openWork(container, base, requested);
+}
+
+/** Resolve a named deep link before creating a writable page. The page URL
+ * comes only from the checked manifest. Never fall back to the implicit Work. */
+async function openWork(container: HTMLElement, base: string, id: string) {
+  const report = document.createElement('p');
+  report.className = 'dialkit-root dialstudio-sidebar-note';
+  report.setAttribute('role', 'alert');
+  async function resolve() {
+    if (!container.isConnected) return;
+    let works: StudioWork[];
+    try {
+      const response = await fetch(`${base}${WORKBENCH_PATH}/studio.json?work=${encodeURIComponent(id)}`, { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.works)) throw new Error(data.error || 'Invalid Studio manifest.');
+      works = data.works;
+    } catch (error) {
+      report.textContent = (error instanceof Error ? error.message : String(error)) + ' Retrying…';
+      container.replaceChildren(report);
+      setTimeout(resolve, 1500);
+      return;
+    }
+    const work = works.find(entry => entry.id === id);
+    if (!work) {
+      report.textContent = 'Unknown Work. Check dialstudio/studio.json.';
+      container.replaceChildren(report);
+      return;
+    }
+    report.remove();
+    mountPage(container, base, work);
+  }
+  await resolve();
+}
+
+function mountPage(container: HTMLElement, base: string, work?: StudioWork) {
   const { stage, stageArea, sidebar, content, collapse, expand, playbar } = buildLayout(container);
+  if (work) stage.dataset.dialstudioWork = work.id;
   registerPopupStage(stage);
 
   // The timeline dock in the stage collapses away with the sidebar (theme.css), told at each change and stage load.
@@ -150,7 +190,9 @@ export function mountWorkbench(container: HTMLElement): void {
     stopWaiting();
     unbind();
     const win = stage.contentWindow;
-    if (!win) return;
+    // The bridge reloads a failed first read. Do not offer controls whose
+    // local changes would disappear when the snapshot arrives.
+    if (!win || stage.hasAttribute('data-dialstudio-snapshot')) return;
     markStage();
     keys.attach(win);
     // The page is leaving: drop what is bound to its store before it can reach the next document.
@@ -162,7 +204,7 @@ export function mountWorkbench(container: HTMLElement): void {
     bindPlaybar(win);
     followAspect(win, stageArea);
     win.addEventListener(SOURCE_WRITER_EVENT, relayWriter);
-    keepStageInAddress(win, base);
+    if (!work) keepStageInAddress(win, base);
     const loadedAt = Date.now();
     const bind = () => {
       retry = null;
@@ -197,7 +239,7 @@ export function mountWorkbench(container: HTMLElement): void {
     win.addEventListener('pagehide', () => win.removeEventListener(PLAYBAR_READY_EVENT, take), { once: true });
   };
 
-  stage.src = pagePath(new URLSearchParams(window.location.search).get('page'), base);
+  stage.src = work?.url ?? pagePath(new URLSearchParams(window.location.search).get('page'), base);
 }
 
 /** The stage's store, or null while the page in the stage has none yet (the forwarder throws then, forward.ts). */

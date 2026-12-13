@@ -1,0 +1,174 @@
+// Shared by both development hosts. A directory has one publication queue,
+// watcher baseline and command inbox even when many pages open the same Work.
+import type { ServerResponse } from 'node:http';
+import { loadStudio, workDirectory } from '../studio/manifest';
+import { DEFAULT_WORK, FILE_KEY, VALUE_HISTORY_LIMIT } from '../writer/protocol';
+import { createSubjectFiles, watchReplacements, type SubjectFiles } from './subject-files';
+
+type Watch = (files: SubjectFiles, report: (file: string) => void) => () => void;
+type SyncNotice = { resync: true; to?: string };
+type Publication = { subject: string; text: string | null; writtenAt?: number | null; commandId?: string; from?: string | null };
+type Pending = { baseline: Map<string, Publication>; steps: Publication[][] };
+type Notify = (work: string, change: (Publication & { implicitOnly?: true; namedOnly?: true }) | SyncNotice | null) => void;
+export type StudioHost = ReturnType<typeof createStudioHost>;
+
+export function createStudioHost(root: string, watch: Watch, notify: Notify) {
+  const active = new Map<string, {
+    files: SubjectFiles;
+    connect: () => () => void;
+    disconnect?: () => void;
+    stop: () => void;
+  }>();
+  let clients = 0;
+
+  // The implicit default remains writable even if the manifest disappears.
+  // Hold its named delivery separately so revalidation keeps command boundaries.
+  const queued = new Map<string, Pending>();
+  function hold(work: string, change: Publication) {
+    let pending = queued.get(work);
+    if (!pending) {
+      pending = { baseline: new Map(), steps: [] };
+      queued.set(work, pending);
+    }
+    const { steps, baseline } = pending;
+    const last = steps.at(-1);
+    if (change.commandId && last?.[0]?.commandId === change.commandId) last.push(change);
+    else steps.push([change]);
+    // Count commands, not files. Retain the last value of every Subject
+    // before the undo window as the common starting point for replay.
+    if (steps.length > VALUE_HISTORY_LIMIT) {
+      for (const earlier of steps.shift()!) baseline.set(earlier.subject, earlier);
+    }
+  }
+  const namedReaders = new Set<string>();
+  function checkMembershipAndReplay(work: string) {
+    const authorized = loadStudio(root, { required: true }).works.some(entry => entry.id === work);
+    const held = queued.get(work);
+    if (held) {
+      queued.delete(work);
+      if (authorized) {
+        const replay = (change: Publication) => notify(work, { ...change, namedOnly: true });
+        held.baseline.forEach(replay);
+        for (const step of held.steps) step.forEach(replay);
+      }
+    }
+    return authorized;
+  }
+
+  function publish(work: string, change: Publication | null) {
+    if (!change) return notify(work, null);
+    // Never send an implicit default update to an explicit frame until the
+    // current manifest authorizes it, including just after a server restart.
+    if (namedReaders.has(work)) {
+      try {
+        if (checkMembershipAndReplay(work)) return notify(work, change);
+      } catch {
+        hold(work, change);
+        notify(work, { resync: true });
+      }
+    }
+    if (work === DEFAULT_WORK) notify(work, { ...change, implicitOnly: true });
+  }
+
+  function select(work: unknown, { live = true, named = false } = {}) {
+    if (typeof work !== 'string') return;
+    // Recheck even a known Work. A manifest edit can withdraw it, or a
+    // directory can be replaced by a link while its page is still open.
+    if ((named || work !== DEFAULT_WORK) && !checkMembershipAndReplay(work)) return;
+    if (live && (named || work !== DEFAULT_WORK)) namedReaders.add(work);
+    workDirectory(root, work);
+    const existing = active.get(work);
+    if (existing) return existing.files;
+    const files = createSubjectFiles(root, work);
+    // A capture needs a snapshot only. Open the watcher and command inbox
+    // when a live page sends its first sync or write.
+    if (!live) return files;
+    const changes = watchReplacements(files, change => publish(work, change));
+    const stop = watch(files, changes.report);
+    active.set(work, { files, stop, connect: changes.connect, disconnect: clients ? changes.connect() : undefined });
+    return files;
+  }
+
+  return {
+    publish,
+    connect() {
+      if (++clients === 1) for (const entry of active.values()) entry.disconnect = entry.connect();
+      return () => {
+        if (--clients) return;
+        queued.clear();
+        namedReaders.clear();
+        for (const entry of active.values()) {
+          entry.disconnect?.();
+          entry.disconnect = undefined;
+        }
+      };
+    },
+    close() {
+      for (const entry of active.values()) {
+        entry.disconnect?.();
+        entry.stop();
+      }
+      active.clear();
+      queued.clear();
+      namedReaders.clear();
+    },
+    forMessage(data: unknown) {
+      if (!data || typeof data !== 'object' || !('work' in data)) return;
+      const { work } = data;
+      if (typeof work !== 'string' || !FILE_KEY.test(work)) return;
+      const named = work !== DEFAULT_WORK || ('named' in data && data.named === true);
+      const retry = () => {
+        if ('from' in data && typeof data.from === 'string') notify(work, { resync: true, to: data.from });
+      };
+      const recheck = () => {
+        let allowed;
+        try { allowed = checkMembershipAndReplay(work); }
+        catch (error) { retry(); throw error; }
+        if (!allowed) throw new Error('the Work is no longer listed');
+      };
+      try {
+        const files = select(work, { named });
+        if (!files || !named) return files;
+        // The membership observed when a request enters the queue can change
+        // while a writer owns the guard. Check again inside the publication.
+        return {
+          ...files,
+          write(subject, text, base) { return files.write(subject, text, base, recheck); },
+          async snapshot() {
+            const snapshot = await files.snapshot();
+            recheck();
+            return snapshot;
+          },
+        } satisfies SubjectFiles;
+      } catch {
+        retry();
+        return;
+      }
+    },
+    defaults() {
+      try { return select(DEFAULT_WORK)?.read() ?? {}; } catch { return {}; }
+    },
+    /** GET/HEAD under the workbench prefix. Only a named frame needs a
+     * separate initial read. Use the same ordered snapshot as a reconnect. */
+    serve(name: string, method: string, res: ServerResponse, { selected = false } = {}) {
+      if (name !== 'studio.json' && !name.startsWith('subjects/')) return false;
+      const send = (status: number, body: unknown) => {
+        res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(method === 'HEAD' ? undefined : JSON.stringify(body));
+      };
+      const fail = (error: unknown) => send(500, { error: error instanceof Error ? error.message : String(error) });
+      try {
+        if (name === 'studio.json') send(200, loadStudio(root, { required: selected }));
+        else {
+          const files = select(name.slice('subjects/'.length), { live: false, named: true });
+          if (!files) send(404, { error: 'Unknown Work' });
+          else files.snapshot().then(snapshot => {
+            if (checkMembershipAndReplay(files.work)) send(200, snapshot);
+            else send(404, { error: 'Unknown Work' });
+          }).catch(fail);
+        }
+      } catch (error) { fail(error); }
+      return true;
+    },
+  };
+}

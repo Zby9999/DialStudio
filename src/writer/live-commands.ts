@@ -8,8 +8,8 @@ import type { FileEdit } from '../cli/subjects';
 import { FILE_KEY, VALUE_HISTORY_LIMIT } from './protocol';
 import { processExists } from './subject-publication';
 
-// Each server has its own private, disposable inbox. Project identity
-// survives symlinked paths and a missing or replaced work directory.
+// Each server has a private inbox per Work. Key it by project identity and
+// Work id so a missing or replaced Work directory keeps the same address.
 function inboxRoot(work: string, create: boolean) {
   const project = fs.statSync(path.resolve(work, '../../..'), { bigint: true });
   const uid = process.getuid?.();
@@ -19,7 +19,7 @@ function inboxRoot(work: string, create: boolean) {
     const relative = path.relative(fs.realpathSync(os.homedir()), fs.realpathSync(os.tmpdir()));
     if (!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return;
   }
-  const base = path.join(os.tmpdir(), `dialstudio-live-${uid ?? 'user'}-${project.dev}-${project.ino}`);
+  const base = path.join(os.tmpdir(), `dialstudio-live-${uid ?? 'user'}-${project.dev}-${project.ino}-${path.basename(work)}`);
   if (create) fs.mkdirSync(base, { recursive: true, mode: 0o700 });
   const stat = fs.lstatSync(base, { throwIfNoEntry: false });
   if (!stat?.isDirectory() || (uid !== undefined && (stat.uid !== uid || (stat.mode & 0o077)))) return;
@@ -91,6 +91,13 @@ export function notifyCommand(work: string, writes: FileEdit[], writtenAt: numbe
   } catch { /* A missing temporary directory cannot invalidate a completed edit. */ }
 }
 
+// Studios may have many Work inboxes in one host. They share a single
+// process hook, and the last disconnect releases that hook too.
+const openInboxes = new Set<() => void>();
+function closeInboxes() {
+  for (const close of openInboxes) close();
+}
+
 export function listenForCommands(work: string, hear: (subject: string, text: string, writtenAt: number, commandId: string) => void) {
   try {
     const base = inboxRoot(work, true);
@@ -137,14 +144,21 @@ export function listenForCommands(work: string, hear: (subject: string, text: st
       });
       watcher.on('error', () => watcher?.close());
     } catch { /* The work directory watcher drains notices as well. */ }
+    // The OS can start watching after a command has already arrived. Do one
+    // catch-up pass for this registration, even if no later event wakes it.
+    const catchUp = setTimeout(drain, 100);
+    catchUp.unref();
     const close = () => {
+      clearTimeout(catchUp);
       clearInterval(renewal);
       watcher?.close();
-      process.off('exit', close);
+      if (!openInboxes.delete(close)) return;
+      if (!openInboxes.size) process.off('exit', closeInboxes);
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* Already removed. */ }
       try { fs.rmdirSync(base); } catch { /* Other hosts still have pages. */ }
     };
-    process.once('exit', close);
+    if (!openInboxes.size) process.once('exit', closeInboxes);
+    openInboxes.add(close);
     return { drain, close };
   } catch { return; }
 }

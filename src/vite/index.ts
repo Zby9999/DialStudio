@@ -19,8 +19,9 @@ import { fileURLToPath } from 'node:url';
 import MagicString from 'magic-string';
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 import { createSourceHost, isLoopback, isObj, parseRequest, projectFiles, saveOffLine, saveOffReason, saveOnLine, saveRequest, type Logger, type Reply as SaveReply } from '../host';
-import { APPLY_EVENT, RESULT_EVENT, clientCode } from './client';
-import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite, watchReplacements, type SubjectFiles } from './subject-files';
+import { APPLY_EVENT, RESULT_EVENT, classicClientCode, clientCode } from './client';
+import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite } from './subject-files';
+import { createStudioHost, type StudioHost } from './studio';
 import { DEFAULT_WORK, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT } from '../writer/protocol';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { PRODUCTION_VALUES_ENV, productionPayload } from '../production/payload';
@@ -112,8 +113,8 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
   let enabled = false;
   // Save changes, on top of `enabled`.
   let saving = false;
-  // The default work's Subject files, under the root of the server last configured.
-  let files: SubjectFiles | null = null;
+  let studio: StudioHost | undefined;
+  let base = '/';
   // HTML pages a server transformed: a classic inline <script> is in no module graph.
   const pages = new Set<string>();
   const cacheDirs = new Set<string>();
@@ -122,14 +123,18 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
   const html: Plugin = {
     name: 'dialkit:html',
     apply: 'serve',
-    transformIndexHtml(_html, context) {
+    transformIndexHtml(html, context) {
       if (!enabled) return;
       if (context.filename) pages.add(context.filename);
       const base = context.server?.config.base || '/';
       // First in <head>, so the writer is there before the app's own scripts run. Same URL as the transform's
       // import resolves to, so a page that gets both still runs the client once.
       const src = `${base.replace(/\/?$/, '/')}@id/__x00__${SOURCE_WRITER_ID}`;
-      return [{ tag: 'script', attrs: { type: 'module', src }, injectTo: 'head-prepend' }];
+      const module = { tag: 'script', attrs: { type: 'module', src }, injectTo: 'head-prepend' as const };
+      if (studio && /<script\b(?![^>]*\btype\s*=\s*["']?module\b)/i.test(html)) {
+        return [{ tag: 'script', children: classicClientCode(studio.defaults(), base), injectTo: 'head-prepend' }, module];
+      }
+      return [module];
     },
   };
   // Its own plugin with `enforce: 'post'`: after the framework plugins have compiled .svelte/.vue/.astro/JSX to JS,
@@ -185,7 +190,7 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
           } else {
             enabled = true;
             saving = !off;
-            files = createSubjectFiles(resolved.root);
+            base = resolved.base?.startsWith('/') ? resolved.base.replace(/\/?$/, '/') : '/';
             log('info', off ? saveOffLine(off) : saveOnLine(`the Vite dev server saves tuned values into source files under ${resolved.root}`));
           }
         },
@@ -197,27 +202,31 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
         if (id !== RESOLVED_ID) return null;
         // Never runs on the server: an explicit import from shared code builds to nothing there. Read fresh each
         // time the module is loaded; a change to a Subject file invalidates it (see configureServer).
-        return enabled && files && !isServerSide(this, opts) ? clientCode({ save: saving, subjects: files.read() }) : 'export {};';
+        return enabled && studio && !isServerSide(this, opts) ? clientCode({ save: saving, subjects: studio.defaults(), base }) : 'export {};';
       },
       configureServer(server) {
         // The workbench shares the plugin's rule: nothing is served on an unsafe Vite server.
-        if (!enabled || !files) return;
-        serveWorkbench(server);
-        const subjects = files;
+        if (!enabled) return;
         let queue = Promise.resolve();
-        // A Subject file changed: the next page load must read it, and a page already open hears about changes it
-        // did not make. Vite sees these files too but does nothing with them: they are in no module graph.
-        const changes = watchReplacements(subjects, (change) => {
-          invalidateClient(server);
-          if (change) server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: { work: DEFAULT_WORK, from: null, ...change } });
+        const watchers = new Map<string, (file: string) => void>();
+        const reportFile = (file: string) => watchers.get(path.dirname(path.resolve(file)))?.(file);
+        for (const event of ['add', 'change', 'unlink'] as const) server.watcher.on(event, reportFile);
+        const subjects = createStudioHost(server.config.root, (files, report) => {
+          watchers.set(files.dir, report);
+          server.watcher.add(files.dir);
+          return () => { watchers.delete(files.dir); };
+        }, (work, change) => {
+          if (work === DEFAULT_WORK) invalidateClient(server);
+          if (change) server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: { work, from: null, ...change } });
         });
-        server.watcher.add(subjects.dir);
-        for (const event of ['add', 'change', 'unlink'] as const) server.watcher.on(event, changes.report);
+        studio = subjects;
+        server.httpServer?.once('close', subjects.close);
+        serveWorkbench(server, subjects, base, options);
         // The raw socket, not `server.ws.on(APPLY_EVENT)`: from Vite 6 on, custom-event listeners get a client
         // wrapper without the socket, and the peer address is what decides whether a request is local.
         const ws = server.ws as unknown as { on(event: 'connection', listener: (socket: RawSocket, request: RawRequest) => void): void };
         ws.on('connection', (socket, request) => {
-          socket.once('close', changes.connect());
+          socket.once('close', subjects.connect());
           const address = request?.socket?.remoteAddress;
           socket.on('message', (raw) => {
             let message: unknown;
@@ -291,24 +300,22 @@ async function handleSave(server: ViteDevServer, data: unknown, reply: (payload:
     error: (message) => config.logger.error(message, { timestamp: true }),
   };
   // The reply leaves in the same tick as the last write, before the watcher sees the change.
-  reply({ id, ...(await saveRequest(request, createViteHost(server, config, pages, await workspaceRootOf(config.root)), logger)) });
+  const host = createViteHost(server, config, pages, await workspaceRootOf(config.root));
+  reply({ id, ...(await saveRequest(request, host, logger, isObj(data) ? data.work : undefined)) });
 }
 
 /** Keep a Subject's file the page sent. Only from this computer, like Save changes. */
-function writeSubject(server: ViteDevServer, files: SubjectFiles, data: unknown, address: string | undefined, options: DialkitPluginOptions): void {
+function writeSubject(server: ViteDevServer, studio: StudioHost, data: unknown, address: string | undefined, options: DialkitPluginOptions): void {
   const logger = server.config.logger;
   if (!options.allowRemote && !isLoopback(address)) {
     logger.warn(`[dialstudio] refused to write a Subject file for ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
     return;
   }
-  const write = parseSubjectWrite(data);
+  const files = studio.forMessage(data);
+  if (!files) return;
+  const write = parseSubjectWrite(data, files.work);
   if (typeof write === 'string') return;
-  keepSubjectWrite(files, write, (change) => {
-    // The next page load must embed the file as written now: a reload right after a drag can come before the
-    // watcher's event for this write (#50).
-    invalidateClient(server);
-    server.ws.send({ type: 'custom', event: SUBJECT_CHANGED_EVENT, data: change });
-  }, (message) => {
+  keepSubjectWrite(files, write, (change) => studio.publish(files.work, change), (message) => {
     logger.error(`[dialstudio] ${message}`, { timestamp: true });
   });
 }
@@ -317,12 +324,14 @@ function writeSubject(server: ViteDevServer, files: SubjectFiles, data: unknown,
  * A page's socket connected: send it every Subject file as it is now (issue #54), on that socket only, after the
  * page's earlier writes and their confirmations. Only to this computer, like the writes.
  */
-function syncSubjects(server: ViteDevServer, files: SubjectFiles, data: unknown, address: string | undefined, options: DialkitPluginOptions, socket: RawSocket): void {
+function syncSubjects(server: ViteDevServer, studio: StudioHost, data: unknown, address: string | undefined, options: DialkitPluginOptions, socket: RawSocket): void {
   const logger = server.config.logger;
   if (!options.allowRemote && !isLoopback(address)) {
     logger.warn(`[dialstudio] refused to send the Subject files to ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
     return;
   }
+  const files = studio.forMessage(data);
+  if (!files) return;
   answerSubjectSync(files, data, (snapshot) => {
     if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'custom', event: SUBJECT_SNAPSHOT_EVENT, data: snapshot }));
   }, (message) => {
@@ -338,13 +347,12 @@ const distDir = () => path.resolve(typeof __dirname === 'string' ? __dirname : p
  * The workbench (docs/adr/0004): its host page at <base>__dialstudio and the files it loads, from this package's
  * dist/. Everything else, the page in the stage included, is the dev server's as before, so both are one origin.
  */
-function serveWorkbench(server: ViteDevServer): void {
-  const base = server.config.base?.startsWith('/') ? server.config.base.replace(/\/?$/, '/') : '/';
+function serveWorkbench(server: ViteDevServer, studio: StudioHost, base: string, options: DialkitPluginOptions): void {
   const prefix = base + WORKBENCH_PATH;
   const files = WORKBENCH_FILES;
   server.middlewares.use((req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-    const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+    const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
     const send = (type: string, body: string | Buffer) => {
       res.statusCode = 200;
       res.setHeader('Content-Type', `${type}; charset=utf-8`);
@@ -357,6 +365,12 @@ function serveWorkbench(server: ViteDevServer): void {
     }
     if (!pathname.startsWith(prefix + '/')) return next();
     const name = pathname.slice(prefix.length + 1);
+    // An initial snapshot is subject to the same peer check as a socket sync.
+    if (name.startsWith('subjects/') && !options.allowRemote && !isLoopback(req.socket.remoteAddress)) {
+      res.writeHead(403).end();
+      return;
+    }
+    if (studio.serve(name, req.method, res, { selected: searchParams.has('work') })) return;
     const entry = Object.hasOwn(files, name) ? files[name] : undefined;
     if (!entry) {
       res.statusCode = 404;

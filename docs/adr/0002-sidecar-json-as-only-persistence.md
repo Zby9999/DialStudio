@@ -13,6 +13,10 @@ The problems the user ran into upstream all came from "values having two sources
 
 Upstream's AST write-back stays, but is used only for "Save" (making the current values the new default values), one explicit operation. A production build has to read the JSON to get the current values.
 
+## Work selection during development (#142)
+
+A Studio manifest declares same-origin pages and their Work ids. Each Work uses its own directory under `dialstudio/works/`, publication queue and ordered notifications. The host reads the enclosing frame's Work id before the first Subject registers. This permits two Works at the same URL, including identical page queries. A page without an enclosing selection keeps the embedded default snapshot. A named frame reads just its own snapshot, at the cost of one synchronous local read on first load. Preview frames never install a writer. A failed initial read cannot publish defaults over an existing Work.
+
 ## Implementation notes (Ticket #20)
 
 - **Bundled builds put the values in at build time.** `dialstudio/vite` (in `vite build`) and `withDialKit` (in `next build`) read the work's Subject files when the build starts and define `process.env.DIALSTUDIO_VALUES` as one JSON string of each file's `values` and `defaults` (`src/production/payload.ts`); structure and `declared` stay behind. Read at run time instead, a deployed page would need the files served next to it and a request before its first render; built in, the first render (server-rendered HTML included) already has the current values, and a change to a file needs a new build, like any other change to the site.

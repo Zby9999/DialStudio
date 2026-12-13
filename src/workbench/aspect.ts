@@ -4,16 +4,11 @@
 // `setStageAspect` (vanilla) write it from code. A page opened directly ignores it.
 import { warnOnce } from '../store/shared';
 import { STAGE_ASPECT_ATTRIBUTE } from './protocol';
+import { parseAspect } from '../studio/aspect';
 
-const ASPECT = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/;
-
-/** Width / height of an aspect written width:height (`"3:4"`, `"1.91:1"`), or null when the text is not one. */
+/** Width / height of an aspect written width:height ("3:4", "1.91:1"), or null for invalid text. */
 export function parseStageAspect(text: string | null | undefined): number | null {
-  const match = text == null ? null : ASPECT.exec(text);
-  if (!match) return null;
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-  return width > 0 && height > 0 ? width / height : null;
+  return parseAspect(text)?.ratio ?? null;
 }
 
 /** What is not an aspect is said so, and declares none. */

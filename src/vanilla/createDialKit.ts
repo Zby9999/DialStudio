@@ -1,3 +1,4 @@
+import { connectStageWriter } from '../workbench/stage';
 import { DialStore, checkSubjectDeclaration, flattenDialValueUpdates, resolveDialValues } from '../store/DialStore';
 import type { SubjectConfig, DialKitValueUpdates, DialValue, ResolvedValues, ShortcutConfig } from '../store/DialStore';
 export interface CreateDialOptions {
@@ -49,6 +50,7 @@ export function createDialKit<T extends SubjectConfig>(name: string, config: T, 
   const registration = () => ({ retainOnUnmount: options.id !== undefined, defaultCollapsed: settings.defaultCollapsed });
   const getValues = () => resolveDialValues(currentConfig, DialStore.getValues(id));
   DialStore.registerPanel(id, currentName, currentConfig, settings.shortcuts, registration());
+  connectStageWriter();
   const stopActions = DialStore.subscribeActions(id, action => settings.onAction?.(action));
   return {
     id,

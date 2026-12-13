@@ -166,6 +166,10 @@ An agent adds a control with one command, `dialstudio add card.shadow slider 12 
 
 Organizing is data too: `dialstudio move`, `label`, `hint` and `section` move and order controls, relabel them, and rename, reorder or collapse Sections by changing only the Subject's file, and `dialstudio copy hero heroHover --label "Hero hover"` makes a Subject with the same controls and its own values. A Section holds at most 12 controls and a Subject at most 8 Sections, so a full Section opens without scrolling at 1280×720; `list` marks what is full. See [organizing](docs/reference.md#organizing). `dialstudio archive card` takes a Subject out of the sidebar while its values still apply, and `dialstudio restore card` puts it back where it was (the sidebar has no buttons for either). See [archiving](docs/reference.md#archiving). A tuned control removed from the code keeps its value as a retired value in the Subject's file, and gets it back when the code declares it again; `dialstudio list` shows retired values and `dialstudio discard card.size` deletes one. See [retired values](docs/reference.md#retired-values). Labels are short: each kind as wide as the narrowest place it is drawn (a control 7 CJK characters, a select option 11, a Section 22; see [the measurements](docs/label-limits.md)), with any explanation in the hint, and a Subject's is in English; commands refuse a label that breaks either rule and the page reports one in development. See [label limits](docs/reference.md#label-limits).
 
+### Projects with multiple Works
+
+Use [a Studio manifest](docs/reference.md#studio-manifest) to give several pages independent tuning, or to compare two sets of values on the same page. During development each named Work uses its own directory in `dialstudio/works/`. Open `__dialstudio?work=day` under your server’s base path to edit the Work named `day`. Single-page projects need no manifest and keep their existing `default` directory.
+
 ### Sections, labels and hints
 
 Which Section a control is in, the order, its label and its hint live next to the values, under `structure` in the Subject's file:
