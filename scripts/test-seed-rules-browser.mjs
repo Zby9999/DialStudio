@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createServer } from 'vite';
 import { dialkit } from '../dist/vite/index.js';
 import { startDevProxy } from '../dist/host/index.js';
+import { printColors } from './lib/studio-workbench.mjs';
 import { dialstudio, until } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
@@ -295,13 +296,7 @@ if (import.meta.hot) import.meta.hot.accept('./style.js', m => render(m.config))
   const candidate = p.locator('[data-seed="10"]');
   const peek = p.frameLocator('iframe[data-dialstudio-peek]');
   const picture = expected => until(async () => {
-    const green = await candidate.locator('img').evaluate(async image => {
-      await image.decode();
-      const ctx = new OffscreenCanvas(image.naturalWidth, image.naturalHeight).getContext('2d');
-      ctx.drawImage(image, 0, 0);
-      const scale = image.naturalWidth / document.querySelector('iframe.dialstudio-stage').clientWidth;
-      return ctx.getImageData(Math.round(248 * scale), Math.round(168 * scale), 1, 1).data[1];
-    });
+    const [, green] = await printColors(candidate);
     return Math.abs(green - expected) < 10;
   }, 'Cover 10 must show size ' + expected);
   await picture(61);

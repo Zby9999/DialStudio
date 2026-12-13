@@ -1,6 +1,6 @@
-import { controlDefaults, pairDefault } from '../default-marker';
 // The paired control on the vanilla renderer: the same row as src/components/PairControl.tsx.
 import { DialStore, type ControlMeta, type DialValue } from '../store/DialStore';
+import { pairDefault } from '../default-marker';
 import { controlAttributes } from '../control-presence';
 import { lockButtonLabel, pairValueLabel } from '../pair';
 import { mountSlider } from './controls';
@@ -11,6 +11,7 @@ export interface PairControlProps {
   panelId: string;
   control: ControlMeta;
   values: Record<string, DialValue>;
+  defaults: Readonly<Record<string, DialValue>> | undefined;
 }
 
 export function mountPairControl(host: HTMLElement, initial: PairControlProps): Mounted<PairControlProps> {
@@ -27,7 +28,7 @@ export function mountPairControl(host: HTMLElement, initial: PairControlProps): 
       min: member.min,
       max: member.max,
       step: member.step,
-      defaultValue: pairDefault(props.control, member.path, props.values, controlDefaults(props.panelId)),
+      defaultValue: pairDefault(props.control, member.path, props.values, props.defaults),
       onChange: (v: number) => DialStore.updateValue(props.panelId, member.path, v),
     });
     const slider = mountSlider(wrapper, sliderProps());

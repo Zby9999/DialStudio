@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 import { dialkit } from '../dist/vite/index.js';
 import { startDevProxy } from '../dist/host/index.js';
 import { dialstudio, until } from './lib/host-checks.mjs';
-import { dragSize } from './lib/studio-workbench.mjs';
+import { dragSize, printColors } from './lib/studio-workbench.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -50,15 +50,7 @@ async function browse(address) {
   // Decode actual Cover pixels. The upper left of the print has the Paper's blue
   // channel. The large centre dot carries the Ink's size in its green channel.
   const picture = (seed, size, palette) => until(async () => {
-    const [blue, green] = await choice(seed).locator('img').evaluate(async image => {
-      await image.decode();
-      const { naturalWidth: w, naturalHeight: h } = image;
-      const ctx = new OffscreenCanvas(w, h).getContext('2d');
-      ctx.drawImage(image, 0, 0);
-      const scale = w / document.querySelector('iframe.dialstudio-stage').clientWidth;
-      const at = (x, y) => ctx.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data;
-      return [at(45, 45)[2], at(248, 168)[1]];
-    });
+    const [blue, green] = await printColors(choice(seed));
     return Math.abs(blue - (80 + palette)) < 10 && Math.abs(green - size) < 12;
   }, 'Cover ' + seed + ' must show size ' + size + ' and palette ' + palette);
   await reaches(7);

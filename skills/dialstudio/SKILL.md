@@ -104,7 +104,7 @@ Inspect `dialstudio get ink.left --json` for the current value, declared `defaul
 
 ## Defaults and saving
 
-Changes to values go through `dialstudio set`; they are current values and never touch defaults. Run `dialstudio save <subject>` (or `--all`) only when the user says save (保存). A changed Seed is eligible. Other tuning must differ from both declared and effective defaults. Generated controls keep their Seed targets after Save. Report the `saved` lines and every `not saved:` line with its reason.
+Changes to values go through `dialstudio set`; they are current values and never touch defaults. Run `dialstudio save <subject>` (or `--all`) only when the user asks to save. A changed Seed is eligible. Other tuning must differ from both declared and effective defaults. Generated controls keep their Seed targets after Save. Report the `saved` lines and every `not saved:` line with its reason.
 
 ## Installing
 

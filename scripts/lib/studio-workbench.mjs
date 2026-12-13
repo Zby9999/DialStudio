@@ -16,6 +16,19 @@ export async function seedCover(strip, seed) {
   return image;
 }
 
+/** Read the Orbit print's paper and central dot from the actual Cover JPEG. */
+export function printColors(option) {
+  return option.locator('img').evaluate(async image => {
+    await image.decode();
+    const { naturalWidth: w, naturalHeight: h } = image;
+    const ctx = new OffscreenCanvas(w, h).getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const scale = w / document.querySelector('iframe.dialstudio-stage').clientWidth;
+    const at = (x, y) => ctx.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data;
+    return [at(45, 45)[2], at(248, 168)[1]];
+  });
+}
+
 /** Every host fixture exposes Hero size as a 0–100 slider in the real sidebar. */
 export const sizeSlider = page => page.getByRole('slider', { name: 'Size', exact: true });
 
