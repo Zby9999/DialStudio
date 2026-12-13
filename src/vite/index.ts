@@ -422,7 +422,7 @@ function createViteHost(server: ViteDevServer, config: ResolvedConfig, pages: Se
   });
   const graphFiles = () => moduleGraphs(server).flatMap((graph) => [...graph.fileToModulesMap.keys()]);
   // Vite can still have the previous answer cached until its watcher sees
-  // a new file. Remember absent higher-priority siblings of ./config, etc.
+  // a new file. Remember missing files that would change the resolution.
   const missing = new Map<string, string[]>();
   const extensions = config.resolve.extensions ?? [];
   async function resolve(specifier: string, importer: string) {
@@ -437,19 +437,16 @@ function createViteHost(server: ViteDevServer, config: ResolvedConfig, pages: Se
     unsupported: graphFiles,
     async resolve(specifier, importer) {
       const target = await resolve(specifier, importer);
-      if (target && files.isProjectFile(target) && !missing.has(target)) {
-        const ext = path.extname(target);
-        const stem = target.slice(0, -ext.length);
-        const index = extensions.indexOf(ext);
-        if (index > 0 && path.basename(stem) === path.basename(specifier.split(/[?#]/)[0])) {
-          missing.set(target, extensions.slice(0, index).map(suffix => stem + suffix).filter(file => !files.isProjectFile(file)));
-        }
+      if (target && files.isProjectFile(target)) {
+        const candidates = earlierCandidates(specifier, target, extensions);
+        const absent = candidates.filter(file => !files.isProjectFile(file, true));
+        if (absent.length) missing.set(target, [...missing.get(target) ?? [], ...absent]);
       }
       return target;
     },
     checkImports(imports) {
       for (const { target, verify } of imports) {
-        const earlier = target && missing.get(target)?.find(file => files.isProjectFile(file));
+        const earlier = target && missing.get(target)?.find(file => files.isProjectFile(file, true));
         if (earlier) verify(earlier);
       }
     },
@@ -457,6 +454,21 @@ function createViteHost(server: ViteDevServer, config: ResolvedConfig, pages: Se
       for (const { specifier, importer, verify } of imports) verify(await resolve(specifier, importer));
     },
   });
+}
+
+/** For ./config, Vite tries config.* before config/index.*. Within
+ * either group only extensions ahead of the selected file can replace it. */
+function earlierCandidates(specifier: string, target: string, extensions: readonly string[]): string[] {
+  const ext = path.extname(target);
+  const index = extensions.indexOf(ext);
+  const name = path.basename(specifier.split(/[?#]/)[0]);
+  if (index < 0 || name.endsWith(ext)) return [];
+  const stem = target.slice(0, -ext.length);
+  const earlier = extensions.slice(0, index).map(suffix => stem + suffix);
+  if (path.basename(stem) === 'index' && name !== 'index') {
+    return [...extensions.map(suffix => path.dirname(stem) + suffix), ...earlier];
+  }
+  return earlier;
 }
 
 type AliasEntry = { find: string | RegExp };

@@ -192,25 +192,32 @@ try {
   await Promise.all([page.close(), vanilla.close(), bench.close()]);
   await checkWorkCommands({ browser, base, project, cli });
 
-  // Vite resolves ./config to config.mjs before config.js when both exist.
-  await server.close();
+  // Each new Work imports ./config. Earlier extensions and direct files
+  // can take precedence over a previously loaded file or directory index.
   const original = fs.readFileSync(path.join(root, 'scripts/fixtures/cli-live/main.js'), 'utf8');
-  fs.writeFileSync(path.join(project, 'main.js'), "import { settings } from './config';\n" + original.replace(heroControls, 'settings'));
-  fs.writeFileSync(path.join(project, 'config.js'), heroConfig);
-  listWorks(project, 'day', 'night', 'print');
-  await server.restart();
-  const print = await browser.newPage();
-  await print.goto(new URL('__dialstudio?work=print', server.resolvedUrls.local[0]).href);
-  await print.getByRole('slider', { name: 'Size', exact: true }).waitFor();
-  await server.waitForRequestsIdle();
-  const earlier = path.join(project, 'config.mjs');
-  await checkRedirectedImport(print, project, 'print', {
-    redirect: () => fs.writeFileSync(earlier, heroConfig),
-    restore: () => fs.unlinkSync(earlier),
-    other: 'config.mjs',
-    reason: /config.*resolves differently/,
-  });
-  assert.equal(fs.existsSync(earlier), false);
+  for (const [work, target, other] of [
+    ['directory', 'config/index.js', 'config/index.mjs'],
+    ['direct', 'config/index.js', 'config.js'],
+    ['print', 'config.js', 'config.mjs'],
+  ]) {
+    await server.close();
+    fs.mkdirSync(path.join(project, 'config'), { recursive: true });
+    fs.writeFileSync(path.join(project, 'main.js'), "import { settings } from './config';\n" + original.replace(heroControls, 'settings'));
+    fs.writeFileSync(path.join(project, target), heroConfig);
+    listWorks(project, 'day', 'night', work);
+    await server.restart();
+    const view = await browser.newPage();
+    await view.goto(new URL('__dialstudio?work=' + work, server.resolvedUrls.local[0]).href);
+    await view.getByRole('slider', { name: 'Size', exact: true }).waitFor();
+    await server.waitForRequestsIdle();
+    const earlier = path.join(project, other);
+    await checkRedirectedImport(view, project, work, {
+      redirect: () => fs.writeFileSync(earlier, heroConfig),
+      restore: () => fs.unlinkSync(earlier),
+      target, other, reason: /config.*resolves differently/,
+    });
+    assert.equal(fs.existsSync(earlier), false);
+  }
 } finally {
   await browser.close();
   await server.close();

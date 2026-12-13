@@ -147,7 +147,7 @@ export const heroConfig = `export const settings = ${heroControls};\n`;
 
 // A Vite extension change and a standalone alias change both redirect a
 // loaded import without touching either the declaring module or its config.
-export async function checkRedirectedImport(page, project, work, { redirect, restore, other, reason }) {
+export async function checkRedirectedImport(page, project, work, { redirect, restore, target = 'config.js', other, reason }) {
   const read = name => fs.readFileSync(path.join(project, name), 'utf8');
   const shown = page.frameLocator('iframe[data-dialstudio-stage]').locator('#size');
   const subject = () => JSON.parse(read(`dialstudio/works/${work}/hero.json`));
@@ -157,14 +157,14 @@ export async function checkRedirectedImport(page, project, work, { redirect, res
   const save = page.locator('button[data-action="save"]');
   const guard = fs.mkdtempSync(path.join(project, '.dialstudio-publish-' + process.pid + '-'));
   try {
-    await clickSaveWhileBusy(project, save, () => read('config.js'), guard);
+    await clickSaveWhileBusy(project, save, () => read(target), guard);
     redirect();
   } finally {
     fs.rmdirSync(guard);
   }
-  await until(async () => await save.getAttribute('data-state') === 'failed' || read('config.js') !== heroConfig,
+  await until(async () => await save.getAttribute('data-state') === 'failed' || read(target) !== heroConfig,
     'Save reported the result after import resolution changed');
-  assert.equal(read('config.js'), heroConfig);
+  assert.equal(read(target), heroConfig);
   assert.equal(read(other), heroConfig);
   assert.match(await save.getAttribute('title') ?? await save.getAttribute('data-dial-title'), reason);
   assert.equal(subject().defaults.size, 40);
@@ -172,7 +172,7 @@ export async function checkRedirectedImport(page, project, work, { redirect, res
   assert.equal(await sizeSlider(page).getAttribute('aria-valuenow'), String(size));
   restore();
   await save.click();
-  await until(() => read('config.js') === heroConfig.replace('[40,', '[' + size + ','), 'retry saved the original config');
+  await until(() => read(target) === heroConfig.replace('[40,', '[' + size + ','), 'retry saved the original config');
   await page.close();
-  console.log('A named workbench refuses a redirected import, keeps its drag and saves once the import is restored.');
+  console.log(`A named workbench refuses a redirect from ${target} to ${other}, keeps its drag and saves once the import is restored.`);
 }
