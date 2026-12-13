@@ -83,7 +83,7 @@ export function createDialTimelineRoot(initial: DialTimelineOptions = {}): DialT
   });
   const sections = new Map<string, ReturnType<typeof mountSection>>();
   const visibilityId = Symbol('vanilla-timeline');
-  const controller = () => ({ visible: options.visible, defaultVisible: options.defaultVisible ?? true, onVisibilityChange: options.onVisibilityChange });
+  const controller = () => ({ visible: options.visible, defaultVisible: options.defaultVisible, onVisibilityChange: options.onVisibilityChange });
   function render() {
     const timelines = TimelineStore.getTimelines();
     root.hidden = !timelines.length || !TimelineUiStore.getVisible();

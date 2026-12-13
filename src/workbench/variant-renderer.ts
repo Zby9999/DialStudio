@@ -3,7 +3,7 @@ import type { Values } from '../store/variant-edits';
 import { iconElement } from '../dial-icon';
 import { pagePlaybar } from './stage';
 import { STORE_KEYS } from './protocol';
-import { capture, loaded, paint, previewPage } from './cover';
+import { capture, loaded, paint, previewPage, waitForArtwork } from './cover';
 
 type Snapshot = Map<string, Values>;
 type Cover = { image: HTMLImageElement; key?: string };
@@ -67,13 +67,17 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
     });
     stage.parentElement!.append(frame);
     return {
-      frame,
+      frame, signal,
       async draw(input: Snapshot) {
         const store = await ready;
         if (signal.aborted) return;
         store.renderVariant(input);
-        if (peek?.frame === frame) followTime(stage.contentWindow!, frame.contentWindow!, signal);
-        await paint(win);
+        if (peek?.frame === frame) {
+          followTime(stage.contentWindow!, frame.contentWindow!, signal);
+          await paint(win);
+        } else {
+          await waitForArtwork(frame.contentDocument!, win, signal);
+        }
         return !signal.aborted ? frame.contentDocument : null;
       },
       stop() { controller.abort(); frame.remove(); },
@@ -99,7 +103,7 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
       try {
         const page = await worker.draw(input);
         if (!page || stale()) continue;
-        const src = await capture(page, 320);
+        const src = await capture(page, 320, worker.signal);
         if (stale()) continue;
         stills.set(seed, { key, src });
         if (stills.size > 64) stills.delete(stills.keys().next().value!);

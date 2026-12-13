@@ -336,6 +336,29 @@ You can open a Work before its Cover finishes loading. Up to two temporary read-
 
 A project without a manifest opens directly on the default stage. Existing `?page=` links still open a page with the implicit default values directory. An explicit `?work=` always selects by manifest id.
 
+#### Drawing Covers
+
+Multiview renders each Work in a read-only page with a 1,024 px long edge. It captures a JPEG with a 768 px long edge at quality 0.92. A Seed Cover uses the stage viewport and a long edge of up to 320 px at the same quality. The sidebar, play bar and timeline dock stay out of the picture. A live hover preview follows the stage clock independently of still capture.
+
+For ordinary pages, the renderer waits for page load, painting, fonts and visible video decoding. It cannot infer when a custom animation has reached a meaningful frame. For a scene that needs more time, put `data-dialstudio-loading` on `<html>` before page load finishes. Remove it after drawing the frame you want. For example, a page can fetch and draw an illustration asynchronously.
+
+```html
+<html data-dialstudio-loading>
+  <body>
+    <canvas width="640" height="480"></canvas>
+    <script type="module">
+      const image = new Image()
+      image.src = '/illustration.png'
+      await image.decode()
+      document.querySelector('canvas').getContext('2d').drawImage(image, 0, 0)
+      document.documentElement.removeAttribute('data-dialstudio-loading')
+    </script>
+  </body>
+</html>
+```
+
+For WebGL, keep the drawing buffer readable until capture. A renderer that clears the buffer after presenting a frame can request `preserveDrawingBuffer: true` when creating its preview context. Use same-origin assets or allow canvas readback with CORS. If the page fails to load in 12 seconds or drawing is still pending after 15 seconds, the workbench warns in the console and leaves the Cover unset or keeps its previous picture. You can open the Work while it loads. Navigating away cancels the pending capture. A preview frame can also be a live Seed preview, so avoid stopping its clock just because it carries `data-dialstudio-preview`.
+
 ### Choosing a Work
 
 Subject commands use the nearest project with `dialstudio/studio.json` or `dialstudio/works/`, unless you supply `--root <project>`. Without a manifest, only `default` is available. With a manifest, omit `--work` only if the manifest lists `default`. The id must match exactly, even on case-insensitive disks. A missing Subject in the selected Work stays missing even if another Work has it.

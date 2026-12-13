@@ -77,7 +77,7 @@ export interface DialTimelineProps {
 // The production gate is a hook-free wrapper so its conditional return can
 // never change hook order in the component that actually uses hooks.
 export const DialTimeline = memo(function DialTimeline({
-  defaultVisible = true,
+  defaultVisible,
   visible,
   onVisibilityChange,
   defaultOpen = true,
@@ -100,7 +100,7 @@ function DialTimelineDock({
   onVisibilityChange,
   defaultOpen,
 }: {
-  defaultVisible: boolean;
+  defaultVisible?: boolean;
   visible?: boolean;
   onVisibilityChange?: (visible: boolean) => void;
   defaultOpen: boolean;

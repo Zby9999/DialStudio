@@ -4,7 +4,7 @@ type Listener = () => void;
 
 type VisibilityController = {
   visible?: boolean;
-  defaultVisible: boolean;
+  defaultVisible?: boolean;
   onVisibilityChange?: (visible: boolean) => void;
 };
 
@@ -36,7 +36,9 @@ class TimelineUiStoreClass {
       warnOnce('More than one DialTimeline is mounted. One dock shows every registered timeline.');
     }
     if (!this.initialized) {
-      this.visible = controller.defaultVisible;
+      // A named Work opens on its artwork. Its sidebar can bring back the dock.
+      const named = typeof window !== 'undefined' && window.frameElement?.hasAttribute('data-dialstudio-work');
+      this.visible = controller.defaultVisible ?? !named;
       this.initialized = true;
     }
     this.controllers.set(id, controller);

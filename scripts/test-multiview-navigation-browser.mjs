@@ -66,6 +66,13 @@ try {
     await page.goto(address);
     await tile(title).click();
     const clip = stage.getByRole('button', { name: clipName, exact: true });
+    const dock = stage.locator('.dialkit-timeline');
+    const show = page.getByRole('button', { name: 'Show timeline' });
+    await back.waitFor();
+    await stage.locator('main, #root > *').first().waitFor();
+    assert.equal(await dock.isVisible(), false, title + ' starts unobstructed');
+    await show.click();
+    await dock.waitFor();
     await clip.click();
     const close = stage.getByRole('button', { name: 'Close editor' });
     await until(() => close.evaluate(el => el === el.ownerDocument.activeElement), 'Close editor takes focus');
@@ -75,6 +82,19 @@ try {
     await page.waitForTimeout(250);
     const kept = await back.isVisible() && await clip.evaluate(el => el === el.ownerDocument.activeElement);
     results.push([title + ' Escape restores clip in stage', kept]);
+    if (title === 'Card') await stage.getByRole('button', { name: 'Play timeline', exact: true }).click();
+    await page.getByRole('button', { name: 'Hide timeline' }).click();
+    await dock.waitFor({ state: 'hidden' });
+    await show.waitFor();
+    if (title === 'Card') {
+      const card = stage.locator('#card');
+      const x = (await card.boundingBox()).x;
+      await until(async () => (await card.boundingBox()).x > x + 5, 'card moves with its dock hidden');
+      await show.click();
+      await stage.getByRole('button', { name: 'Pause timeline' }).click();
+      await page.getByRole('button', { name: 'Hide timeline' }).click();
+      await stage.getByRole('button', { name: 'Reset values' }).click();
+    }
   }
   for (const action of ['Back', 'Escape']) {
     await page.goto(address);
