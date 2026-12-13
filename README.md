@@ -101,6 +101,7 @@ Define controls with a flat object: one key per control. A value's path is the S
 | Control | Definition | Returned value |
 | --- | --- | --- |
 | Slider | `radius: [24, 0, 64]` or `[24, 0, 64, 2]` with a step | `number` |
+| [Seed](docs/reference.md#seeds) | `pattern: { type: "seed", default: 7 }` | Signed 32-bit integer |
 | Inferred slider | `scale: 1.2` | `number` |
 | Toggle | `visible: true` | `boolean` |
 | Text | `title: "Hello"` | `string` |
@@ -118,6 +119,8 @@ A nested group (`shadow: { blur: [12, 0, 40] }`) or a key with a `.` throws in d
 Colors accept hex, RGB, HSL, OKLCH, and Display P3. Choose **OKLCH** in the [color picker](docs/reference.md#colors) to adjust lightness (L), chroma (C), hue (H), and opacity (A) independently. The color sample above the sliders updates as you edit. Drag a slider or use the arrow keys. Click a rounded number to see or edit its full CSS value. Hover over a swatch or Tab to it to see the name of a color token from the page. Choosing the token keeps its CSS reference, `var(--name)`.
 
 Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
+
+A Seed selects a combination of values for the whole Work. Each Subject may declare one. Use the page's controller to switch, for example `ink.setValue("pattern", 8)`. The first visit starts from defaults. Switching back in the same workbench tab restores that choice's tuning, even after a trip to Multiview. Only the current selection and its values persist. The CLI cannot read a tab's drafts, so `dialstudio set ink.pattern 8 ink.size 52` starts a changed selection from defaults and applies the requested size.
 
 ## Panel API
 

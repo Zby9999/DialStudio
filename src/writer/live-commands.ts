@@ -73,13 +73,13 @@ function activeInboxes(base: string) {
 
 /** Called under the publication guard, only after the last rename succeeded.
  * No server means no inbox and no writes outside the project. */
-export function notifyCommand(work: string, writes: FileEdit[], writtenAt: number) {
+export function notifyCommand(work: string, writes: FileEdit[], writtenAt: number, revision?: string) {
   try {
     const base = inboxRoot(work, false);
     if (!base) return;
     const id = process.hrtime.bigint().toString().padStart(20, '0') + '-' + process.pid;
     const changes = writes.map(edit => [path.basename(edit.file, '.json'), edit.text]);
-    const message = JSON.stringify({ writtenAt, changes });
+    const message = JSON.stringify({ writtenAt, changes, revision });
     for (const dir of activeInboxes(base)) {
       const file = path.join(dir, id);
       try {
@@ -98,7 +98,7 @@ function closeInboxes() {
   for (const close of openInboxes) close();
 }
 
-export function listenForCommands(work: string, hear: (subject: string, text: string, writtenAt: number, commandId: string) => void) {
+export function listenForCommands(work: string, hear: (edits: [string, string][], writtenAt: number, commandId: string) => void) {
   try {
     const base = inboxRoot(work, true);
     if (!base) return;
@@ -129,11 +129,13 @@ export function listenForCommands(work: string, hear: (subject: string, text: st
             message = JSON.parse(text);
           } catch { continue; } // The regular watcher still follows the files.
           if (!Number.isFinite(message?.writtenAt) || !Array.isArray(message.changes)) continue;
+          const edits: [string, string][] = [];
           for (const edit of message.changes) {
             if (Array.isArray(edit) && typeof edit[0] === 'string' && FILE_KEY.test(edit[0]) && typeof edit[1] === 'string') {
-              hear(edit[0], edit[1], message.writtenAt, name);
+              edits.push([edit[0], edit[1]]);
             }
           }
+          hear(edits, message.writtenAt, typeof message.revision === 'string' ? message.revision : name);
         }
       }
     }

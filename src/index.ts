@@ -71,6 +71,7 @@ export type {
   ImageConfig,
   ImageOption,
   TextConfig,
+  SeedConfig,
   SubjectFile,
   SubjectFileBridge,
   ShortcutConfig,

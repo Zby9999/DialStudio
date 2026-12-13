@@ -4,13 +4,18 @@ import { createHash } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import { loadStudio, workDirectory } from '../studio/manifest';
 import { DEFAULT_WORK, FILE_KEY, VALUE_HISTORY_LIMIT } from '../writer/protocol';
-import { createSubjectFiles, watchReplacements, type SubjectFiles, type SubjectSnapshot } from './subject-files';
+import { createSubjectFiles, watchReplacements, seedOf, type SeedPublication, type SubjectFiles, type SubjectSnapshot } from './subject-files';
 
 type Watch = (files: SubjectFiles, report: (file: string) => void) => () => void;
 type SyncNotice = { resync: true; to?: string };
 type Publication = { subject: string; text: string | null; writtenAt?: number | null; commandId?: string; from?: string | null };
-type Pending = { baseline: Map<string, Publication>; steps: Publication[][] };
-type Notify = (work: string, change: (Publication & { implicitOnly?: true; namedOnly?: true }) | SyncNotice | null) => void;
+type Delivery = Publication | (SeedPublication & { from?: string | null });
+type Step = Exclude<Delivery, { files: SubjectSnapshot }>;
+type Pending = { baseline: Map<string, Publication>; steps: Step[] };
+const entries = (step: Step) => 'changes' in step ? step.changes : [step];
+const asChanges = (items: Iterable<Publication>) =>
+  Array.from(items, item => ({ ...item, writtenAt: item.writtenAt ?? null }));
+type Notify = (work: string, change: (Delivery & { implicitOnly?: true; namedOnly?: true }) | SyncNotice | null) => void;
 export type StudioHost = ReturnType<typeof createStudioHost>;
 
 // Fingerprint the same ordered snapshot that supplied the preview's first render.
@@ -31,7 +36,9 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
   // The implicit default remains writable even if the manifest disappears.
   // Hold its named delivery separately so revalidation keeps command boundaries.
   const queued = new Map<string, Pending>();
-  function hold(work: string, change: Publication) {
+  function hold(work: string, change: Delivery) {
+    // A refusal carries the same snapshot a reconnect will request.
+    if ('files' in change) return;
     let pending = queued.get(work);
     if (!pending) {
       pending = { baseline: new Map(), steps: [] };
@@ -39,12 +46,13 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
     }
     const { steps, baseline } = pending;
     const last = steps.at(-1);
-    if (change.commandId && last?.[0]?.commandId === change.commandId) last.push(change);
-    else steps.push([change]);
-    // Count commands, not files. Retain the last value of every Subject
-    // before the undo window as the common starting point for replay.
+    if (change.commandId && last?.commandId === change.commandId) {
+      const latest = new Map(entries(last).map(item => [item.subject, item]));
+      for (const item of entries(change)) latest.set(item.subject, item);
+      steps[steps.length - 1] = { changes: asChanges(latest.values()), commandId: change.commandId, from: change.from };
+    } else steps.push(change);
     if (steps.length > VALUE_HISTORY_LIMIT) {
-      for (const earlier of steps.shift()!) baseline.set(earlier.subject, earlier);
+      for (const earlier of entries(steps.shift()!)) baseline.set(earlier.subject, earlier);
     }
   }
   const namedReaders = new Set<string>();
@@ -54,15 +62,15 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
     if (held) {
       queued.delete(work);
       if (authorized) {
-        const replay = (change: Publication) => notify(work, { ...change, namedOnly: true });
-        held.baseline.forEach(replay);
-        for (const step of held.steps) step.forEach(replay);
+        const replay = (change: Delivery) => notify(work, { ...change, namedOnly: true });
+        if (held.baseline.size) replay({ changes: asChanges(held.baseline.values()), commandId: 'baseline' });
+        held.steps.forEach(replay);
       }
     }
     return authorized;
   }
 
-  function publish(work: string, change: Publication | null) {
+  function publish(work: string, change: Delivery | null) {
     if (!change) return notify(work, null);
     // Never send an implicit default update to an explicit frame until the
     // current manifest authorizes it, including just after a server restart.
@@ -90,7 +98,12 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
     // A capture needs a snapshot only. Open the watcher and command inbox
     // when a live page sends its first sync or write.
     if (!live) return files;
-    const changes = watchReplacements(files, change => publish(work, change));
+    const changes = watchReplacements(files, change => publish(work, change), (changes, commandId) => {
+      // Complete each command before draining the next one, even when a
+      // sibling was written before the Subject containing the Seed.
+      if (changes.some(change => seedOf(change.text))) publish(work, { changes, commandId });
+      else for (const change of changes) publish(work, change);
+    });
     const stop = watch(files, changes.report);
     active.set(work, { files, stop, connect: changes.connect, disconnect: clients ? changes.connect() : undefined });
     return files;
@@ -152,6 +165,7 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
         return {
           ...files,
           write(subject, text, base) { return files.write(subject, text, base, recheck); },
+          writeSeeded(write) { return files.writeSeeded(write, recheck); },
           async snapshot() {
             const snapshot = await files.snapshot();
             recheck();

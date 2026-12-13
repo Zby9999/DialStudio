@@ -1,5 +1,5 @@
 // Undo and redo of current values (Ticket #16). One history per store, so per page in the stage: every Subject
-// on that page shares it, in the order the changes happened. It records values only, never structure (Sections,
+// on that page shares it, in the order the changes happened. It records values and the active preset for Seed switches, never structure (Sections,
 // labels, moves), and lives only as long as the page: it is not kept anywhere.
 //
 // What makes one step:
@@ -10,11 +10,12 @@
 import type { DialValue } from './DialStore';
 import { VALUE_HISTORY_LIMIT } from '../writer/protocol';
 
-export type HistoryChange = { panelId: string; path: string; before: DialValue; after: DialValue };
+export type PresetSelection = { before: string | null; after: string | null };
+export type HistoryChange = { panelId: string; path: string; before: DialValue; after: DialValue; preset?: PresetSelection };
 /** A value to put back: `before` of each change on undo, `after` on redo. */
-export type HistoryApply = { panelId: string; path: string; value: DialValue };
+export type HistoryApply = { panelId: string; path: string; value: DialValue; preset?: string | null };
 
-type Step = Map<string, HistoryChange>;
+type Step = Map<string, HistoryChange> & { gesture?: string };
 
 // The CLI timestamps the staged files with one Date (whole milliseconds). Some file systems truncate
 // the seconds passed to utimes to microseconds. Only unstamped writes, such as a git checkout,
@@ -65,14 +66,19 @@ export class ValueHistory {
     // the user's value), so the drag is still one step. Typing joins only a step still on top.
     const top = this.done[this.done.length - 1];
     const revision = options.from === 'file' ? options.revision ?? null : null;
-    // Only while the command's step is on top: a step pushed since (a click, a key) parts them. A drag going on
-    // underneath (its step stays open below) does not.
-    if (revision !== null && this.fromFiles && this.fromFiles.step === top && sameWrite(this.fromFiles.revision, revision)) {
+    // A peer can flush a held drag both before and after a CLI edit.
+    // Find that gesture in the bounded history, leaving the command above it.
+    const gesture = typeof revision === 'string' && revision.startsWith('drag:') ? revision : undefined;
+    const continuing = gesture && this.done.find(candidate => candidate.gesture === gesture);
+    if (continuing) {
+      step = continuing;
+    } else if (revision !== null && this.fromFiles && this.fromFiles.step === top && sameWrite(this.fromFiles.revision, revision)) {
       step = this.fromFiles.step;
     } else if (key && this.open?.key === key && (key === 'gesture' ? this.done.includes(this.open.step) : top === this.open.step)) {
       step = this.open.step;
     } else {
       step = new Map();
+      if (gesture) step.gesture = gesture;
       this.done.push(step);
       if (this.done.length > VALUE_HISTORY_LIMIT) this.done.shift();
       if (key) this.open = { step, key };
@@ -99,7 +105,7 @@ export class ValueHistory {
     const step = this.done.pop();
     if (!step) return null;
     this.undone.push(step);
-    return [...step.values()].map(({ panelId, path, before }) => ({ panelId, path, value: before }));
+    return [...step.values()].map(({ panelId, path, before, preset }) => ({ panelId, path, value: before, preset: preset?.before }));
   }
 
   /** The values to put back to redo the last undone step, or null when there is none. */
@@ -109,6 +115,6 @@ export class ValueHistory {
     const step = this.undone.pop();
     if (!step) return null;
     this.done.push(step);
-    return [...step.values()].map(({ panelId, path, after }) => ({ panelId, path, value: after }));
+    return [...step.values()].map(({ panelId, path, after, preset }) => ({ panelId, path, value: after, preset: preset?.after }));
   }
 }

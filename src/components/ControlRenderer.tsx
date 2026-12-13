@@ -112,6 +112,7 @@ export function ControlRenderer({ panelId, controls, values, transitionDuration 
         );
 
       case 'folder':
+        if (control.children?.every(child => child.type === 'seed')) return null;
         return (
           <Folder key={control.path} title={control.label} defaultOpen={control.defaultOpen ?? true}>
             {control.children?.map(renderControl)}

@@ -6,6 +6,7 @@
 // it to the page, which shows the new value without a reload or a hot update and highlights the control
 // (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
 // simply there for the next page load.
+import { missingVariantDefault } from '../seed';
 import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
 import { DISCARD_USAGE, discard } from './discard';
 import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize } from './organize';
@@ -57,13 +58,22 @@ function requestedSubjects(command: (typeof COMMANDS)[number], args: string[]): 
   }
 }
 
+/** A Seed selects a whole Work. Keep discovery local for ordinary sets. */
+function commandSubjects(work: Work, wanted: Set<string> | undefined, sets: string[][]) {
+  const subjects = readSubjects(work, wanted);
+  if (!wanted || !sets.length) return subjects;
+  const isTarget = (control: Control) => control.type === 'seed' && sets.some(args =>
+    args.some((name, i) => i % 2 === 0 && (name === control.path || name.startsWith(control.path.split('.')[0] + ':'))));
+  return subjects.some(subject => subject.controls.some(isTarget)) ? readSubjects(work) : subjects;
+}
+
 /** Run one of COMMANDS. Never throws: failures come back as one `error: …` line and a non-zero code. */
 export async function runCommand(command: (typeof COMMANDS)[number], argv: string[], cwd: string): Promise<CommandResult> {
   try {
     const { args, json, root, work: id } = parseOptions(command, argv);
     const work = findWork(cwd, root, id);
     if (command === 'batch') return { code: 0, out: await batch(work, args, json), err: '' };
-    const subjects = readSubjects(work, requestedSubjects(command, args));
+    const subjects = commandSubjects(work, requestedSubjects(command, args), command === 'set' ? [args] : []);
     if (command === 'save') {
       const { save, notSavedError } = await import('./save');
       // Saving can partly succeed: the report says what was saved and what was not, and exits 1 when anything was not.
@@ -133,7 +143,7 @@ async function batch(work: Work, args: string[], json: boolean): Promise<string>
     return { command, args: options.args };
   }));
 
-  const subjects = readSubjects(work, wanted);
+  const subjects = commandSubjects(work, wanted, commands.filter(c => c.command === 'set').map(c => c.args));
   const { stage, commit } = planEdits(work, subjects);
   const replies = commands.map(({ command, args }, index) =>
     atStep(index, () => fileCommand(command, subjects, args, json, stage)));
@@ -244,16 +254,33 @@ function set(subjects: Subject[], args: string[], json: boolean, stage: StageSub
     bySubject.set(subject, values);
     changes.push({ subject, control, ...parsed });
   }
+  // An offline command has no tab's private drafts. Start the new combination
+  // from defaults, preserving other Seed choices. Report every implicit change.
+  const selecting = changes.some(({ control, value }) => control.type === 'seed' && value !== control.value);
+  if (selecting) for (const subject of subjects) {
+    if (!bySubject.has(subject)) bySubject.set(subject, Object.create(null));
+  }
   // A locked pair keeps its two values equal (src/pair.ts): the value set carries the other along.
   for (const [subject, values] of bySubject) {
-    for (const note of keepPairsLocked(subject, values)) {
+    const defaults = selecting ? variantDefaults(subject) : undefined;
+    for (const note of keepPairsLocked(subject, values, defaults)) {
       const change = changes.find((candidate) => candidate.subject === subject && candidate.control.key === note.on);
       if (change) change.note = change.note ? `${change.note}; ${note.text}` : note.text;
     }
+    if (defaults) for (const [key, value] of Object.entries(defaults)) {
+      if (!Object.hasOwn(values, key)) values[key] = value;
+    }
+    if (defaults) for (const control of subject.controls) {
+      const key = control.key;
+      if (!Object.hasOwn(defaults, key)) continue;
+      if (!sameJson(control.value, values[key]) && !changes.some(change => change.control === control)) {
+        changes.push({ subject, control, value: values[key], note: 'new Seed' });
+      }
+    }
   }
   for (const [subject, values] of bySubject) {
-    if (!Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) continue;
-    stage(subject, { ...subject.file, values: { ...subject.file.values, ...values } }, `setting values of ${subject.key}`);
+    if (!selecting && !Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) continue;
+    stage(subject, { ...subject.file, values: { ...subject.file.values, ...values } }, `setting values of ${subject.key}`, selecting);
   }
   if (json) return JSON.stringify(changes.map(({ control, value }) => ({ path: control.path, from: control.value, to: value }))) + '\n';
   return changes.map(({ control, value, note }) => sameJson(control.value, value)
@@ -261,15 +288,27 @@ function set(subjects: Subject[], args: string[], json: boolean, stage: StageSub
     : `${control.path} ${show(control.value)} → ${show(value)}${note ? ` (${note})` : ''}\n`).join('');
 }
 
+function variantDefaults(subject: Subject) {
+  const defaults: Record<string, Control['value']> = Object.create(null);
+  const initial = subject.file.defaults;
+  const seed = subject.controls.find(control => control.type === 'seed')?.key;
+  const error = missingVariantDefault(subject.key, subject.file.values, initial, seed);
+  if (error) throw new CommandError(error);
+  if (initial && typeof initial === 'object' && !Array.isArray(initial)) {
+    for (const key of Object.keys(subject.file.values)) if (key !== seed) defaults[key] = initial[key];
+  }
+  return defaults;
+}
+
 /**
  * Make a set keep each locked pair of `subject` equal, adding the value that follows to `values`. Refused when both
  * values are given different values while the pair stays locked. Returns a note for the output per carried value.
  */
-function keepPairsLocked(subject: Subject, values: Record<string, Control['value']>): { on: string; text: string }[] {
+function keepPairsLocked(subject: Subject, values: Record<string, Control['value']>, defaults?: Record<string, Control['value']>): { on: string; text: string }[] {
   const notes: { on: string; text: string }[] = [];
   for (const pair of subject.controls) {
     if (pair.type !== 'pair' || !pair.declared?.lock || !pair.declared.keys) continue;
-    const merged = { ...subject.file.values, ...values };
+    const merged = { ...subject.file.values, ...defaults, ...values };
     if (merged[pair.key] !== true) continue;
     const [a, b] = pair.declared.keys;
     const path = (key: string) => `${subject.key}.${key}`;

@@ -4,6 +4,7 @@ import { derefNode, evalStatic, findKey, hasUnknown, keyName, unwrap, UNKNOWN, c
 import { isNum, isObj } from './guards';
 import { referencedToken } from '../color-reference';
 import { lockState } from '../pair';
+import { isSeed, SEED_RANGE } from '../seed';
 import type { ApplyEdit, Strategy, WireControl } from './types';
 
 export interface Outcome { strategy: Strategy; note?: string }
@@ -152,6 +153,7 @@ export function controlDefault(v: Static): Static {
   if (!isObj(v)) return UNKNOWN;
   const pick = (k: string, fallback: Static) => (v[k] === UNKNOWN ? UNKNOWN : v[k] ?? fallback);
   switch (v.type) {
+    case 'seed': return pick('default', 0);
     case 'select': return pick('default', firstOption(v.options));
     case 'color': return pick('default', '#000000');
     case 'image': return pick('default', v.options === undefined ? '' : firstOption(v.options));
@@ -225,7 +227,7 @@ export function validTransition(v: unknown, needEasingDuration: boolean): Record
 const isOption = (o: unknown) => typeof o === 'string' || (isObj(o) && typeof o.value === 'string' && (o.label === undefined || typeof o.label === 'string'));
 
 /** Every control type the page may send; validate() decides what each accepts. The plugin defers to this list. */
-export const CONTROL_TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'transition', 'pair', 'action', 'folder'] as const;
+export const CONTROL_TYPES = ['slider', 'seed', 'toggle', 'text', 'color', 'select', 'image', 'transition', 'pair', 'action', 'folder'] as const;
 
 export function validate(edit: ApplyEdit): void {
   const { value: v, control: c } = edit;
@@ -236,6 +238,7 @@ export function validate(edit: ApplyEdit): void {
   for (const k of ['min', 'max', 'step'] as const) if (c[k] !== undefined && !isNum(c[k])) skip(`malformed control ${k}`);
   if (c.pair !== undefined && (typeof c.pair !== 'string' || !c.pair || c.pair.includes('.') || c.type !== 'slider')) skip('malformed pair');
   switch (c.type) {
+    case 'seed': if (!isSeed(v)) skip(`the Seed must be ${SEED_RANGE}`); break;
     case 'slider': if (!isNum(v)) skip('the value is not a finite number'); break;
     // A pair's own value is its lock's state; its two values are sliders that name it (`pair`).
     case 'pair': if (typeof v !== 'boolean') skip("the pair's lock is not a boolean"); break;
@@ -281,6 +284,7 @@ export function synthDecl(c: WireControl, v: unknown, q: string, asConst: boolea
       if (isNum(c.step) && c.step !== inferred) parts.push(fmtNumber(c.step));
       return `[${parts.join(', ')}]`;
     }
+    case 'seed': return obj('seed', { default: v });
     case 'toggle': return String(v);
     case 'text': return obj('text', { default: v, placeholder: c.placeholder });
     case 'color': return obj('color', { default: v });
@@ -598,6 +602,8 @@ function declare(ctx: Ctx, plan: Plan, pos: Ref, edit: ApplyEdit, chain: Ref[], 
       }
       return writeScalar(ctx, plan, pos, v as number, chain, num(sliderDecimals(c)));
     }
+    case 'seed':
+      return node.type === 'ObjectExpression' ? writeDefault(ctx, plan, { mod, node }, v as number, comp.chain) : skip(CHANGED);
     case 'toggle': return writeScalar(ctx, plan, pos, v as boolean, chain, () => String(v));
     case 'text': case 'color': case 'select': case 'image': {
       if (node.type === 'ObjectExpression') return writeDefault(ctx, plan, { mod, node }, v as string, comp.chain);
@@ -626,16 +632,16 @@ function declare(ctx: Ctx, plan: Plan, pos: Ref, edit: ApplyEdit, chain: Ref[], 
   return skip(`cannot write a ${c.type} control`);
 }
 
-function writeDefault(ctx: Ctx, plan: Plan, obj: Ref, v: string, chain: Ref[]): Outcome {
+function writeDefault(ctx: Ctx, plan: Plan, obj: Ref, v: string | number, chain: Ref[]): Outcome {
   const hit = findKey(ctx.loader, obj.mod, obj.node, 'default');
   const q = objectQuote(obj.node, ctx.quote);
-  const str = (_raw?: string, quote?: string) => fmtString(v, quote ?? q);
+  const str = (_raw?: string, quote?: string) => typeof v === 'number' ? fmtNumber(v, 0) : fmtString(v, quote ?? q);
   if (hit.where === 'prop' && hit.prop.type === 'ObjectProperty') return writeScalar(ctx, plan, { mod: obj.mod, node: hit.prop.value }, v, chain, str);
   if (hit.where === 'spread' && hit.certain) {
     const own = [...chain, ...derefNode(ctx.loader, obj.mod, hit.spread.argument).refs];
     if (ctx.usersOf(hit.ref, own).length === 0 && outsideUses(ctx, hit.ref, own, true).length === 0) return writeScalar(ctx, plan, hit.ref, v, own, str);
   }
-  plan.insert(obj.mod, obj.node, 'default', fmtString(v, q), lastPropOf(obj.mod, obj.node, ['type', 'options']));
+  plan.insert(obj.mod, obj.node, 'default', str(), lastPropOf(obj.mod, obj.node, ['type', 'options']));
   return { strategy: 'insert', note: 'inserted default' };
 }
 

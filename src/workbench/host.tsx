@@ -9,6 +9,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { listenForShortcuts } from '../shortcut-utils';
 import { SOURCE_WRITER_EVENT } from '../writer/protocol';
 import { createWorkbenchKeys, inTextEntry, isRedo, isToggleSidebar, isUndo } from './keys';
+import type { VariantEdits } from '../store/variant-edits';
 import { DialStore } from '../store/DialStore';
 import { PLAYBAR_STORE_KEY, SIDEBAR_CLOSED_ATTRIBUTE, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE, WORKBENCH_PATH } from './protocol';
 import { notAnAspect, parseStageAspect } from './aspect';
@@ -90,10 +91,13 @@ export function mountWorkbench(container: HTMLElement): void {
   container.classList.add('dialstudio-workbench');
   const params = new URLSearchParams(window.location.search);
   if (params.has('page') && !params.has('work')) mountPage(container, base);
-  else void mountStudio(container, base, (work, back) => mountPage(container, base, work, back));
+  else {
+    const drafts = new Map<string, VariantEdits>();
+    void mountStudio(container, base, (work, back) => mountPage(container, base, work, back, drafts));
+  }
 }
 
-function mountPage(container: HTMLElement, base: string, work?: StudioWork, back?: () => void) {
+function mountPage(container: HTMLElement, base: string, work?: StudioWork, back?: () => void, drafts?: Map<string, VariantEdits>) {
   const { stage, stageArea, sidebar, content, collapse, expand, playbar } = buildLayout(container);
   if (work) stage.dataset.dialstudioWork = work.id;
   const unregisterStage = registerPopupStage(stage);
@@ -154,6 +158,11 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork, back
   let root: Root | null = null;
   let stopShortcuts: (() => void) | null = null;
   const unbind = () => {
+    // Copy only data into the host realm. Keeping the iframe's objects
+    // would retain its document and its store across visits.
+    if (root && work && drafts && DialStore.leaveWork) {
+      drafts.set(work.id, structuredClone(DialStore.leaveWork()));
+    }
     stopShortcuts?.();
     stopShortcuts = null;
     root?.unmount();
@@ -207,6 +216,10 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork, back
         retry = setTimeout(bind, Date.now() - loadedAt < NOTE_AFTER_MS ? 50 : 250);
         return;
       }
+      // The stage has already registered from the latest files. A remembered
+      // choice is used only when the user later switches back to it.
+      const edits = work && drafts?.get(work.id);
+      if (edits) DialStore.connectVariants?.(edits);
       content.replaceChildren();
       relayWriter();
       // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
