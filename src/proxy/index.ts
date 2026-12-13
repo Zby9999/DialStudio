@@ -18,10 +18,11 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { consoleLogger, isLoopback, type Logger } from '../host/shared';
-import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite, watchReplacements, type SubjectFiles } from '../vite/subject-files';
+import { answerSubjectSync, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from '../vite/subject-files';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { WORKBENCH_PATH } from '../workbench/protocol';
-import { DEFAULT_WORK, MAX_SUBJECT_FILE, STUDIO_DIR, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
+import { createStudioHost } from '../vite/studio';
+import { MAX_SUBJECT_FILE, STUDIO_DIR, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
 
 /** The largest write body: a Subject file as a JSON string inside the message (escaping can double it), plus the envelope. */
 const MAX_WRITE_BODY = MAX_SUBJECT_FILE * 2 + 4096;
@@ -79,7 +80,6 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
   if (!options.target === !options.serve) throw new Error('dialstudio proxy: give either target or serve');
   const logger = options.logger ?? consoleLogger;
   const root = path.resolve(options.root);
-  const files = createSubjectFiles(root);
   const served = options.serve ? fs.realpathSync(path.resolve(options.serve)) : null;
   const streams = new Set<http.ServerResponse>();
   let port = 0;
@@ -88,10 +88,9 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     const line = `data: ${JSON.stringify({ event, data })}\n\n`;
     for (const stream of streams) stream.write(line);
   };
-  const changes = watchReplacements(files, change => {
-    if (change) broadcast(SUBJECT_CHANGED_EVENT, { work: DEFAULT_WORK, from: null, ...change });
+  const studio = createStudioHost(root, watchSubjectFiles, (work, change) => {
+    if (change) broadcast(SUBJECT_CHANGED_EVENT, { work, from: null, ...change });
   });
-  const stopWatching = watchSubjectFiles(files, changes.report);
   const stopWatchingSite = served ? watchServedFiles(served, path.join(root, STUDIO_DIR), logger, () => broadcast(SOURCE_CHANGED_EVENT, null)) : () => {};
   const keepAlive = setInterval(() => {
     for (const stream of streams) stream.write(': keep-alive\n\n');
@@ -112,7 +111,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     return isLoopbackHostname(url.hostname) && Number(url.port || 80) === port;
   };
 
-  const htmlPrelude = () => `<script>${proxyClientCode(files.read())}</script>`;
+  const htmlPrelude = () => `<script>${proxyClientCode(studio.defaults())}</script>`;
 
   const server = http.createServer((req, res) => {
     if (!allowed(req)) {
@@ -139,7 +138,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       res.write(': connected\n\n');
       streams.add(res);
-      res.once('close', changes.connect());
+      res.once('close', studio.connect());
       res.on('close', () => streams.delete(res));
       return;
     }
@@ -156,6 +155,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       return;
     }
     const name = pathname.slice(PREFIX.length + 1);
+    if (studio.serve(name, req.method, res)) return;
     const entry = Object.hasOwn(WORKBENCH_FILES, name) ? WORKBENCH_FILES[name] : undefined;
     if (!entry) {
       res.writeHead(404).end();
@@ -198,12 +198,17 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
         return;
       }
       const { event, data } = (message ?? {}) as { event?: unknown; data?: unknown };
+      const files = studio.forMessage(data);
+      if (!files) {
+        logger.warn('[dialstudio] ignored a message for an unknown or unsafe Work');
+        return;
+      }
       if (event === SUBJECT_SYNC_EVENT) {
         // The EventSource carries no page id, so the answer goes to every page and only the one it names takes it.
         answerSubjectSync(files, data, (snapshot) => broadcast(SUBJECT_SNAPSHOT_EVENT, snapshot), (text) => logger.error(`[dialstudio] ${text}`));
         return;
       }
-      const write = event === SUBJECT_WRITE_EVENT ? parseSubjectWrite(data) : `unknown event ${JSON.stringify(event)}`;
+      const write = event === SUBJECT_WRITE_EVENT ? parseSubjectWrite(data, files.work) : `unknown event ${JSON.stringify(event)}`;
       if (typeof write === 'string') {
         logger.warn(`[dialstudio] ignored a Subject write: ${write}`);
         return;
@@ -251,7 +256,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     workbench: `${origin}${PREFIX}`,
     close: async () => {
       clearInterval(keepAlive);
-      stopWatching();
+      studio.close();
       stopWatchingSite();
       for (const stream of streams) stream.end();
       streams.clear();
@@ -501,6 +506,7 @@ function watchSubjectFiles(files: SubjectFiles, report: (file: string) => void):
     // Everything there now, against what was last known: covers events missed while not watching.
     let names: string[] = [];
     try {
+      if (!files.safe()) return;
       names = fs.readdirSync(files.dir);
     } catch {
       return;
@@ -510,6 +516,7 @@ function watchSubjectFiles(files: SubjectFiles, report: (file: string) => void):
   const start = () => {
     if (stopped) return;
     try {
+      if (!files.safe()) return;
       watcher = fs.watch(files.dir, (_event, name) => {
         if (name) report(path.join(files.dir, name.toString()));
         else scan();

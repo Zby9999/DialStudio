@@ -72,7 +72,7 @@ export const SUBJECT_SYNC_EVENT = 'dialstudio:subject-sync';
 export const SUBJECT_SNAPSHOT_EVENT = 'dialstudio:subject-snapshot';
 /** The folder at the project root holding every work's Subject files. */
 export const STUDIO_DIR = 'dialstudio';
-/** The one work a project has until Studios arrive. */
+/** The Work used when the page has no explicit selection. */
 export const DEFAULT_WORK = 'default';
 /** A Subject or work key that is also a safe file name. */
 export const FILE_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;

@@ -22,13 +22,16 @@ if (typeof window === 'undefined' || typeof EventSource !== 'function') return;
 const channel = (() => {
   const listeners = new Map();
   const ready = [];
-  const events = new EventSource(${JSON.stringify(EVENTS_PATH)});
-  // Open: the server now sends this page every change. Also after a reconnect (the proxy restarted).
-  events.onopen = () => { for (const listener of ready) listener(); };
-  events.onmessage = (message) => {
-    let parsed;
-    try { parsed = JSON.parse(message.data); } catch { return; }
-    for (const listener of listeners.get(parsed && parsed.event) || []) listener(parsed.data);
+  // Only a live bridge calls ready(). Captures take no persistent HTTP connection.
+  const connect = () => {
+    const events = new EventSource(${JSON.stringify(EVENTS_PATH)});
+    // Open: the server now sends this page every change. Also after a reconnect (the proxy restarted).
+    events.onopen = () => { for (const listener of ready) listener(); };
+    events.onmessage = (message) => {
+      let parsed;
+      try { parsed = JSON.parse(message.data); } catch { return; }
+      for (const listener of listeners.get(parsed && parsed.event) || []) listener(parsed.data);
+    };
   };
   // One write in flight at a time, so they land in the order sent. While the page is leaving, a write goes at
   // once (keepalive), since a chained one would never start.
@@ -56,6 +59,7 @@ const channel = (() => {
     },
     ready(listener) {
       ready.push(listener);
+      if (ready.length === 1) connect();
     },
   };
 })();

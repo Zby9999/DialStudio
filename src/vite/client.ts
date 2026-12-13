@@ -1,5 +1,7 @@
+import { WORKBENCH_PATH } from '../workbench/protocol';
 import {
   DEFAULT_WORK,
+  FILE_KEY,
   SOURCE_WRITER_EVENT,
   SOURCE_WRITER_KEY,
   SUBJECT_CHANGED_EVENT,
@@ -25,19 +27,17 @@ export const WRITE_INTERVAL_MS = 200;
  * whose peer is not this machine.
  *
  * Two parts:
- * - The Subject file bridge (always): the work's Subject files as they were on disk
- *   when this module was served, written into the module so they are there before any
- *   panel registers; writes coalesced per Subject; changes on disk pushed back.
+ * - The Subject file bridge: initial values before any panel registers, writes
+ *   coalesced per Subject and changes on disk pushed back. A capture only reads.
  * - The source writer for Save changes (unless `save` is off).
  */
-export function clientCode({ save, subjects }: { save: boolean; subjects: Record<string, string> }): string {
+export function clientCode({ save, subjects, base }: { save: boolean; subjects: Record<string, string>; base: string }): string {
   return `const hot = import.meta.hot;
 if (hot && typeof window !== 'undefined') {
   // Vite's client holds back what is sent before its socket opens and sends it once open, so the files are asked
   // for once, as soon as the socket is there. Vite reloads the page when the server comes back after a restart.
   const channel = { send: (event, data) => hot.send(event, data), on: (event, listener) => hot.on(event, listener), ready: (listener) => listener() };
-${subjectBridgeCode(subjects)}
-${save ? writerCode : ''}
+${subjectBridgeCode(subjects, base, save)}
 }
 `;
 }
@@ -53,11 +53,80 @@ function scriptJson(value: unknown): string {
  * channel connects (once it can both send and hear). Vite's HMR socket is one; the dev proxy for
  * Next.js and bundler-free sites (src/proxy) gives another over HTTP. Messages and their order are the same.
  */
-export function subjectBridgeCode(subjects: Record<string, string>): string {
-  return `  const FILES = Symbol.for(${JSON.stringify(SUBJECT_FILES_KEY)});
+export function subjectBridgeCode(subjects: Record<string, string>, base = '/', save = false): string {
+  const path = base + WORKBENCH_PATH + '/subjects/';
+  return `(() => {
+  const FILES = Symbol.for(${JSON.stringify(SUBJECT_FILES_KEY)});
+  // Capture once. A stage can already name its next Work when pagehide flushes this one.
+  let frame;
+  try { frame = window.frameElement; } catch { /* cross-origin parent */ }
+  const selected = frame?.getAttribute('data-dialstudio-work');
+  const work = selected ?? ${JSON.stringify(DEFAULT_WORK)};
+  const identity = selected == null ? { work } : { work, named: true };
+  const preview = frame?.hasAttribute('data-dialstudio-preview');
+  const initial = () => {
+    if (selected == null) return Object.entries(${scriptJson(subjects)});
+    // The same HTML and module may serve any Work. One same-origin read before
+    // registration keeps first render synchronous without embedding every Work.
+    if (!${FILE_KEY}.test(work)) return null;
+    const url = new URL(${scriptJson(path)} + work, window.location.origin);
+    const entries = files => {
+      if (!files || Array.isArray(files) || typeof files !== 'object') throw new Error('Invalid Work snapshot');
+      const result = [];
+      for (const [key, file] of Object.entries(files)) {
+        if (file?.text === null) continue; // Half-saved by an editor.
+        if (typeof file?.text !== 'string' || !JSON.parse(file.text)?.values) throw new Error('Invalid Subject snapshot');
+        result.push([key, file.text]);
+      }
+      return result;
+    };
+    for (let attempt = 0; attempt < (preview ? 1 : 2); attempt++) {
+      try {
+        const request = new XMLHttpRequest();
+        request.open('GET', url, false);
+        request.send();
+        if (request.status === 404 && JSON.parse(request.responseText)?.error === 'Unknown Work') return null;
+        if (request.status === 200) return entries(JSON.parse(request.responseText));
+      } catch {}
+    }
+    // Never connect an empty registration to a later snapshot. Start a new
+    // document after recovery so the first editable render already has the files.
+    if (!preview) {
+      const doc = frame.ownerDocument;
+      const report = doc.createElement('dialog');
+      report.setAttribute('role', 'alertdialog');
+      report.textContent = 'Could not load Work "' + work + '". Retrying…';
+      report.oncancel = event => event.preventDefault();
+      doc.body.append(report);
+      report.showModal();
+      window.addEventListener('pagehide', () => report.remove(), { once: true });
+      const retry = async () => {
+        try {
+          const response = await fetch(url, { cache: 'no-store' });
+          if (response.ok) {
+            entries(await response.json());
+            return window.location.reload();
+          }
+        } catch {}
+        setTimeout(retry, 1500);
+      };
+      setTimeout(retry, 1000);
+    }
+    return null;
+  };
+  const embedded = initial();
+  if (embedded === null || preview) {
+    const snapshot = new Map(embedded);
+    globalThis[FILES] ??= {
+      readOnly: true,
+      read(subject) { return snapshot.has(subject) ? JSON.parse(snapshot.get(subject)) : null; },
+      write() {},
+      subscribe() { return () => {}; },
+    };
+    return;
+  }
   // This page, so the changes it made itself are not taken back from the server, even an older one mid-drag.
   const page = Math.random().toString(36).slice(2);
-  const embedded = Object.entries(${scriptJson(subjects)});
   // Compact JSON of each Subject file: the page's own version, which may be ahead of the disk.
   const texts = new Map(embedded);
   // What the disk holds as far as this page knows: what it read, a write of its own the server confirmed, or a
@@ -78,7 +147,7 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
     timer = null;
     for (const [subject, text] of pending) {
       const base = expected.has(subject) ? expected.get(subject) : null;
-      channel.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page, subject, text, base });
+      channel.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { ...identity, from: page, subject, text, base });
       expected.set(subject, text);
       lastSent.set(subject, text);
     }
@@ -176,7 +245,7 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
     }
   };
   channel.on(${JSON.stringify(SUBJECT_CHANGED_EVENT)}, (change) => {
-    if (!change || change.work !== ${JSON.stringify(DEFAULT_WORK)} || typeof change.subject !== 'string') return;
+    if (!change || change.work !== work || typeof change.subject !== 'string') return;
     const subject = change.subject;
     const text = typeof change.text === 'string' ? change.text : null;
     if (change.from === page) {
@@ -202,7 +271,7 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
   // read them and before it connected went out to the pages connected then, not to this one. Each file that differs
   // from what this page knows is taken like a change made elsewhere, so its own changes not yet on disk stay.
   channel.on(${JSON.stringify(SUBJECT_SNAPSHOT_EVENT)}, (snapshot) => {
-    if (!snapshot || snapshot.work !== ${JSON.stringify(DEFAULT_WORK)} || snapshot.to !== page) return;
+    if (!snapshot || snapshot.work !== work || snapshot.to !== page) return;
     const files = snapshot.files;
     if (!files || typeof files !== 'object') return;
     const entry = (subject) => (Object.hasOwn(files, subject) ? files[subject] : null);
@@ -215,11 +284,13 @@ export function subjectBridgeCode(subjects: Record<string, string>): string {
   });
   channel.ready(() => {
     retried.clear();
-    channel.send(${JSON.stringify(SUBJECT_SYNC_EVENT)}, { work: ${JSON.stringify(DEFAULT_WORK)}, from: page });
+    channel.send(${JSON.stringify(SUBJECT_SYNC_EVENT)}, { ...identity, from: page });
   });
   // Leaving the page sends what is still waiting.
   window.addEventListener('pagehide', flush);
   globalThis[FILES] ??= bridge;
+${save ? writerCode : ''}
+})();
 `;
 }
 

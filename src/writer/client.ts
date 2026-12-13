@@ -11,7 +11,7 @@
 // It is started by subscribeSourceWriter(), not on import.
 // Only then does it make one GET to the writer, and it registers the writer if that answers.
 import type { SourceWriter, SourceWriterReply } from '../source-writer';
-import { APPLY_PATH, PING_PATH, SOURCE_WRITER_EVENT, SOURCE_WRITER_KEY, TOKEN_HEADER, isLoopbackHostname, parseWriterConfig } from './protocol';
+import { APPLY_PATH, PING_PATH, SOURCE_WRITER_EVENT, SOURCE_WRITER_KEY, SUBJECT_FILES_KEY, TOKEN_HEADER, isLoopbackHostname, parseWriterConfig } from './protocol';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -48,6 +48,10 @@ export function startHttpSourceWriter(): void {
   } catch { /* no process in this page */ }
   if (typeof window === 'undefined' || typeof fetch !== 'function') return;
   const g = globalThis as Record<symbol, unknown>;
+  // The dev bridge makes captures and unrecognised Works read-only for
+  // the lifetime of the document, even if its frame has since changed.
+  if ((g[Symbol.for(SUBJECT_FILES_KEY)] as { readOnly?: boolean } | undefined)?.readOnly) return;
+  if (window.frameElement?.hasAttribute('data-dialstudio-preview')) return;
   // Every copy of DialKit on the page carries this module; one writer is enough.
   if (g[STARTED]) return;
   const raw = configured();

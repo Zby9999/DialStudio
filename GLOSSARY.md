@@ -9,7 +9,7 @@ Each term is named in English with the Chinese word people use for it in bracket
 ### What gets tuned
 
 **Studio**:
-A set of Works put side by side to compare. Its Works can each be a separate small project. A single project has no Studio, only one default Work.
+A set of Works put side by side to compare. Its Works can each be a separate small project. The project declares them in `dialstudio/studio.json`. A project without a Studio keeps one default Work.
 _Avoid_: Lab, 工作区 (workspace), 项目集 (project set), 画廊 (gallery)
 
 **Work (作品)**:

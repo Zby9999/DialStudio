@@ -263,11 +263,30 @@ Both write the declaration on the page's root element, which a page can also do 
 - **Production**: there is no stage, so a declaration has no effect; the `production` entries' `useStageAspect` and `setStageAspect` do nothing at all.
 - **Another page in the stage**: the stage keeps its aspect while the next page loads, then takes the new page's declaration when it has loaded; a page without one gets the whole stage area back. A page whose code runs only after it has loaded (Next.js in development) gets the whole stage area until its declaration arrives; put the attribute in its HTML (`<html data-dialstudio-aspect="3:4">` in the root layout) to have the aspect as soon as it has loaded.
 
+## Studio manifest
+
+A Studio groups Works served by one development server. A Work pairs a page URL with its own set of current values. Create `dialstudio/studio.json` in the project root to declare that set.
+
+```json
+{
+  "works": [
+    { "id": "day", "title": "Day", "url": "/scene.html?mode=sky#art", "aspect": "16:9" },
+    { "id": "night", "title": "Night", "url": "/scene.html?mode=sky#art", "aspect": "4:5" }
+  ]
+}
+```
+
+The required `id` names the Work directory. Start with an ASCII letter and use up to 63 additional letters, digits, underscores or hyphens. Work ids are unique ignoring case. Use their exact spelling in commands and paths. The lowercase `default` names the legacy Work. Device names, links in the data path and duplicate ids are rejected. Give each Work a nonempty `title` and a same-origin `url` starting with a single slash. Include any server base path in that URL. Page query parameters and fragments stay intact. The optional `aspect` is a positive width-to-height ratio.
+
+The development host exposes the checked manifest at `<base>__dialstudio/studio.json`. A missing manifest yields an empty list. An invalid manifest reports an error. A stage frame identifies a Work with `data-dialstudio-work`. The bridge reads that id once, before registration, and makes one synchronous same-origin request for the Work's files. If the host is temporarily unavailable, the page retries and reloads before it accepts edits. A frame with `data-dialstudio-preview` reads the same snapshot without subscribing, writing files or installing a source writer.
+
+Vite, the Next.js proxy and the server for unbundled sites use these rules during development. A page opened directly without a Work selection and a production build still use the default Work. Page source and the defaults declared in it are shared when different Works use the same module.
+
 ## Current values
 
 Every Subject has a key, its `id`, which reconnects it across mounts. Several places that declare the same key with the same label and controls are one Subject rendered several times and share one set of values. A different declaration under a key already taken throws in development (a warning in production, where the most recent one is used). In a production build a missing `id` is not checked: that panel gets a generated one and starts fresh when it is mounted again.
 
-While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (Next.js with `withDialKit`, a site without a bundler with `dialstudio serve`; see [the workbench elsewhere](#the-workbench-with-nextjs-and-without-a-bundler)), each change to a Subject's values is kept in `dialstudio/works/default/<id>.json` at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, the Subject's structure, and its declaration as the page last saw it, which the command line checks values against:
+While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (Next.js with `withDialKit`, a site without a bundler with `dialstudio serve`; see [the workbench elsewhere](#the-workbench-with-nextjs-and-without-a-bundler)), each change to a Subject's values is kept in `dialstudio/works/<work>/<id>.json` (using `default` for an implicit Work) at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, the Subject's structure, and its declaration as the page last saw it, which the command line checks values against:
 
 ```json
 {
