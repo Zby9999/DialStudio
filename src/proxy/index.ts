@@ -117,7 +117,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
     return isLoopbackHostname(url.hostname) && Number(url.port || 80) === port;
   };
 
-  const sources = forwardedSources();
+  const sources = forwardedSources(fs.realpathSync(root));
   const htmlPrelude = () => `<script>${proxyClientCode(studio.defaults())}</script>`;
 
   const server = http.createServer((req, res) => {
@@ -392,7 +392,7 @@ function forward(req: http.IncomingMessage, res: http.ServerResponse, port: numb
   headers['accept-encoding'] = 'identity';
   const send = (hosts: string[]) => {
     const upstream = http.request({ host: hosts[0], port, method: prior ? 'GET' : req.method, path: prior?.url ?? req.url, headers }, (reply) => {
-      if (prior) return prior.verify(reply, res);
+      if (prior) return prior.verify(reply, res, () => send(hosts));
       const out: http.OutgoingHttpHeaders = {};
       for (const [name, value] of Object.entries(reply.headers)) {
         if (!HOP_BY_HOP.has(name)) out[name] = value;
@@ -420,7 +420,9 @@ function forward(req: http.IncomingMessage, res: http.ServerResponse, port: numb
       if (error.code !== 'ECONNRESET') logger.warn(`[dialstudio] could not reach the dev server on port ${port}: ${error.message}`);
     });
     if (prior) {
-      res.once('close', () => upstream.destroy());
+      const cancel = () => upstream.destroy();
+      res.once('close', cancel);
+      upstream.once('close', () => res.off('close', cancel));
       upstream.end();
     } else req.pipe(upstream);
   };

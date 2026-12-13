@@ -85,7 +85,12 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
       const revision = identity(latest.scope, id, latest.revisions[id]);
       const existing = known.get(id);
       const picture = existing?.revision === revision ? existing.picture : await lookup?.(id, revision);
-      if (picture && await matches(picture.sources) === 'current') {
+      // A first registration can change the Subject revision while an
+      // imported stylesheet is changing too. Let the host reconcile the
+      // last known sources before opening a replacement preview.
+      const sources = picture?.sources ?? existing?.picture.sources;
+      const current = sources && await matches(sources) === 'current';
+      if (picture && current) {
         if (signal.aborted) return;
         known.set(id, { revision, picture });
         covers[i].src = picture.src;

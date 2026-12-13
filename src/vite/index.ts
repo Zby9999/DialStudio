@@ -367,12 +367,13 @@ function serveWorkbench(server: ViteDevServer, studio: StudioHost, base: string,
     if (!pathname.startsWith(prefix + '/')) {
       if (pathname.startsWith(base) && (options.allowRemote || isLoopback(req.socket.remoteAddress))) {
         const relative = pathname.slice(base.length);
-        const timing = viteTiming(relative || '/', server);
-        if (timing) res.setHeader('Server-Timing', timing);
-        if (req.method === 'HEAD' && req.headers['x-dialstudio-check']) {
-          res.writeHead(204).end();
-          return;
-        }
+        viteTiming(relative || '/', server).then(timing => {
+          if (res.destroyed) return;
+          if (timing) res.setHeader('Server-Timing', timing);
+          if (req.method === 'HEAD' && req.headers['x-dialstudio-check']) res.writeHead(204).end();
+          else next();
+        }).catch(next);
+        return;
       }
       return next();
     }

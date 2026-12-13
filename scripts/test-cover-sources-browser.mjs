@@ -15,7 +15,7 @@ const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright'
 const root = path.resolve(import.meta.dirname, '..');
 const scratch = path.join(root, '.test-projects');
 fs.mkdirSync(scratch, { recursive: true });
-for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async t => {
+for (const host of ['optimized', 'forwarded', 'worker', 'vite-style', 'proxy-style']) await test(host, async t => {
   const project = fs.mkdtempSync(path.join(scratch, 'cover-input-'));
   let browser, vite, proxy;
   t.after(async () => {
@@ -37,6 +37,12 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
   fs.writeFileSync(file('painter.js'), 'importScripts("ink.js"); postMessage(self.green);');
   fs.mkdirSync(file('layers'));
   fs.writeFileSync(file('layers.js'), "export const layers = Object.keys(import.meta.glob('./layers/*.js')).length;");
+  const style = host.endsWith('-style');
+  const paint = green => fs.writeFileSync(file('palette.css'), 'body { background: rgb(40,' + green + ',92); }');
+  if (style) {
+    paint(72);
+    fs.writeFileSync(file('entry.js'), "import './palette.css';");
+  }
   const script = host === 'worker' ? `<script>
     const painter = new Worker('painter.js');
     painter.onmessage = ({ data }) => { draw(data); painter.terminate(); };
@@ -55,7 +61,12 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
   for (const { id } of works) {
     fs.mkdirSync(path.dirname(hero(id)), { recursive: true });
     fs.writeFileSync(hero(id), heroFileText({ size: 40, gap: 8 }));
-    fs.writeFileSync(file(id + '.html'), fs.readFileSync(file('index.html'), 'utf8').replace('</body>', `
+    const html = fs.readFileSync(file('index.html'), 'utf8');
+    if (style && id === 'one') {
+      fs.writeFileSync(file('one.html'), html.replace('</head>', '<script type="module" src="/entry.js"></script></head>'));
+      continue;
+    }
+    fs.writeFileSync(file(id + '.html'), html.replace('</body>', `
       <canvas style="position:fixed;inset:0;width:100%;height:100%"></canvas>
       <script>
         document.documentElement.setAttribute('data-dialstudio-loading', '');
@@ -72,11 +83,13 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
   fs.writeFileSync(file('dialstudio/studio.json'), JSON.stringify({ works }));
   if (host === 'worker') proxy = await startDevProxy({ root: project, serve: project });
   else {
+    const forwarded = host === 'forwarded' || host === 'proxy-style';
     vite = await createServer({ root: project, configFile: false, logLevel: 'error',
-      plugins: host === 'optimized' ? [dialkit()] : [],
-      optimizeDeps: { include: ['react', 'react-dom/client'] }, server: { host: '127.0.0.1', port: 0 } });
+      plugins: forwarded ? [] : [dialkit()],
+      optimizeDeps: style ? { entries: ['one.html', 'two.html'] } : { include: ['react', 'react-dom/client'] },
+      server: { host: '127.0.0.1', port: 0, hmr: host !== 'proxy-style' } });
     await vite.listen();
-    if (host === 'forwarded') proxy = await startDevProxy({ root: project, target: { port: vite.httpServer.address().port } });
+    if (forwarded) proxy = await startDevProxy({ root: project, target: { port: vite.httpServer.address().port } });
   }
   const address = proxy?.workbench ?? vite.resolvedUrls.local[0] + '__dialstudio';
   browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -98,7 +111,8 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
       await until(async () => await first.getAttribute('src') !== old, 'replace the earlier Cover');
     } else {
       const imported = duringDraw && page.waitForRequest(req => req.url().endsWith('/ink.js'));
-      await page.goto(address);
+      if (style && label !== 'cold') await page.reload();
+      else await page.goto(address);
       if (imported) {
         await imported;
         duringDraw();
@@ -117,6 +131,15 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
     assert.deepEqual(errors, []);
   }
   await check('cold', ['/one.html', '/two.html'], 40, 72);
+  if (style) {
+    await check('warm', [], 40, 72);
+    for (const green of [134, 31, 167, 211, 57, 109]) {
+      paint(green);
+      await check('immediate CSS reload', ['/one.html'], 40, green);
+    }
+    await check('unchanged CSS', [], 40, 109);
+    return;
+  }
   assert.ok(dependencies.some(url => host === 'worker' ? url.endsWith('/ink.js') : url.includes('/.vite/deps/')));
   if (host !== 'worker') await check('warm', [], 40, 72);
   async function changeArtwork(before, after, change) {
