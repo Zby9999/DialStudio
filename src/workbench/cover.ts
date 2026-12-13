@@ -102,6 +102,9 @@ export async function capture(doc: Document, edge: number, signal: AbortSignal, 
     await snapshotMovies(doc, restore, requestSignal);
     const context = await createContext(doc.body, {
       type: 'image/jpeg',
+      // The renderer drops root margins. Without the page's own margin the cloned
+      // body gets the browser's 8px inset, even for a full-bleed canvas.
+      style: { margin: doc.defaultView!.getComputedStyle(doc.body).margin },
       onCreateForeignObjectSvg: batch ? shareImages : undefined,
       width, height, scale, quality: 0.92, backgroundColor, timeout,
       fetch: { requestInit: { cache: 'no-cache', signal: requestSignal } },

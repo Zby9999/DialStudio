@@ -8,7 +8,7 @@ type Entry = Picture & { id: string; revision: string; checksum: string };
 
 export function identity(scope: string, id: string, revision: Revision) {
   // Increment when the renderer, viewport or encoding changes.
-  return JSON.stringify([1, scope, id, revision.page, revision.subject, devicePixelRatio]);
+  return JSON.stringify([2, scope, id, revision.page, revision.subject, devicePixelRatio]);
 }
 
 // Resource Timing follows the URLs the browser actually resolved, including

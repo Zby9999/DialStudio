@@ -24,7 +24,31 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
 /* A page with a fixed aspect (Ticket #18): the stage is the largest box of that aspect that fits the frame, centred.
    The surround colour fills the rest of the stage area; --dialstudio-stage-bg moves onto the iframe. */
 .dialstudio-stage-area[data-aspect] { background: var(--dialstudio-surround); }
-.dialstudio-stage-area[data-aspect] :is(.dialstudio-stage, [data-dialstudio-peek]) { width: min(100cqw, 100cqh * var(--dialstudio-stage-aspect)); height: min(100cqh, 100cqw / var(--dialstudio-stage-aspect)); background: var(--dialstudio-stage-bg); }
+.dialstudio-stage-area[data-aspect] :is(.dialstudio-stage, [data-dialstudio-peek]) {
+  --fit-width: min(100cqw, 100cqh * var(--dialstudio-stage-aspect));
+  --fit-height: min(100cqh, 100cqw / var(--dialstudio-stage-aspect));
+  width: var(--fit-width);
+  height: var(--fit-height);
+  /* Composite the page with its background before blending fractional device
+     pixels against the surround. Keep the artwork at its native scale. */
+  transform: translateZ(0);
+  background: var(--dialstudio-stage-bg);
+}
+/* Match the document's whole CSS pixel viewport. At fractional display scales,
+   align the origin to a device pixel so opposite edges round consistently. */
+@supports (width: round(1px, 1px)) {
+  .dialstudio-stage-area[data-aspect] :is(.dialstudio-stage, [data-dialstudio-peek]) {
+    --stage-width: round(var(--fit-width), 1px);
+    --stage-height: round(var(--fit-height), 1px);
+    width: var(--stage-width);
+    height: var(--stage-height);
+  }
+  .dialstudio-stage-area[data-aspect][data-fractional] :is(.dialstudio-stage, [data-dialstudio-peek]) {
+    position: absolute;
+    left: round((100cqw - var(--stage-width)) / 2, var(--device-pixel));
+    top: round((100cqh - var(--stage-height)) / 2, var(--device-pixel));
+  }
+}
 .dialstudio-stage-area > .dialstudio-playbar { flex: 0 0 auto; }
 /* The sidebar has the panel's background (--dial-glass-bg: slate900), so the panel sits on its own
    colour. The palette comes from styles.css, which sets it on .dialstudio-workbench as well as .dialkit-root. */
