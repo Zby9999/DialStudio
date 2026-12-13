@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import MagicString from 'magic-string';
 import { parseColor } from '../color';
+import { provisional } from './seed';
 import { isSeed, SEED_RANGE } from '../seed';
 import { referencedToken } from '../color-reference';
 import { inferStep } from '../numeric';
@@ -31,12 +32,12 @@ import { checkButton, checkLabel, checkPlacement } from './rules';
 import { labelKindOf } from '../label-limits';
 import { REMOVED_PAD_AXIS } from '../pair';
 import { comesBackAs, parseRetired } from '../store/retired';
-import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, subjectFilePath, writeSubjectChanges, type FileEdit, type Json, type Subject, type Work } from './subjects';
+import { sameJson, CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, subjectFilePath, writeSubjectChanges, type FileEdit, type Json, type Subject, type Work } from './subjects';
 
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>] [--json]
                                                     add a control: declared in the source, labelled and placed in the
                                                     Subject file; prints the path to read it by. Types and values:
-                                                      slider <default> <min> <max> [<step>]   toggle [true|false]   seed [<integer>]
+                                                      slider <default> <min> <max> [<step>]   toggle [true|false]   seed [<integer>] [--rules <json>]
                                                       text [<default>]   color [<default>]   transition [<json>]   action
                                                       select <option>... [--default <option>]  (option: value or value=label)
                                                       image [<url>...] [--default <url>]
@@ -55,7 +56,7 @@ type ControlType = (typeof TYPES)[number];
 const CONTROL_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
 const DEFAULT_TRANSITION = { type: 'spring', visualDuration: 0.3, bounce: 0.2 };
 
-type Options = { label?: string; section?: string; hint?: string; default?: string; file?: string; beside?: string; names?: string; lock?: 'locked' | 'unlocked'; noCode: boolean };
+type Options = { rules?: string; label?: string; section?: string; hint?: string; default?: string; file?: string; beside?: string; names?: string; lock?: 'locked' | 'unlocked'; noCode: boolean };
 
 /** A control as the command will declare it. `code` writes it in the source, given the quote and `as const` style there. */
 type Spec = {
@@ -77,6 +78,7 @@ type Site = { key: string; site: CallSite; rel: string; line: number };
 export async function add(work: Work, cwd: string, args: string[], json: boolean, subjects: Subject[]): Promise<string> {
   const { positional, options } = parseAddOptions(args);
   const [target, type, ...values] = positional;
+  if (options.rules !== undefined && (!target?.includes('.') || type !== 'seed')) throw new CommandError('--rules is for a Seed', 2);
   if (!target) throw new CommandError(`usage:\n${ADD_USAGE}`, 2);
   return target.includes('.')
     ? addControl(work, target, type, values, options, json, subjects)
@@ -86,7 +88,7 @@ export async function add(work: Work, cwd: string, args: string[], json: boolean
 function parseAddOptions(args: string[]): { positional: string[]; options: Options } {
   const options: Options = { noCode: false };
   const positional: string[] = [];
-  const valued = { '--label': 'label', '--section': 'section', '--hint': 'hint', '--default': 'default', '--file': 'file', '--beside': 'beside', '--names': 'names' } as const;
+  const valued = { '--rules': 'rules', '--label': 'label', '--section': 'section', '--hint': 'hint', '--default': 'default', '--file': 'file', '--beside': 'beside', '--names': 'names' } as const;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     const eq = arg.indexOf('=');
@@ -252,6 +254,17 @@ function subjectFileWithControl(
   if (isRecord(file.retired) && !Object.keys(file.retired).length) delete file.retired;
   if (spec.declared && isRecord(file.declared) && isRecord(file.declared.controls)) file.declared.controls[key] = spec.declared as unknown as Json;
 
+  if (spec.declared?.type === 'seed' && spec.declared.rules !== undefined) {
+    const current = file.values as Record<string, Json>;
+    const state = provisional(file, current);
+    if (!state || !isRecord(file.defaults)) throw new CommandError('Open the page to record the Subject declaration first.');
+    file.defaults[key] = spec.value!;
+    file.seedState = state;
+    for (const [path, generated] of Object.entries(state.generated)) {
+      if (sameJson(current[path], file.defaults[path])) current[path] = generated;
+    }
+  }
+
   const structure = file.structure ?? {};
   if (!isRecord(structure)) throw new CommandError(`"structure" in ${where} is not an object; fix it first`);
   if (section !== null) {
@@ -316,7 +329,12 @@ function parseSpec(name: string, type: ControlType, values: string[], options: O
       atMostOne();
       const value = Number(values[0] ?? 0);
       if (values[0]?.trim() === '' || !isSeed(value)) fail(`Seed expects ${SEED_RANGE}`);
-      return { type, value, declared: { type }, code: (q, asConst) => typed(q, asConst, type, { default: value }), summary: `seed ${value}` };
+      let rules: DeclaredControl['rules'];
+      if (options.rules !== undefined) {
+        try { rules = JSON.parse(options.rules); } catch { fail('--rules expects a JSON object'); }
+      }
+      return { type, value, declared: { type, ...(rules === undefined ? {} : { rules, ruleVersion: 1 }) },
+        code: (q, asConst) => typed(q, asConst, type, { default: value, rules }), summary: `seed ${value}` };
     }
     case 'slider': {
       const numbers = values.map(Number);
@@ -679,7 +697,7 @@ export async function copy(work: Work, args: string[], json: boolean, subjects: 
   const { positional, options } = parseAddOptions(args);
   if (positional.length !== 2) throw new CommandError('usage: dialstudio copy <subject> <new key> --label <English label>', 2);
   const [from, key] = positional;
-  if (options.file !== undefined || options.beside !== undefined || options.section !== undefined || options.hint !== undefined || options.default !== undefined || options.noCode) {
+  if (options.rules !== undefined || options.file !== undefined || options.beside !== undefined || options.section !== undefined || options.hint !== undefined || options.default !== undefined || options.noCode) {
     throw new CommandError('copy takes only --label; the copy goes right after the Subject it copies', 2);
   }
   if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);

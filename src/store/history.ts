@@ -7,15 +7,19 @@
 //   values of a locked pair, a click on a reset button.
 // - What one command wrote to Subject files: one `set` or `batch` shares a command ID and a fallback mtime.
 //   Watcher delivery can be much later. An intervening step on top still separates the changes.
+import type { SeedState } from '../seed-rules';
 import type { DialValue } from './DialStore';
 import { VALUE_HISTORY_LIMIT } from '../writer/protocol';
 
 export type PresetSelection = { before: string | null; after: string | null };
-export type HistoryChange = { panelId: string; path: string; before: DialValue; after: DialValue; preset?: PresetSelection };
+export type HistoryChange = { panelId: string; path: string; before: DialValue; after: DialValue; preset?: PresetSelection;
+  /** Before first mount no callback exists to recompute this from a Seed. */
+  generation?: { before?: SeedState; after?: SeedState };
+};
 /** A value to put back: `before` of each change on undo, `after` on redo. */
-export type HistoryApply = { panelId: string; path: string; value: DialValue; preset?: string | null };
+export type HistoryApply = { panelId: string; path: string; value: DialValue; preset?: string | null; generation?: SeedState };
 
-type Step = Map<string, HistoryChange> & { gesture?: string };
+type Step = Map<string, HistoryChange> & { gesture?: string; revision?: Revision };
 
 // The CLI timestamps the staged files with one Date (whole milliseconds). Some file systems truncate
 // the seconds passed to utimes to microseconds. Only unstamped writes, such as a git checkout,
@@ -84,12 +88,25 @@ export class ValueHistory {
       if (key) this.open = { step, key };
       else if (this.open?.key !== 'gesture') this.open = null;
     }
-    if (revision !== null && this.fromFiles?.step !== step) this.fromFiles = { step, revision };
+    if (revision !== null && this.fromFiles?.step !== step) {
+      step.revision = revision;
+      this.fromFiles = { step, revision };
+    }
+    this.merge(step, changes);
+    this.undone = [];
+  }
+
+  /** An absent Subject can finish a command after intervening edits. */
+  complete(revision: Revision, changes: HistoryChange[]) {
+    const step = this.done.slice().reverse().find(step => step.revision === revision);
+    if (step) this.merge(step, changes);
+  }
+
+  private merge(step: Step, changes: HistoryChange[]) {
     for (const change of changes) {
       const earlier = step.get(keyOf(change));
       step.set(keyOf(change), earlier ? { ...earlier, after: change.after } : change);
     }
-    this.undone = [];
     // A drag that came back where it began, or typing taken back in the field, changed nothing: no step for it.
     if ([...step.values()].every((change) => this.same(change.before, change.after))) {
       this.done.splice(this.done.lastIndexOf(step), 1);
@@ -105,7 +122,7 @@ export class ValueHistory {
     const step = this.done.pop();
     if (!step) return null;
     this.undone.push(step);
-    return [...step.values()].map(({ panelId, path, before, preset }) => ({ panelId, path, value: before, preset: preset?.before }));
+    return [...step.values()].map(({ panelId, path, before, preset, generation }) => ({ panelId, path, value: before, preset: preset?.before, generation: generation?.before }));
   }
 
   /** The values to put back to redo the last undone step, or null when there is none. */
@@ -115,6 +132,6 @@ export class ValueHistory {
     const step = this.undone.pop();
     if (!step) return null;
     this.done.push(step);
-    return [...step.values()].map(({ panelId, path, after, preset }) => ({ panelId, path, value: after, preset: preset?.after }));
+    return [...step.values()].map(({ panelId, path, after, preset, generation }) => ({ panelId, path, value: after, preset: preset?.after, generation: generation?.after }));
   }
 }

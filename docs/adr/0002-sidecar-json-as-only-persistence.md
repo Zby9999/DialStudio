@@ -56,3 +56,9 @@ When a page writes the exact contents an external edit already put on disk, the 
 - **Removing a control keeps its tuned value.** Ticket #6 dropped a removed control's value from the file, which lost tuning whenever a control was removed and put back. Now the page moves a tuned value to `retired` in the file (`src/store/retired.ts`, `RetiredValue` in `src/writer/protocol.ts`), with its default and the declaration it had, and takes it back when a control of that key and type is declared again; what comes back is reconciled by Ticket #6's rules. The page applies this on registration, hot update and file adoption, so a value an agent writes back into `values` from a stale copy is retired again.
 - **Merging.** The page's bridge merges `retired` entry by entry, as it merges `values`.
 - **Deleting is explicit.** Only `dialstudio discard` (`src/cli/discard.ts`) deletes retired values; `save` writes declared values only.
+
+## Seed defaults (#161)
+
+`defaults` always mirrors source. The optional `seedState` records the current Seed and its generated defaults, including provisional results until a mounted page runs the callback. An explicit edit to a provisional value can be significant even when the value stays the same. The CLI publishes that metadata change, too. A page normalizes it through the existing guarded writer. The production payload carries the same comparison data.
+
+[ADR 0006](0006-seed-rule-randomization.md) defines which values Save can promote and which removed values retire. Both decisions need the effective defaults for the choice that produced the current values.

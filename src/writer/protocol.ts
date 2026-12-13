@@ -87,6 +87,10 @@ export const MAX_SUBJECT_FILE = 1_000_000;
  */
 export type DeclaredControl = {
   type: 'slider' | 'seed' | 'toggle' | 'transition' | 'select' | 'color' | 'image' | 'text' | 'pair';
+  rules?: import('../seed').SeedRules;
+  hasDerive?: true;
+  ruleVersion?: 1;
+  allowedTokens?: string[];
   min?: number;
   max?: number;
   step?: number;

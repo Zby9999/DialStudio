@@ -4,6 +4,7 @@
 // the rest on the clipboard as the usual Copy prompt. This module also owns
 // what both buttons show: words, icons, timing, and the result held across a
 // remount or reload. source-actions.ts renders them.
+import { saveable } from './seed';
 import { DialStore, sameDialValue } from './store/DialStore';
 import { callListeners, pageSingleton } from './store/shared';
 import type { ControlMeta, DialValue } from './store/DialStore';
@@ -54,7 +55,10 @@ function sourceEditPaths(panelId: string): string[] {
   const values = DialStore.getValues(panelId);
   const defaults = DialStore.getDefaults(panelId);
   if (!defaults) return [];
-  return Object.keys(defaults).filter((path) => path in values && !sameDialValue(values[path], defaults[path]));
+  const effective = DialStore.getEffectiveDefaults?.(panelId) ?? defaults;
+  const controls = controlsByPath(DialStore.getPanel(panelId)?.controls ?? []);
+  return Object.keys(defaults).filter(path => path in values &&
+    saveable(controls.get(path)?.control.type === 'seed', values[path], defaults[path], effective[path], sameDialValue));
 }
 
 /** How many values differ from what the source declares; a button disables itself at 0. */

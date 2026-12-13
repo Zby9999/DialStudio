@@ -6,6 +6,8 @@
 // it to the page, which shows the new value without a reload or a hot update and highlights the control
 // (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
 // simply there for the next page load.
+import { currentSeed, provisional } from './seed';
+import type { SeedState } from '../seed-rules';
 import { missingVariantDefault } from '../seed';
 import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from './archive';
 import { DISCARD_USAGE, discard } from './discard';
@@ -210,9 +212,10 @@ function get(subjects: Subject[], args: string[], json: boolean): string {
       items.push(subjectJson(subject, subject.controls, subject.retired));
       continue;
     }
-    const { control } = resolveControl(subjects, name);
-    lines.push(`${control.path} = ${valueText(control)}\n`);
-    items.push({ path: control.path, value: control.value, default: control.default });
+    const { subject, control } = resolveControl(subjects, name);
+    const state = currentSeed(subject);
+    lines.push(`${control.path} = ${valueText(control)}${seedText(state, control)}\n`);
+    items.push({ path: control.path, value: control.value, default: control.default, ...seedInfo(state, control) });
   }
   return json ? JSON.stringify(items) + '\n' : lines.join('');
 }
@@ -260,12 +263,22 @@ function set(subjects: Subject[], args: string[], json: boolean, stage: StageSub
   if (selecting) for (const subject of subjects) {
     if (!bySubject.has(subject)) bySubject.set(subject, Object.create(null));
   }
+  const states = new Map<Subject, SeedState>();
   // A locked pair keeps its two values equal (src/pair.ts): the value set carries the other along.
   for (const [subject, values] of bySubject) {
-    const defaults = selecting ? variantDefaults(subject) : undefined;
+    const prior = currentSeed(subject);
+    const state = selecting ? provisional(subject.file, { ...subject.file.values, ...values }) : prior;
+    const defaults = selecting ? { ...variantDefaults(subject), ...state?.generated } : undefined;
     for (const note of keepPairsLocked(subject, values, defaults)) {
       const change = changes.find((candidate) => candidate.subject === subject && candidate.control.key === note.on);
       if (change) change.note = change.note ? `${change.note}; ${note.text}` : note.text;
+    }
+    if (state) {
+      if (state.pending) {
+        const explicit = Object.keys(values).filter(k => k !== state.key);
+        state.pending = { explicitKeys: [...new Set([...state.pending.explicitKeys, ...explicit])] };
+      }
+      states.set(subject, state);
     }
     if (defaults) for (const [key, value] of Object.entries(defaults)) {
       if (!Object.hasOwn(values, key)) values[key] = value;
@@ -279,13 +292,17 @@ function set(subjects: Subject[], args: string[], json: boolean, stage: StageSub
     }
   }
   for (const [subject, values] of bySubject) {
-    if (!selecting && !Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) continue;
-    stage(subject, { ...subject.file, values: { ...subject.file.values, ...values } }, `setting values of ${subject.key}`, selecting);
+    const state = states.get(subject);
+    if (!selecting && sameJson(state ?? null, subject.file.seedState ?? null) && !Object.entries(values).some(([key, value]) => !sameJson(subject.file.values[key] ?? null, value))) continue;
+    stage(subject, { ...subject.file, ...(state ? { seedState: state } : {}), values: { ...subject.file.values, ...values } }, `setting values of ${subject.key}`, selecting);
   }
-  if (json) return JSON.stringify(changes.map(({ control, value }) => ({ path: control.path, from: control.value, to: value }))) + '\n';
+  const pendingSubjects = [...states].filter(([, state]) => state.pending).map(([s]) => s.key);
+  if (json) return JSON.stringify(changes.map(({ control, value }) => ({ path: control.path, from: control.value, to: value,
+    ...(pendingSubjects.length ? { derivePending: true, pendingSubjects } : {}) }))) + '\n';
   return changes.map(({ control, value, note }) => sameJson(control.value, value)
     ? `${control.path} = ${show(value)} (unchanged)\n`
-    : `${control.path} ${show(control.value)} → ${show(value)}${note ? ` (${note})` : ''}\n`).join('');
+    : `${control.path} ${show(control.value)} → ${show(value)}${note ? ` (${note})` : ''}\n`).join('') +
+    (pendingSubjects.length ? `Seed derive pending for ${pendingSubjects.join(', ')}. Open the page to finish calculation.\n` : '');
 }
 
 function variantDefaults(subject: Subject) {
@@ -321,7 +338,7 @@ function keepPairsLocked(subject: Subject, values: Record<string, Control['value
       if (!sameJson(merged[to] ?? null, values[from])) {
         values[to] = values[from];
         notes.push({ on: from, text: `locked: ${path(to)} too` });
-      }
+      } else values[to] = values[from];
     } else if (pair.key in values && !sameJson(merged[b] ?? null, merged[a] ?? null)) {
       notes.push({ on: pair.key, text: `${path(b)} follows ${path(a)}: ${show(merged[b] ?? null)} → ${show(merged[a] ?? null)}` });
       values[b] = merged[a];
@@ -334,7 +351,21 @@ function keepPairsLocked(subject: Subject, values: Record<string, Control['value
  * The Subject's line, then a line per control; controls in a Section come under a `section "<label>"` line. Retired
  * values (issue #74) come last, each on a `retired` line with the declaration its control had.
  */
+function seedInfo(state: SeedState | undefined, control: Control) {
+  if (!state) return {};
+  return {
+    effectiveDefault: state.key === control.key ? state.seed : state.generated[control.key] ?? control.default,
+    generated: Object.hasOwn(state.generated, control.key),
+    derivePending: !!state.pending,
+  };
+}
+
+function seedText(state: SeedState | undefined, control: Control) {
+  return state ? ` (Seed default ${JSON.stringify(seedInfo(state, control).effectiveDefault)}${state.pending ? ', derive pending' : ''})` : '';
+}
+
 function subjectText(subject: Subject, controls: Control[], retired: Control[], brief = false): string {
+  const state = brief ? undefined : currentSeed(subject);
   const name = subject.label === null
     ? `${subject.key} (no declaration yet: open the page once to record types and ranges)`
     : `${subject.key} ${JSON.stringify(subject.label)}`;
@@ -351,7 +382,7 @@ function subjectText(subject: Subject, controls: Control[], retired: Control[], 
     section = control.section;
     const indent = (section === null ? '  ' : '    ') + (control.pair === null ? '' : '  ');
     // A pair without a lock has no value of its own.
-    const value = brief || (control.type === 'pair' && !control.declared?.lock) ? '' : ` = ${valueText(control)}`;
+    const value = brief || (control.type === 'pair' && !control.declared?.lock) ? '' : ` = ${valueText(control)}${seedText(state, control)}`;
     const declaration = control.pair === null ? declarationText(control, brief) : `value of ${control.pair}`;
     return `${opens}${indent}${control.key}${label}${value} ${declaration}${hint}\n`;
   }).join('') + retired.map((control) => {
@@ -363,19 +394,21 @@ function subjectText(subject: Subject, controls: Control[], retired: Control[], 
 }
 
 function subjectJson(subject: Subject, controls: Control[], retired: Control[]) {
+  const state = currentSeed(subject);
   const declaration = (control: Control) => {
     const extra: Record<string, unknown> = {};
-    for (const field of ['min', 'max', 'step', 'options', 'keys', 'ranges', 'lock'] as const) if (control.declared?.[field] !== undefined) extra[field] = control.declared[field];
+    for (const field of ['min', 'max', 'step', 'options', 'keys', 'ranges', 'lock', 'ruleVersion', 'rules', 'hasDerive', 'allowedTokens'] as const) if (control.declared?.[field] !== undefined) extra[field] = control.declared[field];
     if (control.pair !== null) extra.pair = control.pair;
     return extra;
   };
   return {
     key: subject.key,
+    ...(state ? { seedState: state, derivePending: !!state.pending } : {}),
     label: subject.label,
     archived: subject.archived,
     capacity: capacity(subject.sections.length, MAX_SECTIONS_PER_SUBJECT),
     sections: subject.sections.map((section) => ({ ...section, capacity: capacity(section.controls.length, MAX_CONTROLS_PER_SECTION) })),
-    controls: controls.map((control) => ({ key: control.key, path: control.path, label: control.label, hint: control.hint, section: control.section, type: control.type, value: control.value, default: control.default, ...declaration(control) })),
+    controls: controls.map((control) => ({ key: control.key, path: control.path, label: control.label, hint: control.hint, section: control.section, type: control.type, value: control.value, default: control.default, ...seedInfo(state, control), ...declaration(control) })),
     ...(retired.length ? { retired: retired.map((control) => ({ key: control.key, path: control.path, label: control.label, value: control.value, default: control.default, type: control.type, ...declaration(control) })) } : {}),
   };
 }

@@ -12,6 +12,8 @@
 // A value whose declaration can't be written (built by a function, read from a name other code reads too, an
 // uploaded image, ...) is reported on a line of its own with the reason, and the command exits 1: nothing is
 // skipped silently. Its default stays what it was, in the source and in the file.
+import { currentSeed } from './seed';
+import { saveable } from '../seed';
 import path from 'node:path';
 import { applyToSource, type ApplyEdit, type ApplyResultEntry, type WireControl } from '../source';
 import { DECLARING, Loader, findCallSites, lineOf } from '../source/module';
@@ -42,6 +44,9 @@ export async function save(work: Work, subjects: Subject[], args: string[], json
   const targets = all ? subjects : [...new Set(names)].map((key) => findSubject(subjects, key));
   if (!targets.length) return { out: 'no Subjects yet: open the page with the dev server once so they get files\n', notSaved: 0 };
 
+  for (const target of targets) {
+    if (currentSeed(target)?.pending) throw new CommandError(`${target.key}: Seed derive pending. Open the page to finish calculation before Save.`);
+  }
   const reports: Report[] = [];
   // One Subject at a time, each written before the next is read: two Subjects may be declared in one file.
   for (const subject of targets) reports.push(await saveSubject(work, subject));
@@ -62,7 +67,9 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
   const values = subject.file.values;
   const defaults = isRecord(subject.file.defaults) ? subject.file.defaults : {};
   // The values that differ from their defaults, in the order the code declares them (a pair's lock, then its values).
-  const changed = declarationOrder(subject).filter((control) => control.key in values && !sameJson(values[control.key], defaults[control.key] ?? null));
+  const state = currentSeed(subject);
+  const changed = declarationOrder(subject).filter(({ key, type }) => key in values &&
+    saveable(type === 'seed', values[key], defaults[key] ?? null, state?.generated[key] ?? defaults[key] ?? null, sameJson));
   if (!changed.length) return report;
   const change = (control: Control) => ({ path: control.path, from: defaults[control.key] ?? null, to: values[control.key], ...(control.type === 'pair' ? { lock: true as const } : {}) });
   const notSaved = (control: Control, reason: string) => report.notSaved.push({ ...change(control), reason });

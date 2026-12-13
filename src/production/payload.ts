@@ -8,14 +8,14 @@ type Values = Record<string, unknown>;
 export const isRecord = (value: unknown): value is Values => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A Subject file reduced to what production needs (its values and the defaults they were reconciled against), or null when it holds no values. */
-export function valuesFileOf(file: unknown): { values: Values; defaults?: Values } | null {
+export function valuesFileOf(file: unknown): { values: Values; defaults?: Values; seedState?: Values } | null {
   if (!isRecord(file) || !isRecord(file.values)) return null;
-  return { values: file.values, ...(isRecord(file.defaults) ? { defaults: file.defaults } : {}) };
+  return { values: file.values, ...(isRecord(file.seedState) ? { seedState: file.seedState } : {}), ...(isRecord(file.defaults) ? { defaults: file.defaults } : {}) };
 }
 
 /** The payload for a work's Subject files (compact JSON text keyed by Subject), as one JSON string. */
 export function productionPayload(subjects: Record<string, string>): string {
-  const out: Record<string, { values: Values; defaults?: Values }> = {};
+  const out: Record<string, { values: Values; defaults?: Values; seedState?: Values }> = {};
   for (const subject of Object.keys(subjects).sort()) {
     try {
       const file = valuesFileOf(JSON.parse(subjects[subject]));

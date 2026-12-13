@@ -284,7 +284,7 @@ export function synthDecl(c: WireControl, v: unknown, q: string, asConst: boolea
       if (isNum(c.step) && c.step !== inferred) parts.push(fmtNumber(c.step));
       return `[${parts.join(', ')}]`;
     }
-    case 'seed': return obj('seed', { default: v });
+    case 'seed': return skip('cannot synthesize a Seed without its rules and derive callback');
     case 'toggle': return String(v);
     case 'text': return obj('text', { default: v, placeholder: c.placeholder });
     case 'color': return obj('color', { default: v });
@@ -529,6 +529,7 @@ export function writeControl(ctx: Ctx, plan: Plan, pos: Ref, edit: ApplyEdit, ch
     return { ...o, note: `the explicit key declares ${describeKinds(kinds)}, so a later spread supplies this control; ${o.note}` };
   }
   const current = controlDefault(evalStatic(ctx.loader, pos.mod, pos.node));
+  if (edit.control.type === 'seed' && current !== edit.expected) return skip(CHANGED);
   if (current === UNKNOWN && !unknownMayBe(ctx, pos, edit.expected)) return skip(CHANGED);
   if (current !== UNKNOWN && !near(current, edit.expected)) {
     if (uncertain && override) {
@@ -603,6 +604,9 @@ function declare(ctx: Ctx, plan: Plan, pos: Ref, edit: ApplyEdit, chain: Ref[], 
       return writeScalar(ctx, plan, pos, v as number, chain, num(sliderDecimals(c)));
     }
     case 'seed':
+      if (node.type === 'ObjectExpression' && node.properties.some((p: N) => p.type === 'SpreadElement' || p.computed)) {
+        return skip('cannot safely change a Seed with spread or computed fields');
+      }
       return node.type === 'ObjectExpression' ? writeDefault(ctx, plan, { mod, node }, v as number, comp.chain) : skip(CHANGED);
     case 'toggle': return writeScalar(ctx, plan, pos, v as boolean, chain, () => String(v));
     case 'text': case 'color': case 'select': case 'image': {
@@ -727,6 +731,9 @@ export function writeConfigPath(ctx: Ctx, plan: Plan, root: Ref, segs: string[],
   const leaf = segs[segs.length - 1];
   const hit = findKey(ctx.loader, obj.mod, obj.node, leaf);
   const q = objectQuote(obj.node, ctx.quote);
+  if (edit.control.type === 'seed' && (uncertain || hit.where !== 'prop' || !hit.certain)) {
+    return skip('cannot safely change a Seed supplied by a spread or dynamic declaration');
+  }
   const appendOverride = (): Outcome => {
     const props = obj.node.properties as N[];
     const anchor = props.filter((p) => p.type === 'SpreadElement').pop() ?? null;

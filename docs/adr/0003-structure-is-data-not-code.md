@@ -16,3 +16,7 @@ Reading the code alone does not show labels and grouping; `dialstudio list` does
 
 - **Archived is `structure.archived: true`** in the Subject's file, read by `isArchived` in `src/store/structure.ts` for the page and the command line. `dialstudio archive|restore <subject>...` (`src/cli/archive.ts`) change only that field.
 - **Not undoable.** Undo covers values only (#16); archiving and restoring are not on the stack.
+
+## Seed rules (#161)
+
+A Seed rule affects the value a control starts with. It belongs to the code declaration, alongside its range, and names a flat value key within the Subject. Moving that control between Sections or editing its label leaves its result unchanged. The file mirrors declarative rules and records the presence of a callback. Only the page runs the callback. See [ADR 0006](0006-seed-rule-randomization.md).

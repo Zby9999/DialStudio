@@ -71,7 +71,7 @@ export type {
   ImageConfig,
   ImageOption,
   TextConfig,
-  SeedConfig,
+  SeedConfig, SeedRule, SeedRules, SeedRuleValue, SeedDerive, SeedRulesFor, SeedPatch,
   SubjectFile,
   SubjectFileBridge,
   ShortcutConfig,

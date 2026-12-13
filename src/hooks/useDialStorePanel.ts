@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { connectStageWriter } from '../workbench/stage';
-import { DialStore } from '../store/DialStore';
+import { DialStore, signatureValue } from '../store/DialStore';
 import { isDevDefault } from '../env';
 import type { DialConfig, DialValue, ShortcutConfig } from '../store/DialStore';
 
@@ -17,7 +17,7 @@ export interface UseDialStorePanelOptions {
 export function useSerialized(value: unknown): string {
   const ref = useRef<{ value: unknown; text: string }>();
   if (!ref.current || !Object.is(ref.current.value, value)) {
-    ref.current = { value, text: JSON.stringify(value) };
+    ref.current = { value, text: JSON.stringify(value, signatureValue) };
   }
   return ref.current.text;
 }
