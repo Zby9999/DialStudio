@@ -4,14 +4,10 @@ import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { dialstudio, until } from './host-checks.mjs';
-import { dragSize, sizeSlider } from './studio-workbench.mjs';
+import { dragSize, listWorks, sizeSlider } from './studio-workbench.mjs';
 
 // Two named workbenches running the same React module on the same Vite server.
 export async function checkWorkCommands({ browser, base, project, cli }) {
-  const manifest = path.join(project, 'dialstudio/studio.json');
-  const list = (...ids) => fs.writeFileSync(manifest, JSON.stringify({
-    works: ids.map(id => ({ id, title: id, url: '/' })),
-  }));
   const file = id => path.join(project, 'dialstudio/works', id, 'hero.json');
   const read = id => JSON.parse(fs.readFileSync(file(id), 'utf8'));
   const source = () => fs.readFileSync(path.join(project, 'main.js'), 'utf8');
@@ -37,7 +33,7 @@ export async function checkWorkCommands({ browser, base, project, cli }) {
     await reaches(40, 8);
     return { page, reaches };
   }
-  list('day', 'night');
+  listWorks(project, 'day', 'night');
   const day = await open('day');
   const night = await open('night');
   const tuned = await dragSize(day.page, 0.76);
@@ -116,7 +112,7 @@ export async function checkWorkCommands({ browser, base, project, cli }) {
   const guard = fs.mkdtempSync(path.join(project, '.dialstudio-publish-' + process.pid + '-'));
   try {
     await clickSaveWhileBusy(project, save, source, guard);
-    list('night');
+    listWorks(project, 'night');
   } finally {
     fs.rmdirSync(guard);
   }

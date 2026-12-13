@@ -10,7 +10,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
-import { dragSize, sizeSlider } from './lib/studio-workbench.mjs';
+import { dragSize, listWorks, sizeSlider } from './lib/studio-workbench.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -112,9 +112,7 @@ try {
 
   // Two live Works share the React module. Add publishes one declaration,
   // while each Work supplies its own label and current value.
-  fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
-    works: ['day', 'night'].map(id => ({ id, title: id, url: '/' })),
-  }));
+  listWorks(project, 'day', 'night');
   const night = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   night.on('pageerror', error => errors.push(error.message));
   const named = (id, key) => JSON.parse(fs.readFileSync(path.join(project, 'dialstudio/works', id, key + '.json'), 'utf8'));

@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { listWorks } from './lib/studio-workbench.mjs';
 import { checkSuccessiveSets } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
@@ -278,9 +279,7 @@ try {
   }
 
   // The same stage in a named Work has its own history and file notifications.
-  fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
-    works: ['default', 'night'].map(id => ({ id, title: id, url: '/' })),
-  }));
+  listWorks(project, 'default', 'night');
   const night = await browser.newPage();
   night.on('pageerror', error => errors.push(error.message));
   await night.goto(`${origin}/__dialstudio?work=night`);

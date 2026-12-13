@@ -153,8 +153,9 @@ function parseOptions(command: string, argv: string[]) {
       args.push(...argv.slice(i + 1));
       break;
     }
-    // A trailing token name is an existing set value, with no id after it.
-    if (command === 'set' && args.length % 2 && arg === '--work' && i === argv.length - 1) args.push(arg);
+    // In a set pair the bare CSS token belongs to the preceding key.
+    // A Work selector can precede the pairs, follow them or go between them.
+    if (command === 'set' && args.length % 2 === 1 && arg === '--work') args.push(arg);
     else if (arg === '--json') json = true;
     else if (arg === '--root') {
       root = argv[++i];

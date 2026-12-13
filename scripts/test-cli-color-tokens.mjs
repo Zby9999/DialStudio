@@ -93,6 +93,22 @@ try {
     assert.equal(hero().values.title, '--work');
   });
 
+  test('set: --work in a value position survives JSON, later controls and a Work selection', () => {
+    setTokens(['--work']);
+    ok(['set', 'hero.tint', '#123456']);
+    assert.deepEqual(JSON.parse(ok(['set', 'hero.tint', '--work', '--json'])), [
+      { path: 'hero.tint', from: '#123456', to: 'var(--work)' },
+    ]);
+    ok(['set', 'hero.tint', '#abcdef']);
+    ok(['set', 'hero.tint', '--work', 'hero.size', '42']);
+    assert.equal(hero().values.tint, 'var(--work)');
+    assert.equal(hero().values.size, 42);
+    ok(['set', 'hero.tint', '--work', '--work', 'default', 'hero.title', '--work', '--json']);
+    assert.equal(hero().values.title, '--work');
+    ok(['batch', '--work=default', JSON.stringify([['set', 'hero.tint', '--work', 'hero.size', '41']])]);
+    assert.equal(hero().values.size, 41);
+  });
+
   console.log(`CLI color tokens: ${passed} checks passed`);
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });

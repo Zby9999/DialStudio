@@ -13,7 +13,7 @@ import path from 'node:path';
 import { createServer } from 'vite';
 import { clickSaveWhileBusy } from './lib/cli-workbench.mjs';
 import { duringPublication } from './lib/paused-publication.mjs';
-import { dragSize, sizeSlider } from './lib/studio-workbench.mjs';
+import { dragSize, listWorks, sizeSlider } from './lib/studio-workbench.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -210,9 +210,7 @@ try {
 
   // Reverse the CLI/workbench race. Add owns the project guard before Save
   // reads card.js. This fixture accepts the hot update without a full reload.
-  fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
-    works: ['day', 'night'].map(id => ({ id, title: id, url: '/' })),
-  }));
+  listWorks(project, 'day', 'night');
   const namedCard = id => JSON.parse(source(`dialstudio/works/${id}/card.json`));
   await page.goto(`${origin}/__dialstudio?work=day`);
   await sizeSlider(page).waitFor();
