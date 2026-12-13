@@ -54,15 +54,21 @@ export function viteTiming(pathname: string, server: ViteDevServer) {
         }
         const current = stamps.join(',');
         const previous = inputs.get(mod);
-        // Also reject an in-flight first capture invalidated before its
-        // initial validation. Subsequent edits use the actual input stamps.
-        let generation = previous?.generation ?? (mod.lastInvalidationTimestamp || mod.lastHMRTimestamp || 0);
+        // A transform can change without touching any previously loaded
+        // file (for example, adding a match to import.meta.glob). Preserve
+        // Vite's invalidations except for inlined CSS, checked directly.
+        // Vite rebuilds inline module proxies on every HTML request even
+        // with unchanged source. Only hot updates matter for those proxies.
+        const invalidated = mod.url.includes('?html-proxy') ? mod.lastHMRTimestamp || 0
+          : Math.max(mod.lastInvalidationTimestamp || 0, mod.lastHMRTimestamp || 0);
+        const inlineCSS = mod.type === 'css' && stamps.length > 1;
+        let generation = inlineCSS && previous ? previous.generation : invalidated;
         if (!previous && !mod.transformResult && !generation) continue;
         if (previous && previous.stamps !== current) {
           // A reopen can beat the watcher. Drop the stale transform, but
           // don't count the later watcher notification as a second edit.
           if (mod.transformResult) server.moduleGraph.invalidateModule(mod);
-          generation++;
+          generation = inlineCSS ? generation + 1 : Math.max(generation, mod.lastInvalidationTimestamp || 0);
         }
         inputs.set(mod, { stamps: current, generation });
         transformed += generation;

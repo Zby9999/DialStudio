@@ -35,13 +35,22 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
   const ink = green => fs.writeFileSync(file('ink.js'), 'self.green = ' + green + ';');
   ink(72);
   fs.writeFileSync(file('painter.js'), 'importScripts("ink.js"); postMessage(self.green);');
+  fs.mkdirSync(file('layers'));
+  fs.writeFileSync(file('layers.js'), "export const layers = Object.keys(import.meta.glob('./layers/*.js')).length;");
   const script = host === 'worker' ? `<script>
     const painter = new Worker('painter.js');
     painter.onmessage = ({ data }) => { draw(data); painter.terminate(); };
     </script>` : `<script type="module">
-    import { Children } from 'react';
+    import { createElement } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { layers } from './layers.js';
     import './ink.js';
-    draw(Children.only ? self.green : 0);
+    const mount = document.createElement('main');
+    document.querySelector('canvas').replaceWith(mount);
+    createRoot(mount).render(createElement('canvas', {
+      style: { position: 'fixed', inset: 0, width: '100%', height: '100%' },
+      ref: node => { if (node) draw(self.green + 48 * layers); },
+    }));
     </script>`;
   for (const { id } of works) {
     fs.mkdirSync(path.dirname(hero(id)), { recursive: true });
@@ -65,7 +74,7 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
   else {
     vite = await createServer({ root: project, configFile: false, logLevel: 'error',
       plugins: host === 'optimized' ? [dialkit()] : [],
-      optimizeDeps: { include: ['react'] }, server: { host: '127.0.0.1', port: 0 } });
+      optimizeDeps: { include: ['react', 'react-dom/client'] }, server: { host: '127.0.0.1', port: 0 } });
     await vite.listen();
     if (host === 'forwarded') proxy = await startDevProxy({ root: project, target: { port: vite.httpServer.address().port } });
   }
@@ -103,7 +112,7 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
   await check('cold', ['/one.html', '/two.html'], 40, 72);
   assert.ok(dependencies.some(url => host === 'worker' ? url.endsWith('/ink.js') : url.includes('/.vite/deps/')));
   if (host !== 'worker') await check('warm', [], 40, 72);
-  if (vite) {
+  async function changeArtwork(before, after, change) {
     await page.locator('[data-work="one"]').click();
     const canvas = page.frameLocator('iframe.dialstudio-stage').locator('canvas');
     const shown = green => until(async () => {
@@ -111,13 +120,20 @@ for (const host of ['optimized', 'forwarded', 'worker']) await test(host, async 
       const p = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4;
       return data[p + 1] === green;
     }, 'the live stage shows green ' + green);
-    await shown(72);
-    ink(164);
-    await shown(164);
-  } else ink(164);
+    await shown(before);
+    change();
+    await shown(after);
+  }
+  if (vite) await changeArtwork(72, 164, () => ink(164));
+  else ink(164);
   await check('import changed', ['/one.html'], 40, 164, !!vite);
   dialstudio(path.join(root, 'dist/writer/cli.js'), project, 'set', 'hero.size', '84', '--work', 'one');
   assert.equal(JSON.parse(fs.readFileSync(hero('one'))).values.size, 84);
   await check('CLI edit', ['/one.html'], 84, 164);
   if (host !== 'worker') await check('edited warm', [], 84, 164);
+  if (host === 'optimized') {
+    await changeArtwork(164, 212, () => fs.writeFileSync(file('layers/extra.js'), 'export default 1;'));
+    await check('new glob match', ['/one.html'], 84, 212, true);
+    await check('new glob warm', [], 84, 212);
+  }
 });
