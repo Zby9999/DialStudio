@@ -11,6 +11,7 @@
 //   - the reply (paths relative to the project) and the terminal lines.
 import fs from 'node:fs';
 import path from 'node:path';
+import { publishSubjects } from '../writer/subject-publication';
 import { loadStudio } from '../studio/manifest';
 import { applyToSource, isNum, isObj } from '../source';
 import type { ApplyEdit, ApplyRequest, ApplyResult, ApplyResultEntry, SourceHost } from '../source';
@@ -148,6 +149,8 @@ export interface HostSource {
 
 export type WritingHost = SourceHost & {
   files: ProjectFiles;
+  /** Recheck the scan's inputs as well as every output before the first write. */
+  checkSources(outputs: { file: string }[]): void;
   /** Why `file` must not be written now (null: it may): read by this request, still a project file, unchanged since. */
   writable(file: string): string | null;
   /** Project files of a type the core cannot parse whose text names the panel next to a DialKit import. */
@@ -156,6 +159,7 @@ export type WritingHost = SourceHost & {
 
 export function createSourceHost(files: ProjectFiles, source: HostSource): WritingHost {
   const texts = new Map<string, string>();
+  const dependencies = new Set<string>();
   return {
     files,
     async candidates() {
@@ -163,6 +167,10 @@ export function createSourceHost(files: ProjectFiles, source: HostSource): Writi
     },
     read(file) {
       if (!files.isProjectFile(file)) return null;
+      // A later candidate may already have been parsed through an import.
+      // Its first read must stay the baseline through publication.
+      const previous = texts.get(file);
+      if (previous !== undefined) return previous;
       try {
         const text = fs.readFileSync(file, 'utf8');
         texts.set(file, text);
@@ -177,6 +185,16 @@ export function createSourceHost(files: ProjectFiles, source: HostSource): Writi
         return file && files.isProjectFile(file) ? file : null;
       } catch {
         return null;
+      }
+    },
+    dependOn(file) {
+      dependencies.add(file);
+    },
+    checkSources(outputs) {
+      const inputs = new Set([...dependencies, ...outputs.map(edit => edit.file)]);
+      for (const file of inputs) {
+        const why = this.writable(file);
+        if (why) throw new Error(`${relative(files, file)} can't be written (${why}); run the command again`);
       }
     },
     writable(file) {
@@ -244,18 +262,20 @@ export async function saveRequest(request: ApplyRequest, host: WritingHost, logg
   }
 
   const failedFiles = new Map<string, string>();
-  for (const { file } of result.files) {
-    const why = host.writable(file);
-    if (why) failedFiles.set(file, why);
-  }
   const written = new Set<string>();
-  for (const { file, text } of result.files) {
-    if (failedFiles.has(file)) continue;
+  if (result.files.length) {
     try {
-      fs.writeFileSync(file, text);
-      written.add(file);
+      await publishSubjects(host.files.realRoot, () => {
+        checkWork();
+        host.checkSources(result.files);
+        for (const { file, text } of result.files) {
+          fs.writeFileSync(file, text);
+          written.add(file);
+        }
+      });
     } catch (error) {
-      failedFiles.set(file, (error as NodeJS.ErrnoException).code ?? (error as Error).message);
+      const reason = error instanceof Error ? error.message : String(error);
+      for (const { file } of result.files) if (!written.has(file)) failedFiles.set(file, reason);
     }
   }
   const results = result.results.map((entry): ApplyResultEntry => {

@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { tsImport } from 'tsx/esm/api';
+import { dialstudio, heroFileText } from './lib/host-checks.mjs';
 
 const { loadStudio, workDirectory } = await tsImport('../src/studio/manifest.ts', import.meta.url);
 const { createSubjectFiles, watchReplacements } = await tsImport('../src/vite/subject-files.ts', import.meta.url);
-const { writeSubjectChanges } = await tsImport('../src/cli/subjects.ts', import.meta.url);
+const cli = path.resolve(import.meta.dirname, '../dist/writer/cli.js');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-manifest-'));
 const studio = path.join(root, 'dialstudio');
 const manifest = path.join(studio, 'studio.json');
@@ -72,9 +73,14 @@ try {
   const first = listen(a);
   const second = listen(b);
   const otherHost = listen(createSubjectFiles(root, 'one'));
+  // Keep the listeners connected before either Subject exists. Run all five
+  // commands before the event loop can deliver any filesystem events.
+  for (const files of [a, b]) {
+    fs.mkdirSync(files.dir, { recursive: true });
+    fs.writeFileSync(file(files), heroFileText({ size: 40, gap: 8 }));
+  }
   for (const [files, n] of [[a, 1], [b, 2], [a, 3], [b, 4], [a, 1]]) {
-    const edits = [{ file: file(files), text: text(n) }];
-    await writeSubjectChanges(edits, () => {}, edits);
+    dialstudio(cli, root, 'set', 'hero.size', String(n), '--work', files.work);
   }
   await Promise.all([a.snapshot(), b.snapshot()]);
   // Wait for the other host's actual inbox notification.

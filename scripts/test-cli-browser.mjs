@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { checkWorkCommands } from './lib/cli-workbench.mjs';
 import { heroFileText } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
@@ -187,6 +188,8 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`Command line, live: set reaches the page in ${latency} ms with no reload or hot update, flashes the control, the user wins a drag, React, vanilla and the workbench passed`);
+  await Promise.all([page.close(), vanilla.close(), bench.close()]);
+  await checkWorkCommands({ browser, base, project, cli });
 } finally {
   await browser.close();
   await server.close();

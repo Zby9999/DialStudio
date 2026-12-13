@@ -18,7 +18,7 @@ import { DECLARING, Loader, findCallSites, lineOf } from '../source/module';
 import { CHANGED } from '../source/panel';
 import { lockState } from '../pair';
 import { createFsHost } from '../writer/host';
-import { CommandError, checkUnchanged, findSubject, isRecord, sameJson, writeFiles, type Control, type Json, type Subject } from './subjects';
+import { CommandError, checkUnchanged, findSubject, isRecord, sameJson, writeSubjectChanges, type Control, type Json, type Subject, type Work } from './subjects';
 
 export const SAVE_USAGE = `  dialstudio save <subject>... | --all [--json]     make current values the code's defaults: write them into the
                                                     source where they are declared; each value that can't be
@@ -30,7 +30,7 @@ type NotSaved = { path: string; from: Json; to: Json; lock?: true; reason: strin
 type Report = { subject: string; label: string | null; files: string[]; saved: Saved[]; notSaved: NotSaved[] };
 
 /** The report, and how many values were not saved (the command exits 1 when any were not). */
-export async function save(project: string, subjects: Subject[], args: string[], json: boolean): Promise<{ out: string; notSaved: number }> {
+export async function save(work: Work, subjects: Subject[], args: string[], json: boolean): Promise<{ out: string; notSaved: number }> {
   const usage = 'usage: dialstudio save <subject>... | --all';
   const all = args.includes('--all');
   const names = args.filter((arg) => arg !== '--all');
@@ -44,7 +44,7 @@ export async function save(project: string, subjects: Subject[], args: string[],
 
   const reports: Report[] = [];
   // One Subject at a time, each written before the next is read: two Subjects may be declared in one file.
-  for (const subject of targets) reports.push(await saveSubject(project, subject));
+  for (const subject of targets) reports.push(await saveSubject(work, subject));
   const notSaved = reports.reduce((sum, report) => sum + report.notSaved.length, 0);
   if (json) return { out: JSON.stringify(reports) + '\n', notSaved };
   return { out: reports.map(reportText).join(''), notSaved };
@@ -56,7 +56,8 @@ export function notSavedError(count: number): string {
   return `error: ${count} value${one ? ' was' : 's were'} not saved; ${one ? 'its default stays as it was' : 'their defaults stay as they were'} (see "not saved" above)\n`;
 }
 
-async function saveSubject(project: string, subject: Subject): Promise<Report> {
+async function saveSubject(work: Work, subject: Subject): Promise<Report> {
+  const project = work.root;
   const report: Report = { subject: subject.key, label: subject.label, files: [], saved: [], notSaved: [] };
   const values = subject.file.values;
   const defaults = isRecord(subject.file.defaults) ? subject.file.defaults : {};
@@ -94,12 +95,6 @@ async function saveSubject(project: string, subject: Subject): Promise<Report> {
     entries = entries.map((entry) => ({ path: entry.path, status: 'skipped', reason: why }));
     result.site = timeline;
   }
-  // Every file is checked before any is written, and the Subject file with them: all of it is written, or none.
-  const refused = result.files.map(({ file }) => ({ file, why: host.writable(file) })).filter(({ why }) => why);
-  if (refused.length) {
-    const why = refused.map(({ file, why }) => `${where(file)} can't be written (${why})`).join('; ');
-    entries = entries.map((entry) => (entry.status === 'written' ? { path: entry.path, status: 'skipped', reason: `${why}; run the command again` } : entry));
-  }
   const written = entries.filter((entry) => entry.status === 'written');
   const nextDefaults: Record<string, Json> = { ...defaults };
   for (const entry of written) nextDefaults[entry.path] = values[entry.path];
@@ -111,10 +106,13 @@ async function saveSubject(project: string, subject: Subject): Promise<Report> {
   }
   if (written.length) {
     try {
-      // A running page may have written the file (a drag) since it was read: then start over rather than lose that.
-      checkUnchanged(subject, `saving ${subject.key}`);
       const file = { ...subject.file, defaults: nextDefaults, ...(declared === undefined ? {} : { declared }) };
-      writeFiles([{ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' }, ...result.files]);
+      const writes = [{ file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' }, ...result.files];
+      host.checkSources(result.files);
+      await writeSubjectChanges(work, writes, () => {
+        checkUnchanged(subject, `saving ${subject.key}`);
+        host.checkSources(result.files);
+      });
       subject.file = file;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);

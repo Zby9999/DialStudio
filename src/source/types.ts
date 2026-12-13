@@ -5,6 +5,8 @@ export interface SourceHost {
   candidates(): Promise<string[]> | string[];
   /** Full text of a file, or null when it cannot be read. */
   read(file: string): Promise<string | null> | string | null;
+  /** Record a module used to identify a declaration or resolve its configuration. */
+  dependOn?(file: string): void;
   /** Resolve an import specifier from an importer to a project file, or null: relative ('./config'), or a project alias ('@/config') the host knows. */
   resolve(specifier: string, importer: string): Promise<string | null> | string | null;
 }

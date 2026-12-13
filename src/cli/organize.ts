@@ -11,7 +11,7 @@
 import { arrange, type SectionData } from '../store/structure';
 import { checkCapacity, checkLabel } from './rules';
 import { labelKindOf } from '../label-limits';
-import { CommandError, findSubject, isRecord, resolveControl, type StageSubjectEdit, type Control, type Json, type Subject } from './subjects';
+import { CommandError, findSubject, isRecord, subjectLocation, resolveControl, type StageSubjectEdit, type Control, type Json, type Subject } from './subjects';
 
 export const ORGANIZE_COMMANDS = ['move', 'label', 'hint', 'section'] as const;
 export type OrganizeCommand = (typeof ORGANIZE_COMMANDS)[number];
@@ -59,7 +59,7 @@ type RawSection = Record<string, Json> & { label: Json; controls: Json[] };
 /** A copy of the Subject's file and its `structure`, with `sections` a list and `controls` an object, or a refusal. */
 function editable(subject: Subject) {
   const file = structuredClone(subject.file);
-  const where = `dialstudio/works/default/${subject.key}.json`;
+  const where = subjectLocation(subject);
   const structure = file.structure ?? {};
   if (!isRecord(structure)) throw new CommandError(`"structure" in ${where} is not an object; fix it first`);
   const sections = structure.sections ?? [];

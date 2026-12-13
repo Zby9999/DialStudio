@@ -10,7 +10,7 @@ import { ARCHIVE_COMMANDS, ARCHIVE_USAGE, archive, type ArchiveCommand } from '.
 import { DISCARD_USAGE, discard } from './discard';
 import { ORGANIZE_COMMANDS, ORGANIZE_USAGE, organize } from './organize';
 import { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT, capacity } from './rules';
-import { CommandError, findProject, findSubject, parseValue, readSubjects, resolveControl, sameJson, planEdits, type StageSubjectEdit, type Control, type Subject } from './subjects';
+import { CommandError, findWork, findSubject, parseValue, readSubjects, resolveControl, sameJson, planEdits, type StageSubjectEdit, type Control, type Subject, type Work } from './subjects';
 
 const FILE_COMMANDS = ['list', 'get', 'set', ...ORGANIZE_COMMANDS] as const;
 type FileCommand = (typeof FILE_COMMANDS)[number];
@@ -34,7 +34,8 @@ ${COPY_USAGE}
 ${ARCHIVE_USAGE}
 ${SAVE_USAGE}
 ${DISCARD_USAGE}
-  options: --root <project> (default: the nearest folder with dialstudio/works)`;
+  options: --root <project> (default: the nearest folder with dialstudio/works or dialstudio/studio.json)
+           --work <id> (required when the Studio has no "default" Work; put it on batch itself)`;
 }
 
 export type CommandResult = { code: number; out: string; err: string };
@@ -58,27 +59,26 @@ function requestedSubjects(command: (typeof COMMANDS)[number], args: string[]): 
 /** Run one of COMMANDS. Never throws: failures come back as one `error: …` line and a non-zero code. */
 export async function runCommand(command: (typeof COMMANDS)[number], argv: string[], cwd: string): Promise<CommandResult> {
   try {
-    const { args, json, root } = parseOptions(argv);
-    const project = findProject(cwd, root);
-    if (command === 'batch') return { code: 0, out: await batch(project, args, json), err: '' };
-    const subjects = readSubjects(project, requestedSubjects(command, args));
+    const { args, json, root, work: id } = parseOptions(argv);
+    const work = findWork(cwd, root, id);
+    if (command === 'batch') return { code: 0, out: await batch(work, args, json), err: '' };
+    const subjects = readSubjects(work, requestedSubjects(command, args));
     if (command === 'save') {
       const { save, notSavedError } = await import('./save');
       // Saving can partly succeed: the report says what was saved and what was not, and exits 1 when anything was not.
-      const { out, notSaved } = await save(project, subjects, args, json);
+      const { out, notSaved } = await save(work, subjects, args, json);
       return { code: notSaved ? 1 : 0, out, err: notSaved ? notSavedError(notSaved) : '' };
     }
     if (command === 'add' || command === 'copy') {
       const { add, copy } = await import('./add');
-      const out = command === 'add' ? await add(project, cwd, args, json, subjects) : await copy(project, args, json, subjects);
+      const out = command === 'add' ? await add(work, cwd, args, json, subjects) : await copy(work, args, json, subjects);
       return { code: 0, out, err: '' };
     }
-    if (command === 'discard') return { code: 0, out: discard(subjects, args, json, control => valueText(control, false)), err: '' };
-    if ((ARCHIVE_COMMANDS as readonly string[]).includes(command)) {
-      return { code: 0, out: archive(command as ArchiveCommand, subjects, args, json), err: '' };
-    }
-    const { stage, commit } = planEdits();
-    const out = fileCommand(command as FileCommand, subjects, args, json, stage);
+    const { stage, commit } = planEdits(work);
+    let out: string;
+    if (command === 'discard') out = discard(subjects, args, json, control => valueText(control, false), stage);
+    else if ((ARCHIVE_COMMANDS as readonly string[]).includes(command)) out = archive(command as ArchiveCommand, subjects, args, json, stage);
+    else out = fileCommand(command as FileCommand, subjects, args, json, stage);
     await commit();
     return { code: 0, out, err: '' };
   } catch (error) {
@@ -108,7 +108,7 @@ function atStep<T>(index: number, run: () => T): T {
   }
 }
 
-async function batch(project: string, args: string[], json: boolean): Promise<string> {
+async function batch(work: Work, args: string[], json: boolean): Promise<string> {
   const usage = new CommandError('batch needs one nonempty JSON array of commands, e.g. [["get","card.radius"]]', 2);
   if (args.length !== 1) throw usage;
   let steps: unknown;
@@ -123,7 +123,7 @@ async function batch(project: string, args: string[], json: boolean): Promise<st
     const command = FILE_COMMANDS.find(item => item === name);
     if (!command) throw new CommandError(`batch accepts only ${FILE_COMMANDS.join(', ')}`, 2);
     const options = parseOptions(argv);
-    if (options.root !== undefined || options.json) throw new CommandError('put --root and --json on batch itself', 2);
+    if (options.root !== undefined || options.work !== undefined || options.json) throw new CommandError('put --root, --work and --json on batch itself', 2);
     if (wanted) {
       const keys = requestedSubjects(command, options.args);
       if (keys) for (const key of keys) wanted.add(key);
@@ -132,8 +132,8 @@ async function batch(project: string, args: string[], json: boolean): Promise<st
     return { command, args: options.args };
   }));
 
-  const subjects = readSubjects(project, wanted);
-  const { stage, commit } = planEdits(subjects);
+  const subjects = readSubjects(work, wanted);
+  const { stage, commit } = planEdits(work, subjects);
   const replies = commands.map(({ command, args }, index) =>
     atStep(index, () => fileCommand(command, subjects, args, json, stage)));
   const out = json ? JSON.stringify(replies.map(reply => JSON.parse(reply))) + '\n' : replies.join('');
@@ -145,6 +145,7 @@ function parseOptions(argv: string[]) {
   const args: string[] = [];
   let json = false;
   let root: string | undefined;
+  let work: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--json') json = true;
@@ -152,9 +153,13 @@ function parseOptions(argv: string[]) {
       root = argv[++i];
       if (root === undefined) throw new CommandError('--root needs a folder', 2);
     } else if (arg.startsWith('--root=')) root = arg.slice(7);
-    else args.push(arg);
+    else if (arg === '--work' || arg.startsWith('--work=')) {
+      if (work !== undefined) throw new CommandError('give --work only once', 2);
+      work = arg === '--work' ? argv[++i] : arg.slice(7);
+      if (!work?.trim() || work.startsWith('--')) throw new CommandError('--work needs a Work id', 2);
+    } else args.push(arg);
   }
-  return { args, json, root };
+  return { args, json, root, work };
 }
 
 function list(subjects: Subject[], args: string[], json: boolean, brief: boolean): string {

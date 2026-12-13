@@ -21,7 +21,7 @@ const scratch = path.join(root, '.test-projects');
 fs.mkdirSync(scratch, { recursive: true });
 const project = fs.mkdtempSync(path.join(scratch, 'undo-'));
 fs.cpSync(path.join(root, 'scripts/fixtures/undo'), project, { recursive: true });
-const fileValues = (key) => JSON.parse(fs.readFileSync(path.join(project, `dialstudio/works/default/${key}.json`), 'utf8')).values;
+const fileValues = (key, work = 'default') => JSON.parse(fs.readFileSync(path.join(project, `dialstudio/works/${work}/${key}.json`), 'utf8')).values;
 
 const dist = (entry) => path.join(root, 'dist', entry);
 const server = await createServer({
@@ -276,6 +276,43 @@ try {
     await until(async () => (await matches(gap, 18)) && fileValues('hero').gap === gap,
       `separate commands with one timestamp still undo separately to ${gap}`);
   }
+
+  // The same stage in a named Work has its own history and file notifications.
+  fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
+    works: ['default', 'night'].map(id => ({ id, title: id, url: '/' })),
+  }));
+  const night = await browser.newPage();
+  night.on('pageerror', error => errors.push(error.message));
+  await night.goto(`${origin}/__dialstudio?work=night`);
+  const output = night.frameLocator('iframe[data-dialstudio-stage]').locator('#out');
+  async function checkBatch(gap, pad) {
+    await until(async () => {
+      const visible = JSON.parse(await output.innerText());
+      const box = fileValues('box', 'night');
+      return visible.gap === gap && visible.padLeft === pad && visible.padRight === pad &&
+        fileValues('hero', 'night').gap === gap && box.padLeft === pad && box.padRight === pad;
+    }, `night shows gap ${gap} and padding ${pad} on stage and disk`);
+    assert.equal((await shown()).gap, 10);
+    assert.equal((await shown()).padLeft, 18);
+    assert.equal(fileValues('hero').gap, 10);
+    assert.equal(fileValues('box').padLeft, 18);
+  }
+  await checkBatch(8, 16);
+  dialstudio('batch', '--work=night', JSON.stringify([
+    ['label', 'hero.gap', '夜间距'], ['set', 'hero:夜间距', '14'], ['set', 'box.padLeft', '25'],
+  ]));
+  const namedGap = night.getByRole('slider', { name: '夜间距', exact: true });
+  await namedGap.waitFor();
+  await checkBatch(14, 25);
+  await output.click();
+  await night.keyboard.press(`${mod}+z`);
+  await checkBatch(8, 16);
+  assert.equal(await namedGap.getAttribute('aria-valuenow'), '8');
+  await night.keyboard.press(`${mod}+Shift+z`);
+  await checkBatch(14, 25);
+  assert.equal(await namedGap.getAttribute('aria-valuenow'), '14');
+  assert.ok(await updated.isVisible());
+  console.log('A named batch undoes and redoes across two Subjects on stage and disk, leaving both Works’ labels intact.');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Undo: a drag undone in one press and kept, redo, an agent\'s set undone with focus in the stage, a locked pair drag as one step, the reset button as one step, one stack across Subjects, redo dropped after a new change, text fields keep their own undo, a color token choice as one step, an agent\'s change mid-drag as its own step, Cmd+Z mid-drag ignored, one command over two Subjects as one step — passed');

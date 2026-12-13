@@ -1,5 +1,5 @@
-// The Subject files of a project's default work, as the command line sees them: read, checked, written.
-// Each file is `dialstudio/works/default/<subject>.json` (docs/adr/0002); `declared` in it is the page's
+// The selected Work's Subject files, as the command line sees them: read, checked, written.
+// Each file is `dialstudio/works/<work>/<subject>.json` (docs/adr/0002); `declared` in it is the page's
 // mirror of what the code declares (DeclaredSubject), which is what values are checked against, and
 // `structure` holds Sections, labels and hints (src/store/structure.ts, docs/adr/0003).
 import fs from 'node:fs';
@@ -10,6 +10,7 @@ import { tokenNameOf, tokenReference } from '../color-reference';
 import { roundValue } from '../numeric';
 import { parseRetired } from '../store/retired';
 import { arrange, isArchived, sectionByKey, type SectionData } from '../store/structure';
+import { loadStudio, workDirectory } from '../studio/manifest';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, type DeclaredControl, type DeclaredSubject } from '../writer/protocol';
 import { publishSubjects } from '../writer/subject-publication';
 import { notifyCommand } from '../writer/live-commands';
@@ -64,34 +65,73 @@ export class CommandError extends Error {
   }
 }
 
-/** The project root: `--root`, or the nearest folder at or above `from` holding `dialstudio/works`. */
-export function findProject(from: string, root?: string): string {
-  if (root) {
-    const dir = path.resolve(from, root);
-    if (!fs.existsSync(path.join(dir, STUDIO_DIR, 'works'))) {
-      throw new CommandError(`no dialstudio/works folder in ${dir}; open the page with the dev server once so its Subjects get files`);
-    }
-    return dir;
+/** Source belongs to the project root. Only the Subject files follow the selected Work. */
+export type Work = { root: string; dir: string; check(): void };
+
+// A Studio can exist before its first page writes a Subject. An empty manifest
+// must not fall through to an enclosing project or an old default directory.
+function projectWorks(root: string) {
+  const studio = path.join(root, STUDIO_DIR);
+  const stat = fs.lstatSync(studio, { throwIfNoEntry: false });
+  if (stat?.isSymbolicLink()) throw new CommandError(`${studio} must not be a symlink`);
+  if (!stat?.isDirectory()) return;
+  if (fs.lstatSync(path.join(studio, 'studio.json'), { throwIfNoEntry: false })) {
+    return { ids: loadStudio(root, { required: true }).works.map(work => work.id), named: true };
   }
-  for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, STUDIO_DIR, 'works'))) return dir;
-    if (path.dirname(dir) === dir) break;
-  }
-  throw new CommandError(`no dialstudio/works folder in ${path.resolve(from)} or above it; open the page with the dev server once, or pass --root <project>`);
+  if (fs.lstatSync(path.join(studio, 'works'), { throwIfNoEntry: false })) return { ids: [DEFAULT_WORK], named: false };
 }
 
-/** Where a Subject of the default work keeps its file. */
-export function subjectFilePath(project: string, key: string): string {
-  return path.join(project, STUDIO_DIR, 'works', DEFAULT_WORK, `${key}.json`);
+export function findWork(from: string, root?: string, requested?: string): Work {
+  const start = path.resolve(from, root ?? '.');
+  let project = start;
+  let studio = projectWorks(project);
+  while (!studio) {
+    if (root) throw new CommandError(`no dialstudio/works folder in ${start}; open the page with the dev server once so its Subjects get files`);
+    if (path.dirname(project) === project) {
+      throw new CommandError(`no dialstudio/works folder in ${start} or above it; open the page with the dev server once, or pass --root <project>`);
+    }
+    project = path.dirname(project);
+    studio = projectWorks(project);
+  }
+  const { ids, named } = studio;
+  if (!ids.length) throw new CommandError('no Works in dialstudio/studio.json');
+  const id = requested ?? DEFAULT_WORK;
+  if (!ids.includes(id)) {
+    const choices = ids.join(', ');
+    if (!requested) throw new CommandError(`this Studio has no default Work; pass --work <id> (Works: ${choices})`, 2);
+    throw new CommandError(`unknown Work ${JSON.stringify(id)} (Works: ${choices})`);
+  }
+  const dir = workDirectory(project, id);
+  function check() {
+    const current = projectWorks(project);
+    if (!current?.ids.includes(id) || (named && !current.named)) {
+      throw new CommandError(`Work "${id}" is no longer listed. Run the command again.`);
+    }
+    workDirectory(project, id);
+  }
+  return { root: project, dir, check };
+}
+
+export function subjectFilePath(work: Work, key: string): string {
+  return path.join(work.dir, `${key}.json`);
+}
+
+export function subjectLocation(subject: Subject): string {
+  return `${STUDIO_DIR}/works/${path.basename(path.dirname(subject.filePath))}/${subject.key}.json`;
+}
+
+function fileStat(file: string) {
+  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (stat?.isSymbolicLink()) throw new CommandError(`${file} must not be a symlink`);
+  return stat;
 }
 
 /** Read only requested Subjects on the common path. Keep exact directory spelling even on
  * case-insensitive disks. When a key is missing, discover all valid Subjects for suggestions. */
-export function readSubjects(project: string, requested?: ReadonlySet<string>): Subject[] {
-  const dir = path.dirname(subjectFilePath(project, 'x'));
-  let names: string[] = [];
+export function readSubjects(work: Work, requested?: ReadonlySet<string>): Subject[] {
+  let names: string[];
   try {
-    names = fs.readdirSync(dir);
+    names = fs.readdirSync(work.dir);
   } catch {
     return [];
   }
@@ -100,7 +140,8 @@ export function readSubjects(project: string, requested?: ReadonlySet<string>): 
   for (const name of names.sort()) {
     const key = name.endsWith('.json') ? name.slice(0, -5) : '';
     if (!FILE_KEY.test(key)) continue;
-    const filePath = path.join(dir, name);
+    const filePath = subjectFilePath(work, key);
+    if (!fileStat(filePath)?.isFile()) continue;
     let file: unknown;
     try {
       file = JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -110,7 +151,7 @@ export function readSubjects(project: string, requested?: ReadonlySet<string>): 
     if (!isRecord(file) || !isRecord(file.values)) continue;
     subjects.push(toSubject(key, file as Subject['file'], filePath));
   }
-  return requested && subjects.length !== requested.size ? readSubjects(project) : subjects;
+  return requested && subjects.length !== requested.size ? readSubjects(work) : subjects;
 }
 
 function toSubject(key: string, file: Subject['file'], filePath: string): Subject {
@@ -332,7 +373,7 @@ function comparableStructure(structure: Json | undefined) {
 
 /** Validate every step against the previous step's result. Publish only the last
  * file per Subject, after checking that no page edited a touched file meanwhile. */
-export function planEdits(batchSubjects?: Subject[]) {
+export function planEdits(work: Work, batchSubjects?: Subject[]) {
   const applied = new Map<string, { original: Subject; file: Subject['file']; what: string }>();
   const stage: StageSubjectEdit = (subject, file, what) => {
     const original = applied.get(subject.key)?.original ?? subject;
@@ -353,7 +394,7 @@ export function planEdits(batchSubjects?: Subject[]) {
       writes.push(edit);
       if (!sameJson(file.values, original.file.values)) values.push(edit);
     }
-    await writeSubjectChanges(writes, () => {
+    await writeSubjectChanges(work, writes, () => {
       for (const { original, what } of applied.values()) checkUnchanged(original, what);
     }, values);
   }
@@ -364,27 +405,33 @@ export type FileEdit = { file: string; text: string };
 
 /** Subject files go first, followed by any source edits. Keep the same guard
  * through the last rename and use one timestamp for the command's values. */
-export async function writeSubjectChanges(writes: FileEdit[], beforePublish: () => void, values: FileEdit[] = []) {
+export async function writeSubjectChanges(work: Work, writes: FileEdit[], beforePublish: () => void, values: FileEdit[] = []) {
   if (!writes.length) return;
-  const dir = path.dirname(writes[0].file);
+  const { dir } = work;
+  const shared = writes.some(edit => path.dirname(edit.file) !== dir);
+  work.check();
   fs.mkdirSync(dir, { recursive: true });
   await publishSubjects(dir, () => {
+    work.check();
     const writtenAt = new Date();
-    writeFiles(writes, { dir, writtenAt, beforePublish });
+    writeFiles(writes, { dir, writtenAt, beforePublish() {
+      work.check();
+      beforePublish();
+    } });
     if (values.length) notifyCommand(dir, values, writtenAt.getTime());
-  });
+  }, shared ? work.root : undefined);
 }
 
 /** Refuse to write a Subject's file that a running page (a drag) wrote since the command read it. */
 export function checkUnchanged(subject: Subject, what: string): void {
   let now: Json = null;
   try {
-    now = JSON.parse(fs.readFileSync(subject.filePath, 'utf8')) as Json;
+    if (fileStat(subject.filePath)?.isFile()) now = JSON.parse(fs.readFileSync(subject.filePath, 'utf8')) as Json;
   } catch {
     // Gone or unreadable: it changed.
   }
   // Key order in a declaration can affect the sidebar. Preserve any such edits.
-  if (JSON.stringify(now) !== JSON.stringify(subject.file)) throw new CommandError(`${STUDIO_DIR}/works/${DEFAULT_WORK}/${subject.key}.json changed while ${what}; nothing was written, run the command again`);
+  if (JSON.stringify(now) !== JSON.stringify(subject.file)) throw new CommandError(`${subjectLocation(subject)} changed while ${what}; nothing was written, run the command again`);
 }
 
 export function sameJson(a: Json, b: Json): boolean {
@@ -404,11 +451,11 @@ export function writeFiles(writes: FileEdit[], options?: { dir: string; writtenA
   const staged: { file: string; temp: string; before: string | null }[] = [];
   try {
     for (const { file, text } of writes) {
-      const existing = fs.statSync(file, { throwIfNoEntry: false });
+      const existing = fileStat(file);
       const before = existing ? fs.readFileSync(file, 'utf8') : null;
       const temp = `${file}.${process.pid}.tmp`;
       if (!existing) fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(temp, text);
+      fs.writeFileSync(temp, text, { flag: 'wx' });
       staged.push({ file, temp, before });
       if (options && path.dirname(file) === options.dir) fs.utimesSync(temp, options.writtenAt, options.writtenAt);
       if (existing) fs.chmodSync(temp, existing.mode & 0o7777);
