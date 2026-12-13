@@ -1012,7 +1012,10 @@ function ClipPopover({
       onClose();
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onDismiss();
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        onDismiss();
+      }
     };
     document.addEventListener('pointerdown', handlePointerDown, true);
     document.addEventListener('keydown', handleKeyDown);

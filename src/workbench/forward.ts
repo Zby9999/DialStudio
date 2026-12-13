@@ -32,6 +32,12 @@ export function bindStage(win: Window): boolean {
   return true;
 }
 
+/** Release every reference to the last stage when the user returns to Multiview. */
+export function releaseStage(): void {
+  current = {};
+  stageWindow = null;
+}
+
 function target(name: StoreName): object {
   const store = current[name];
   if (!store) throw new Error(`[dialstudio] the stage has no ${name} yet`);

@@ -1,9 +1,10 @@
 // Shared by both development hosts. A directory has one publication queue,
 // watcher baseline and command inbox even when many pages open the same Work.
+import { createHash } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import { loadStudio, workDirectory } from '../studio/manifest';
 import { DEFAULT_WORK, FILE_KEY, VALUE_HISTORY_LIMIT } from '../writer/protocol';
-import { createSubjectFiles, watchReplacements, type SubjectFiles } from './subject-files';
+import { createSubjectFiles, watchReplacements, type SubjectFiles, type SubjectSnapshot } from './subject-files';
 
 type Watch = (files: SubjectFiles, report: (file: string) => void) => () => void;
 type SyncNotice = { resync: true; to?: string };
@@ -11,6 +12,12 @@ type Publication = { subject: string; text: string | null; writtenAt?: number | 
 type Pending = { baseline: Map<string, Publication>; steps: Publication[][] };
 type Notify = (work: string, change: (Publication & { implicitOnly?: true; namedOnly?: true }) | SyncNotice | null) => void;
 export type StudioHost = ReturnType<typeof createStudioHost>;
+
+// Fingerprint the same ordered snapshot that supplied the preview's first render.
+// Comparing content also catches replacements with an identical modification time.
+function revision(snapshot: SubjectSnapshot) {
+  return createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
+}
 
 export function createStudioHost(root: string, watch: Watch, notify: Notify) {
   const active = new Map<string, {
@@ -89,6 +96,17 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
     return files;
   }
 
+  // One request on return, no live readers or watcher per Cover. Reuse the
+  // publication queue of a Work that is open elsewhere.
+  async function coverRevisions() {
+    const { works } = loadStudio(root, { required: true });
+    const revisions = await Promise.all(works.map(async ({ id }) => {
+      const files = active.get(id)?.files ?? createSubjectFiles(root, id);
+      return [id, revision(await files.snapshot())];
+    }));
+    return Object.fromEntries(revisions);
+  }
+
   return {
     publish,
     connect() {
@@ -159,12 +177,14 @@ export function createStudioHost(root: string, watch: Watch, notify: Notify) {
       const fail = (error: unknown) => send(500, { error: error instanceof Error ? error.message : String(error) });
       try {
         if (name === 'studio.json') send(200, loadStudio(root, { required: selected }));
+        else if (name === 'subjects/revisions.json') coverRevisions().then(body => send(200, body), fail);
         else {
           const files = select(name.slice('subjects/'.length), { live: false, named: true });
           if (!files) send(404, { error: 'Unknown Work' });
           else files.snapshot().then(snapshot => {
-            if (checkMembershipAndReplay(files.work)) send(200, snapshot);
-            else send(404, { error: 'Unknown Work' });
+            if (!checkMembershipAndReplay(files.work)) return send(404, { error: 'Unknown Work' });
+            res.setHeader('X-Dialstudio-Revision', revision(snapshot));
+            send(200, snapshot);
           }).catch(fail);
         }
       } catch (error) { fail(error); }

@@ -24,8 +24,10 @@ export function eventOrigin(event: Event): Element | null {
 const stages = new WeakMap<Document, HTMLIFrameElement>();
 
 /** Only the workbench has a stage. Each load replaces its document and remounts the sidebar. */
-export function registerPopupStage(stage: HTMLIFrameElement): void {
-  stages.set(stage.ownerDocument, stage);
+export function registerPopupStage(stage: HTMLIFrameElement): () => void {
+  const doc = stage.ownerDocument;
+  stages.set(doc, stage);
+  return () => { if (stages.get(doc) === stage) stages.delete(doc); };
 }
 
 /** A press in the stage never bubbles to the sidebar. Capture it without taking it from the page. */

@@ -6,6 +6,16 @@
 export const ICON_RADII = [0,1,2,3,4] as const;
 
 export const ICON_SET = {
+  "back": {
+    "name": "arrow-left",
+    "outline": ["<g transform=\"rotate(180 8 8)\"><line x1=\"2.75\" y1=\"8\" x2=\"13.25\" y2=\"8\"/><path d=\"M8.5 3.25 L13.25 8 L8.5 12.75\"/></g>"],
+    "tint": [""]
+  },
+  "arrow-up-right": {
+    "name": "arrow-up-right",
+    "outline": ["<path d=\"M3.5 12.5 12.5 3.5 M6 3.5 H12.5 V10\"/>"],
+    "tint": [""]
+  },
   "chevron": {
     "name": "chevron-down",
     "outline": [

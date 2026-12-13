@@ -3,11 +3,12 @@
 // (dist/workbench/browser.js), so it needs nothing from the project's bundler; the dev server serves
 // it at /__dialstudio (src/vite/index.ts, src/workbench/html.ts).
 // First: the store forwarders must be in place before any store code in this bundle runs.
-import { bindStage } from './forward';
+import { bindStage, releaseStage } from './forward';
+import { mountStudio } from './studio';
 import { createRoot, type Root } from 'react-dom/client';
 import { listenForShortcuts } from '../shortcut-utils';
 import { SOURCE_WRITER_EVENT } from '../writer/protocol';
-import { createWorkbenchKeys, isRedo, isToggleSidebar, isUndo } from './keys';
+import { createWorkbenchKeys, inTextEntry, isRedo, isToggleSidebar, isUndo } from './keys';
 import { DialStore } from '../store/DialStore';
 import { PLAYBAR_STORE_KEY, SIDEBAR_CLOSED_ATTRIBUTE, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE, WORKBENCH_PATH } from './protocol';
 import { notAnAspect, parseStageAspect } from './aspect';
@@ -32,17 +33,19 @@ const ASPECT_PROPERTY = '--dialstudio-stage-aspect';
 
 /** A page path under the dev server's base; anything else falls back to the base. */
 function pagePath(requested: string | null, base: string): string {
-  return requested && requested.startsWith('/') && !requested.startsWith('//') ? requested : base;
+  if (!requested?.startsWith('/') || requested.startsWith('//') || /[\\\x00-\x1f]/.test(requested)) return base;
+  const url = new URL(requested, location.origin);
+  return url.origin === location.origin && !url.pathname.split('/').includes(WORKBENCH_PATH) ? requested : base;
 }
 
-function button(doc: Document, className: string, label: string, role: 'collapse' | 'expand'): HTMLButtonElement {
+function button(doc: Document, className: string, label: string, role: 'collapse' | 'expand' | 'back'): HTMLButtonElement {
   const el = doc.createElement('button');
   el.type = 'button';
   // A Dialkit root of its own: outside the panel, it would otherwise miss the theme's variables (icon stroke, corner
   // and tint, row height, radius) and draw with their fallbacks.
   el.className = `dialkit-root ${className}`;
   el.setAttribute('aria-label', label);
-  el.title = `${label} (${TOGGLE_KEYS})`;
+  el.title = `${label} (${role === 'back' ? 'Esc' : TOGGLE_KEYS})`;
   el.append(iconElement(role, undefined, doc));
   return el;
 }
@@ -77,7 +80,6 @@ function buildLayout(container: HTMLElement) {
   sidebar.append(header, content);
 
   const expand = button(doc, 'dialstudio-sidebar-expand', 'Expand sidebar', 'expand');
-  container.classList.add('dialstudio-workbench');
   container.append(stageArea, sidebar, expand);
   return { stage, stageArea, sidebar, content, collapse, expand, playbar };
 }
@@ -85,47 +87,28 @@ function buildLayout(container: HTMLElement) {
 export function mountWorkbench(container: HTMLElement): void {
   const base = container.dataset.base || '/';
   installTooltips(container.ownerDocument);
-  const requested = new URLSearchParams(window.location.search).get('work');
-  if (requested === null) mountPage(container, base);
-  else void openWork(container, base, requested);
+  container.classList.add('dialstudio-workbench');
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('page') && !params.has('work')) mountPage(container, base);
+  else void mountStudio(container, base, (work, back) => mountPage(container, base, work, back));
 }
 
-/** Resolve a named deep link before creating a writable page. The page URL
- * comes only from the checked manifest. Never fall back to the implicit Work. */
-async function openWork(container: HTMLElement, base: string, id: string) {
-  const report = document.createElement('p');
-  report.className = 'dialkit-root dialstudio-sidebar-note';
-  report.setAttribute('role', 'alert');
-  async function resolve() {
-    if (!container.isConnected) return;
-    let works: StudioWork[];
-    try {
-      const response = await fetch(`${base}${WORKBENCH_PATH}/studio.json?work=${encodeURIComponent(id)}`, { cache: 'no-store' });
-      const data = await response.json();
-      if (!response.ok || !Array.isArray(data.works)) throw new Error(data.error || 'Invalid Studio manifest.');
-      works = data.works;
-    } catch (error) {
-      report.textContent = (error instanceof Error ? error.message : String(error)) + ' Retrying…';
-      container.replaceChildren(report);
-      setTimeout(resolve, 1500);
-      return;
-    }
-    const work = works.find(entry => entry.id === id);
-    if (!work) {
-      report.textContent = 'Unknown Work. Check dialstudio/studio.json.';
-      container.replaceChildren(report);
-      return;
-    }
-    report.remove();
-    mountPage(container, base, work);
-  }
-  await resolve();
-}
-
-function mountPage(container: HTMLElement, base: string, work?: StudioWork) {
+function mountPage(container: HTMLElement, base: string, work?: StudioWork, back?: () => void) {
   const { stage, stageArea, sidebar, content, collapse, expand, playbar } = buildLayout(container);
   if (work) stage.dataset.dialstudioWork = work.id;
-  registerPopupStage(stage);
+  const unregisterStage = registerPopupStage(stage);
+  const escape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing || inTextEntry(event)) return;
+    event.preventDefault();
+    back?.();
+  };
+  if (back) {
+    const previous = button(container.ownerDocument, 'dialstudio-back', 'Back to Multiview', 'back');
+    previous.addEventListener('click', back);
+    stageArea.append(previous);
+    window.addEventListener('keydown', escape);
+  }
+  if (work?.aspect) showAspect(stageArea, work.aspect);
 
   // The timeline dock in the stage collapses away with the sidebar (theme.css), told at each change and stage load.
   const markStage = () => {
@@ -192,7 +175,13 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork) {
     const win = stage.contentWindow;
     // The bridge reloads a failed first read. Do not offer controls whose
     // local changes would disappear when the snapshot arrives.
-    if (!win || stage.hasAttribute('data-dialstudio-snapshot')) return;
+    if (!win || !stage.isConnected || stage.contentDocument?.URL === 'about:blank') return;
+    if (!stage.contentDocument) {
+      content.textContent = 'A Work must use the same origin as the workbench.';
+      return;
+    }
+    if (back) win.addEventListener('keydown', escape);
+    if (stage.hasAttribute('data-dialstudio-snapshot')) return;
     markStage();
     keys.attach(win);
     // The page is leaving: drop what is bound to its store before it can reach the next document.
@@ -202,7 +191,7 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork) {
       setPlaybarStore(null);
     });
     bindPlaybar(win);
-    followAspect(win, stageArea);
+    followAspect(win, stageArea, work?.aspect);
     win.addEventListener(SOURCE_WRITER_EVENT, relayWriter);
     if (!work) keepStageInAddress(win, base);
     const loadedAt = Date.now();
@@ -240,6 +229,18 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork) {
   };
 
   stage.src = work?.url ?? pagePath(new URLSearchParams(window.location.search).get('page'), base);
+  return () => {
+    stopWaiting();
+    unbind();
+    keys.stop();
+    window.removeEventListener('keydown', escape);
+    unregisterStage();
+    playbar.destroy();
+    stageArea.remove();
+    sidebar.remove();
+    expand.remove();
+    releaseStage();
+  };
 }
 
 /** The stage's store, or null while the page in the stage has none yet (the forwarder throws then, forward.ts). */
@@ -257,7 +258,7 @@ function stageStore(): typeof DialStore | null {
  * until the page leaves. The layout itself is CSS (html.ts), so it holds as the window, the sidebar or the play bar
  * change the room around it.
  */
-function followAspect(win: Window, stageArea: HTMLElement): void {
+function followAspect(win: Window, stageArea: HTMLElement, fallback?: string): void {
   let root: HTMLElement;
   try {
     root = win.document.documentElement;
@@ -266,18 +267,19 @@ function followAspect(win: Window, stageArea: HTMLElement): void {
     showAspect(stageArea, null);
     return;
   }
-  const read = () => showAspect(stageArea, root.getAttribute(STAGE_ASPECT_ATTRIBUTE));
+  const read = () => showAspect(stageArea, root.getAttribute(STAGE_ASPECT_ATTRIBUTE), fallback);
   read();
   const observer = new MutationObserver(read);
   observer.observe(root, { attributes: true, attributeFilter: [STAGE_ASPECT_ATTRIBUTE] });
   win.addEventListener('pagehide', () => observer.disconnect(), { once: true });
 }
 
-function showAspect(stageArea: HTMLElement, declared: string | null): void {
+function showAspect(stageArea: HTMLElement, declared: string | null, fallback?: string): void {
   const ratio = parseStageAspect(declared);
   if (ratio === null || declared === null) {
     // The functions never write one that is not an aspect; the HTML may.
     if (declared !== null) warnOnce(notAnAspect(declared));
+    if (fallback) return showAspect(stageArea, fallback);
     delete stageArea.dataset.aspect;
     stageArea.style.removeProperty(ASPECT_PROPERTY);
   } else {

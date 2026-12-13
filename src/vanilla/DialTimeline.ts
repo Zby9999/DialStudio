@@ -919,8 +919,10 @@ function mountSection(host: HTMLElement, initial: TimelineMeta, options: DialTim
       closeEditor();
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented)
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
         dismissEditor();
+      }
     };
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', key);

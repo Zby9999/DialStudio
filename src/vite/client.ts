@@ -121,7 +121,11 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
       request.open('GET', url, false);
       request.send();
       if (request.status === 404) return withdrawn();
-      if (request.status === 200) return entries(JSON.parse(request.responseText));
+      if (request.status === 200) {
+        const files = entries(JSON.parse(request.responseText));
+        if (preview) frame.dataset.dialstudioRevision = request.getResponseHeader('X-Dialstudio-Revision');
+        return files;
+      }
     } catch {}
     frame.dataset.dialstudioSnapshot = 'retrying';
     // Keep navigation available. The message belongs only to this stage and
