@@ -3,9 +3,8 @@ const output = document.querySelector('output');
 function paint({ pattern, size }, paper) {
   const { palette, gap } = paper ?? {};
   const caption = [pattern, size, palette, gap].join('/');
-  if (output.value === caption) return;
   output.value = caption;
-  // Keep the sequence of distinct compositions the renderer actually drew.
+  // Count every invocation, even if it draws the same composition twice.
   console.info('Print ' + caption);
   ctx.fillStyle = paper ? 'rgb(' + (pattern & 255) + ',' + gap + ',' + (80 + palette) + ')' : '#eee';
   ctx.fillRect(0, 0, 480, 320);

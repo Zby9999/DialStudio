@@ -17,22 +17,23 @@ function draw() {
   versions.update(versionProps());
   paint(ink.values, paper?.values);
 }
-ink.subscribe(draw);
-paper?.subscribe(draw);
+function followPrint() {
+  draw();
+  return DialKit.DialStore.subscribeSubjects(paper ? [ink.id, paper.id] : [ink.id], draw);
+}
+let stop = followPrint();
 const step = direction => ink.setValue('pattern', ink.values.pattern + direction);
 document.querySelector('#previous').onclick = () => step(-1);
 document.querySelector('#next').onclick = () => step(1);
 document.querySelector('#reset').onclick = () => ink.resetValues();
 document.querySelector('#palette').onclick = () => paper?.setValue('palette', paper.values.palette + 1);
 document.querySelector('#toggle').onclick = () => {
+  stop();
   if (paper) {
     paper.destroy();
     paper = null;
-    draw();
-  } else {
-    paper = mountPaper();
-    paper.subscribe(draw);
-  }
+  } else paper = mountPaper();
+  stop = followPrint();
 };
 window.addEventListener('keydown', event => {
   if (event.key.toLowerCase() === 'r' && !event.metaKey && !event.ctrlKey) step(event.shiftKey ? -1 : 1);

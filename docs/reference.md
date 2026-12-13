@@ -261,6 +261,8 @@ Vanilla controllers additionally expose:
 
 Snapshots are plain objects. Read them again after updates or use a subscription. Destroying a root removes the UI; destroy its controllers separately to release their registrations.
 
+For a renderer that reads several Subjects, use `DialStore.subscribeSubjects([ink.id, paper.id], draw)` from `dialstudio/vanilla`. Call `draw()` once for the initial frame. After that the callback runs once per update, even when a Seed selection changes both Subjects. Read `ink.values` and `paper.values` inside the callback. Call the returned unsubscribe function when the renderer stops or its group changes.
+
 ## Stage aspect
 
 A page made for a fixed aspect, such as a 3:4 poster, declares it, and the workbench sizes the stage to it: the stage is the largest box of that aspect that fits the stage area (above the play bar, if the page has one), centred, with the surround colour (`--dialstudio-surround` in theme.css) around it. The stage is the page's viewport, so the page sees a 3:4 window, and `vw`, `vh`, `position: fixed` and media queries follow it. The aspect holds as the window, the sidebar (collapsed, expanded, a new width) or the play bar change the room. It is the page's, not a Subject's value: it is not in any Subject file and the command line does not see it.

@@ -1365,6 +1365,14 @@ class DialStoreClass {
     };
   }
 
+  /** A renderer reading several Subjects runs once for a shared selection. */
+  subscribeSubjects(ids: readonly string[], listener: Listener): () => void {
+    // Each subscription has an independent lifetime, even for the same renderer.
+    const render = () => listener();
+    const stops = ids.map(id => this.subscribe(id, render));
+    return () => stops.forEach(stop => stop());
+  }
+
   subscribeGlobal(listener: Listener): () => void {
     this.globalListeners.add(listener);
     return () => this.globalListeners.delete(listener);
@@ -1611,7 +1619,7 @@ class DialStoreClass {
       if (panel) this.snapshots.set(id, { ...panel.values });
     }
     for (const id of ids) this.writeSubjectFile(id);
-    for (const id of ids) this.notify(id);
+    this.notifyTogether(ids);
   }
 
   private uniqueVersionName(panelId: string, name: string, renaming?: string | null): string {
@@ -1877,8 +1885,8 @@ class DialStoreClass {
       if (kept || retiredNow || writeBack) this.writeSubjectFile(id);
     }
     if (rearranged) this.notifyGlobal();
+    this.notifyTogether(notifications.keys());
     for (const [id, changed] of notifications) {
-      this.notify(id);
       if (changed.length) callListeners(this.externalChangeListeners, id, changed);
     }
   }
@@ -2099,6 +2107,14 @@ class DialStoreClass {
   subscribeExternalChanges(listener: (panelId: string, paths: string[]) => void): () => void {
     this.externalChangeListeners.add(listener);
     return () => this.externalChangeListeners.delete(listener);
+  }
+
+  private notifyTogether(ids: Iterable<string>): void {
+    const listeners = new Set<Listener>();
+    for (const id of ids) {
+      for (const listener of this.listeners.get(id) ?? []) listeners.add(listener);
+    }
+    callListeners(listeners);
   }
 
   private notify(panelId: string): void {

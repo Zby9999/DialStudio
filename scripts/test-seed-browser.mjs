@@ -238,7 +238,9 @@ try {
     await action();
     await check(tabs, expected);
     for (const [i, page] of tabs.entries()) {
-      assert.deepEqual(traces.get(page).slice(start[i]), [expected.join('/')], 'only one complete composition was drawn');
+      const deliveries = traces.get(page).slice(start[i]);
+      assert.deepEqual(deliveries, [expected.join('/')], 'one invocation per selection, including duplicate calls');
+      console.log('Tab', i + 1, 'renderer calls', deliveries.length, deliveries[0]);
     }
   }
   await oneSelection(() => cli('set', 'paper.gap', '41', 'ink.pattern', '6', 'ink.size', '56'), [6, 56, 0, 41]);
