@@ -12,17 +12,19 @@
   <script src="./vendor.js"></script>
   <script>
     const stripes = DialKit.createDialKit('Stripes', {
-      pattern: { type: 'seed', default: 7 },
+      pattern: { type: 'seed', default: 7, rules: { size: { min: 20, max: 44, step: 2 } },
+        derive: s => ({ pitch: 2 + (s & 7) }) },
+      size: [62, 0, 100, 1], pitch: [5, 2, 9, 1],
     }, { id: 'stripes' });
     const ctx = document.querySelector('canvas').getContext('2d');
     const caption = document.querySelector('output');
     function draw(time) {
-      const { pattern } = stripes.values;
+      const { pattern, pitch, size } = stripes.values;
       ctx.fillStyle = 'white';
       ctx.fillRect(0, 0, 720, 360);
       ctx.fillStyle = 'black';
-      for (let x = 0; x < 720; x += 2 + (pattern & 7)) ctx.fillRect(x, 0, 1, 280);
-      ctx.fillRect(time * 60, 300, 60, 60);
+      for (let x = 0; x < 720; x += pitch) ctx.fillRect(x, 0, 1, 280);
+      ctx.fillRect(time * 60, 300, size, 60);
       caption.value = pattern + ' / ' + time.toFixed(3);
     }
     const clock = DialKit.createPlaybar({ duration: 10, onTime: draw });

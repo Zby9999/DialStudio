@@ -8,10 +8,9 @@
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import { build } from 'vite';
-import { CURRENT, bundleBytes, checkProductionPage, workbenchCodeIn, writeHeroFile } from './lib/production-checks.mjs';
+import { installPackage, serveStatic, CURRENT, bundleBytes, checkProductionPage, workbenchCodeIn, writeHeroFile } from './lib/production-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -19,31 +18,6 @@ const { dialkit } = await import(path.join(root, 'dist/vite/index.js'));
 
 const scratch = path.join(root, '.test-projects');
 fs.mkdirSync(scratch, { recursive: true });
-
-/** Install the built package into `project` as npm would: package.json and dist/. */
-function installPackage(project) {
-  const pkg = path.join(project, 'node_modules/dialstudio');
-  fs.mkdirSync(pkg, { recursive: true });
-  fs.copyFileSync(path.join(root, 'package.json'), path.join(pkg, 'package.json'));
-  fs.cpSync(path.join(root, 'dist'), path.join(pkg, 'dist'), { recursive: true });
-}
-
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
-/** A plain static server for `dir`, as a host serves a deployed site: no proxy, nothing injected. */
-async function serveStatic(dir) {
-  const server = http.createServer((req, res) => {
-    let pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (pathname.endsWith('/')) pathname += 'index.html';
-    const file = path.join(dir, path.normalize(pathname));
-    if (!file.startsWith(dir + path.sep)) return res.writeHead(403).end();
-    fs.readFile(file, (error, body) => {
-      if (error) return res.writeHead(404).end();
-      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(body);
-    });
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return { server, url: `http://127.0.0.1:${server.address().port}/` };
-}
 
 // The production entries stand in for the development ones name for name, so a page builds the same either way.
 for (const [dev, prod] of [['index.js', 'production/index.js'], ['vanilla/index.js', 'production/vanilla.js']]) {

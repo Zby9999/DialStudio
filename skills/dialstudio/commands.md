@@ -50,6 +50,28 @@ dialstudio copy hero heroHover --label "Hero hover" # another state: same contro
 
 `add` prints `in code: <path>`, the name to read the value by. A config built by a function is refused with the line to write by hand; then add `--no-code` to record the label, Section and value only.
 
+## Seed choices
+
+For an existing Ink Subject without a Seed, with a `--brand` color on the page root, add the targets first.
+
+```sh
+dialstudio add ink.size slider 62 0 100 1 --label 大小
+dialstudio add ink.padding pair left=8 right=8 0 32 --names 左边距,右边距 --label 边距 --lock
+dialstudio add ink.tint color '#224466' --label 颜色
+dialstudio add ink.pattern seed 7 --label 图案 --rules '{"size":{"min":20,"max":44,"step":2},"left":{"oneOf":[8,16]},"tint":{"oneOf":["var(--brand)"]}}'
+dialstudio get ink.size --json
+```
+
+Add `derive: seed => ({ right: 8 + (seed & 7) })` to the Seed in source and open the development page so it records the callback. Valid callback values override rules. For a Pair declared locked, generate one side for both. Locking in the sidebar gives both tracks the first member's Detent. Unlock to tune each member independently.
+
+```sh
+dialstudio set ink.pattern 8 ink.size 52 --json
+dialstudio get ink --json
+dialstudio get ink.size --json
+```
+
+The CLI uses rules and leaves callbacks to the page. When `derivePending` is true the results are provisional. Open the development page, then repeat `get` to confirm completion. The explicit 52 survives. Size has declared default 62 and Seed default 32. Drag through 32 for a 12 CSS px Detent. Reset on Tint restores `var(--brand)` if tuned away. A changed choice starts fresh in the CLI. Only Variants and the page can recall that tab's edits.
+
 ## Organize (data only: no code, no value changes)
 
 ```sh
@@ -82,6 +104,9 @@ dialstudio discard card.size        # deletes a retired value for good
 ## Only when the user says save
 
 ```sh
-dialstudio save card                # current values become the defaults in the code
+dialstudio save card                # write eligible changes to source
+dialstudio save ink --json          # Seed 8 and size 52 above, after generation finishes
 dialstudio save --all
 ```
+
+Save writes a changed Seed and other values that differ from both their declared and effective defaults. Rules and callbacks stay in place. In the example the Size dot stays at 32 after Save.

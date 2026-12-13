@@ -14,15 +14,42 @@ Declare at most one Seed per Subject. Its value is an integer from −2147483648
 
 ```ts
 const ink = useDialKitController("Ink", {
-  pattern: { type: "seed", default: 7 },
+  pattern: {
+    type: "seed", default: 7,
+    rules: {
+      size: { min: 20, max: 44, step: 2 },
+      left: { oneOf: [8, 16] },
+      tint: { oneOf: ["var(--brand)", "#224466"] },
+    },
+    derive: seed => ({ right: 8 + (seed & 7) }),
+  },
   size: [62, 0, 100, 1],
+  padding: { type: "pair", of: { left: 8, right: 8 }, range: [0, 32, 1], lock: "unlocked" },
+  tint: { type: "color", default: "#224466", tokens: ["--brand"] },
 }, { id: "ink" });
 
 // In a page event handler
 ink.setValues({ pattern: 8, size: 52 });
 ```
 
-Vanilla's `createDialKit` accepts the same declaration and returns a controller with the same methods. Choose a Seed through Variants, the page or the CLI. Its optional label and hint live in the Subject file like other controls.
+Use the hook inside a React component. Vanilla's `createDialKit` accepts the same arguments. Define `:root { --brand: #167644 }` on the page and use `ink.values.tint` directly in CSS. The Pair exposes `ink.values.left` and `ink.values.right`. Labels and hints live in the Subject file.
+
+#### Seed defaults
+
+A rule targets one flat value key in its own Subject. Each key draws independently, so reordering controls leaves the results unchanged. Use `true` for the full slider grid, a toggle, a select or an image with options. Limit a slider with `min`, `max` and `step`, or specify candidates with `oneOf`. Use `exclude` to remove choices. Text, colors and Transitions require explicit candidates. Token references must be allowed by the color declaration. Actions, upload-only images, Seeds and lock keys cannot be targets.
+
+A pure, synchronous `derive(seed)` returns a flat patch. A valid entry overrides a rule, even an exclusion. Illegal entries are ignored. A thrown error or Promise leaves the rules in effect. For a Pair declared locked, target only one member with a rule. A callback can return either member or both with equal values. Locking an unlocked Pair shares the first member's target until unlocked.
+
+The example generates size 38 at Seed 7 and 32 at Seed 8. The event handler then tunes 32 to 52. The dot and 12 CSS px Detent stay at 32. Other controls keep their declared defaults unless generated. A Reset button appears only off the effective default. It restores that value in one undo step, preserving references such as `var(--brand)`. Transition field markers appear only in the default mode. Reset restores the complete Transition, including its mode. Resetting a Subject with rules or a callback keeps its Seed.
+
+```sh
+dialstudio set ink.pattern 8 ink.size 52 --json
+dialstudio get ink.size --json
+dialstudio get ink --json
+dialstudio save ink
+```
+
+Run Save after the page finishes generation. The CLI uses mirrored rules without executing project code. A changed selection with a callback can report `derivePending: true`. Its provisional `seedState.pending.explicitKeys` preserves explicit edits, even when they equal a provisional result. Open the development page to run the callback and clear pending. Inspect `default`, `effectiveDefault` and `value` with `get ink.size --json`. Save can write Seed 8 and size 52 while the generated target stays 32. A generated value alone is ineligible.
 
 #### Variants
 
@@ -40,7 +67,7 @@ dialstudio add ink.pattern seed 7 --label 图案 --hint 选择图案
 dialstudio set ink.pattern 8 paper.gap 24 --work print
 ```
 
-All the Work's Seed values together identify a selection. Changing one keeps the other Seeds and switches the tuning of every Subject, including those with a saved file that have yet to mount on this visit. A new selection starts at the declared defaults. Returning to a selection through the page restores its edits from this tab's memory. Explicit values in the same call override that starting point. Setting the same Seed again keeps the current tuning.
+All the Work's Seed values together identify a selection. Changing one keeps the other Seeds and switches the tuning of every Subject, including those with a saved file that have yet to mount on this visit. A new selection starts at each Subject's effective defaults. Returning to a selection through the page restores its edits from this tab's memory. Explicit values in the same call override that starting point. Setting the same Seed again keeps the current tuning.
 
 The Subject files contain only the current selection and its tuning. Reopening a Work from Multiview first reads those files, including any changes made while the stage was closed. The tab keeps its earlier choices available until the workbench reloads or closes. Other tabs follow the current selection and keep their own inactive drafts. The CLI has no access to drafts, even with a browser open. When a command changes a Seed, it starts from defaults across the Work and applies explicit overrides in any argument order. A legacy file can supply defaults without a declaration. A missing default for a saved parameter blocks the switch until the page registers that Subject again. The plain-site proxy accepts up to 64 MiB per grouped request, including the current and proposed file contents.
 
@@ -70,7 +97,7 @@ When a tuple omits its step, Dialstudio uses `0.01` for ranges up to 1, `0.1` up
 
 Click or drag to adjust a slider. Focus it and press Enter to type a value, or hover over its number briefly and click. Values are clamped to the range.
 
-A dot on the track marks the slider's default. Where the default falls under the label or the value, the dot drops to the track's bottom edge so the text does not hide it, and it stays there even on the default. A drag that crosses it holds there for 12 pixels of pointer travel (`DEFAULT_DETENT_PX`) before carrying on, so you can go back to the default without aiming; let go inside that stretch and the value is the default exactly. The rest of the track stretches to make room, so both ends stay reachable. Clicks, keys and typed values have no detent.
+A dot on the track marks the slider's default. Where the default falls under the label or the value, the dot drops to the track's bottom edge so the text does not hide it, and it stays there even on the default. A drag that crosses it holds there for 12 CSS pixels of pointer travel (`DEFAULT_DETENT_PX`) before carrying on, so you can go back to the default without aiming; let go inside that stretch and the value is the default exactly. The rest of the track stretches to make room, so both ends stay reachable. Clicks, keys and typed values have no detent.
 
 ### Back to the default
 
@@ -249,7 +276,7 @@ Use `useDialKitController` in React and `createDialKitController` in vanilla. Va
 | `setOpen(open)` | Open or close this panel; opening also reveals its containing root |
 | `getOpen()` | Read open state; `undefined` means the root default has not been initialized |
 
-Programmatic edits update the active preset, or the base values when V1 is selected. Values follow the same rules as the controls: sliders clamp to their range and snap to their step, and a value of the wrong type is ignored with a console warning. Configs are plain data, and a change is detected when a new config object serializes differently, so pass a new object rather than mutating one in place. When a default changes, values still at the old default take the new one and tuned values are kept; this applies to hot updates, `updateConfig`, and values read from a Subject file. Saved versions follow the same rule, so a version whose value equals the old default takes the new one. `setValues` does not trigger actions.
+Programmatic edits update the active preset, or the base values when V1 is selected. Values follow the same rules as the controls: sliders clamp to their range and snap to their step, and a value of the wrong type is ignored with a console warning. Pass a new config object for an update. Changes to serialized data or the function reference of `derive` refresh the affected choices. When a default changes, values still at the old default take the new one and tuned values are kept; this applies to hot updates, `updateConfig`, and values read from a Subject file. Saved versions follow the same rule, so a version whose value equals the old default takes the new one. `setValues` does not trigger actions.
 
 When the code changes under kept values (Ticket #6):
 
@@ -439,7 +466,7 @@ The proxy listens on `localhost` only and answers only requests addressed to `lo
 
 ### Production
 
-A production page has the current values in the Subject files and none of the workbench: no panel, sidebar, play bar, timeline dock, label check, Subject file bridge or interface fonts. What it reads is each file's `values` (with the `defaults` they were last reconciled against, so a default changed in code since then is followed as in development); Sections, labels and `declared` stay behind. The page writes nothing, and `setValue` changes values only until it reloads.
+A production page has the current values in the Subject files and none of the workbench: no panel, sidebar, play bar, timeline dock, label check, Subject file bridge or interface fonts. It reads `values`, `defaults` and the current `seedState` when present. It generates fresh defaults for the file's Seed and keeps valid tuning. Legacy files use their recorded defaults for comparison. Without a file the declared Seed generates the first values. Pending callbacks resolve in memory, including during server rendering and hydration. Sections, labels and `declared` stay behind. The page writes nothing, and `setValue` changes values only until it reloads.
 
 - **Vite**: `vite build` with `dialkit()` in the config puts the values of `dialstudio/works/default/` into the build, read when the build starts. Without the plugin the page shows the defaults.
 - **Next.js**: `next build` with `withDialKit` does the same, through `env` (`DIALSTUDIO_VALUES`); the server-rendered HTML already has the current values.
@@ -649,10 +676,10 @@ Archiving and restoring are these commands only, like every other structure chan
 
 ### Saving
 
-Saving makes a Subject's current values the new defaults in your code. It is the one thing that changes a default in the source, and it happens only when you ask: dragging, `set`, a reset, undo and every other command change values and the Subject's file, never the code. There are two ways in, the same writer behind both: `dialstudio save`, and the sidebar's [Save changes](#save-changes) button.
+Save writes a changed Seed and any other current value that differs from both its effective default and its declared default. It waits for pending generation to finish. It is the one thing that changes a default in the source, and it happens only when you ask: dragging, `set`, a reset, undo and every other command change values and the Subject's file, never the code. There are two ways in, the same writer behind both: `dialstudio save`, and the sidebar's [Save changes](#save-changes) button.
 
 ```sh
-dialstudio save card               # the values of card that differ from their defaults
+dialstudio save card               # eligible changes in card
 dialstudio save card hero          # several Subjects
 dialstudio save --all              # every Subject with a file; --json reports each
 ```
@@ -666,11 +693,11 @@ card "Card": saved 3 of 4 values (src/Card.tsx)
 error: 1 value was not saved; its default stays as it was (see "not saved" above)
 ```
 
-Each value that differs from its default is written where the Subject's code declares it (found by the Subject key, the declaring call's `id`), with the rules of [What is written](#what-is-written): only the default's literal changes and the rest of the file stays as it was. Every control type is saved: a pair's two values go into its `of` and its lock's state into `lock` (`'locked'` or `'unlocked'`), written together or not at all, so a pair never starts locked with two different defaults; a color token reference becomes `{ type: 'color', default: 'var(--brand)' }`, since as a bare string it would be text; a Transition is rewritten in place or, when its mode changed, as a whole. Then the Subject file's `defaults` take the written values (and `declared` a pair's new starting lock state), so the file says what the source declares; its `values` do not change.
+Each eligible value is written where the Subject's code declares it (found by the Subject key, the declaring call's `id`), with the rules of [What is written](#what-is-written): only the default's literal changes and the rest of the file stays as it was. Every control type is saved: a pair's two values go into its `of` and its lock's state into `lock` (`'locked'` or `'unlocked'`), written together or not at all, so a pair never starts locked with two different defaults; a color token reference becomes `{ type: 'color', default: 'var(--brand)' }`, since as a bare string it would be text; a Transition is rewritten in place or, when its mode changed, as a whole. Then the Subject file's `defaults` take the written values (and `declared` a pair's new starting lock state), so the file says what the source declares; its `values` do not change.
 
 A value whose declaration can't be written is never skipped silently: it gets a `not saved:` line saying why, its default stays as it was in the source and in the file, and the command exits 1 after writing the rest (see [What is not written](#what-is-not-written)). The usual reasons are a config built by a function, a value read from a name other code also reads, one known only when the code runs (a parameter), an uploaded image, and a default the code changed since the page last wrote the file (open the page once, then save again). `--json` gives each Subject as `{ subject, label, files, saved, notSaved }`, every entry with its `path`, `from` and `to`, and a `reason` for what was not saved.
 
-A running page follows: the source change arrives as a hot update (React) or a reload (a module that accepts no hot update, a site served by `dialstudio serve`), and finds its values already at their new defaults, so each slider's default dot moves to its value and the reset buttons go, with no value changing on the way. When the page is not running, the next load reads the same. Saving is not a step of undo.
+A running page follows: the source change arrives as a hot update (React) or a reload (a module that accepts no hot update, a site served by `dialstudio serve`), and keeps its current values. Ungoverned controls move their targets to the saved values. Generated controls keep their Seed defaults as the targets for Detent and Reset. When the page is not running, the next load reads the same. Saving is not a step of undo.
 
 ## Save changes
 
@@ -789,8 +816,8 @@ With the helper, the panel toolbar shows a wide **Save changes** button and an i
 
 | Save reads | Meaning |
 | --- | --- |
-| **Save changes** | Ready; pressing it writes every value that differs from your code |
-| **Save changes**, dimmed | Every value matches your code; the tooltip says "No changes to save" |
+| **Save changes** | Ready to write the changed Seed and eligible tuning |
+| **Save changes**, dimmed | No changes are eligible for Save. Generated values can differ from source. |
 | **Saving…** | The values are being written; it shows for a moment even when the write is instant |
 | **Saved** | Every changed value was written |
 | **Saved 3 of 4** | Some values were written and the rest couldn't be |
@@ -841,7 +868,7 @@ These always go to Copy prompt instead (and `dialstudio save` lists each with wh
 
 ### After saving
 
-Saved values become the defaults in your code and are written into the selected version, so it shows no unsaved edits. Other versions keep their values: select one and save again to switch to it. `resetValues()` returns to what the file now says. The Subject file's `defaults` take the saved values too, so the default dots move to them and the reset buttons go.
+Saved values become the defaults in your code and are written into the selected version, so it shows no unsaved edits. Other versions keep their values: select one and save again to switch to it. The Subject file's `defaults` reflect the saved values. For controls governed by a Seed, `resetValues()`, the dots and Reset still use the generated defaults.
 
 React applies the edit as a hot update and keeps the panel's values. Plain JavaScript pages reload instead. The saved values come back from the source file; other panels' values come back from their Subject files when the Vite plugin or the dev proxy serves the page, and are lost otherwise.
 

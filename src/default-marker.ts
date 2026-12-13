@@ -2,7 +2,22 @@
 // slider; later the paired control, #22) draws a dot at its default and holds a drag there for a short
 // stretch of pointer travel: the detent. Controls without a track get a reset button while they are off
 // their default. Shared by the React and vanilla renderers; nothing here knows about either.
-import { cloneDialValue, sameDialValue, type ControlMeta, type DialValue } from './store/DialStore';
+import { DialStore, cloneDialValue, sameDialValue, type ControlMeta, type DialValue } from './store/DialStore';
+
+/** A host can also be serving a site with an older vendored browser script. */
+export function controlDefaults(panelId: string) {
+  return DialStore.getEffectiveDefaults?.(panelId) ?? DialStore.getDefaults(panelId);
+}
+
+/** Locking copies the first value, so both tracks also use its target until unlocked. */
+export function pairDefault(
+  control: ControlMeta, member: string, values: Record<string, unknown>,
+  defaults: Readonly<Record<string, unknown>> | undefined,
+): number | undefined {
+  const key = values[control.path] === true ? control.pair?.keys[0] : member;
+  const value = key && defaults?.[key];
+  return typeof value === 'number' ? value : undefined;
+}
 
 /**
  * How far the pointer travels, in CSS pixels along the track, while a drag holds the value at its default

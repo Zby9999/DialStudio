@@ -28,6 +28,7 @@ Do these in order for every control you add.
 | On or off, show or hide | Checkbox | `toggle [true\|false]` |
 | A colour the page already has (brand, ink, background) | Colour on a token | `add s.border color 'var(--brand)'`: the value is a reference that follows the token. The page's tokens are its `:root` CSS variables (read its stylesheets); `list` shows the ones it has listed as `color tokens …`. To put an existing colour control on a token: `set s.tint --brand`. |
 | A new colour, including a shade relative to an existing colour | Colour | Choose a concrete `color <hex>` default. If the user asks for a lighter or darker shade, check which colours the page already defines. When none matches, compute the shade once and give the control its own value. Create a new shared token or a live link to the original only when the user asks for one. |
+| Browse repeatable choices for a Work | Seed | One per Subject. Use `add ink.pattern seed 7 --label 图案 --rules '{"size":{"oneOf":[24,36]}}'` after declaring Size. |
 | One number with a range | Slider | `slider <default> <min> <max> <step>`; give the step (1 for pixels) |
 | Pick one of a few | Select | `select a=甲 b=乙 [--default a]` |
 | Timing of a motion | Transition | `transition [<json>]` |
@@ -85,9 +86,25 @@ Check the user's wording before changing an existing control. Include the outcom
 - **Label**: short and natural, what the user would call it, Chinese for controls, Sections, options and pair value names, English for Subjects. Widths in CJK characters (a Latin letter about 0.6): control 7, option 11, a pair's value name 5, Subject 18, action button 20, Section 22 (`LABEL_LIMITS` in `src/label-limits.ts`, measured in `docs/label-limits.md`). Each limit is only what fits: write the shortest natural label. Each value name of a pair says on its own what it is (上边距, not 上).
 - **Hint**: every explanation, unit or caveat goes in `--hint`, never in the label.
 
+## Seed choices
+
+Use [the Seed commands](commands.md#seed-choices) to declare rules on existing flat keys. For coordinated values add a pure synchronous `derive` to the Seed declaration in code. With an unlocked Pair named `padding` whose members are `left` and `right` in 0–32, and a color control `tint` allowing the page's `--brand` token, this declaration generates both sides and keeps the color reference.
+
+```js
+const pattern = {
+  type: "seed", default: 7,
+  rules: { left: { oneOf: [8, 16] }, tint: { oneOf: ["var(--brand)"] } },
+  derive: seed => ({ right: 8 + (seed & 7) }),
+};
+```
+
+Use `pattern` in the Subject config. A Pair declared locked takes a rule for one member only. Switching a Seed keeps sibling Seeds and changes the whole Work's choice. Hover over a Cover to compare without selecting. Switching back in Variants recalls edits for that complete choice in this tab. Only the current choice reaches disk.
+
+Inspect `dialstudio get ink.left --json` for the current value, declared `default` and `effectiveDefault`. The dot and 12 CSS px Detent follow the effective default. Reset restores it in one undo step. When `derivePending` is true, open the development page to finish the callback and check again before reporting results or saving. Explicit edits survive that calculation.
+
 ## Defaults and saving
 
-Changes to values go through `dialstudio set`; they are current values and never touch defaults. Run `dialstudio save <subject>` (or `--all`) only when the user says save (保存). Then report the `saved` lines and every `not saved:` line with its reason.
+Changes to values go through `dialstudio set`; they are current values and never touch defaults. Run `dialstudio save <subject>` (or `--all`) only when the user asks to save. A changed Seed is eligible. Other tuning must differ from both declared and effective defaults. Generated controls keep their Seed targets after Save. Report the `saved` lines and every `not saved:` line with its reason.
 
 ## Installing
 

@@ -16,7 +16,9 @@ export function formatEase(ease: BezierPoints): string {
   return ease.join(', ');
 }
 
-export function parseEase(text: string): BezierPoints | null {
+export function parseEase(text: string, current: BezierPoints): BezierPoints | null {
+  // Only manual edits use the editor limits. A generated curve may exceed them.
+  if (text === formatEase(current)) return null;
   const parts = text.split(',').map(part => part.trim());
   if (parts.length !== 4 || parts.some(part => !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(part))) return null;
   const values = parts.map(Number);

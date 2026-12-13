@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 import { dialkit } from '../dist/vite/index.js';
 import { startDevProxy } from '../dist/host/index.js';
 import { dialstudio, until } from './lib/host-checks.mjs';
-import { dragSize } from './lib/studio-workbench.mjs';
+import { dragSize, printColors } from './lib/studio-workbench.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -50,15 +50,7 @@ async function browse(address) {
   // Decode actual Cover pixels. The upper left of the print has the Paper's blue
   // channel. The large centre dot carries the Ink's size in its green channel.
   const picture = (seed, size, palette) => until(async () => {
-    const [blue, green] = await choice(seed).locator('img').evaluate(async image => {
-      await image.decode();
-      const { naturalWidth: w, naturalHeight: h } = image;
-      const ctx = new OffscreenCanvas(w, h).getContext('2d');
-      ctx.drawImage(image, 0, 0);
-      const scale = w / document.querySelector('iframe.dialstudio-stage').clientWidth;
-      const at = (x, y) => ctx.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data;
-      return [at(45, 45)[2], at(248, 168)[1]];
-    });
+    const [blue, green] = await printColors(choice(seed));
     return Math.abs(blue - (80 + palette)) < 10 && Math.abs(green - size) < 12;
   }, 'Cover ' + seed + ' must show size ' + size + ' and palette ' + palette);
   await reaches(7);
@@ -179,11 +171,29 @@ async function browse(address) {
   assert.ok(await input.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'the full signed number fits beside a long label');
   await page.keyboard.press('Escape');
   await reaches(-2147483648);
+  const touch = await page.context().newCDPSession(page);
+  const first = await selected.boundingBox();
+  const swipe = async (type, x) => touch.send('Input.dispatchTouchEvent', {
+    type, touchPoints: x === undefined ? [] : [{ x, y: first.y + 20 }],
+  });
+  await swipe('touchStart', 200);
+  await swipe('touchMove', 200 - first.width - 6);
+  await swipe('touchEnd');
+  await reaches(-2147483647);
+  await page.keyboard.press('ControlOrMeta+z');
+  await reaches(-2147483648);
   await selected.tap();
   await page.keyboard.press('ArrowLeft');
   await reaches(2147483647);
   await page.reload();
   await reaches(2147483647);
+  for (let seed = 1; seed <= 12; seed++) {
+    await enter(seed);
+    assert.ok(await page.locator('iframe[data-dialstudio-preview]').count() <= 1);
+  }
+  await reaches(12);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await picture(12, 62, 0);
   assert.deepEqual(errors, []);
   await page.close();
 }
@@ -218,6 +228,8 @@ async function compareMotion(address, deviceScaleFactor) {
   const paused = await live.innerText();
   assert.match(paused, /^7 \/ (4\.99|5\.00)/);
   const original = await picture();
+  const modified = () => fs.statSync(path.join(work, 'stripes.json')).mtimeMs;
+  const stamp = modified();
   const before = read('stripes');
   await next.hover();
   await peek.waitFor();
@@ -235,12 +247,14 @@ async function compareMotion(address, deviceScaleFactor) {
   await peek.waitFor({ state: 'detached' });
   assert.ok(original.equals(await picture()), 'exit reveals the unchanged live drawing');
   assert.equal(read('stripes'), before);
+  assert.equal(modified(), stamp, 'hover and exit leave the file untouched');
   await next.hover();
   await peek.waitFor();
   await next.click();
   await peek.waitFor({ state: 'detached' });
   await until(async () => saved() === 8 && await selected() === '8', 'selection persisted');
   assert.equal(await live.innerText(), first);
+  assert.deepEqual(JSON.parse(read('stripes')).values, { pattern: 8, size: 32, pitch: 2 });
   assert.ok(hovered.equals(await picture()), 'selecting the preview preserves every displayed pixel');
   await page.keyboard.press('ControlOrMeta+z');
   await until(async () => saved() === 7 && await selected() === '7', 'one undo restores the original');

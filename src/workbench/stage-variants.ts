@@ -60,6 +60,10 @@ export function bindVariants(stage: HTMLIFrameElement, area: HTMLElement, tools:
     if (destroyed) return;
     // An undo followed immediately by input must see the new Seed before the next paint.
     show();
+    requestRefresh();
+  }
+
+  function requestRefresh() {
     if (!frame && active) frame = requestAnimationFrame(() => {
       frame = 0;
       renderer?.refresh();
@@ -76,10 +80,11 @@ export function bindVariants(stage: HTMLIFrameElement, area: HTMLElement, tools:
   const observer = new ResizeObserver(() => {
     if (destroyed) return;
     show();
-    renderer?.resize();
+    renderer?.refresh();
   });
   observer.observe(stage);
   const unsubscribe = store.subscribeGlobal(subscribe);
+  const stopGeneration = store.subscribeVariantGeneration?.(requestRefresh);
   subscribe();
   return {
     choose(id?: string) {
@@ -90,6 +95,7 @@ export function bindVariants(stage: HTMLIFrameElement, area: HTMLElement, tools:
       destroyed = true;
       observer.disconnect();
       unsubscribe();
+      stopGeneration?.();
       stopValues?.();
       unmount();
     },

@@ -11,7 +11,7 @@ import { ColorControl } from './ColorControl';
 import { ImageControl } from './ImageControl';
 import { PairControl } from './PairControl';
 import { controlAttributes } from '../control-presence';
-import { RESETTABLE_ROW_CLASS, RESET_BUTTON_CLASS, resetButtonLabel, resetTarget } from '../default-marker';
+import { controlDefaults, RESETTABLE_ROW_CLASS, RESET_BUTTON_CLASS, resetButtonLabel, resetTarget } from '../default-marker';
 import { iconClass, iconMarkup } from '../dial-icon';
 
 interface ControlRendererProps {
@@ -33,7 +33,7 @@ interface ControlRendererProps {
 export function ControlRenderer({ panelId, controls, values, transitionDuration }: ControlRendererProps) {
   const shortcutCtx = useContext(ShortcutContext);
   // Read on every render: a change of defaults (a save) commits the panel, which re-renders this.
-  const defaults = DialStore.getDefaults(panelId);
+  const defaults = controlDefaults(panelId);
 
   // Every control but a folder sits in a `display: contents` row carrying its panel and path, for the
   // highlight and the hold in control-presence.ts, and its hint, which the browser shows on hover. A control

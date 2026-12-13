@@ -799,6 +799,7 @@ class DialStoreClass {
   private externalChangeListeners = new Set<(panelId: string, paths: string[]) => void>();
   private history = new ValueHistory(sameDialValue);
   private seedStates = new Map<string, SeedState>();
+  private variantListeners = new Set<Listener>();
   private variants: VariantEdits = new Map();
   /** A Transition value changed while a control was held: replay when the hold ends (#58). */
   private transitionWhileHeld = false;
@@ -928,8 +929,12 @@ class DialStoreClass {
       JSON.stringify(existing.controls) === JSON.stringify(controls) && existing.name === name &&
       sameDialValue(existing.shortcuts, nextPanel.shortcuts);
     if (unchanged) {
+      const previous = this.seedControl(existing)?.seed?.derive;
       this.controlsByPanel.set(existing, controlsByPath);
       this.declaredBySubject.set(existing, parsed.controls);
+      // A replacement callback can change other Seeds without changing this
+      // one. Do not wake the live renderer for its own inline callback.
+      if (previous !== this.seedControl(existing)?.seed?.derive) callListeners(this.variantListeners);
       return;
     }
     this.panels.set(id, nextPanel);
@@ -1128,6 +1133,11 @@ class DialStoreClass {
     return result;
   }
 
+  /** Includes temporarily unmounted Subjects, just like the tab's edits. */
+  getVariantKey(): string {
+    return variantKey(this.variantSeeds());
+  }
+
   /** Only mounted Subjects can offer a Seed in the workbench. */
   getSeeds(): SeedTarget[] {
     return this.seedsFor(this.getPanels('panel'));
@@ -1202,7 +1212,9 @@ class DialStoreClass {
       const panel = this.subject(id);
       if (!panel || sameDialValue(panel.values, input)) continue;
       panel.values = cloneDialValue(input);
-      this.snapshots.set(id, { ...panel.values });
+      // An inline derive callback can re-register on the next React render.
+      // Compare tuning against this candidate, never the last picture.
+      this.snapshotChoice(panel);
       changed.push(id);
     }
     this.notifyTogether(changed);
@@ -1273,7 +1285,7 @@ class DialStoreClass {
       if (seed) seed.preset = preset;
     }
     if (variant) {
-      const edits = this.variants.get(variantKey(this.variantSeeds()));
+      const edits = this.variants.get(this.getVariantKey());
       for (const [id, values] of variant) {
         if (id === panelId) continue;
         const file = this.unmountedFiles.get(id);
@@ -1441,6 +1453,11 @@ class DialStoreClass {
     const render = () => listener();
     const stops = ids.map(id => this.subscribe(id, render));
     return () => stops.forEach(stop => stop());
+  }
+
+  subscribeVariantGeneration(listener: Listener): () => void {
+    this.variantListeners.add(listener);
+    return () => this.variantListeners.delete(listener);
   }
 
   subscribeGlobal(listener: Listener): () => void {
@@ -1693,15 +1710,20 @@ class DialStoreClass {
     for (const id of ids) {
       const panel = this.subject(id);
       if (!panel) continue;
-      const old = this.seedStates.get(id);
-      if (old && panel.values[old.key] !== old.seed) {
-        const state = seedFor(id, this.controlsByPanel.get(panel)!, this.defaultValues.get(id)!, panel.values);
-        if (state) this.seedStates.set(id, state);
-      }
-      this.snapshots.set(id, { ...panel.values });
+      this.snapshotChoice(panel);
     }
     for (const id of ids) this.writeSubjectFile(id);
     this.notifyTogether(ids);
+  }
+
+  private snapshotChoice(panel: PanelConfig): void {
+    const { id, values } = panel;
+    const old = this.seedStates.get(id);
+    if (old && values[old.key] !== old.seed) {
+      const state = seedFor(id, this.controlsByPanel.get(panel)!, this.defaultValues.get(id)!, values);
+      if (state) this.seedStates.set(id, state);
+    }
+    this.snapshots.set(id, { ...values });
   }
 
   private uniqueVersionName(panelId: string, name: string, renaming?: string | null): string {

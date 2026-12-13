@@ -1,11 +1,12 @@
+import { createTransitionModes, transitionChoice } from '../transition-modes';
 import { formatEase, parseEase } from '../easing-geometry';
-import { SpringConfig, EasingConfig, TransitionConfig, DialStore, isPhysicsSpring, SPRING_DEFAULTS, transitionFieldDefault } from '../store/DialStore';
+import { SpringConfig, EasingConfig, TransitionConfig, DialStore, SPRING_DEFAULTS, transitionFieldDefault } from '../store/DialStore';
 import { Folder } from './Folder';
 import { Slider } from './Slider';
 import { SegmentedControl } from './SegmentedControl';
 import { SpringVisualization } from './SpringVisualization';
 import { EasingVisualization } from './EasingVisualization';
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 
 interface TransitionControlProps {
   panelId: string;
@@ -53,31 +54,11 @@ export function TransitionControl({
   const isEasing = mode === 'easing';
   const isSimpleSpring = mode === 'simple';
 
-  // Cache per-mode values so switching back restores previous edits
-  const cache = useRef<{
-    easing: EasingConfig;
-    simple: SpringConfig;
-    advanced: SpringConfig;
-  }>({
-    easing: value.type === 'easing' ? value : { type: 'easing', duration: 0.3, ease: [1, -0.4, 0.5, 1] },
-    simple: value.type === 'spring' && !isPhysicsSpring(value) ? value : { type: 'spring', visualDuration: 0.3, bounce: 0.2 },
-    advanced: value.type === 'spring' && isPhysicsSpring(value) ? value : { type: 'spring', stiffness: 200, damping: 25, mass: 1 },
-  });
-
-  // Keep cache up to date with current edits
-  if (isEasing && value.type === 'easing') {
-    cache.current.easing = value;
-  } else if (isSimpleSpring && value.type === 'spring') {
-    cache.current.simple = value;
-  } else if (mode === 'advanced' && value.type === 'spring') {
-    cache.current.advanced = value;
-  }
-
-  const spring: SpringConfig = value.type === 'spring' ? value : cache.current.simple;
-  const easing: EasingConfig = value.type === 'easing' ? value : cache.current.easing;
-
-  // The mode follows the value, so switching mode is writing that mode's value.
-  const handleModeChange = (newMode: CurveMode) => onChange(cache.current[newMode]);
+  const [modes] = useState(createTransitionModes);
+  const cache = modes(panelId, path, value, defaultValue);
+  const spring = isSimpleSpring ? cache.simple : cache.advanced;
+  const easing = cache.easing;
+  const handleModeChange = (next: CurveMode) => onChange(modes(panelId, path, value, defaultValue)[next]);
 
   const handleSpringUpdate = (key: keyof SpringConfig, val: number) => {
     if (isSimpleSpring) {
@@ -129,7 +110,7 @@ export function TransitionControl({
 
         {isEasing ? (
           <>
-            <EaseTextInput ease={easing.ease} onChange={(newEase) => onChange({ ...easing, ease: newEase })} />
+            <EaseTextInput key={transitionChoice()} ease={easing.ease} onChange={(newEase) => onChange({ ...easing, ease: newEase })} />
           </>
         ) : isSimpleSpring ? (
           <Slider label="Bounce" defaultValue={fieldDefault('bounce')} value={spring.bounce ?? SPRING_DEFAULTS.bounce} onChange={(v) => handleSpringUpdate('bounce', v)} min={0} max={1} step={0.05} />
@@ -147,18 +128,18 @@ export function TransitionControl({
 }
 
 function EaseTextInput({ ease, onChange }: { ease: [number, number, number, number]; onChange: (ease: [number, number, number, number]) => void }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
 
   const handleFocus = () => {
     setDraft(formatEase(ease));
-    setEditing(true);
+    setEditing(transitionChoice());
   };
 
   const handleBlur = () => {
-    const parsed = parseEase(draft);
-    if (parsed) onChange(parsed);
-    setEditing(false);
+    const parsed = parseEase(draft, ease);
+    if (parsed && editing === transitionChoice()) onChange(parsed);
+    setEditing(null);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

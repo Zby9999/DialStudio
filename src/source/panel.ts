@@ -3,7 +3,7 @@ import { Plan, Skip, skip, fmtNumber, fmtString, fmtLiteral, fmtKey, quoteOf, ob
 import { derefNode, evalStatic, findKey, hasUnknown, keyName, unwrap, UNKNOWN, children, lookupBinding, refIndex, isTopLevel, enclosingBindings, keyPathTo, memberPathOf, lineOf, type Binding, type CallSite, type Loader, type Mod, type N, type Ref, type Static } from './module';
 import { isNum, isObj } from './guards';
 import { referencedToken } from '../color-reference';
-import { lockState } from '../pair';
+import { lockedPairProblem, lockState } from '../pair';
 import { isSeed, SEED_RANGE } from '../seed';
 import type { ApplyEdit, Strategy, WireControl } from './types';
 
@@ -806,18 +806,17 @@ export function writePair(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], pairKey
     const members = declared.of;
     const keys = Object.keys(members);
     const next = keys.map(key => edits.find(edit => edit.path === key)?.value ?? controlDefault(members[key]));
-    if (keys.length !== 2 || !isNum(next[0]) || next[0] !== next[1]) {
-      return skip('a locked Pair must have equal declared defaults');
-    }
+    const problem = lockedPairProblem(keys, next);
+    if (problem) return skip(problem);
     for (const control of Object.values(config)) {
       if (control === UNKNOWN || (isObj(control) && control.type === UNKNOWN)) {
         return skip('cannot verify Seed rules for a locked Pair in a dynamic declaration');
       }
       if (!isObj(control) || control.type !== 'seed' || control.rules === undefined) continue;
       const rules = control.rules;
-      if (!isObj(rules) || keys.every(key => Object.hasOwn(rules, key))) {
-        return skip('a locked Pair can have a Seed rule for only one member');
-      }
+      if (!isObj(rules)) return skip('cannot verify Seed rules for a locked Pair in a dynamic declaration');
+      const conflict = lockedPairProblem(keys, next, rules);
+      if (conflict) return skip(conflict);
     }
   }
   const out = new Map<ApplyEdit, Outcome>();

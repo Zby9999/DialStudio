@@ -60,6 +60,16 @@ export function pairValueLabel(pairLabel: string, partLabel: string): string {
   return `${pairLabel} ${partLabel}`;
 }
 
+/** Check the declaration Save would leave behind after omitting generated members. */
+export function lockedPairProblem(keys: string[], next: unknown[], rules?: object): string | undefined {
+  if (keys.length !== 2 || typeof next[0] !== 'number' || !Number.isFinite(next[0]) || next[0] !== next[1]) {
+    return 'a locked Pair must have equal declared defaults';
+  }
+  if (rules && keys.every(key => Object.prototype.hasOwnProperty.call(rules, key))) {
+    return 'a locked Pair can have a Seed rule for only one member';
+  }
+}
+
 /** A pair with a lock: the key its lock's state is kept under, and its two value keys. */
 export type LockedPair = { lockKey: string; valueKeys: [string, string] };
 

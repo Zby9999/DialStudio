@@ -120,7 +120,25 @@ Colors accept hex, RGB, HSL, OKLCH, and Display P3. Choose **OKLCH** in the [col
 
 Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
 
-A Seed selects a combination of values for the whole Work. Each Subject may declare one. In **Variants** below the stage, hover over a Cover to preview it without changing the Work. If the Work has a play bar, pause it to compare Seeds at the same frame. Click a Cover, scroll, drag, swipe, or use the arrow keys to choose one. You can also type a Seed, click **Randomize**, or use the page's controller, for example `ink.setValue("pattern", 8)`. The first visit starts from defaults. Switching back in the same workbench tab restores that choice's tuning, even after a trip to Multiview. Only the current selection and its values persist. The CLI cannot read a tab's drafts, so `dialstudio set ink.pattern 8 ink.size 52` starts a changed selection from defaults and applies the requested size.
+Each Subject can have one [Seed](docs/reference.md#seeds). Together the Seeds select a combination for the whole Work. Try this in a React component on a page with a `--brand` color token.
+
+```tsx
+const ink = useDialKit("Ink", {
+  pattern: {
+    type: "seed", default: 7,
+    rules: { size: { min: 20, max: 44, step: 2 }, tint: { oneOf: ["var(--brand)", "#334455"] } },
+    derive: seed => ({ left: 8 + (seed & 7) }),
+  },
+  size: [62, 0, 100, 1],
+  padding: { type: "pair", of: { left: 8, right: 8 }, range: [0, 32, 1], lock: "locked" },
+  tint: { type: "color", default: "#334455", tokens: ["--brand"] },
+}, { id: "ink" });
+return <div style={{ fontSize: ink.size, paddingLeft: ink.left, paddingRight: ink.right, color: ink.tint }}>Ink</div>;
+```
+
+In **Variants**, pause the Play bar if available and hover over a Cover to compare the artwork at the same time. Click, scroll, drag, swipe, use the arrow keys, type a Seed or click **Randomize** to select it. Seed 7 gives size 38 and both sides 15. Seed 8 gives size 32 and both sides 8. Drag across the dot to feel the 12 CSS px Detent. Reset on the color row restores the generated color, keeping a token reference intact.
+
+Try `dialstudio set ink.pattern 8 ink.size 52`. The page runs `derive` and keeps 52. Check `dialstudio get ink --json` for `derivePending`. Once it clears, `dialstudio save ink` writes the changed Seed and eligible tuning. The dot still marks 32. Only the current choice persists. Returning through Variants recalls this tab's earlier tuning, including after Multiview. The CLI starts a changed choice from its defaults without access to tab drafts.
 
 ## Panel API
 
@@ -341,11 +359,11 @@ The dock has an icon button for **Copy prompt** and, with the helper, one for **
 
 With the [helper line](#quick-start) in your project, the panel toolbar shows a wide **Save changes** button and an icon-only **Copy prompt** button. The timeline dock shows both as icons. Without the helper, the toolbar shows a single **Copy prompt** button.
 
-Save changes writes the selected version's values into the file that declares the panel or timeline. It changes only the values that differ from your code and leaves the rest of the file as it was. Saved values become the new defaults, and in React the page keeps its values and versions through the hot update. `dialstudio save <subject>` (or `--all`) does the same from the command line, without the helper.
+Save changes writes the selected version's values into the file that declares the panel or timeline. It writes a changed Seed and other values that differ from both the declared and effective defaults. Generated values alone leave the source untouched. Saved values become the new defaults, and in React the page keeps its values and versions through the hot update. `dialstudio save <subject>` (or `--all`) does the same from the command line, without the helper.
 
 | Save reads | Meaning |
 | --- | --- |
-| **Save changes** (dimmed) | Every value already matches your code; the tooltip says "No changes to save" |
+| **Save changes** (dimmed) | No changes are eligible for Save. Generated values can differ from source. |
 | **Saving…** | The values are being written |
 | **Saved** | Every changed value was written |
 | **Saved 3 of 4** | Some values couldn't be written, such as an uploaded image |
