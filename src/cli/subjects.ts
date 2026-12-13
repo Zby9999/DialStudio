@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import type { WritingHost } from '../host/shared';
 import { parseColor } from '../color';
 import { tokenNameOf, tokenReference } from '../color-reference';
 import { roundValue } from '../numeric';
@@ -407,10 +408,12 @@ export type FileEdit = { file: string; text: string };
  * through the last rename and use one timestamp for the command's values. */
 export async function writeSubjectChanges(
   work: Work, subjects: FileEdit[], beforePublish: () => void,
-  { sources = [], values = [] }: { sources?: FileEdit[]; values?: FileEdit[] } = {},
+  changes: { host: WritingHost; sources: FileEdit[] } | { values: FileEdit[] },
 ) {
+  const sources = 'sources' in changes ? changes.sources : [];
   if (!subjects.length && !sources.length) return;
   const { dir } = work;
+  if ('host' in changes) changes.host.checkSources(sources);
   work.check();
   fs.mkdirSync(dir, { recursive: true });
   await publishSubjects(dir, () => {
@@ -422,9 +425,10 @@ export async function writeSubjectChanges(
       beforePublish() {
         work.check();
         beforePublish();
+        if ('host' in changes) changes.host.checkSources(sources);
       },
     });
-    if (values.length) notifyCommand(dir, values, writtenAt.getTime());
+    if ('values' in changes && changes.values.length) notifyCommand(dir, changes.values, writtenAt.getTime());
   }, sources.length ? work.root : undefined);
 }
 

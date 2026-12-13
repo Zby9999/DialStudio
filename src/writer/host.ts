@@ -7,7 +7,7 @@
 //     Next.js default). Whatever resolves still has to pass the project-file rules.
 import fs from 'node:fs';
 import path from 'node:path';
-import { SOURCE_FILE, UNSUPPORTED_SOURCE, createSourceHost, isObj, projectFiles, type WritingHost } from '../host/shared';
+import { SOURCE_FILE, UNSUPPORTED_SOURCE, createSourceHost, isObj, projectFiles, realpath, type WritingHost } from '../host/shared';
 
 /** Walk limits: a request never lists more than this, however large the project is. */
 const WALK = { files: 20_000, depth: 40 };
@@ -54,19 +54,37 @@ export function createFsHost(root: string, options: FsHostOptions = {}): Writing
   };
   const firstFile = (base: string) => fileCandidates(base).find((file) => files.isProjectFile(file)) ?? null;
   let aliases: PathAliases | undefined;
+  const imports: { specifier: string; importer: string; target: string | null; resolved: string | null }[] = [];
+  function resolve(specifier: string, importer: string) {
+    const clean = specifier.split(/[?#]/)[0];
+    if (clean.startsWith('.')) return firstFile(path.resolve(path.dirname(importer), clean));
+    if (clean.startsWith('/')) return firstFile(path.join(files.realRoot, clean));
+    aliases ??= readPathAliases(root);
+    for (const base of aliasTargets(aliases, clean)) {
+      const file = firstFile(base);
+      if (file) return file;
+    }
+    return null;
+  }
   return createSourceHost(files, {
     candidates: () => walk().sources,
     unsupported: () => walk().unsupported,
     resolve(specifier, importer) {
-      const clean = specifier.split(/[?#]/)[0];
-      if (clean.startsWith('.')) return firstFile(path.resolve(path.dirname(importer), clean));
-      if (clean.startsWith('/')) return firstFile(path.join(files.realRoot, clean));
-      aliases ??= readPathAliases(root);
-      for (const base of aliasTargets(aliases, clean)) {
-        const file = firstFile(base);
-        if (file) return file;
+      const target = resolve(specifier, importer);
+      imports.push({ specifier, importer, target, resolved: target && realpath(target) });
+      return target;
+    },
+    checkImports(inputs) {
+      // Neither module has to change when an alias, symlink or earlier
+      // extension candidate redirects an import. Start with fresh paths.
+      aliases = undefined;
+      for (const { specifier, importer, target, resolved } of imports) {
+        if (!inputs.has(importer) && !(target && inputs.has(target))) continue;
+        const current = resolve(specifier, importer);
+        if (current !== target || (current && realpath(current) !== resolved)) {
+          throw new Error(`Import ${JSON.stringify(specifier)} in ${path.relative(root, importer)} resolves differently on disk. Try again.`);
+        }
       }
-      return null;
     },
   });
 }

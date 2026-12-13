@@ -108,11 +108,9 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
     try {
       const file = { ...subject.file, defaults: nextDefaults, ...(declared === undefined ? {} : { declared }) };
       const edit = { file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' };
-      host.checkSources(result.files);
       await writeSubjectChanges(work, [edit], () => {
         checkUnchanged(subject, `saving ${subject.key}`);
-        host.checkSources(result.files);
-      }, { sources: result.files });
+      }, { host, sources: result.files });
       subject.file = file;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);

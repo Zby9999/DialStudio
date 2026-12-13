@@ -124,7 +124,7 @@ export async function checkWorkCommands({ browser, base, project, cli }) {
   console.log('✓ Withdrawing a Work while its Save waits leaves the shared source unchanged');
 }
 
-// Observe the Vite writer's own marker before releasing the competing writer.
+// Observe the development server's own marker before releasing the competing writer.
 export async function clickSaveWhileBusy(project, save, source, guard = '') {
   const before = source();
   let waiting = false;

@@ -618,18 +618,14 @@ async function scanSource(work: Work, { newSubject = false } = {}) {
       sites.push({ key: site.id, site, rel: rel(project, file), line: lineOf(mod.text, site.node.start) });
     }
   }
-  // Two Subjects can share a source module. Check the host's original text
-  // before staging and again under the publication guard, after any wait.
   function publish(writes: FileEdit[], what: string, original?: Subject) {
     const [target, ...sources] = writes;
-    host.checkSources(sources);
     return writeSubjectChanges(work, [target], () => {
       if (original) checkUnchanged(original, what);
       if (original?.filePath !== target.file && fs.lstatSync(target.file, { throwIfNoEntry: false })) {
         throw new CommandError(`${rel(project, target.file)} appeared while ${what}. Run the command again.`);
       }
-      host.checkSources(sources);
-    }, { sources });
+    }, { host, sources });
   }
   return { host, loader, sites, publish };
 }

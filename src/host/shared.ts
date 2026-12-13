@@ -145,6 +145,8 @@ export interface HostSource {
   unsupported?(): Iterable<string>;
   /** Resolve an import specifier to a file; the result still has to be a project file. */
   resolve(specifier: string, importer: string): string | null | Promise<string | null>;
+  /** A disk resolver must still reach the same inputs once the publication guard opens. */
+  checkImports?(inputs: ReadonlySet<string>): void;
 }
 
 export type WritingHost = SourceHost & {
@@ -192,6 +194,7 @@ export function createSourceHost(files: ProjectFiles, source: HostSource): Writi
     },
     checkSources(outputs) {
       const inputs = new Set([...dependencies, ...outputs.map(edit => edit.file)]);
+      source.checkImports?.(inputs);
       for (const file of inputs) {
         const why = this.writable(file);
         if (why) throw new Error(`${relative(files, file)} can't be written (${why}); run the command again`);

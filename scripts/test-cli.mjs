@@ -279,6 +279,12 @@ try {
       json: JSON.stringify([{ path: 'hero.title', from: previous, to: '--' }]) + '\n', current: '--',
     });
     assert.equal(after, before);
+    const other = path.join(scratch, 'other');
+    fs.cpSync(path.join(root, 'scripts/fixtures/cli-project'), other, { recursive: true });
+    const unchanged = fileText('hero');
+    ok(['set', 'hero.title', '--', '--root=../other']);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(other, 'dialstudio/works/default/hero.json'), 'utf8')).values.title, '--');
+    assert.equal(fileText('hero'), unchanged);
   });
 
   console.log(`✓ ${passed} command-line tests passed`);

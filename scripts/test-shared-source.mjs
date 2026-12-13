@@ -110,27 +110,60 @@ try {
     assert.equal(fs.existsSync(path.join(work('night'), 'badge.json')), false);
   });
 
-  await test('Save checks the declaring module even when only an imported config changes', () => {
-    const { cwd, read } = titleFixture();
-    const before = read('src/config.ts');
-    const redirect = path.join(scratch, 'redirect.cjs');
-    fs.writeFileSync(redirect, `
-      const fs = require('node:fs');
-      const write = fs.writeFileSync;
-      fs.writeFileSync = (file, ...args) => {
-        write(file, ...args);
-        if (file.endsWith('.tmp')) {
-          const source = fs.readFileSync('src/Title.tsx', 'utf8');
-          write('src/Title.tsx', source.replace('./config', './other'));
+  // All three redirects change which module supplies TITLE while the CLI stages
+  // its edits. Only the first changes a file the source parser already read.
+  for (const redirect of ['declaration', 'paths', 'extension']) {
+    await test(`Save rechecks the imported config after a change to its ${redirect}`, () => {
+      const { cwd, read } = titleFixture();
+      const before = read('src/config.ts');
+      const declaration = read('src/Title.tsx');
+      const aliases = target => JSON.stringify({ compilerOptions: { paths: { '@config': [target] } } });
+      const write = (file, text) => fs.writeFileSync(path.join(cwd, file), text);
+      write('src/other.ts', before);
+      if (redirect === 'paths') {
+        write('src/Title.tsx', declaration.replace('./config', '@config'));
+        write('tsconfig.json', aliases('./src/config'));
+      }
+      if (redirect === 'extension') fs.renameSync(path.join(cwd, 'src/config.ts'), path.join(cwd, 'src/config.js'));
+      const [file, text] = {
+        declaration: ['src/Title.tsx', declaration.replace('./config', './other')],
+        paths: ['tsconfig.json', aliases('./src/other')],
+        extension: ['src/config.ts', before],
+      }[redirect];
+      const inject = path.join(scratch, 'redirect.cjs');
+      fs.writeFileSync(inject, `
+        const fs = require('node:fs');
+        const write = fs.writeFileSync;
+        fs.writeFileSync = (name, ...args) => {
+          write(name, ...args);
+          if (name.endsWith('.tmp')) write(${JSON.stringify(file)}, ${JSON.stringify(text)});
+        };
+      `);
+      if (redirect === 'paths') {
+        const current = read('src/Title.tsx');
+        const subject = read('dialstudio/works/default/title.json');
+        for (const args of [['add', 'title.gap', 'slider', '5', '0', '20', '--label', '间距'],
+          ['copy', 'title', 'shadow', '--label', 'Shadow']]) {
+          const result = spawnSync(process.execPath, ['--require', inject, cli, ...args], { cwd, encoding: 'utf8' });
+          assert.equal(result.status, 1, result.stdout + result.stderr);
+          assert.match(result.stderr, /@config.*resolves differently/);
+          assert.equal(read('src/Title.tsx'), current);
+          assert.equal(read('dialstudio/works/default/title.json'), subject);
+          assert.equal(fs.existsSync(path.join(cwd, 'dialstudio/works/default/shadow.json')), false);
+          assert.equal(read('src/config.ts'), before);
+          assert.equal(read('src/other.ts'), before);
+          write('tsconfig.json', aliases('./src/config'));
         }
-      };
-    `);
-    const save = spawnSync(process.execPath, ['--require', redirect, cli, 'save', 'title'], { cwd, encoding: 'utf8' });
-    assert.equal(save.status, 1, save.stdout + save.stderr);
-    assert.match(save.stdout, /Title\.tsx.*changed on disk/);
-    assert.equal(read('src/config.ts'), before);
-    assert.equal(JSON.parse(read('dialstudio/works/default/title.json')).defaults.size, 40);
-  });
+      }
+      const save = spawnSync(process.execPath, ['--require', inject, cli, 'save', 'title'], { cwd, encoding: 'utf8' });
+      assert.equal(save.status, 1, save.stdout + save.stderr);
+      assert.match(save.stdout, redirect === 'declaration' ? /Title\.tsx.*changed on disk/ : /config.*resolves differently/);
+      assert.equal(read(file), text);
+      assert.equal(read(redirect === 'extension' ? 'src/config.js' : 'src/config.ts'), before);
+      assert.equal(read('src/other.ts'), before);
+      assert.equal(JSON.parse(read('dialstudio/works/default/title.json')).defaults.size, 40);
+    });
+  }
 
   await test('Save keeps the baseline of a config parsed through an import', () => {
     const { cwd, read } = titleFixture();
