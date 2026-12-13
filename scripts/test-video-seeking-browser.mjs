@@ -168,6 +168,40 @@ async function checkMovieCover(browser, project, address) {
     const image = await seedCover(page.getByRole('listbox'), seed);
     await checkFrame(image, color);
   }
+  // Change the revision and damage only the scratch page's video URL.
+  // A failed recapture must keep the last good picture and remain retryable.
+  const source = path.join(project, 'movie.html');
+  const html = fs.readFileSync(source, 'utf8');
+  const file = path.join(project, 'dialstudio/works/movie/reel.json');
+  const back = page.getByRole('button', { name: 'Back to Multiview' });
+  await page.getByRole('option', { name: 'Seed 008' }).click();
+  await until(() => JSON.parse(fs.readFileSync(file, 'utf8')).values.frame === 8, 'movie Seed saved');
+  const original = await page.locator('[data-work="movie"] img').getAttribute('src');
+  async function recapture(url) {
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === url, { timeout: 8000 });
+    await back.click();
+    await response;
+    await page.locator('iframe[data-dialstudio-preview]').waitFor({ state: 'detached', timeout: 8000 });
+  }
+  fs.writeFileSync(source, html.replace('/clip.mp4', '/empty.mp4'));
+  await recapture('/empty.mp4');
+  await checkFrame(cover, [0, 128, 0]);
+  assert.equal(await cover.getAttribute('src'), original, 'a failed movie must not replace the previous picture');
+  fs.writeFileSync(source, html.replace('/clip.mp4', '/empty.mp4').replace('<video ', '<video poster="/empty.mp4" '));
+  await page.getByRole('button', { name: 'Still' }).click();
+  await recapture('/movie.html');
+  assert.equal(await cover.getAttribute('src'), original, 'a damaged poster must not replace the picture either');
+  fs.writeFileSync(source, html);
+  await page.getByRole('button', { name: 'Still' }).click();
+  await recapture('/movie.html');
+  await checkFrame(cover, [0, 0, 255]);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).values.frame, 8);
+
+  const poster = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="yellow"/></svg>';
+  fs.writeFileSync(path.join(project, 'poster.svg'), poster);
+  fs.writeFileSync(source, moviePage('auto').replace('/clip.mp4', '/empty.mp4').replace('<video ', '<video poster="/poster.svg" '));
+  await page.reload();
+  await checkFrame(cover, [255, 255, 0]);
   await page.close();
 }
 

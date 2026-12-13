@@ -48,20 +48,31 @@ export function sizeFor(aspect: number, edge: number) {
 // Cloning a video seeks a second decoder and stretches the picture to the
 // layout box. Draw the decoded frame at its natural aspect so object-fit still
 // applies. Leave the decoder attached for the next Seed in a reusable page.
-function snapshotMovies(page: Document, restore: (() => void)[]) {
+async function snapshotMovies(page: Document, restore: (() => void)[], signal: AbortSignal) {
   for (const movie of page.querySelectorAll('video')) {
-    if (!movie.getClientRects().length) continue;
     const style = page.defaultView!.getComputedStyle(movie);
-    let still: HTMLCanvasElement | HTMLImageElement;
-    if (movie.readyState >= movie.HAVE_CURRENT_DATA) {
-      still = page.createElement('canvas');
-      still.width = movie.videoWidth;
-      still.height = movie.videoHeight;
-      still.getContext('2d')!.drawImage(movie, 0, 0);
-    } else {
-      still = page.createElement('img');
-      if (movie.poster) still.src = movie.poster;
+    if (!movie.getClientRects().length || style.visibility === 'hidden' || style.opacity === '0') continue;
+    const still = page.createElement('canvas');
+    let source: HTMLVideoElement | HTMLImageElement = movie;
+    if (movie.error || movie.readyState < movie.HAVE_CURRENT_DATA || !movie.videoWidth || !movie.videoHeight) {
+      // Reject before publishing the revision if neither the frame nor its
+      // poster can supply pixels. The next visit will try this Work again.
+      if (!movie.poster) throw new Error('No video frame or poster available.');
+      const poster = page.createElement('img');
+      const cancel = () => poster.removeAttribute('src');
+      signal.throwIfAborted();
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        poster.src = movie.poster;
+        await poster.decode();
+      } finally {
+        signal.removeEventListener('abort', cancel);
+      }
+      source = poster;
     }
+    still.width = 'videoWidth' in source ? source.videoWidth : source.naturalWidth;
+    still.height = 'videoHeight' in source ? source.videoHeight : source.naturalHeight;
+    still.getContext('2d')!.drawImage(source, 0, 0);
     for (const name of style) still.style.setProperty(name, style.getPropertyValue(name));
     const display = movie.style.display;
     const priority = movie.style.getPropertyPriority('display');
@@ -83,7 +94,7 @@ export async function capture(doc: Document, edge: number, signal: AbortSignal):
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(timeout)]);
   const restore: (() => void)[] = [];
   try {
-    snapshotMovies(doc, restore);
+    await snapshotMovies(doc, restore, requestSignal);
     return await domToJpeg(doc.body, {
       width, height, scale, quality: 0.92, backgroundColor, timeout,
       fetch: { requestInit: { cache: 'force-cache', signal: requestSignal } },

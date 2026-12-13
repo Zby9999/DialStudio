@@ -340,7 +340,7 @@ A project without a manifest opens directly on the default stage. Existing `?pag
 
 Multiview renders each Work in a read-only page with a 1,024 px long edge. It captures a JPEG with a 768 px long edge at quality 0.92. A Seed Cover uses the stage viewport and a long edge of up to 320 px at the same quality. The sidebar, play bar and timeline dock stay out of the picture. A live hover preview follows the stage clock independently of still capture.
 
-For ordinary pages, the renderer waits for page load, painting, fonts and visible video decoding. It cannot infer when a custom animation has reached a meaningful frame. For a scene that needs more time, put `data-dialstudio-loading` on `<html>` before page load finishes. Remove it after drawing the frame you want. For example, a page can fetch and draw an illustration asynchronously.
+For ordinary pages, the renderer waits for page load, painting, fonts and visible video decoding. When a movie fails to decode, the renderer uses its poster if available. Without a readable frame or poster, it keeps the previous Cover or leaves it unset. It cannot infer when a custom animation has reached a meaningful frame. For a scene that needs more time, put `data-dialstudio-loading` on `<html>` before page load finishes. Remove it after drawing the frame you want. For example, a page can fetch and draw an illustration asynchronously.
 
 ```html
 <html data-dialstudio-loading>
