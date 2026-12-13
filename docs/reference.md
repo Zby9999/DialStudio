@@ -332,9 +332,29 @@ With a nonempty manifest, open `<base>__dialstudio` to compare the Works. Multiv
 - Use the arrow keys to pan, `+` and `-` to zoom, and `0` or Home to fit the Works again.
 - Click or tap a Cover to enter the stage, or use Tab and Enter or Space. The back arrow and Esc return to the same view and focus the Work you left.
 
-You can open a Work before its Cover finishes loading. Up to two temporary read-only pages render Covers at a time. On return, the host compares the current Subject files with the snapshots that produced the Covers. If you switch Works before a Cover finishes loading, it keeps its place ahead of unvisited Works. Multiview refreshes the most recently visited Works first, then other changed Covers (including command-line edits), then the remaining unseen Works. Leaving the stage closes its page and ends its undo history. Reload the workbench after changing the list of Works or their source.
+You can open a Work before its Cover finishes loading. Returning to Multiview closes the stage and ends its undo history. If a recently visited Work needs a new Cover, it goes first, even after another quick visit. The next captures follow the visible area as you zoom and pan, starting near its centre. Up to four temporary read-only pages can render at once. Pages still drawing and those with canvas or video share two slots to limit pressure on graphics contexts and decoders.
+
+On opening or returning to Multiview, Dialstudio compares the Subject snapshots and the Work addresses (including query and fragment) and aspects with those used for capture. Chrome records which local assets the page loaded. The workbench checks their versions with small HEAD requests, including shared stylesheets, fonts, scripts and images. Reload the workbench to pick up edits made while you stay in Multiview.
+
+IndexedDB holds the resulting JPEGs, aspects, Work ids and revision metadata within the browser origin and project. It never stores Subject values or inactive Seed choices. Removing a Work from the manifest retires its picture on the next overview. You can clear the site's browser storage to discard all its Covers. If storage is unavailable, full or damaged, Multiview renders the pages again. No cache files go into the project.
+
+A capture with unverifiable dependencies, such as an external stylesheet, a virtual route or a forwarded server response, can appear in the overview but will be drawn again on the next visit. Restarting Vite refreshes its transforms and their Covers. A static server restarted on the same origin can reuse its Covers across browser launches.
 
 A project without a manifest opens directly on the default stage. Existing `?page=` links still open a page with the implicit default values directory. An explicit `?work=` always selects by manifest id.
+
+#### Cover loading measurements
+
+These Chrome timings are in seconds from navigation, including image decode and two animation frames. Each cell shows the median of three runs before the change and one matched run after it. The viewport was 1,540 × 940 CSS pixels at device pixel ratio 1. Fitting shows every Work. Two Ctrl-wheel zooms at the same point left 45 visible. Refresh uses the same browser profile and origin.
+
+| Works and view | First visible | Centre | Visible set | All Works |
+| --- | ---: | ---: | ---: | ---: |
+| 240, fit | 1.12 → 1.20 | 59.89 → 1.20 | 107.03 → 59.97 | 107.03 → 59.97 |
+| 240, refresh | 0.96 → 0.57 | 58.93 → 0.63 | 106.13 → 0.68 | 106.13 → 0.68 |
+| 240, zoomed | 41.11 → 1.09 | 64.63 → 1.95 | 78.00 → 11.44 | 105.76 → 59.43 |
+| 12, fit | 0.86 → 0.61 | 0.86 → 1.14 | 4.46 → 4.26 | 4.46 → 4.26 |
+| 12, refresh | 0.52 → 0.09 | 0.52 → 0.09 | 3.89 → 0.11 | 3.89 → 0.11 |
+
+The dense Studio used one real page with 240 independently tuned Works and six aspect ratios. All 240 encoded JPEGs matched their earlier bytes in each view. The 12-Work Studio used different pages with asynchronous drawing, canvas, video and WebGL. Animated frames can differ, so each run checked the scene content, source dimensions, JPEG dimensions, chroma sampling and quantization tables. The first 45 pictures after zooming were all visible, up from zero in the earlier run. Neither refresh loaded an artwork page. The first fitted picture in the dense Studio took 0.09 s longer, while the centre picture appeared nearly 59 s sooner.
 
 #### Drawing Covers
 

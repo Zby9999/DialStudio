@@ -1,6 +1,7 @@
 // The Work's own page supplies the pixels. A capture document uses the same first
 // render as a live stage, with a read-only Subject bridge and no floating panel.
-import { domToJpeg } from 'modern-screenshot';
+import { sourcesFor, type Picture } from './cover-cache';
+import { createContext, destroyContext, domToJpeg, type Context } from 'modern-screenshot';
 import { STAGE_ATTRIBUTE, STAGE_ASPECT_ATTRIBUTE } from './protocol';
 import { parseStageAspect } from './aspect';
 
@@ -85,7 +86,11 @@ async function snapshotMovies(page: Document, restore: (() => void)[], signal: A
   }
 }
 
-export async function capture(doc: Document, edge: number, signal: AbortSignal): Promise<string> {
+// Keep only resource maps, never a document, canvas or clone. Identical
+// @font-face text in different stylesheets can resolve to different URLs.
+export type CaptureBatch = Map<string, Pick<Context, 'requests' | 'fontCssTexts' | 'defaultComputedStyles'>>;
+
+export async function capture(doc: Document, edge: number, signal: AbortSignal, batch?: CaptureBatch, sources: Picture['sources'] = []): Promise<string> {
   const { innerWidth: width, innerHeight: height } = doc.defaultView!;
   const scale = Math.min(1, edge / Math.max(width, height));
   const backgroundColor = [doc.body, doc.documentElement].map(el => doc.defaultView!.getComputedStyle(el).backgroundColor)
@@ -95,11 +100,40 @@ export async function capture(doc: Document, edge: number, signal: AbortSignal):
   const restore: (() => void)[] = [];
   try {
     await snapshotMovies(doc, restore, requestSignal);
-    return await domToJpeg(doc.body, {
+    const context = await createContext(doc.body, {
+      type: 'image/jpeg',
+      onCreateForeignObjectSvg: batch ? shareImages : undefined,
       width, height, scale, quality: 0.92, backgroundColor, timeout,
-      fetch: { requestInit: { cache: 'force-cache', signal: requestSignal } },
+      fetch: { requestInit: { cache: 'no-cache', signal: requestSignal } },
       filter: node => !(node.nodeType === 1 && (node as Element).matches('script, noscript, video, vite-error-overlay, nextjs-portal, .dialkit-timeline')),
     });
+    const key = sources.length && JSON.stringify([doc.baseURI, sources.sort(), [...doc.styleSheets].map(sheet => sheet.href)]);
+    if (batch && key) {
+      const shared = batch.get(key);
+      if (shared) Object.assign(context, shared);
+      else batch.set(key, {
+        requests: context.requests,
+        fontCssTexts: context.fontCssTexts,
+        defaultComputedStyles: context.defaultComputedStyles,
+      });
+    }
+    let failed = false;
+    context.log.warn = () => { failed = true; };
+    try {
+      const jpeg = await domToJpeg(context);
+      if (batch && (failed || requestSignal.aborted)) {
+        // A readable poster or fallback font may still make a usable
+        // picture. Never persist it or reuse a failed embedding.
+        if (key) batch.delete(key);
+        sources.length = 0;
+      }
+      return jpeg;
+    } finally {
+      context.requests = new Map();
+      context.fontCssTexts = new Map();
+      context.defaultComputedStyles = new Map();
+      destroyContext(context);
+    }
   } finally {
     for (const reset of restore) reset();
   }
@@ -136,7 +170,7 @@ export async function waitForArtwork(page: Document, host: Window, signal: Abort
   }
 }
 
-export async function workCover(doc: Document, work: Work, signal: AbortSignal) {
+export async function workCover(doc: Document, work: Work, signal: AbortSignal, batch: CaptureBatch, release: () => void) {
   const fixed = parseStageAspect(work.aspect);
   const size = sizeFor(fixed ?? 16 / 10, 1024);
   const frame = previewPage(doc, work, size.width, size.height);
@@ -161,9 +195,40 @@ export async function workCover(doc: Document, work: Work, signal: AbortSignal) 
       await waitForArtwork(page, doc.defaultView!, signal, deadline);
       if (signal.aborted) return;
     }
-    return { src: await capture(page, 768, signal), aspect, revision: frame.dataset.dialstudioRevision };
+    if (!page.querySelector('canvas, video')) release();
+    const sources = sourcesFor(page);
+    const src = await capture(page, 768, signal, batch, sources);
+    if (page.documentElement.hasAttribute('data-dialstudio-loading') || page !== frame.contentDocument) return;
+    return { src, aspect, sources, revision: frame.dataset.dialstudioRevision };
   } finally {
     signal.removeEventListener('abort', remove);
     remove();
+  }
+}
+
+// A repeated raster otherwise expands to several copies of its complete
+// base64 payload in the serialized SVG. Keep one lossless source per clone.
+function shareImages(svg: SVGSVGElement) {
+  const groups = new Map<string, HTMLImageElement[]>();
+  for (const image of svg.querySelectorAll('img')) {
+    const src = image.getAttribute('src');
+    if (!src || src.length < 65536 || image.srcset || image.style.content || image.closest('picture') ||
+        !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(src)) continue;
+    const group = groups.get(src) ?? [];
+    group.push(image);
+    groups.set(src, group);
+  }
+  let index = 0;
+  for (const [src, images] of groups) {
+    if (images.length < 2) continue;
+    const name = 'dialstudio-raster-' + index++;
+    if (svg.getElementsByClassName(name).length) continue;
+    const style = svg.ownerDocument.createElementNS(svg.namespaceURI, 'style');
+    style.textContent = '.' + name + ' { content: url("' + src + '") !important }';
+    svg.prepend(style);
+    for (const image of images) {
+      image.removeAttribute('src');
+      image.classList.add(name);
+    }
   }
 }

@@ -21,6 +21,7 @@ import { consoleLogger, isLoopback, type Logger } from '../host/shared';
 import { answerSubjectSync, keepSubjectWrite, parseSubjectWrite, type SubjectFiles } from '../vite/subject-files';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
 import { WORKBENCH_PATH } from '../workbench/protocol';
+import { sourceTiming } from '../vite/cover-source';
 import { createStudioHost } from '../vite/studio';
 import { MAX_SUBJECT_FILE, STUDIO_DIR, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT, isLoopbackHostname } from '../writer/protocol';
 
@@ -94,7 +95,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
   };
   const studio = createStudioHost(root, watchSubjectFiles, (work, change) => {
     if (change) broadcast(SUBJECT_CHANGED_EVENT, { work, from: null, ...change });
-  });
+  }, served);
   const stopWatchingSite = served ? watchServedFiles(served, path.join(root, STUDIO_DIR), logger, () => broadcast(SOURCE_CHANGED_EVENT, null)) : () => {};
   const keepAlive = setInterval(() => {
     for (const stream of streams) stream.write(': keep-alive\n\n');
@@ -159,7 +160,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       return;
     }
     const name = pathname.slice(PREFIX.length + 1);
-    if (studio.serve(name, req.method, res, { selected: searchParams.has('work') })) return;
+    if (studio.serve(name, req.method, res, { selected: searchParams.has('work'), only: searchParams.get('only') })) return;
     const entry = Object.hasOwn(WORKBENCH_FILES, name) ? WORKBENCH_FILES[name] : undefined;
     if (!entry) {
       res.writeHead(404).end();
@@ -463,6 +464,7 @@ function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: str
   const type = TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
   const textual = /^text\/|javascript|json|xml|svg/.test(type);
   const headers: http.OutgoingHttpHeaders = { 'content-type': textual ? `${type}; charset=utf-8` : type, 'cache-control': 'no-cache' };
+  try { headers['server-timing'] = sourceTiming(file); } catch { return notFound(); }
   const document = isDocument(req, type);
   if (req.method !== 'HEAD' && document) {
     res.writeHead(200, headers);

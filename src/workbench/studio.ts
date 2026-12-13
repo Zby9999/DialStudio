@@ -1,7 +1,9 @@
 import { createMultiview, multiviewStyles, type MultiviewCover } from './multiview';
 import { parseStageAspect } from './aspect';
 import { WORKBENCH_PATH } from './protocol';
-import { workCover } from './cover';
+import { clearCovers, openCovers, checkSources, identity, type Picture, type StudioRevisions } from './cover-cache';
+import { captureQueue } from './cover-queue';
+import { workCover, type CaptureBatch } from './cover';
 import type { StudioWork as Work } from '../studio/types';
 
 type Mount = (work?: Work, back?: () => void) => () => void;
@@ -30,6 +32,8 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.works)) throw new Error(data.error || 'Invalid Studio manifest.');
       works = data.works;
+      const scope = response.headers.get('X-Dialstudio-Scope');
+      if (scope && !works.length) clearCovers(scope);
       report.remove();
       break;
     } catch (error) {
@@ -47,62 +51,91 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
   let current: string | undefined;
   let close: (() => void) | undefined;
   let queue: AbortController | undefined;
-  const revisions = new Map<string, string>();
   // A visit stays pending across cancellations until its Cover is current.
   const pendingVisits = new Map<string, number>();
   let visitOrder = 0;
   const overview = createMultiview(doc, open);
   container.append(overview.element);
 
-  async function refresh(previous?: string) {
+  const endpoint = base + WORKBENCH_PATH + '/subjects/revisions.json';
+  const known = new Map<string, { revision: string; picture: Picture }>();
+  async function refresh() {
     const { signal } = queue = new AbortController();
     function retry() {
-      const timer = setTimeout(() => refresh(previous), 1500);
+      const timer = setTimeout(refresh, 1500);
       signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
     }
-    // Compare against the revision actually captured. Cancelling a render
-    // never acknowledges it, even across several quick trips to the stage.
-    if (previous && revisions.size) {
-      try {
-        const response = await win.fetch(`${base}${WORKBENCH_PATH}/subjects/revisions.json`, { signal, cache: 'no-store' });
-        if (!response.ok) throw new Error('Could not check Cover revisions.');
-        const latest = await response.json();
+    async function read(only?: string): Promise<StudioRevisions> {
+      const response = await win.fetch(endpoint + (only ? '?only=' + encodeURIComponent(only) : ''), { signal, cache: 'no-store' });
+      if (!response.ok) throw new Error('Could not check Cover revisions.');
+      return response.json();
+    }
+    const latest = await read().catch(() => undefined);
+    if (signal.aborted) return;
+    if (!latest) return retry();
+    if (JSON.stringify(latest.works) !== JSON.stringify(works)) {
+      win.location.reload();
+      return;
+    }
+    const cache = await openCovers(latest.scope);
+    const lookup = await cache?.read(works);
+    const matches = checkSources(signal);
+    const jobs: number[] = [];
+    await Promise.all(works.map(async ({ id }, i) => {
+      const revision = identity(latest.scope, id, latest.revisions[id]);
+      const existing = known.get(id);
+      const picture = existing?.revision === revision ? existing.picture : await lookup?.(id, revision);
+      if (picture && await matches(picture.sources) === 'current') {
         if (signal.aborted) return;
-        for (const [id, revision] of revisions) {
-          if (latest[id] !== revision) revisions.delete(id);
-          else pendingVisits.delete(id);
-        }
-      } catch {
-        if (!signal.aborted) retry();
-        return;
-      }
-    }
-    const jobs = works.map((_, i) => i).filter(i => !revisions.has(works[i].id));
-    // Most recent visits first, then stale Covers, then unseen Works.
-    const priority = (i: number) => pendingVisits.get(works[i].id) ?? (covers[i].src ? 0 : -1);
-    jobs.sort((a, b) => priority(b) - priority(a));
+        known.set(id, { revision, picture });
+        covers[i].src = picture.src;
+        covers[i].aspect = picture.aspect;
+        pendingVisits.delete(id);
+      } else jobs.push(i);
+    }));
+    if (signal.aborted) return cache?.close();
+    overview.update(covers);
     let incomplete = false;
-    async function next() {
-      while (jobs.length && !signal.aborted) {
-        const i = jobs.shift()!;
-        try {
-          const result = await workCover(doc, works[i], signal);
-          if (signal.aborted) return;
-          if (!result) {
-            incomplete = true;
-            continue;
-          }
-          const { revision, ...cover } = result;
-          if (revision) revisions.set(works[i].id, revision);
-          pendingVisits.delete(works[i].id);
-          Object.assign(covers[i], cover);
-          overview.update(covers);
-        } catch (error) {
-          if (!signal.aborted) console.warn('[dialstudio] Could not capture ' + works[i].title, error);
+    const batch: CaptureBatch = new Map();
+    const render = async (i: number, release: () => void) => {
+      const { id } = works[i];
+      try {
+        const result = await workCover(doc, works[i], signal, batch, release);
+        if (signal.aborted) return;
+        if (!result) {
+          incomplete = true;
+          return;
         }
+        const { revision: subject, ...picture } = result;
+        const [refreshed, status] = await Promise.all([
+          read(id).catch(() => undefined),
+          checkSources(signal)(picture.sources),
+        ]);
+        const now = refreshed?.revisions[id];
+        if (!refreshed || !now || latest.scope !== refreshed.scope || latest.revisions[id].page !== now.page ||
+            (subject && subject !== now.subject) || status === 'changed') {
+          incomplete = true;
+          return;
+        }
+        if (signal.aborted) return;
+        if (subject && status === 'current') {
+          const revision = identity(latest.scope, id, now);
+          known.set(id, { revision, picture });
+          await cache?.save(id, revision, picture);
+        }
+        if (signal.aborted) return;
+        pendingVisits.delete(id);
+        covers[i].src = picture.src;
+        covers[i].aspect = picture.aspect;
+        overview.update(covers);
+      } catch (error) {
+        if (!signal.aborted) console.warn('[dialstudio] Could not capture ' + works[i].title, error);
       }
-    }
-    await Promise.all([next(), next()]);
+    };
+    await captureQueue(jobs, signal,
+      i => pendingVisits.get(works[i].id) ?? 0,
+      i => overview.distance(works[i].id), render);
+    cache?.close();
     if (incomplete && !signal.aborted) retry();
   }
 
@@ -161,7 +194,7 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
       overview.update(covers);
       overview.show(previous);
       if (previous) pendingVisits.set(previous, ++visitOrder);
-      void refresh(previous);
+      void refresh();
     }
   }
   win.addEventListener('popstate', route);

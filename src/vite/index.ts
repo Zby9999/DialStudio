@@ -21,6 +21,7 @@ import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 import { createSourceHost, isLoopback, isObj, parseRequest, projectFiles, saveOffLine, saveOffReason, saveOnLine, saveRequest, type Logger, type Reply as SaveReply } from '../host';
 import { APPLY_EVENT, RESULT_EVENT, classicClientCode, clientCode } from './client';
 import { answerSubjectSync, createSubjectFiles, keepSubjectWrite, parseSubjectWrite } from './subject-files';
+import { viteTiming } from './cover-source';
 import { createStudioHost, type StudioHost } from './studio';
 import { DEFAULT_WORK, SUBJECT_CHANGED_EVENT, SUBJECT_SNAPSHOT_EVENT, SUBJECT_SYNC_EVENT, SUBJECT_WRITE_EVENT } from '../writer/protocol';
 import { WORKBENCH_FILES, workbenchHtml } from '../workbench/html';
@@ -363,14 +364,25 @@ function serveWorkbench(server: ViteDevServer, studio: StudioHost, base: string,
       send('text/html', workbenchHtml(base));
       return;
     }
-    if (!pathname.startsWith(prefix + '/')) return next();
+    if (!pathname.startsWith(prefix + '/')) {
+      if (pathname.startsWith(base) && (options.allowRemote || isLoopback(req.socket.remoteAddress))) {
+        const relative = pathname.slice(base.length);
+        const timing = viteTiming(relative || '/', server);
+        if (timing) res.setHeader('Server-Timing', timing);
+        if (req.method === 'HEAD' && req.headers['x-dialstudio-check']) {
+          res.writeHead(204).end();
+          return;
+        }
+      }
+      return next();
+    }
     const name = pathname.slice(prefix.length + 1);
     // An initial snapshot is subject to the same peer check as a socket sync.
     if (name.startsWith('subjects/') && !options.allowRemote && !isLoopback(req.socket.remoteAddress)) {
       res.writeHead(403).end();
       return;
     }
-    if (studio.serve(name, req.method, res, { selected: searchParams.has('work') })) return;
+    if (studio.serve(name, req.method, res, { selected: searchParams.has('work'), only: searchParams.get('only') })) return;
     const entry = Object.hasOwn(files, name) ? files[name] : undefined;
     if (!entry) {
       res.statusCode = 404;

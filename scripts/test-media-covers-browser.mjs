@@ -142,8 +142,10 @@ try {
   await glass.waitFor();
   const requests = [];
   page.on('request', request => {
-    if (new URL(request.url()).pathname === '/print.svg') requests.push(request.url());
+    if (new URL(request.url()).pathname === '/print.svg') requests.push(request.method());
   });
+  // Invalidate the old portrait so the interrupted drawing really starts again.
+  fs.appendFileSync(app, '\n// New edition of the portrait.\n');
   await page.reload({ waitUntil: 'domcontentloaded' });
   const pending = page.frameLocator('iframe[data-dialstudio-work="print"]').locator('html[data-dialstudio-loading]');
   await pending.waitFor({ state: 'attached' });
@@ -153,6 +155,16 @@ try {
   assert.deepEqual(requests, []);
   assert.equal(await page.locator('iframe[data-dialstudio-preview]').count(), 0);
   assert.equal(await page.locator('[data-work="print"] img').getAttribute('src'), null);
+  // Replace the script after Chrome starts the delayed drawing. Reject
+  // the old pixels even when its Subject revision is still the same.
+  await page.goto(host.workbench, { waitUntil: 'domcontentloaded' });
+  await pending.waitFor({ state: 'attached' });
+  fs.writeFileSync(app, fs.readFileSync(app, 'utf8').replace('#204080', '#803020'));
+  await checkPicture(print, [['new edition', 0.05, 0.05, [128, 48, 32]]]);
+  assert.deepEqual(requests, ['GET', 'HEAD', 'GET', 'HEAD'], 'check both drawings and publish only the current script');
+  await page.reload();
+  await checkPicture(print, [['reused new edition', 0.05, 0.05, [128, 48, 32]]]);
+  assert.deepEqual(requests, ['GET', 'HEAD', 'GET', 'HEAD', 'HEAD'], 'the completed drawing is reused');
   await checkSlowFont(page, host.workbench, app);
   assert.deepEqual(errors, []);
 } finally {

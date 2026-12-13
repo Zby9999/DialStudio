@@ -31,12 +31,16 @@ try {
   }
   // One brightness control drives both a CSS background and the card's canvas swatch.
   const html = path.join(project, 'index.html');
+  const ink = path.join(project, 'ink.css');
+  fs.writeFileSync(ink, 'body { --green: 36 }');
+  fs.writeFileSync(path.join(project, 'palette.css'), '@import "./ink.css";');
   fs.writeFileSync(html, fs.readFileSync(html, 'utf8')
     .replaceAll('../../dist/vanilla/', './')
+    .replace('</head>', '<link rel="stylesheet" href="./palette.css"></head>')
     .replace('<main>', '<canvas width="120" height="100" style="position:fixed;top:0;right:0"></canvas><main>')
     .replace('radius: [24', 'brightness: [100, 0, 255, 1], radius: [24')
     .replace('const p = kit.values;', `const p = kit.values;
-      document.body.style.background = 'rgb(' + p.brightness + ', 36, 48)';
+      document.body.style.background = 'rgb(' + p.brightness + ', var(--green), 48)';
       const ctx = document.querySelector('canvas').getContext('2d');
       ctx.fillStyle = 'rgb(22, ' + p.brightness + ', 85)';
       ctx.fillRect(0, 0, 120, 100);`));
@@ -95,6 +99,28 @@ try {
   await check('A', 71);
   await check('B', 105);
   await check('C', 130);
+  const visits = [];
+  page.on('framenavigated', frame => {
+    if (frame.parentFrame() === page.mainFrame() && frame.url().startsWith('http')) visits.push(frame.url());
+  });
+  await page.reload();
+  await ready(3);
+  await check('A', 71);
+  await check('B', 105);
+  await check('C', 130);
+  assert.deepEqual(visits, [], 'warm refresh reuses three independent Covers at one URL');
+  // Vite folds a CSS import into its parent response. The top-level
+  // stylesheet and all Subject files stay unchanged.
+  for (const green of [130, 36, 130]) {
+    visits.length = 0;
+    await page.goto('about:blank');
+    fs.writeFileSync(ink, 'body { --green: ' + green + ' }');
+    await page.goto(address);
+    await ready(3);
+    for (const name of ['A', 'B', 'C']) near((await pixels(name))[0][1], green, 5);
+    assert.equal(visits.length, 3, 'Vite refreshes every consumer of an imported stylesheet');
+  }
+  assert.deepEqual(files(), before);
   await tile('B').click();
   await slider.waitFor();
   assert.equal(await slider.getAttribute('aria-valuenow'), '105');
@@ -275,7 +301,8 @@ try {
   // Interrupt the last Work's first capture. Manifest order alone would
   // leave its edited Cover blank until all the unvisited Works are ready.
   const extra = Array.from({ length: 21 }, (_, i) => ({ id: 'extra' + i, title: 'Extra ' + i, url }));
-  write([...extra.slice(0, 20), works[2], works[1], extra[20], works[0]]);
+  // Change the page address to keep this batch genuinely cold after a warm reload.
+  write([...extra.slice(0, 20), works[2], works[1], extra[20], works[0]].map(work => ({ ...work, url: url + '-next' })));
   const workDirs = () => fs.readdirSync(path.dirname(path.dirname(file('a')))).sort();
   const dirs = workDirs();
   await page.goto(address, { waitUntil: 'domcontentloaded' });

@@ -1,0 +1,61 @@
+// Tie the browser's Resource Timing entries to files the development host
+// actually served. ctime also changes on a same-size edit with restored mtime.
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { ViteDevServer } from 'vite';
+
+export function sourceTiming(file: string, transformed = 0) {
+  const { dev, ino, size, mtimeNs, ctimeNs } = fs.statSync(file, { bigint: true });
+  const digest = createHash('sha256').update([dev, ino, size, mtimeNs, ctimeNs].join(':'));
+  if (transformed) digest.update(':' + transformed);
+  return 'dialstudio;desc=' + digest.digest('hex');
+}
+
+// The graph acquires inlined inputs during the first transform. Its first
+// validation establishes their baseline for the lifetime of this Vite server.
+const inputs = new WeakMap<object, { stamps: string; generation: number }>();
+
+// Only identify ordinary local Vite files under the configured roots.
+// Virtual routes without a known backing file stay uncached.
+export function viteTiming(pathname: string, server: ViteDevServer) {
+  try {
+    const parts = decodeURIComponent(pathname).split('/').filter(Boolean);
+    if (parts.some(part => part.startsWith('.') || part.includes('\\'))) return;
+    if (pathname.endsWith('/')) parts.push('index.html');
+    for (const root of [server.config.publicDir, server.config.root]) {
+      if (!root) continue;
+      const file = path.join(root, ...parts);
+      if (!fs.existsSync(file)) continue;
+      const inside = fs.realpathSync(root) + path.sep;
+      if (!fs.realpathSync(file).startsWith(inside) || !fs.statSync(file).isFile()) return;
+      // Vite can inline a dependency (for example a CSS @import). Its
+      // change invalidates the importer without modifying the parent file.
+      let transformed = 0;
+      const modules = server.moduleGraph.getModulesByFile(file.split(path.sep).join('/'));
+      for (const mod of modules ?? []) {
+        const stamps = [sourceTiming(file)];
+        for (const dep of mod.importedModules) {
+          if (dep.id || !dep.file) continue; // File-only plugin dependencies.
+          if (!fs.realpathSync(dep.file).startsWith(inside)) return;
+          stamps.push(sourceTiming(dep.file));
+        }
+        const current = stamps.join(',');
+        const previous = inputs.get(mod);
+        // Also reject an in-flight first capture invalidated before its
+        // initial validation. Subsequent edits use the actual input stamps.
+        let generation = previous?.generation ?? (mod.lastInvalidationTimestamp || mod.lastHMRTimestamp || 0);
+        if (!previous && !mod.transformResult && !generation) continue;
+        if (previous && previous.stamps !== current) {
+          // A reopen can beat the watcher. Drop the stale transform, but
+          // don't count the later watcher notification as a second edit.
+          if (mod.transformResult) server.moduleGraph.invalidateModule(mod);
+          generation++;
+        }
+        inputs.set(mod, { stamps: current, generation });
+        transformed += generation;
+      }
+      return sourceTiming(file, transformed);
+    }
+  } catch { /* A source disappeared or is outside the development host. */ }
+}
