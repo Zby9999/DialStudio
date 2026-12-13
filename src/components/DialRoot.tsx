@@ -46,16 +46,13 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
   const [allPanels, setPanels] = useState<PanelConfig[]>([]);
   useEffect(() => installTooltips(), []);
   const panels = useMemo(
-    () => (subject === undefined ? allPanels : allPanels.filter((panel) => panel.id === subject)),
-    [allPanels, subject]
+    () => allPanels.filter(panel =>
+      (!toolsOnly || !panel.archived) && (subject === undefined || panel.id === subject)),
+    [allPanels, subject, toolsOnly]
   );
   const [timelineCount, setTimelineCount] = useState(0);
   // Replay in the title bar, for a page with replay only (#58).
   const replayStore = useTitleBarReplay();
-  // With no toggle to bring it back, a dock hidden earlier is shown again.
-  useEffect(() => {
-    if (toolsOnly && timelineCount > 0) TimelineUiStore.requestVisible(true);
-  }, [toolsOnly, timelineCount]);
   const [mounted, setMounted] = useState(false);
   const inline = mode === 'inline';
   const [shellOpen, setShellOpen] = useState(inline || defaultOpen);
@@ -231,9 +228,7 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
   const hasMultiplePanels = panels.length > 1;
   // The title bar's tools: replay for a page with replay only (#58), and the timeline's toggle.
   // Null when there is neither, so the title bar draws no empty toolbar row.
-  // The workbench sidebar (toolsOnly) has no timeline toggle: the dock stays on the page and its own button folds it
-  // into a bar along the bottom.
-  const timelineToggle = timelineCount > 0 && !toolsOnly;
+  const timelineToggle = timelineCount > 0;
   const titleBarTools = replayStore || timelineToggle || toolbarEnd
     ? <>{replayStore ? <ReplayButton store={replayStore} /> : null}{timelineToggle ? <TimelineToggleButton /> : null}{toolbarEnd}</>
     : null;

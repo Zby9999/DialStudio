@@ -173,6 +173,8 @@ Organizing is data too: `dialstudio move`, `label`, `hint` and `section` move an
 
 Use [a Studio manifest](docs/reference.md#studio-manifest) to give several pages independent tuning, or to compare two sets of values on the same page. During development each named Work uses its own directory in `dialstudio/works/`. Open `__dialstudio` under your server’s base path to compare the Works in Multiview. Click a Cover to tune that Work, then use the back arrow or Esc to return to the same view. Multiview refreshes recently visited Works first, even if you switch again while their Covers load. Open `__dialstudio?work=day` to go straight to the Work named `day`. Single-page projects need no manifest and keep their existing `default` directory.
 
+For artwork that draws after page load, [tell Dialstudio when the Cover is ready](docs/reference.md#drawing-covers). A named Work opens with its timeline dock hidden by default. Choose **Show timeline** in the sidebar to scrub or edit it. Hiding the dock leaves playback running.
+
 Run `dialstudio set card.radius 40 --work day` or `dialstudio list --work=day` to target the same Work. Put `--work` on `batch` itself. Omit it only when the project has a `default` Work. Current values, control labels, hints, Sections and archive state belong to that Work. Subject labels are shared in source code. **Add** and **Copy** change declarations in shared code. **Save** changes the defaults for every Work using that code. See [Work selection and concurrent edits](docs/reference.md#choosing-a-work).
 
 ### Sections, labels and hints

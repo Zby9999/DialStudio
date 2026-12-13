@@ -10,6 +10,12 @@ export function listWorks(project, ...ids) {
   }));
 }
 
+export async function seedCover(strip, seed) {
+  const image = strip.locator('[data-seed="' + seed + '"] img[src]');
+  await image.evaluate(img => img.decode());
+  return image;
+}
+
 /** Every host fixture exposes Hero size as a 0–100 slider in the real sidebar. */
 export const sizeSlider = page => page.getByRole('slider', { name: 'Size', exact: true });
 

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { dialkit } from '../dist/vite/index.js';
-import { until } from './lib/host-checks.mjs';
+import { dialstudio, until } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -66,6 +66,13 @@ try {
     await page.goto(address);
     await tile(title).click();
     const clip = stage.getByRole('button', { name: clipName, exact: true });
+    const dock = stage.locator('.dialkit-timeline');
+    const show = page.getByRole('button', { name: 'Show timeline' });
+    await back.waitFor();
+    await stage.locator('main, #root > *').first().waitFor();
+    assert.equal(await dock.isVisible(), false, title + ' starts unobstructed');
+    await show.click();
+    await dock.waitFor();
     await clip.click();
     const close = stage.getByRole('button', { name: 'Close editor' });
     await until(() => close.evaluate(el => el === el.ownerDocument.activeElement), 'Close editor takes focus');
@@ -75,6 +82,33 @@ try {
     await page.waitForTimeout(250);
     const kept = await back.isVisible() && await clip.evaluate(el => el === el.ownerDocument.activeElement);
     results.push([title + ' Escape restores clip in stage', kept]);
+    if (title === 'Card') await stage.getByRole('button', { name: 'Play timeline', exact: true }).click();
+    await page.getByRole('button', { name: 'Hide timeline' }).click();
+    await dock.waitFor({ state: 'hidden' });
+    await show.waitFor();
+    if (title === 'Card') {
+      const card = stage.locator('#card');
+      const x = (await card.boundingBox()).x;
+      await until(async () => (await card.boundingBox()).x > x + 5, 'card moves with its dock hidden');
+      await show.click();
+      await stage.getByRole('button', { name: 'Pause timeline' }).click();
+      await page.getByRole('button', { name: 'Hide timeline' }).click();
+      await stage.getByRole('button', { name: 'Reset values' }).click();
+
+      const radius = page.getByRole('slider', { name: 'Radius', exact: true });
+      const cli = action => dialstudio(path.join(root, 'dist/writer/cli.js'), project, action, 'vanilla-card', '--work', 'card');
+      await radius.waitFor();
+      cli('archive');
+      await radius.waitFor({ state: 'hidden' });
+      await show.click();
+      await clip.waitFor();
+      await page.getByRole('button', { name: 'Hide timeline' }).click();
+      await dock.waitFor({ state: 'hidden' });
+      assert.equal(await page.getByRole('complementary').getByRole('slider').count(), 0);
+      cli('restore');
+      await radius.waitFor();
+      results.push(['Timeline accessible with every Subject archived', await show.isVisible()]);
+    }
   }
   for (const action of ['Back', 'Escape']) {
     await page.goto(address);

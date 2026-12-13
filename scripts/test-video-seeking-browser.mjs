@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startDevProxy } from '../dist/host/index.js';
+import { seedCover } from './lib/studio-workbench.mjs';
 import { until } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
@@ -117,6 +118,93 @@ async function checkPlayback(browser, host) {
   assert.deepEqual(frames[3], frames[0], 'returning to the first position restores its frame');
 }
 
+// The same decoded movie letterboxed in a square Work. The page chooses a
+// still after metadata arrives, without using a Dialstudio loading attribute.
+async function checkMovieCover(browser, project, address) {
+  const moviePage = preload => `<!doctype html>
+    <html><head><style>
+      body { margin: 0; background: #203060 }
+      video { display: block; width: 100vw; height: 100vh; object-fit: contain }
+    </style></head><body>
+    <video muted playsinline preload="${preload}" src="/clip.mp4"></video>`;
+  fs.writeFileSync(path.join(project, 'movie.html'), moviePage('metadata') + `
+    <script src="/vendor/dialstudio/browser.global.js"></script>
+    <script>
+      const movie = document.querySelector('video');
+      const reel = DialKit.createDialKit('Reel', { frame: { type: 'seed', default: 7 } }, { id: 'reel' });
+      function drawFrame() {
+        if (movie.duration) movie.currentTime = movie.duration * (reel.values.frame % 2 ? 0.5 : 0.85);
+      }
+      movie.addEventListener('loadedmetadata', drawFrame);
+      reel.subscribe(drawFrame, true);
+    </script></body></html>`);
+  fs.writeFileSync(path.join(project, 'still.html'), moviePage('none') + '</body></html>');
+  fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
+    works: [
+      { id: 'movie', title: 'Movie', url: '/movie.html', aspect: '1:1' },
+      { id: 'still', title: 'Still', url: '/still.html', aspect: '1:1' },
+    ],
+  }));
+  const page = await browser.newPage();
+  await page.goto(address);
+  const cover = page.getByRole('button', { name: 'Movie' }).locator('img');
+  const checkFrame = async (image, middle) => {
+    const png = await image.screenshot({ timeout: 8000 });
+    const colors = await page.evaluate(async bytes => {
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      return [0.1, 0.5, 0.9].map(y => [...ctx.getImageData(bitmap.width * 0.25, bitmap.height * y, 1, 1).data].slice(0, 3));
+    }, new Uint8Array(png));
+    console.log('Movie Cover top, middle and bottom', colors);
+    for (const [i, expected] of [[32, 48, 96], middle, [32, 48, 96]].entries()) {
+      assert.ok(colors[i].every((v, j) => Math.abs(v - expected[j]) < 10), 'square Cover keeps the movie aspect and decoded middle frame');
+    }
+  };
+  await checkFrame(cover, [0, 128, 0]);
+  await checkFrame(page.getByRole('button', { name: 'Still' }).locator('img'), [255, 0, 0]);
+  await cover.click();
+  for (const [seed, color] of [[7, [0, 128, 0]], [8, [0, 0, 255]]]) {
+    const image = await seedCover(page.getByRole('listbox'), seed);
+    await checkFrame(image, color);
+  }
+  // Change the revision and damage only the scratch page's video URL.
+  // A failed recapture must keep the last good picture and remain retryable.
+  const source = path.join(project, 'movie.html');
+  const html = fs.readFileSync(source, 'utf8');
+  const file = path.join(project, 'dialstudio/works/movie/reel.json');
+  const back = page.getByRole('button', { name: 'Back to Multiview' });
+  await page.getByRole('option', { name: 'Seed 008' }).click();
+  await until(() => JSON.parse(fs.readFileSync(file, 'utf8')).values.frame === 8, 'movie Seed saved');
+  const original = await page.locator('[data-work="movie"] img').getAttribute('src');
+  async function recapture(url) {
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === url, { timeout: 8000 });
+    await back.click();
+    await response;
+    await page.locator('iframe[data-dialstudio-preview]').waitFor({ state: 'detached', timeout: 8000 });
+  }
+  fs.writeFileSync(source, html.replace('/clip.mp4', '/empty.mp4'));
+  await recapture('/empty.mp4');
+  await checkFrame(cover, [0, 128, 0]);
+  assert.equal(await cover.getAttribute('src'), original, 'a failed movie must not replace the previous picture');
+  fs.writeFileSync(source, html.replace('/clip.mp4', '/empty.mp4').replace('<video ', '<video poster="/empty.mp4" '));
+  await page.getByRole('button', { name: 'Still' }).click();
+  await recapture('/movie.html');
+  assert.equal(await cover.getAttribute('src'), original, 'a damaged poster must not replace the picture either');
+  fs.writeFileSync(source, html);
+  await page.getByRole('button', { name: 'Still' }).click();
+  await recapture('/movie.html');
+  await checkFrame(cover, [0, 0, 255]);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).values.frame, 8);
+
+  const poster = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="yellow"/></svg>';
+  fs.writeFileSync(path.join(project, 'poster.svg'), poster);
+  fs.writeFileSync(source, moviePage('auto').replace('/clip.mp4', '/empty.mp4').replace('<video ', '<video poster="/poster.svg" '));
+  await page.reload();
+  await checkFrame(cover, [255, 255, 0]);
+  await page.close();
+}
+
 let browser, host;
 try {
   browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -141,6 +229,7 @@ try {
   host = await startDevProxy({ root: project, serve: project });
   await checkPlayback(browser, host);
   await checkRequests(host.origin, clip);
+  await checkMovieCover(browser, project, host.workbench);
 } finally {
   await browser?.close();
   await host?.close();

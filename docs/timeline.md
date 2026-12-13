@@ -175,7 +175,7 @@ The dock sits at the bottom of the viewport and works independently of the param
 
 | Option | Default | Purpose |
 | --- | --- | --- |
-| `defaultVisible` | `true` | Initial dock visibility |
+| `defaultVisible` | `false` in a named Work, otherwise `true` | Initial dock visibility. The sidebar’s **Show timeline** and **Hide timeline** buttons toggle the dock. |
 | `visible` | Uncontrolled | Set visibility from the host app |
 | `onVisibilityChange` | — | Receive visibility changes |
 | `defaultOpen` | `true` | Start timeline sections expanded |
