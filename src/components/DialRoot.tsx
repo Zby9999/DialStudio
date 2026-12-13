@@ -46,8 +46,9 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
   const [allPanels, setPanels] = useState<PanelConfig[]>([]);
   useEffect(() => installTooltips(), []);
   const panels = useMemo(
-    () => (subject === undefined ? allPanels : allPanels.filter((panel) => panel.id === subject)),
-    [allPanels, subject]
+    () => allPanels.filter(panel =>
+      (!toolsOnly || !panel.archived) && (subject === undefined || panel.id === subject)),
+    [allPanels, subject, toolsOnly]
   );
   const [timelineCount, setTimelineCount] = useState(0);
   // Replay in the title bar, for a page with replay only (#58).

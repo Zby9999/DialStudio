@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { dialkit } from '../dist/vite/index.js';
-import { until } from './lib/host-checks.mjs';
+import { dialstudio, until } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -94,6 +94,20 @@ try {
       await stage.getByRole('button', { name: 'Pause timeline' }).click();
       await page.getByRole('button', { name: 'Hide timeline' }).click();
       await stage.getByRole('button', { name: 'Reset values' }).click();
+
+      const radius = page.getByRole('slider', { name: 'Radius', exact: true });
+      const cli = action => dialstudio(path.join(root, 'dist/writer/cli.js'), project, action, 'vanilla-card', '--work', 'card');
+      await radius.waitFor();
+      cli('archive');
+      await radius.waitFor({ state: 'hidden' });
+      await show.click();
+      await clip.waitFor();
+      await page.getByRole('button', { name: 'Hide timeline' }).click();
+      await dock.waitFor({ state: 'hidden' });
+      assert.equal(await page.getByRole('complementary').getByRole('slider').count(), 0);
+      cli('restore');
+      await radius.waitFor();
+      results.push(['Timeline accessible with every Subject archived', await show.isVisible()]);
     }
   }
   for (const action of ['Back', 'Escape']) {

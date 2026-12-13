@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { startDevProxy } from '../dist/host/index.js';
+import { seedCover } from './lib/studio-workbench.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const { PNG } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle');
@@ -18,6 +19,48 @@ async function checkPicture(image, samples) {
     const rgb = [...data.subarray(i, i + 3)];
     console.log(label, width, height, rgb);
     assert.ok(rgb.every((v, j) => Math.abs(v - expected[j]) < 10), label + ' expected ' + expected);
+  }
+}
+
+// Hold a real font transfer past the drawing deadline, then let Chrome load
+// the same bytes. A queued Seed must still be able to draw without a reload.
+async function checkSlowFont(page, address, app) {
+  const core = path.dirname(createRequire(import.meta.url).resolve('playwright-core/package.json'));
+  const font = fs.readdirSync(core, { recursive: true }).find(file => file.endsWith('.ttf'));
+  fs.copyFileSync(path.join(core, font), path.join(project, 'delayed.ttf'));
+  fs.appendFileSync(app, `
+    if (window.frameElement?.hasAttribute('data-dialstudio-preview')) {
+      window.addEventListener('load', () => {
+        const face = new FontFace('Delayed', 'url(/delayed.ttf)');
+        document.fonts.add(face);
+        face.load();
+      });
+    }
+  `);
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/delayed.ttf', async route => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto(address + '?work=print');
+    const strip = page.getByRole('listbox');
+    await strip.waitFor();
+    const replica = page.frameLocator('iframe[data-dialstudio-preview]');
+    await replica.locator('html[data-dialstudio-aspect]').waitFor({ state: 'attached' });
+    assert.equal(await replica.locator('body').evaluate(body => body.ownerDocument.fonts.status), 'loading');
+    await page.waitForEvent('console', {
+      predicate: msg => msg.type() === 'warning' && msg.text().includes('The artwork did not finish drawing'),
+      timeout: 18000,
+    });
+    assert.equal(await strip.locator('img[src]').count(), 0);
+    release();
+    const next = await seedCover(strip, 8);
+    await checkPicture(next, [['Seed after font recovery', 0.5, 0.87, [240, 96, 128]]]);
+    assert.equal(await replica.locator('body').evaluate(body => body.ownerDocument.fonts.status), 'loaded');
+  } finally {
+    release();
   }
 }
 
@@ -90,8 +133,7 @@ try {
   await print.click();
   const strip = page.getByRole('listbox');
   for (const [seed, color] of [[7, [32, 208, 128]], [8, [240, 96, 128]]]) {
-    const image = strip.locator('[data-seed="' + seed + '"] img[src]');
-    await image.evaluate(img => img.decode());
+    const image = await seedCover(strip, seed);
     await checkPicture(image, [['Seed ' + seed, 0.5, 0.87, color]]);
   }
   // Enter a different Work during a fresh, delayed draw. The cancelled page
@@ -111,6 +153,7 @@ try {
   assert.deepEqual(requests, []);
   assert.equal(await page.locator('iframe[data-dialstudio-preview]').count(), 0);
   assert.equal(await page.locator('[data-work="print"] img').getAttribute('src'), null);
+  await checkSlowFont(page, host.workbench, app);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

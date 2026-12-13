@@ -97,11 +97,19 @@ export async function capture(doc: Document, edge: number, signal: AbortSignal):
 // Page load can precede a font request, a video seek or the first render of a scene.
 // The author can hold capture until the drawing is complete. Use the host's clock
 // so discarding the frame cannot strand a waiter in a detached document.
-export async function waitForArtwork(page: Document, host: Window, signal: AbortSignal) {
-  const deadline = Date.now() + 15000;
+export function drawingDeadline() {
+  return Date.now() + 15000;
+}
+
+export async function waitForArtwork(page: Document, host: Window, signal: AbortSignal, deadline: number, phase: 'fonts' | 'scene' = 'scene') {
   while (!signal.aborted) {
     await paint(host);
     if (signal.aborted) return;
+    if (Date.now() >= deadline) throw new Error('The artwork did not finish drawing.');
+    if (phase === 'fonts') {
+      if (page.fonts.status === 'loaded') return;
+      continue;
+    }
     const loading = page.documentElement.hasAttribute('data-dialstudio-loading');
     let decoding = false;
     for (const video of page.querySelectorAll('video')) {
@@ -114,7 +122,6 @@ export async function waitForArtwork(page: Document, host: Window, signal: Abort
       }
     }
     if (!loading && !decoding && page.fonts.status === 'loaded') return;
-    if (Date.now() >= deadline) throw new Error('The artwork did not finish drawing.');
   }
 }
 
@@ -132,14 +139,15 @@ export async function workCover(doc: Document, work: Work, signal: AbortSignal) 
     // replace a real Cover. The queue will retry after removing this frame.
     if (frame.dataset.dialstudioSnapshot === 'retrying') return;
     if (frame.dataset.dialstudioSnapshot === 'withdrawn') throw new Error('Work withdrawn.');
-    await waitForArtwork(page, doc.defaultView!, signal);
+    const deadline = drawingDeadline();
+    await waitForArtwork(page, doc.defaultView!, signal, deadline);
     if (signal.aborted) return;
     const aspect = parseStageAspect(page.documentElement.getAttribute(STAGE_ASPECT_ATTRIBUTE)) ?? fixed ?? 16 / 10;
     const dimensions = sizeFor(aspect, 1024);
     if (dimensions.width !== size.width || dimensions.height !== size.height) {
       frame.width = String(dimensions.width);
       frame.height = String(dimensions.height);
-      await waitForArtwork(page, doc.defaultView!, signal);
+      await waitForArtwork(page, doc.defaultView!, signal, deadline);
       if (signal.aborted) return;
     }
     return { src: await capture(page, 768, signal), aspect, revision: frame.dataset.dialstudioRevision };

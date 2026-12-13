@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startDevProxy } from '../dist/host/index.js';
+import { seedCover } from './lib/studio-workbench.mjs';
 import { until } from './lib/host-checks.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
@@ -164,8 +165,7 @@ async function checkMovieCover(browser, project, address) {
   await checkFrame(page.getByRole('button', { name: 'Still' }).locator('img'), [255, 0, 0]);
   await cover.click();
   for (const [seed, color] of [[7, [0, 128, 0]], [8, [0, 0, 255]]]) {
-    const image = page.getByRole('listbox').locator('[data-seed="' + seed + '"] img[src]');
-    await image.evaluate(img => img.decode());
+    const image = await seedCover(page.getByRole('listbox'), seed);
     await checkFrame(image, color);
   }
   await page.close();

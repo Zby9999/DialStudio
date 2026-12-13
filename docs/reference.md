@@ -621,7 +621,7 @@ dialstudio archive card hero       # several at once; --json reports each
 
 `list` still lists an archived Subject, with `archived` after its label (`card "Card" archived`; `--json` has `archived` on each Subject), and `get` and `set` work on it as on any other; a running page follows at once.
 
-Archiving and restoring are these commands only, like every other structure change ([ADR 0003](adr/0003-structure-is-data-not-code.md)): the sidebar has no archive or restore button. The initials bar counts only Subjects that are not archived, so with one left it is hidden as for a lone Subject; with every Subject archived the sidebar is empty, as for a page with no Subjects. Undo (Cmd+Z) does not take an archive back. The floating panel of a page opened directly shows every Subject, archived or not.
+Archiving and restoring are these commands only, like every other structure change ([ADR 0003](adr/0003-structure-is-data-not-code.md)): the sidebar has no archive or restore button. The initials bar counts only Subjects that are not archived, so with one left it is hidden as for a lone Subject; with every Subject archived the sidebar shows no Subject controls. If the page has a timeline dock, its visibility toggle remains available. Undo (Cmd+Z) does not take an archive back. The floating panel of a page opened directly shows every Subject, archived or not.
 
 ### Saving
 

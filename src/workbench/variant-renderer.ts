@@ -3,7 +3,7 @@ import type { Values } from '../store/variant-edits';
 import { iconElement } from '../dial-icon';
 import { pagePlaybar } from './stage';
 import { STORE_KEYS } from './protocol';
-import { capture, loaded, paint, previewPage, waitForArtwork } from './cover';
+import { capture, drawingDeadline, loaded, paint, previewPage, waitForArtwork } from './cover';
 
 type Snapshot = Map<string, Values>;
 type Cover = { image: HTMLImageElement; key?: string };
@@ -53,30 +53,32 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
       const until = Date.now() + 10000;
       while (!signal.aborted && Date.now() < until) {
         const store = registry[Symbol.for(STORE_KEYS.DialStore)];
-        if (store?.getSeeds?.().length) {
-          // The page can request its canvas typeface on its first animation frame.
-          // Let the replica start painting before reading its font readiness.
-          const stopped = new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
-          await Promise.race([paint(page.defaultView!), stopped]);
-          if (!signal.aborted) await Promise.race([page.fonts.ready, stopped]);
-          return store;
-        }
+        if (store?.getSeeds?.().length) return store;
         await new Promise(resolve => win.setTimeout(resolve, 32));
       }
       throw new Error('The preview did not register a Seed.');
     });
+    let firstDraw = true;
     stage.parentElement!.append(frame);
     return {
       frame, signal,
       async draw(input: Snapshot) {
         const store = await ready;
         if (signal.aborted) return;
+        const deadline = drawingDeadline();
+        // The first paint can start a font request. Keep this wait inside the
+        // draw so a timeout doesn't permanently reject the shared store promise.
+        if (firstDraw) {
+          await waitForArtwork(frame.contentDocument!, win, signal, deadline, 'fonts');
+          if (signal.aborted) return;
+          firstDraw = false;
+        }
         store.renderVariant(input);
         if (peek?.frame === frame) {
           followTime(stage.contentWindow!, frame.contentWindow!, signal);
           await paint(win);
         } else {
-          await waitForArtwork(frame.contentDocument!, win, signal);
+          await waitForArtwork(frame.contentDocument!, win, signal, deadline);
         }
         return !signal.aborted ? frame.contentDocument : null;
       },

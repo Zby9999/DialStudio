@@ -3,7 +3,7 @@
 //
 // Archived Subjects (Ticket #13) are left out of the bar and the sidebar; their values still apply on the page.
 // Archiving and restoring are `dialstudio archive|restore` only (#77, docs/adr/0003): the sidebar has no entry for
-// either. With every Subject archived the sidebar is empty, as for a page with no Subjects.
+// either. An independent timeline remains accessible even with every Subject archived.
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DialRoot } from '../components/DialRoot';
 import { PlaybarSourceContext } from '../components/ReplayButton';
@@ -69,9 +69,6 @@ export function WorkbenchSidebar({ playbar, collapse, onSubject }: {
   const shown = shownSubject(subjects, chosen);
   useLayoutEffect(() => onSubject?.(shown), [shown, onSubject]);
   const initials = subjectInitials(subjects);
-  // Every Subject on the page archived: show none of them (DialRoot with no `subject` would show them all).
-  const allArchived = subjects.length === 0 && panels.length > 0;
-
   const choose = (id: string) => {
     setChosen(id);
     // A Subject collapsed earlier opens with the click that picks it, so its controls are one click away.
@@ -107,11 +104,9 @@ export function WorkbenchSidebar({ playbar, collapse, onSubject }: {
         </nav>
       )}
       <div className="dialstudio-sidebar-panel">
-        {!allArchived && (
-          <PlaybarSourceContext.Provider value={playbar}>
-            <DialRoot mode="inline" productionEnabled subject={shown} toolsOnly toolbarEnd={<CollapseSlot button={collapse} />} />
-          </PlaybarSourceContext.Provider>
-        )}
+        <PlaybarSourceContext.Provider value={playbar}>
+          <DialRoot mode="inline" productionEnabled subject={shown} toolsOnly toolbarEnd={<CollapseSlot button={collapse} />} />
+        </PlaybarSourceContext.Provider>
       </div>
     </div>
   );
