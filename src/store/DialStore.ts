@@ -711,6 +711,23 @@ function changesBetween(panelId: string, before: Record<string, DialValue>, afte
   return changes;
 }
 
+function fileChanges(id: string, previous: SubjectFile, file: SubjectFile): HistoryChange[] {
+  const changes = changesBetween(id, previous.values, file.values);
+  const key = file.seedState?.key;
+  if (!key || (!previous.seedState?.pending && !file.seedState?.pending && previous.seedState?.seed === file.seedState?.seed)) return changes;
+  if (!changes.length && sameDialValue(previous.seedState, file.seedState)) return changes;
+  let seed = changes.find(change => change.path === key);
+  if (!seed) {
+    seed = { panelId: id, path: key, before: previous.values[key], after: file.values[key] };
+    changes.push(seed);
+  }
+  seed.generation = {
+    before: { values: { ...previous.values }, state: previous.seedState },
+    after: { values: { ...file.values }, state: file.seedState },
+  };
+  return changes;
+}
+
 function getFirstOptionValue(options: (string | { value: string; label: string })[]): string {
   const first = options[0];
   if (first === undefined) return '';
@@ -781,7 +798,6 @@ class DialStoreClass {
   private heldControls = new Map<string, number>();
   private externalChangeListeners = new Set<(panelId: string, paths: string[]) => void>();
   private history = new ValueHistory(sameDialValue);
-  private pendingRevisions = new Map<string, string | number>();
   private seedStates = new Map<string, SeedState>();
   private variants: VariantEdits = new Map();
   /** A Transition value changed while a control was held: replay when the hold ends (#58). */
@@ -844,11 +860,14 @@ class DialStoreClass {
 
     if (state) this.seedStates.set(id, state);
     else this.seedStates.delete(id);
-    const pending = this.pendingRevisions.get(id);
-    if (file?.seedState?.pending && pending !== undefined) {
-      this.history.complete(pending, changesBetween(id, file.values, values));
+    if (!memory && state) {
+      this.history.complete(id, input => {
+        if (!input.state?.pending) return input;
+        const resolved = seedFor(id, controlsByPath, defaultValues, input.values);
+        const baseline = keptDefaults({ values: input.values, defaults: defaultValues, seedState: input.state });
+        return { state: resolved, values: this.reconciledValues(withSeed(defaultValues, resolved), input.values, controlsByPath, baseline) };
+      });
     }
-    this.pendingRevisions.delete(id);
     const memoryBase = this.baseValues.get(id);
     const baseValues = this.reconcileValues(effective, memoryBase ?? previousValues.state ?? {}, controlsByPath, previousValues.defaults);
     const existingPresets = { state: this.presets.get(id), defaults: previousValues.defaults };
@@ -1254,9 +1273,20 @@ class DialStoreClass {
       if (seed) seed.preset = preset;
     }
     if (variant) {
+      const edits = this.variants.get(variantKey(this.variantSeeds()));
       for (const [id, values] of variant) {
         if (id === panelId) continue;
-        const subject = this.subject(id) ?? this.unmountedFiles.get(id)!;
+        const file = this.unmountedFiles.get(id);
+        if (file?.seedState?.pending) {
+          // Only this tuple's drafts can override a not-yet-mounted callback.
+          const explicitKeys = Object.keys(edits?.get(id) ?? {}).filter(key => key in values);
+          const seedState = { ...file.seedState, pending: { explicitKeys } };
+          const next = { ...file, values, seedState };
+          changes.push(...fileChanges(id, file, next));
+          this.unmountedFiles.set(id, next);
+          continue;
+        }
+        const subject = this.subject(id) ?? file!;
         changes.push(...changesBetween(id, subject.values, values));
         subject.values = values;
       }
@@ -1894,19 +1924,18 @@ class DialStoreClass {
     for (const { subject, file, writtenAt, commandId } of unmounted) {
       const previous = this.unmountedFiles.get(subject);
       if (previous && file && (includeDetached || selection)) {
-        const revision = commandId ?? writtenAt;
-        const delta = changesBetween(subject, previous.values, file.values);
-        const seed = delta.find(change => change.path === file.seedState?.key);
-        if (seed) seed.generation = { before: previous.seedState, after: file.seedState };
-        const pending = this.pendingRevisions.get(subject);
-        if (previous.seedState?.pending && !file.seedState?.pending && pending !== undefined &&
-            file.seedState?.seed === previous.seedState.seed && !selection) {
-          this.history.complete(pending, delta);
+        const state = file.seedState;
+        if (previous.seedState?.pending && state && !state.pending && state.seed === previous.seedState.seed && !selection) {
+          // A peer mounted first. Its result also completes our local history.
+          this.history.complete(subject, input => {
+            if (!input.state?.pending || input.state.seed !== state.seed) return input;
+            const values = { ...input.values, ...state.generated };
+            for (const key of input.state.pending.explicitKeys) values[key] = input.values[key];
+            return { state, values };
+          });
         } else {
-          this.history.record(delta, { from: 'file', revision });
+          this.history.record(fileChanges(subject, previous, file), { from: 'file', revision: commandId ?? writtenAt });
         }
-        if (file.seedState?.pending && revision != null && (selection || delta.length)) this.pendingRevisions.set(subject, revision);
-        else if (!file.seedState?.pending) this.pendingRevisions.delete(subject);
       }
       if (file) this.unmountedFiles.set(subject, file);
       else this.unmountedFiles.delete(subject);

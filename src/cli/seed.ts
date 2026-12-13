@@ -1,6 +1,6 @@
 import { generateSeed, validGenerated, type SeedState } from '../seed-rules';
 import type { DeclaredSubject } from '../writer/protocol';
-import { CommandError, isRecord, type Json, type Subject } from './subjects';
+import { CommandError, isRecord, sameJson, type Json, type Subject } from './subjects';
 
 export function provisional(file: Record<string, Json>, values: Record<string, Json>) {
   if (!isRecord(file.declared) || !isRecord(file.declared.controls)) return;
@@ -27,7 +27,9 @@ export function currentSeed(subject: Subject): SeedState | undefined {
   if (state === undefined) return expected;
   if (!expected || !isRecord(state) || state.version !== 1 || state.key !== expected.key || state.seed !== expected.seed ||
       !isRecord(state.generated) || !isRecord(file.declared) ||
-      !validGenerated(file.declared.controls as DeclaredSubject['controls'], state.generated, expected) || (state.pending !== undefined && (!expected.pending || !isRecord(state.pending) ||
+      !validGenerated(file.declared.controls as DeclaredSubject['controls'], state.generated, expected) ||
+      ((!expected.pending || state.pending !== undefined) && !sameJson(state.generated, expected.generated)) ||
+      (state.pending !== undefined && (!expected.pending || !isRecord(state.pending) ||
       !Array.isArray(state.pending.explicitKeys) || !state.pending.explicitKeys.every(k => typeof k === 'string' && Object.hasOwn(file.values, k))))) {
     throw new CommandError(`Invalid Seed metadata in ${subject.key}. Open the page to refresh it.`);
   }

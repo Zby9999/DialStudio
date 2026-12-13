@@ -797,6 +797,26 @@ export function writePair(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], pairKey
   const decl = container(ctx, at.pos, [...chain, ...at.refs], `the pair "${pairKey}"`);
   const declared = evalStatic(ctx.loader, decl.ref.mod, decl.ref.node);
   if (!isObj(declared) || declared.type !== 'pair') return skip(`${CHANGED} (the source declares no pair "${pairKey}" here)`);
+  // Save omits generated members. Check the defaults that would actually
+  // remain in source, and whether the rule declaration can start locked.
+  const lock = edits.find(edit => edit.path === pairKey);
+  if (lock?.value === true) {
+    const config = evalStatic(ctx.loader, root.mod, root.node);
+    if (!isObj(config) || !isObj(declared.of)) return skip('cannot verify the locked Pair declaration');
+    const members = declared.of;
+    const keys = Object.keys(members);
+    const next = keys.map(key => edits.find(edit => edit.path === key)?.value ?? controlDefault(members[key]));
+    if (keys.length !== 2 || !isNum(next[0]) || next[0] !== next[1]) {
+      return skip('a locked Pair must have equal declared defaults');
+    }
+    for (const control of Object.values(config)) {
+      if (!isObj(control) || control.type !== 'seed' || control.rules === undefined) continue;
+      const rules = control.rules;
+      if (!isObj(rules) || keys.every(key => Object.hasOwn(rules, key))) {
+        return skip('a locked Pair can have a Seed rule for only one member');
+      }
+    }
+  }
   const out = new Map<ApplyEdit, Outcome>();
   for (const edit of edits) {
     try {

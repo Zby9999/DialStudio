@@ -38,6 +38,20 @@ try {
   assert.equal(read().defaults.pattern, 7);
   assert.equal(read().retired, undefined);
   fs.writeFileSync(file, JSON.stringify(legacy));
+  for (const rules of [{ left: { oneOf: [12] }, right: { oneOf: [12] } }, { left: { oneOf: [12] } }]) {
+    ok('add', 'backdrop.padding', 'pair', 'left=4', 'right=4', '0', '64', '--label', 'Pad', '--names', 'L,R', '--lock');
+    ok('add', 'backdrop.pattern', 'seed', '7', '--label', 'Seed', '--rules', JSON.stringify(rules));
+    ok('set', 'backdrop.padding', 'locked');
+    assert.match(refuse('save', 'backdrop'), /locked Pair/);
+    fs.writeFileSync(file, JSON.stringify(legacy));
+    fs.writeFileSync(module, original);
+  }
+  ok('add', 'backdrop.padding', 'pair', 'left=4', 'right=4', '0', '64', '--label', 'Pad', '--names', 'L,R', '--lock');
+  ok('set', 'backdrop.padding', 'locked');
+  fs.writeFileSync(module, source().replace('right: 4', 'right: 6'));
+  assert.match(refuse('save', 'backdrop'), /locked Pair|changed/);
+  fs.writeFileSync(file, JSON.stringify(legacy));
+  fs.writeFileSync(module, original);
   const add = ['add', 'backdrop.pattern', 'seed', '7', '--label', 'Pattern', '--rules'];
   assert.match(refuse(...add, '{"oops":true}'), /oops/);
   ok(...add, '{"blur":{"oneOf":[9]}}');
@@ -52,6 +66,12 @@ try {
   assert.deepEqual([item.default, item.effectiveDefault], [4, 9]);
   assert.match(ok('list', 'backdrop'), /Seed default 9/);
   assert.doesNotMatch(ok('list', '--brief', 'backdrop'), /Seed default/);
+  const clean = read();
+  const wrong = structuredClone(clean);
+  wrong.seedState.generated.blur = 8;
+  fs.writeFileSync(file, JSON.stringify(wrong));
+  assert.match(refuse('save', 'backdrop'), /metadata/);
+  fs.writeFileSync(file, JSON.stringify(clean));
   const [saved] = JSON.parse(ok('save', 'backdrop', '--json'));
   assert.deepEqual(saved.saved.map(s => s.path), ['backdrop.pattern']);
   assert.match(source(), /blur: \[4, 0, 20\]/);
