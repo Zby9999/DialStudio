@@ -1,0 +1,30 @@
+// Only the selected values travel through the Subject files. The workbench keeps this sparse
+// notebook per Work for the life of its tab. Browsing untouched Seeds allocates no entries.
+import type { DialValue, PanelConfig } from './DialStore';
+
+export type Values = Record<string, DialValue>;
+export type VariantEdits = Map<string, Map<string, Values>>;
+export type SeedTarget = { id: string; path: string; value: number; label?: string; hint?: string };
+
+/** The complete choice identifies a variant even when two different Subjects have Seeds. */
+export function variantKey(seeds: readonly SeedTarget[]): string {
+  return JSON.stringify(seeds.map(({ id, path, value }) => [id, path, value]).sort(([a], [b]) => String(a).localeCompare(String(b))));
+}
+
+export function rememberEdits(
+  book: VariantEdits, seeds: readonly SeedTarget[], panels: readonly PanelConfig[],
+  defaults: ReadonlyMap<string, Values>, same: (a: unknown, b: unknown) => boolean,
+) {
+  if (!seeds.length) return;
+  const key = variantKey(seeds);
+  const edited = new Map(book.get(key));
+  for (const { id, values } of panels) {
+    const seedPath = seeds.find((seed) => seed.id === id)?.path;
+    const initial = defaults.get(id);
+    const changes = Object.entries(values).filter(([path, value]) => path !== seedPath && !same(value, initial?.[path]));
+    if (changes.length) edited.set(id, Object.fromEntries(changes));
+    else edited.delete(id);
+  }
+  if (edited.size) book.set(key, edited);
+  else book.delete(key);
+}

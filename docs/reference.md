@@ -8,6 +8,33 @@ Import APIs and types from the entry for your adapter: `dialstudio` (React) or `
 
 A Subject's controls are a flat object of control keys to definitions (`SubjectConfig`). A value's path is the Subject key and the control key, `card.radius`. Code declares only keys, types, ranges and defaults: Sections, labels and hints are data in the Subject's file ([Sections, labels and hints](#sections-labels-and-hints), docs/adr/0003). In development, `useDialKit` and `createDialKit` throw a `SubjectDeclarationError` where they are called when the Subject has no label or no key, when a control is a nested group, when a control key contains `.`, or when a control is the removed XY pad (`type: "pad"`; the error gives the [pair](#positions) to use instead). A control with no label shows its key, converted from camelCase to words, and warns in development.
 
+### Seeds
+
+Declare at most one Seed per Subject. Its value is an integer from −2147483648 through 2147483647 and its default is zero when omitted. Invalid defaults and duplicate Seeds fail in development. An invalid controller update leaves the Seed unchanged. The page uses the number to drive its own rendering.
+
+```ts
+const ink = useDialKitController("Ink", {
+  pattern: { type: "seed", default: 7 },
+  size: [62, 0, 100, 1],
+}, { id: "ink" });
+
+// In a page event handler
+ink.setValues({ pattern: 8, size: 52 });
+```
+
+Vanilla's `createDialKit` accepts the same declaration and returns a controller with the same methods. Choose a Seed through the page or CLI. A Seed has no slider. Its optional label and hint live in the Subject file like other controls.
+
+```sh
+dialstudio add ink.pattern seed 7 --label 图案 --hint 选择图案
+dialstudio set ink.pattern 8 paper.gap 24 --work print
+```
+
+All the Work's Seed values together identify a selection. Changing one keeps the other Seeds and switches the tuning of every Subject, including temporarily unmounted ones. A new selection starts at the declared defaults. Returning to a selection through the page restores its edits from this tab's memory. Explicit values in the same call override that starting point. Setting the same Seed again keeps the current tuning.
+
+The Subject files contain only the current selection and its tuning. Reopening a Work from Multiview first reads those files, including any changes made while the stage was closed. The tab keeps its earlier choices available until the workbench reloads or closes. Other tabs follow the current selection and keep their own inactive drafts. The CLI has no access to drafts, even with a browser open. When a command changes a Seed, it starts from defaults across the Work and applies explicit overrides in any argument order. An incomplete sibling file blocks the switch.
+
+A selection, including a change of Seed through a reset or preset, forms one undo step across Subjects. Reset and preset operations supply the chosen Subject's complete values. Both tabs see drag updates as they reach disk, and one undo takes back a whole drag in either tab. A write for an outgoing selection cannot carry its pending tuning into another one.
+
 ### Sliders
 
 ```ts

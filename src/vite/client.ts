@@ -195,13 +195,43 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
   const retried = new Set();
   const pending = new Map();
   const listeners = new Set();
+  const batchListeners = new Set();
+  // Keep the hot path for a Work without Seeds independent of its file count.
+  const seedSubjects = new Set();
+  const inspect = (subject, text) => {
+    if (text?.includes('"seed"')) seedSubjects.add(subject);
+  };
+  for (const [subject, text] of embedded) inspect(subject, text);
+  const seeds = files => {
+    const choice = [];
+    for (const subject of [...seedSubjects].sort()) {
+      if (!files.has(subject)) continue;
+      const { declared, values } = JSON.parse(files.get(subject));
+      for (const [key, control] of Object.entries(declared?.controls ?? {})) {
+        if (control?.type === 'seed') choice.push([subject, key, values[key]]);
+      }
+    }
+    return JSON.stringify(choice);
+  };
+  let gesture;
   let timer = null;
   const flush = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    for (const [subject, text] of pending) {
-      const base = expected.has(subject) ? expected.get(subject) : null;
-      channel.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { ...identity, from: page, subject, text, base });
+    if (!pending.size) return;
+    const baseSeeds = seeds(expected);
+    const nextSeeds = seeds(texts);
+    // Include the bases of unchanged siblings on a switch. Another tab
+    // may have edited one since the store computed the target values.
+    const edits = Array.from(baseSeeds === nextSeeds ? pending : texts, ([subject, text]) => ({
+      subject, text, base: expected.get(subject) ?? null,
+    }));
+    if (baseSeeds !== '[]' || nextSeeds !== '[]') {
+      channel.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { ...identity, from: page, gesture, seeds: baseSeeds, edits });
+    } else {
+      for (const edit of edits) channel.send(${JSON.stringify(SUBJECT_WRITE_EVENT)}, { ...identity, from: page, gesture, ...edit });
+    }
+    for (const { subject, text } of edits) {
       expected.set(subject, text);
       lastSent.set(subject, text);
     }
@@ -215,9 +245,9 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
   // Theirs, with this page's own changes not yet on disk laid over it, control by control. The page owns only
   // values, defaults, declared and retired; everything else (the structure: Sections, labels, hints) is theirs, since
   // the page only writes back what it read.
-  const merge = (subject, theirs) => {
+  const merge = (subject, theirs, selecting) => {
     const mineText = texts.get(subject);
-    if (mineText === undefined || mineText === disk.get(subject)) return theirs;
+    if (mineText === undefined || (!selecting && mineText === disk.get(subject))) return theirs;
     const mine = JSON.parse(mineText);
     const base = disk.has(subject) ? JSON.parse(disk.get(subject)) : { values: {} };
     // Entry by entry: theirs, with the entries this page changed laid over it, and those it removed removed. A value
@@ -239,7 +269,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
     const retired = entries('retired');
     const owned = {};
     for (const key of ['defaults', 'declared']) if (key in mine) owned[key] = mine[key];
-    return { ...rest, ...owned, values: entries('values'), ...(Object.keys(retired).length ? { retired } : {}) };
+    return { ...rest, ...owned, values: selecting ? mine.values : entries('values'), ...(Object.keys(retired).length ? { retired } : {}) };
   };
   const bridge = {
     selectedWork: selected ?? undefined,
@@ -247,12 +277,23 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
       const text = texts.get(subject);
       return text === undefined ? null : JSON.parse(text);
     },
-    write(subject, file) {
+    write(subject, file, nextGesture) {
       const text = JSON.stringify(file);
       if (texts.get(subject) === text) return;
+      // Never coalesce the end of one drag with the start of another.
+      if (gesture !== nextGesture) flush();
+      gesture = nextGesture;
+      inspect(subject, text);
       texts.set(subject, text);
       retried.delete(subject);
       schedule(subject, text);
+      // Store writes all Subjects of a choice synchronously. Flush together
+      // at the end of that turn, ahead of unrelated drags still coalescing.
+      if (seedSubjects.has(subject) && seeds(texts) !== seeds(expected)) queueMicrotask(flush);
+    },
+    subscribeBatch(listener) {
+      batchListeners.add(listener);
+      return () => batchListeners.delete(listener);
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -261,7 +302,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
   };
   // A change made elsewhere (an agent's \`dialstudio set\`, another page): it wins over this page's writes in
   // flight, which the server refuses, but this page's changes not yet on disk are kept and written again.
-  const adopt = (subject, text, writtenAt, commandId) => {
+  const adopt = (subject, text, writtenAt, commandId, selecting) => {
     // Reconnect or a refusal can report the last confirmed file, including
     // absence. A lost write never established the expected base.
     if ((disk.get(subject) ?? null) === text) {
@@ -287,7 +328,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
       texts.delete(subject);
       pending.delete(subject);
     } else {
-      file = merge(subject, JSON.parse(text));
+      file = merge(subject, JSON.parse(text), selecting);
       const merged = JSON.stringify(file);
       disk.set(subject, text);
       expected.set(subject, text);
@@ -295,9 +336,87 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
       if (merged === text) pending.delete(subject);
       else schedule(subject, merged);
     }
-    for (const listener of [...listeners]) {
-      try { listener(subject, file, writtenAt, commandId); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
+    return { subject, file, writtenAt, commandId };
+  };
+  const announceChanges = changes => {
+    if (!changes.length) return;
+    for (const listener of [...batchListeners]) {
+      try { listener(changes); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
     }
+    for (const { subject, file, writtenAt, commandId } of changes) {
+      for (const listener of [...listeners]) {
+        try { listener(subject, file, writtenAt, commandId); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
+      }
+    }
+  };
+  const confirm = ({ subject, text }) => {
+    if (text === null) return;
+    if (lastSent.get(subject) === text) {
+      lastSent.delete(subject);
+      retried.delete(subject);
+      // A command can briefly match the drag, revert it, and leave the
+      // original base valid. The accepted write then wins on disk too.
+      if (!pending.has(subject) && texts.get(subject) === disk.get(subject) && texts.get(subject) !== text) {
+        return adopt(subject, text, null);
+      }
+      expected.set(subject, text);
+      if (pending.get(subject) === text) pending.delete(subject);
+    }
+    disk.set(subject, text);
+  };
+  let revision = 0;
+  // One receiver for live changes, refused writes and reconnects. A sync
+  // can be the first time this page learns of an entire selection.
+  const receive = ({ files, changes, from, commandId }) => {
+    if (from === page) return announceChanges(changes.map(confirm).filter(Boolean));
+    if (files) {
+      changes = [];
+      for (const subject of new Set([...disk.keys(), ...expected.keys(), ...Object.keys(files)])) {
+        const file = Object.hasOwn(files, subject) ? files[subject] : null;
+        // A half-saved file is still there. Wait for the next save.
+        if (file && typeof file.text !== 'string') continue;
+        changes.push({ subject, text: file?.text ?? null, writtenAt: file?.writtenAt ?? null });
+      }
+    }
+    for (const { subject, text } of changes) inspect(subject, text);
+    if (!seedSubjects.size) {
+      for (const { subject, text, writtenAt } of changes) {
+        const change = adopt(subject, text, writtenAt ?? null, commandId);
+        if (change) announceChanges([change]);
+      }
+      return;
+    }
+    const next = new Map(disk);
+    for (const { subject, text } of changes) {
+      if (text === null) next.delete(subject);
+      else next.set(subject, text);
+    }
+    const before = seeds(disk);
+    const after = seeds(next);
+    const local = seeds(texts);
+    if (before !== after && (before !== '[]' || (local !== '[]' && local !== after))) {
+      // A command can omit every unchanged sibling. Complete its snapshot
+      // from confirmed files only. Never lay a departing draft over it.
+      const id = commandId ?? page + '-' + ++revision;
+      const times = new Map(changes.map(({ subject, writtenAt }) => [subject, writtenAt]));
+      const subjects = new Set([...next.keys(), ...texts.keys(), ...disk.keys()]);
+      pending.clear();
+      lastSent.clear();
+      retried.clear();
+      for (const entries of [disk, expected, texts]) {
+        entries.clear();
+        for (const [key, text] of next) entries.set(key, text);
+      }
+      announceChanges(Array.from(subjects, subject => ({
+        subject, file: bridge.read(subject), writtenAt: times.get(subject) ?? null, commandId: id,
+      })));
+      return;
+    }
+    // An edit to the departing Seed can arrive while our own choice is
+    // in flight. Merge its metadata, but keep the entire target's values.
+    const selecting = before !== '[]' && before !== local;
+    announceChanges(changes.map(({ subject, text, writtenAt }) =>
+      adopt(subject, text, writtenAt ?? null, commandId, selecting)).filter(Boolean));
   };
   const sync = () => {
     retried.clear();
@@ -313,42 +432,11 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
       }, 500);
       return;
     }
-    if (typeof change.subject !== 'string') return;
-    const subject = change.subject;
-    const text = typeof change.text === 'string' ? change.text : null;
-    if (change.from === page) {
-      if (text === null) return;
-      if (lastSent.get(subject) === text) {
-        lastSent.delete(subject);
-        retried.delete(subject);
-        // A command can briefly match the drag, revert it, and leave the
-        // original base valid. The accepted write then wins on disk too.
-        if (!pending.has(subject) && texts.get(subject) === disk.get(subject) && texts.get(subject) !== text) {
-          adopt(subject, text, null);
-          return;
-        }
-        expected.set(subject, text);
-        if (pending.get(subject) === text) pending.delete(subject);
-      }
-      disk.set(subject, text);
-      return;
-    }
-    adopt(subject, text, typeof change.writtenAt === 'number' ? change.writtenAt : null, change.commandId);
+    if (change.files || change.changes) receive(change);
+    else if (typeof change.subject === 'string') receive({ ...change, changes: [change] });
   });
-  // The files as they are now, asked for each time the channel connects (issue #54): a change made after this page
-  // read them and before it connected went out to the pages connected then, not to this one. Each file that differs
-  // from what this page knows is taken like a change made elsewhere, so its own changes not yet on disk stay.
-  channel.on(${JSON.stringify(SUBJECT_SNAPSHOT_EVENT)}, (snapshot) => {
-    if (!snapshot || snapshot.work !== work || snapshot.to !== page) return;
-    const files = snapshot.files;
-    if (!files || typeof files !== 'object') return;
-    const entry = (subject) => (Object.hasOwn(files, subject) ? files[subject] : null);
-    for (const subject of new Set([...disk.keys(), ...expected.keys(), ...Object.keys(files)])) {
-      const file = entry(subject);
-      // There but not a Subject file (half-saved by an editor): keep what this page has until the next save.
-      if (file && typeof file.text !== 'string') continue;
-      adopt(subject, file ? file.text : null, file && typeof file.writtenAt === 'number' ? file.writtenAt : null);
-    }
+  channel.on(${JSON.stringify(SUBJECT_SNAPSHOT_EVENT)}, snapshot => {
+    if (snapshot?.work === work && snapshot.to === page && snapshot.files) receive(snapshot);
   });
   channel.ready(sync);
   // Leaving the page sends what is still waiting.

@@ -20,9 +20,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import MagicString from 'magic-string';
 import { parseColor } from '../color';
+import { isSeed, SEED_RANGE } from '../seed';
 import { referencedToken } from '../color-reference';
 import { inferStep } from '../numeric';
-import { DECLARING, Loader, derefNode, findCallSites, findKey, lineOf, unwrap, type CallSite, type Mod, type N } from '../source/module';
+import { DECLARING, Loader, derefNode, evalStatic, findCallSites, findKey, lineOf, unwrap, type CallSite, type Mod, type N } from '../source/module';
 import { Plan, Session, Skip, fmtKey, fmtLiteral, fmtNumber, fmtString, objectQuote, ownLineIndent, quoteOf, usesAsConst } from '../source/emit';
 import { createFsHost } from '../writer/host';
 import { FILE_KEY, type DeclaredControl } from '../writer/protocol';
@@ -35,7 +36,7 @@ import { CommandError, checkUnchanged, findSubject, isRecord, isTransition, near
 export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>] [--json]
                                                     add a control: declared in the source, labelled and placed in the
                                                     Subject file; prints the path to read it by. Types and values:
-                                                      slider <default> <min> <max> [<step>]   toggle [true|false]
+                                                      slider <default> <min> <max> [<step>]   toggle [true|false]   seed [<integer>]
                                                       text [<default>]   color [<default>]   transition [<json>]   action
                                                       select <option>... [--default <option>]  (option: value or value=label)
                                                       image [<url>...] [--default <url>]
@@ -49,7 +50,7 @@ export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...]
                                                     a Subject's label is English`;
 
 const CONTROL_USAGE = 'dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>]';
-const TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pair', 'transition', 'action'] as const;
+const TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pair', 'transition', 'seed', 'action'] as const;
 type ControlType = (typeof TYPES)[number];
 const CONTROL_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
 const DEFAULT_TRANSITION = { type: 'spring', visualDuration: 0.3, bounce: 0.2 };
@@ -133,6 +134,8 @@ async function addControl(work: Work, target: string, type: string | undefined, 
   const scan = await scanSource(work);
   const sites = scan.sites.filter((site) => site.key === subjectKey);
   const subject = subjects.find((candidate) => candidate.key === subjectKey);
+  const duplicateSeed = () => new CommandError(`${subjectKey} can declare only one Seed`);
+  if (type === 'seed' && subject?.controls.some((c) => c.type === 'seed' && c.key !== key)) throw duplicateSeed();
   if (!sites.length && !(options.noCode && subject)) throw noSubject(subjectKey, scan.sites);
 
   // The key must be new: in every config object of the Subject, and in the declaration the page last wrote.
@@ -144,6 +147,11 @@ async function addControl(work: Work, target: string, type: string | undefined, 
       if (options.noCode) continue;
       const quote = stringQuote(site.site.nameNode);
       throw new CommandError(`${subjectKey}'s config is not an object literal the command can change (${site.rel}:${site.line}); write ${fmtKey(key, quote)}: ${spec.code(quote, false)} into it by hand, then run the same command with --no-code to record the rest`);
+    }
+    if (type === 'seed') {
+      const config = evalStatic(scan.loader, found.mod, found.node);
+      if (typeof config === 'object' && config !== null && Object.entries(config).some(([name, c]) =>
+        name !== key && typeof c === 'object' && c !== null && 'type' in c && c.type === 'seed')) throw duplicateSeed();
     }
     if (configs.some((config) => config.mod.file === found.mod.file && config.obj.start === found.node.start)) continue;
     for (const name of [key, ...(spec.members ?? []).map((member) => member.key)]) {
@@ -304,6 +312,12 @@ function parseSpec(name: string, type: ControlType, values: string[], options: O
     return `{ ${entries.join(', ')} }`;
   };
   switch (type) {
+    case 'seed': {
+      atMostOne();
+      const value = Number(values[0] ?? 0);
+      if (values[0]?.trim() === '' || !isSeed(value)) fail(`Seed expects ${SEED_RANGE}`);
+      return { type, value, declared: { type }, code: (q, asConst) => typed(q, asConst, type, { default: value }), summary: `seed ${value}` };
+    }
     case 'slider': {
       const numbers = values.map(Number);
       if ((values.length !== 3 && values.length !== 4) || numbers.some((number, i) => !Number.isFinite(number) || values[i].trim() === '')) {

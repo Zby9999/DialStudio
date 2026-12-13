@@ -7,15 +7,20 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeFiles } from '../cli/subjects';
 import { workDirectory } from '../studio/manifest';
 import { DEFAULT_WORK, FILE_KEY, MAX_SUBJECT_FILE } from '../writer/protocol';
 import { publicationPending, publishSubjects } from '../writer/subject-publication';
-import { listenForCommands } from '../writer/live-commands';
+import { listenForCommands, notifyCommand } from '../writer/live-commands';
 
 export type SubjectTexts = Record<string, string>;
 /** Every Subject file by Subject: its compact text, or null when the file is there but not a Subject file (half-saved by an editor), and its mtime. */
 export type SubjectSnapshot = Record<string, { text: string | null; writtenAt: number | null }>;
 export type SubjectChange = { subject: string; text: string | null; writtenAt: number | null; commandId?: string };
+
+type Edit = { subject: string; text: string; base: string | null };
+type SeedWrite = { gesture?: string; work: string; from: string; seeds: string; edits: Edit[] };
+export type SeedPublication = { changes: SubjectChange[]; commandId: string } | { files: SubjectSnapshot };
 
 export interface SubjectFiles {
   readonly work: string;
@@ -43,6 +48,9 @@ export interface SubjectFiles {
    * Like `read`, leaves the watcher to report any change to the other pages.
    */
   snapshot(): Promise<SubjectSnapshot>;
+  /** Compare the entire Seed choice under the publication guard, including
+   * when only a sibling without a Seed has a new value. */
+  writeSeeded(write: SeedWrite, beforePublish?: () => void): Promise<SeedPublication>;
   /** Whether a watcher event's path is one of the work's Subject files. */
   owns(file: string): boolean;
   /**
@@ -53,7 +61,7 @@ export interface SubjectFiles {
    */
   changed(file: string): SubjectChange | null;
   /** Keep command notifications only while this host has pages. */
-  listen(hear: (change: SubjectChange) => void): () => void;
+  listen(hear: (changes: SubjectChange[], commandId: string) => void): () => void;
 }
 
 /** Compact JSON of a Subject file's contents, or null when they are not one. */
@@ -67,10 +75,18 @@ export function compactSubjectText(text: string): string | null {
   }
 }
 
+export function seedOf(text: string | null): [string, unknown] | undefined {
+  if (!text?.includes('"seed"')) return;
+  const { declared, values } = JSON.parse(text);
+  for (const [key, control] of Object.entries(declared?.controls ?? {})) {
+    if (isRecord(control) && control.type === 'seed') return [key, values[key]];
+  }
+}
+
 /** On macOS a directory event can cover two completed CLI commands. By then
  * only the last value is on disk. Watch the files themselves while a page is
  * connected. Directory events still discover new files and cover watch errors. */
-export function watchReplacements(files: SubjectFiles, notify: (change: SubjectChange | null) => void) {
+export function watchReplacements(files: SubjectFiles, notify: (change: SubjectChange | null) => void, batch?: (changes: SubjectChange[], commandId: string) => void) {
   const active = new Map<string, fs.FSWatcher>();
   const deferred = new Set<string>();
   let clients = 0;
@@ -111,7 +127,7 @@ export function watchReplacements(files: SubjectFiles, notify: (change: SubjectC
     notify(files.changed(file));
   }
   function connect() {
-    if (++clients === 1) stop = files.listen(notify);
+    if (++clients === 1) stop = files.listen(batch ?? (changes => changes.forEach(notify)));
     if (clients === 1 && process.platform === 'darwin' && files.safe()) {
       let names: string[] = [];
       try { names = fs.readdirSync(files.dir); } catch { /* the first file may not exist yet */ }
@@ -190,14 +206,43 @@ export function createSubjectFiles(root: string, work = DEFAULT_WORK): SubjectFi
       .map((subject) => [subject, readCompact(fileOf(subject))]);
   };
 
+  const take = () => {
+    commands?.drain();
+    const files: SubjectSnapshot = {};
+    let names: string[] = [];
+    try {
+      names = fs.readdirSync(workDirectory(root, work));
+    } catch (error) {
+      // No folder: no Subject has a file yet. Anything else is not an answer the page could trust.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    for (const name of names.sort()) {
+      const subject = name.endsWith('.json') ? name.slice(0, -5) : '';
+      if (!FILE_KEY.test(subject)) continue;
+      const file = path.join(dir, name);
+      if (!regularOrMissing(file)) continue;
+      const writtenAt = fileTime(file);
+      if (writtenAt === null) continue;
+      // Half-saved by an editor is still there: the page keeps what it has, as the watcher does.
+      files[subject] = { text: readCompact(file), writtenAt };
+    }
+    // Missing means the page drops the file (null). An incomplete file leaves its old contents unknown.
+    forgetDifferences((subject) => (Object.hasOwn(files, subject) ? files[subject].text ?? undefined : null));
+    return files;
+  };
+
   return {
     work, dir, safe,
     listen(hear) {
-      commands = listenForCommands(dir, (subject, raw, writtenAt, commandId) => {
-        const text = compactSubjectText(raw);
-        if (text === null || known.get(subject) === text) return;
-        known.set(subject, text);
-        hear({ subject, text, writtenAt, commandId });
+      commands = listenForCommands(dir, (edits, writtenAt, commandId) => {
+        const changes: SubjectChange[] = [];
+        for (const [subject, raw] of edits) {
+          const text = compactSubjectText(raw);
+          if (text === null || known.get(subject) === text) continue;
+          known.set(subject, text);
+          changes.push({ subject, text, writtenAt, commandId });
+        }
+        if (changes.length) hear(changes, commandId);
       });
       return () => {
         commands?.close();
@@ -283,31 +328,47 @@ export function createSubjectFiles(root: string, work = DEFAULT_WORK): SubjectFi
       queue = run.then(() => {}, () => {});
       return run;
     },
+    writeSeeded({ seeds, edits, gesture }, beforePublish) {
+      return enqueue(() => {
+        workDirectory(root, work);
+        fs.mkdirSync(dir, { recursive: true });
+        return publishSubjects(dir, () => {
+          const files = take();
+          const choice: [string, string, unknown][] = [];
+          for (const subject of Object.keys(files).sort()) {
+            const seed = seedOf(files[subject].text);
+            if (seed) choice.push([subject, ...seed]);
+          }
+          // The base of an unchanged sibling can still match across a Seed
+          // switch. Refuse the whole batch and return one consistent state.
+          if (JSON.stringify(choice) !== seeds) return { files };
+          for (const { subject, base } of edits) {
+            const current = Object.hasOwn(files, subject) ? files[subject] : undefined;
+            if (current ? current.text === null || current.text !== base : base !== null) return { files };
+            if (!current && fs.lstatSync(fileOf(subject), { throwIfNoEntry: false })) {
+              throw new Error('expected a missing Subject file');
+            }
+          }
+          const writtenAt = new Date();
+          const writes = edits.filter(edit => edit.text !== edit.base).map(({ subject, text }) => ({
+            file: fileOf(subject), text: JSON.stringify(JSON.parse(text), null, 2) + '\n',
+          }));
+          // Reuse the CLI's staged rename and rollback. Other hosts receive
+          // the same complete command before their file watchers reconcile.
+          writeFiles(writes, { subjectCount: writes.length, writtenAt, beforePublish() {
+            workDirectory(root, work);
+            beforePublish?.();
+          } });
+          for (const { subject, text } of edits) known.set(subject, text);
+          if (writes.length) notifyCommand(dir, writes, writtenAt.getTime(), gesture);
+          return {
+            changes: edits.map(({ subject, text }) => ({ subject, text, writtenAt: writtenAt.getTime() })),
+            commandId: gesture ?? randomUUID(),
+          };
+        });
+      });
+    },
     snapshot() {
-      const take = () => {
-        commands?.drain();
-        const files: SubjectSnapshot = {};
-        let names: string[] = [];
-        try {
-          names = fs.readdirSync(workDirectory(root, work));
-        } catch (error) {
-          // No folder: no Subject has a file yet. Anything else is not an answer the page could trust.
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-        }
-        for (const name of names.sort()) {
-          const subject = name.endsWith('.json') ? name.slice(0, -5) : '';
-          if (!FILE_KEY.test(subject)) continue;
-          const file = path.join(dir, name);
-          if (!regularOrMissing(file)) continue;
-          const writtenAt = fileTime(file);
-          if (writtenAt === null) continue;
-          // Half-saved by an editor is still there: the page keeps what it has, as the watcher does.
-          files[subject] = { text: readCompact(file), writtenAt };
-        }
-        // Missing means the page drops the file (null). An incomplete file leaves its old contents unknown.
-        forgetDifferences((subject) => (Object.hasOwn(files, subject) ? files[subject].text ?? undefined : null));
-        return files;
-      };
       return enqueue(() => {
         workDirectory(root, work);
         return publicationPending(dir) ? publishSubjects(dir, take) : take();
@@ -334,16 +395,34 @@ export function createSubjectFiles(root: string, work = DEFAULT_WORK): SubjectFi
 }
 
 /** A page's request to keep a Subject's file, as both transports carry it (Vite's socket, the dev proxy's POST). */
-export type SubjectWrite = { work: string; from: string | null; subject: string; text: string; base: string | null | undefined };
+export type SubjectWrite = { gesture?: string; work: string; from: string | null; subject: string; text: string; base: string | null | undefined };
 
 /** The write in a page's message, or a reason it is not one. */
-export function parseSubjectWrite(data: unknown, work = DEFAULT_WORK): SubjectWrite | string {
+export function parseSubjectWrite(data: unknown, work = DEFAULT_WORK): SubjectWrite | SeedWrite | string {
   if (!isRecord(data)) return 'not an object';
   if (data.work !== work) return `unknown work ${JSON.stringify(data.work)}`;
+  const gesture = typeof data.from === 'string' && Number.isSafeInteger(data.gesture)
+    ? 'drag:' + data.from + ':' + data.gesture : undefined;
+  if (Array.isArray(data.edits)) {
+    if (!data.edits.length || typeof data.from !== 'string' || typeof data.seeds !== 'string') return 'invalid Seed write';
+    const edits: Edit[] = [];
+    const seen = new Set<string>();
+    for (const item of data.edits) {
+      if (!isRecord(item) || typeof item.subject !== 'string' || !FILE_KEY.test(item.subject) ||
+          seen.has(item.subject.toLowerCase()) || typeof item.text !== 'string' || item.text.length > MAX_SUBJECT_FILE ||
+          (item.base !== null && typeof item.base !== 'string')) return 'invalid Subject edit';
+      const text = compactSubjectText(item.text);
+      if (text === null) return 'invalid Subject file';
+      seen.add(item.subject.toLowerCase());
+      edits.push({ subject: item.subject, text, base: item.base });
+    }
+    return { work, from: data.from, seeds: data.seeds, edits, gesture };
+  }
   if (typeof data.subject !== 'string' || typeof data.text !== 'string') return 'no subject or text';
   return {
     work,
     subject: data.subject,
+    gesture,
     text: data.text,
     from: typeof data.from === 'string' ? data.from : null,
     base: typeof data.base === 'string' || data.base === null ? data.base : undefined,
@@ -354,10 +433,32 @@ export function parseSubjectWrite(data: unknown, work = DEFAULT_WORK): SubjectWr
  * Keep a page's write and tell every page: the sender skips its own; a file someone else changed in between goes to
  * every page, the sender included, as a change from outside (`from: null`).
  */
-export function keepSubjectWrite(files: SubjectFiles, write: SubjectWrite, broadcast: (change: { work: string; from: string | null; subject: string; text: string | null; writtenAt?: number | null }) => void, onError: (message: string) => void): void {
+export function keepSubjectWrite(
+  files: SubjectFiles,
+  write: SubjectWrite | SeedWrite,
+  broadcast: (change: { work: string; from: string | null } &
+    (SeedPublication | { subject: string; text: string | null; writtenAt?: number | null; commandId?: string })) => void,
+  onError: (message: string) => void,
+): void {
   if ((write.work ?? DEFAULT_WORK) !== files.work) return onError('the write names another Work');
+  if ('edits' in write) {
+    files.writeSeeded(write).then(result => {
+      broadcast({ work: files.work, from: 'files' in result ? null : write.from, ...result });
+    }, error => {
+      onError(`couldn't keep the values for "${files.work}": ${error instanceof Error ? error.message : error}`);
+      answerSubjectSync(files, write, snapshot => broadcast({ work: files.work, from: null, files: snapshot.files }), onError);
+    });
+    return;
+  }
   files.write(write.subject, write.text, write.base).then((written) => {
-    if (written) broadcast({ work: files.work, from: written.external ? null : write.from, subject: write.subject, text: written.text, writtenAt: written.writtenAt });
+    if (written) broadcast({
+      work: files.work,
+      from: written.external ? null : write.from,
+      subject: write.subject,
+      text: written.text,
+      writtenAt: written.writtenAt,
+      ...(!written.external && write.gesture ? { commandId: write.gesture } : {}),
+    });
   }, (error) => {
     // The file watcher ignored events while this write was pending. A failed
     // write has no acknowledgement to carry that edit to the other pages.

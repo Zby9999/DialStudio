@@ -86,7 +86,7 @@ export const MAX_SUBJECT_FILE = 1_000_000;
  * they are data, in the file's `structure` (src/store/structure.ts, docs/adr/0003).
  */
 export type DeclaredControl = {
-  type: 'slider' | 'toggle' | 'transition' | 'select' | 'color' | 'image' | 'text' | 'pair';
+  type: 'slider' | 'seed' | 'toggle' | 'transition' | 'select' | 'color' | 'image' | 'text' | 'pair';
   min?: number;
   max?: number;
   step?: number;

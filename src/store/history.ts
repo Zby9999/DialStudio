@@ -14,7 +14,7 @@ export type HistoryChange = { panelId: string; path: string; before: DialValue; 
 /** A value to put back: `before` of each change on undo, `after` on redo. */
 export type HistoryApply = { panelId: string; path: string; value: DialValue };
 
-type Step = Map<string, HistoryChange>;
+type Step = Map<string, HistoryChange> & { gesture?: string };
 
 // The CLI timestamps the staged files with one Date (whole milliseconds). Some file systems truncate
 // the seconds passed to utimes to microseconds. Only unstamped writes, such as a git checkout,
@@ -65,14 +65,19 @@ export class ValueHistory {
     // the user's value), so the drag is still one step. Typing joins only a step still on top.
     const top = this.done[this.done.length - 1];
     const revision = options.from === 'file' ? options.revision ?? null : null;
-    // Only while the command's step is on top: a step pushed since (a click, a key) parts them. A drag going on
-    // underneath (its step stays open below) does not.
-    if (revision !== null && this.fromFiles && this.fromFiles.step === top && sameWrite(this.fromFiles.revision, revision)) {
+    // A peer can flush a held drag both before and after a CLI edit.
+    // Find that gesture in the bounded history, leaving the command above it.
+    const gesture = typeof revision === 'string' && revision.startsWith('drag:') ? revision : undefined;
+    const continuing = gesture && this.done.find(candidate => candidate.gesture === gesture);
+    if (continuing) {
+      step = continuing;
+    } else if (revision !== null && this.fromFiles && this.fromFiles.step === top && sameWrite(this.fromFiles.revision, revision)) {
       step = this.fromFiles.step;
     } else if (key && this.open?.key === key && (key === 'gesture' ? this.done.includes(this.open.step) : top === this.open.step)) {
       step = this.open.step;
     } else {
       step = new Map();
+      if (gesture) step.gesture = gesture;
       this.done.push(step);
       if (this.done.length > VALUE_HISTORY_LIMIT) this.done.shift();
       if (key) this.open = { step, key };

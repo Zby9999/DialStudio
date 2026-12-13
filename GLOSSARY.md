@@ -85,7 +85,7 @@ A CSS variable on the page's root element whose value is a colour (such as `--br
 _Avoid_: 色板 (swatches), 调色板 (palette), 主题色 (theme colour), 颜色变量 (colour variable; a variable is not always a colour)
 
 **Seed variant (Seed 变体)**:
-What the same Work gives with only the seed changed. Not saved; only the chosen seed is remembered.
+The result of one combination of the Work’s Seed values. Only the current choice and its tuning persist. A workbench tab remembers tuning for other choices in memory.
 _Avoid_: 变体 (variant), 作品 (Work; a Seed variant is not a Work of its own)
 
 ### Interface
