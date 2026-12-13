@@ -1,0 +1,32 @@
+<!doctype html>
+<html data-dialstudio-aspect="4:3">
+<meta charset="utf-8">
+<title>Moving stripes</title>
+<style>
+  body { margin: 80px; background: white; color: black; font: 24px monospace; }
+  canvas { display: block; }
+</style>
+<body>
+  <canvas width="720" height="360"></canvas>
+  <output></output>
+  <script src="./vendor.js"></script>
+  <script>
+    const stripes = DialKit.createDialKit('Stripes', {
+      pattern: { type: 'seed', default: 7 },
+    }, { id: 'stripes' });
+    const ctx = document.querySelector('canvas').getContext('2d');
+    const caption = document.querySelector('output');
+    function draw(time) {
+      const { pattern } = stripes.values;
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, 720, 360);
+      ctx.fillStyle = 'black';
+      for (let x = 0; x < 720; x += 2 + (pattern & 7)) ctx.fillRect(x, 0, 1, 280);
+      ctx.fillRect(time * 60, 300, 60, 60);
+      caption.value = pattern + ' / ' + time.toFixed(3);
+    }
+    const clock = DialKit.createPlaybar({ duration: 10, onTime: draw });
+    stripes.subscribe(() => draw(clock.time));
+  </script>
+</body>
+</html>

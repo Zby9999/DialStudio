@@ -12,7 +12,8 @@ import { SOURCE_WRITER_EVENT } from '../writer/protocol';
 import { createWorkbenchKeys, inTextEntry, isRedo, isToggleSidebar, isUndo } from './keys';
 import type { VariantEdits } from '../store/variant-edits';
 import { DialStore } from '../store/DialStore';
-import { PLAYBAR_STORE_KEY, SIDEBAR_CLOSED_ATTRIBUTE, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE, WORKBENCH_PATH } from './protocol';
+import { pagePlaybar } from './stage';
+import { SIDEBAR_CLOSED_ATTRIBUTE, STAGE_ASPECT_ATTRIBUTE, STAGE_ATTRIBUTE, WORKBENCH_PATH } from './protocol';
 import { notAnAspect, parseStageAspect } from './aspect';
 import { warnOnce } from '../store/shared';
 import { createPlaybarView } from '../playbar/bar';
@@ -244,8 +245,7 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork, back
 
   /** The page's play bar store, now or when the page makes it (a page may load its code after `load`). */
   const bindPlaybar = (win: Window) => {
-    const find = () => (win as unknown as Record<symbol, PlaybarStoreType | undefined>)[Symbol.for(PLAYBAR_STORE_KEY)] ?? null;
-    const take = () => setPlaybarStore(find());
+    const take = () => setPlaybarStore(pagePlaybar(win));
     take();
     if (playbarStore) return;
     win.addEventListener(PLAYBAR_READY_EVENT, take, { once: true });

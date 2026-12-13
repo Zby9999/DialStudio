@@ -1,11 +1,30 @@
 import type { DialStore } from '../store/DialStore';
 import type { Values } from '../store/variant-edits';
 import { iconElement } from '../dial-icon';
+import { pagePlaybar } from './stage';
 import { STORE_KEYS } from './protocol';
 import { capture, loaded, paint, previewPage } from './cover';
 
 type Snapshot = Map<string, Values>;
 type Cover = { image: HTMLImageElement; key?: string };
+
+// Only the stage advances time. A replica can register its clock after its Seed
+// or change duration as it draws the new choice.
+function followTime(stage: Window, replica: Window, signal: AbortSignal) {
+  const live = pagePlaybar(stage);
+  const preview = pagePlaybar(replica);
+  if (!live || !preview) return;
+  const sync = () => {
+    const source = live.getState();
+    const target = preview.getState();
+    if (source.mode !== 'clock' || target.mode !== 'clock') return;
+    const time = Math.min(source.time, target.duration);
+    if (target.playing || target.time !== time) preview.seek(time);
+  };
+  signal.addEventListener('abort', live.subscribe(sync), { once: true });
+  signal.addEventListener('abort', preview.subscribe(sync), { once: true });
+  sync();
+}
 
 /** One reusable renderer for all visible Covers. A second is present only during
  * hover. Neither holds a writer or ever replaces the live stage's state. */
@@ -53,6 +72,7 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
         const store = await ready;
         if (signal.aborted) return;
         store.renderVariant(input);
+        if (peek?.frame === frame) followTime(stage.contentWindow!, frame.contentWindow!, signal);
         await paint(win);
         return !signal.aborted ? frame.contentDocument : null;
       },

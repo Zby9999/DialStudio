@@ -120,7 +120,7 @@ Colors accept hex, RGB, HSL, OKLCH, and Display P3. Choose **OKLCH** in the [col
 
 Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
 
-A Seed selects a combination of values for the whole Work. Each Subject may declare one. In **Variants** below the stage, hover over a Cover to preview it without changing the Work. Click a Cover, scroll, drag, swipe, or use the arrow keys to choose one. You can also type a Seed, click **Randomize**, or use the page's controller, for example `ink.setValue("pattern", 8)`. The first visit starts from defaults. Switching back in the same workbench tab restores that choice's tuning, even after a trip to Multiview. Only the current selection and its values persist. The CLI cannot read a tab's drafts, so `dialstudio set ink.pattern 8 ink.size 52` starts a changed selection from defaults and applies the requested size.
+A Seed selects a combination of values for the whole Work. Each Subject may declare one. In **Variants** below the stage, hover over a Cover to preview it without changing the Work. If the Work has a play bar, pause it to compare Seeds at the same frame. Click a Cover, scroll, drag, swipe, or use the arrow keys to choose one. You can also type a Seed, click **Randomize**, or use the page's controller, for example `ink.setValue("pattern", 8)`. The first visit starts from defaults. Switching back in the same workbench tab restores that choice's tuning, even after a trip to Multiview. Only the current selection and its values persist. The CLI cannot read a tab's drafts, so `dialstudio set ink.pattern 8 ink.size 52` starts a changed selection from defaults and applies the requested size.
 
 ## Panel API
 

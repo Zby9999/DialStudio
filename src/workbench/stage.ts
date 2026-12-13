@@ -1,5 +1,6 @@
+import type { PlaybarStoreType } from '../playbar/store';
 import { startHttpSourceWriter } from '../writer/client';
-import { STAGE_ATTRIBUTE } from './protocol';
+import { PLAYBAR_STORE_KEY, STAGE_ATTRIBUTE } from './protocol';
 
 /** This document is the page in a workbench's stage. */
 export function isInStage(): boolean {
@@ -16,4 +17,8 @@ export function isInStage(): boolean {
 // the configured writer and the Work selection for its page.
 export function connectStageWriter(): void {
   if (isInStage()) startHttpSourceWriter();
+}
+
+export function pagePlaybar(win: Window): PlaybarStoreType | null {
+  return (win as unknown as Record<symbol, PlaybarStoreType | undefined>)[Symbol.for(PLAYBAR_STORE_KEY)] ?? null;
 }

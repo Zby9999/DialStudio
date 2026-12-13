@@ -20,11 +20,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
 .dialstudio-workbench { position: fixed; inset: 0; display: flex; }
 .dialstudio-stage-area { flex: 1 1 auto; min-width: 0; height: 100%; position: relative; display: flex; flex-direction: column; background: var(--dialstudio-stage-bg); }
 .dialstudio-stage-frame { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; container-type: size; }
-.dialstudio-stage { display: block; flex: none; width: 100%; height: 100%; border: 0; }
+:is(.dialstudio-stage, [data-dialstudio-peek]) { display: block; flex: none; width: 100%; height: 100%; border: 0; }
 /* A page with a fixed aspect (Ticket #18): the stage is the largest box of that aspect that fits the frame, centred.
    The surround colour fills the rest of the stage area; --dialstudio-stage-bg moves onto the iframe. */
 .dialstudio-stage-area[data-aspect] { background: var(--dialstudio-surround); }
-.dialstudio-stage-area[data-aspect] .dialstudio-stage { width: min(100cqw, 100cqh * var(--dialstudio-stage-aspect)); height: min(100cqh, 100cqw / var(--dialstudio-stage-aspect)); background: var(--dialstudio-stage-bg); }
+.dialstudio-stage-area[data-aspect] :is(.dialstudio-stage, [data-dialstudio-peek]) { width: min(100cqw, 100cqh * var(--dialstudio-stage-aspect)); height: min(100cqh, 100cqw / var(--dialstudio-stage-aspect)); background: var(--dialstudio-stage-bg); }
 .dialstudio-stage-area > .dialstudio-playbar { flex: 0 0 auto; }
 /* The sidebar has the panel's background (--dial-glass-bg: slate900), so the panel sits on its own
    colour. The palette comes from styles.css, which sets it on .dialstudio-workbench as well as .dialkit-root. */
@@ -90,7 +90,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
 }
 .dialstudio-stage-frame { position: relative; }
 .dialstudio-capture[data-dialstudio-peek] {
-  z-index: 1; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 1;
+  /* Auto insets use the frame's flex centring. Translating a rounded iframe can blur fine edges. */
+  z-index: 1; position: absolute; inset: auto; opacity: 1; background: var(--dialstudio-stage-bg);
 }
 .dialstudio-view-tools > * {
   box-sizing: border-box; display: flex; align-items: center; justify-content: center;

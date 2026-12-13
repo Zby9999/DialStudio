@@ -1,4 +1,4 @@
-// Browse the same two-Subject print on the plain-site proxy and React on Vite.
+// Compare a moving print on the plain-site proxy, then browse a two-Subject print there and on React/Vite.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -188,24 +188,104 @@ async function browse(address) {
   await page.close();
 }
 
+async function compareMotion(address, deviceScaleFactor) {
+  const page = await browser.newPage({ viewport: { width: 1459, height: 938 }, deviceScaleFactor });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(5000);
+  await page.goto(address + '?work=print');
+  const stage = page.locator('iframe.dialstudio-stage');
+  const peek = page.locator('iframe[data-dialstudio-peek]');
+  const live = stage.contentFrame().locator('output');
+  const preview = peek.contentFrame().locator('output');
+  const strip = page.getByRole('region', { name: 'Variants' });
+  const next = strip.locator('[data-seed="8"]');
+  const selected = () => strip.getByRole('spinbutton').inputValue();
+  const saved = () => JSON.parse(read('stripes')).values.pattern;
+  await next.locator('img').waitFor();
+  const box = await stage.boundingBox();
+  assert.equal(box.x % 1, .5, 'the centred stage starts on a half CSS pixel');
+  // Compare the displayed artwork below the preview badge, including the fine stripes.
+  const clip = { x: Math.ceil(box.x) + 64, y: box.y + 64, width: 760, height: 440 };
+  const picture = () => page.screenshot({ clip });
+  const track = await page.locator('[data-playbar=track]').boundingBox();
+  const y = track.y + track.height / 2;
+  await page.mouse.move(track.x + track.width / 5, y);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width / 2, y, { steps: 8 });
+  await page.mouse.up();
+  await live.click();
+  const paused = await live.innerText();
+  assert.match(paused, /^7 \/ (4\.99|5\.00)/);
+  const original = await picture();
+  const before = read('stripes');
+  await next.hover();
+  await peek.waitFor();
+  const first = await preview.innerText();
+  const hovered = await picture();
+  await page.waitForTimeout(200);
+  assert.ok(hovered.equals(await picture()), 'paused artwork stays still');
+  assert.equal(await preview.innerText(), first, 'hover stays paused');
+  assert.equal(first, paused.replace('7 /', '8 /'), 'preview draws the same nonzero time');
+  assert.equal(await live.innerText(), paused);
+  assert.equal(await selected(), '7');
+  assert.equal(read('stripes'), before);
+  assert.ok(!hovered.equals(original), 'the other Seed is visible');
+  await page.mouse.move(20, 100);
+  await peek.waitFor({ state: 'detached' });
+  assert.ok(original.equals(await picture()), 'exit reveals the unchanged live drawing');
+  assert.equal(read('stripes'), before);
+  await next.hover();
+  await peek.waitFor();
+  await next.click();
+  await peek.waitFor({ state: 'detached' });
+  await until(async () => saved() === 8 && await selected() === '8', 'selection persisted');
+  assert.equal(await live.innerText(), first);
+  assert.ok(hovered.equals(await picture()), 'selecting the preview preserves every displayed pixel');
+  await page.keyboard.press('ControlOrMeta+z');
+  await until(async () => saved() === 7 && await selected() === '7', 'one undo restores the original');
+  await live.click();
+  await next.hover();
+  await peek.waitFor();
+  await page.keyboard.press('Space');
+  // Read both captions in one frame while playing.
+  await until(() => page.evaluate(() => {
+    const caption = selector => document.querySelector(selector).contentDocument.querySelector('output').value;
+    const time = caption('iframe.dialstudio-stage').split(' / ')[1];
+    return Number(time) > 5.2 && caption('iframe[data-dialstudio-peek]') === '8 / ' + time;
+  }), 'hover follows playback');
+  await page.keyboard.press('Space');
+  const stopped = await live.innerText();
+  assert.equal(await preview.innerText(), stopped.replace('7 /', '8 /'));
+  await page.mouse.move(20, 100);
+  await peek.waitFor({ state: 'detached' });
+  assert.equal(await live.innerText(), stopped);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await until(async () => saved() === 8 && await selected() === '8', 'hover preserves redo');
+  assert.deepEqual(errors, []);
+  console.log('Preview matches selection at', first, 'and follows play and pause at', stopped, 'DPR', deviceScaleFactor);
+  await page.close();
+}
+
 try {
   fs.cpSync(path.join(root, 'scripts/fixtures/seed'), project, { recursive: true });
   fs.copyFileSync(path.join(root, 'dist/vanilla/browser.global.js'), path.join(project, 'vendor.js'));
   fs.copyFileSync(path.join(root, 'dist/vanilla/styles.css'), path.join(project, 'styles.css'));
   browser = await chromium.launch({ channel: 'chrome', headless: true });
-  for (const url of ['/', '/react.html']) {
+  for (const [url, scale] of [['/moving.html', 1], ['/moving.html', 2], ['/'], ['/react.html']]) {
     fs.mkdirSync(work, { recursive: true });
     fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
       works: [{ id: 'print', title: 'Print', url }],
     }));
-    const server = url === '/' ? await startDevProxy({ root: project, serve: project }) : await createServer({
+    const server = url !== '/react.html' ? await startDevProxy({ root: project, serve: project }) : await createServer({
       root: project, configFile: false, logLevel: 'error', plugins: [dialkit()],
       server: { host: '127.0.0.1', port: 0 },
       resolve: { alias: [{ find: /^dialstudio$/, replacement: path.join(root, 'dist/index.js') }] },
     });
     try {
       if (!server.workbench) await server.listen();
-      await browse(server.workbench ?? server.resolvedUrls.local[0] + '__dialstudio');
+      if (scale) await compareMotion(server.workbench, scale);
+      else await browse(server.workbench ?? server.resolvedUrls.local[0] + '__dialstudio');
       console.log('Variants passed on', url);
     } finally {
       await server.close();
