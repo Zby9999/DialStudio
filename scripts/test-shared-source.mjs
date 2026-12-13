@@ -1,13 +1,12 @@
 // Two real writers in different Works can both finish scanning the same source
 // before either publishes it. Pause Add after its last check, at the source rename.
 import assert from 'node:assert/strict';
-import { execFile, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { setTimeout as delay } from 'node:timers/promises';
-import { promisify } from 'node:util';
+import { duringPublication } from './lib/paused-publication.mjs';
 
 const cli = path.resolve(import.meta.dirname, '../dist/writer/cli.js');
 const host = new URL('../dist/host/index.js', import.meta.url).href;
@@ -26,24 +25,15 @@ function fixture() {
   return { cwd, work, read };
 }
 
+function titleFixture() {
+  const project = fixture();
+  const title = JSON.parse(project.read('dialstudio/works/default/hero.json'));
+  title.declared.label = 'Title';
+  fs.writeFileSync(path.join(project.work('default'), 'title.json'), JSON.stringify(title));
+  return project;
+}
+
 try {
-  const pause = path.join(scratch, 'pause.cjs');
-  fs.writeFileSync(pause, `
-    const fs = require('node:fs');
-    const rename = fs.renameSync;
-    fs.renameSync = (from, to) => {
-      if (to.endsWith('App.tsx')) {
-        fs.writeFileSync('ready', '');
-        const deadline = Date.now() + 10000;
-        const wait = new Int32Array(new SharedArrayBuffer(4));
-        while (!fs.existsSync('resume')) {
-          if (Date.now() > deadline) throw new Error('second writer did not run');
-          Atomics.wait(wait, 0, 0, 2);
-        }
-      }
-      return rename(from, to);
-    };
-  `);
   // Release Add when the contender drops its marker to retry, or after it
   // finishes if the two writers failed to take a common guard.
   const resume = path.join(scratch, 'resume.cjs');
@@ -52,23 +42,16 @@ try {
     const remove = fs.rmdirSync;
     fs.rmdirSync = (dir, ...args) => {
       remove(dir, ...args);
-      if (dir.includes('.dialstudio-publish-')) fs.writeFileSync('resume', '');
+      if (dir.includes('.dialstudio-publish-')) fs.writeFileSync('.resume-rename', '');
     };
   `);
 
   for (const command of ['copy', 'add', 'save', 'server Save']) {
     await test(`cross-Work ${command} refuses stale source without publishing a partial edit`, async () => {
       const { cwd, work, read } = fixture();
-      const first = promisify(execFile)(process.execPath, ['--require', pause, cli,
-        'add', 'card.pad', 'slider', '8', '0', '32', '--label', '内边距'], { cwd });
       const run = (...args) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: 10000 });
-      let second;
-      try {
-        const deadline = Date.now() + 10000;
-        while (!fs.existsSync(path.join(cwd, 'ready'))) {
-          if (Date.now() > deadline) assert.fail('Add did not reach its source rename');
-          await delay(5);
-        }
+      const add = ['add', 'card.pad', 'slider', '8', '0', '32', '--label', '内边距'];
+      const second = await duringPublication(cwd, 'src/App.tsx', add, () => {
         // Value-only operations in another Work must finish even while Add is paused.
         const set = run(cli, 'set', 'hero.size', '75', '--work=night');
         assert.equal(set.status, 0, set.stderr);
@@ -85,11 +68,8 @@ try {
             console.log(JSON.stringify(reply));
           `],
         };
-        second = run('--require', resume, ...args[command]);
-      } finally {
-        fs.writeFileSync(path.join(cwd, 'resume'), '');
-        await first;
-      }
+        return run('--require', resume, ...args[command]);
+      });
       const source = read('src/App.tsx');
       assert.match(source, /pad: \[8, 0, 32\]/);
       assert.equal(JSON.parse(read('dialstudio/works/default/card.json')).values.pad, 8);
@@ -111,11 +91,24 @@ try {
     });
   }
 
-  await test('Save checks the declaring module even when only an imported config changes', () => {
+  await test('two Works cannot introduce the same Subject in separate empty modules', async () => {
     const { cwd, work, read } = fixture();
-    const title = JSON.parse(read('dialstudio/works/default/hero.json'));
-    title.declared.label = 'Title';
-    fs.writeFileSync(path.join(work('default'), 'title.json'), JSON.stringify(title));
+    const original = read('src/extra.js');
+    fs.writeFileSync(path.join(cwd, 'src/second.js'), original);
+    const add = ['add', 'badge', '--file', 'src/extra.js', '--label', 'Badge'];
+    const other = await duringPublication(cwd, 'src/extra.js', add, () =>
+      spawnSync(process.execPath, ['--require', resume, cli, 'add', 'badge', '--file', 'src/second.js',
+        '--label', 'Other', '--work=night'], { cwd, encoding: 'utf8', timeout: 10000 }));
+    assert.equal(other.status, 1, other.stdout + other.stderr);
+    assert.match(other.stderr, /extra\.js.*changed on disk/);
+    assert.match(read('src/extra.js'), /id: 'badge'/);
+    assert.equal(read('src/second.js'), original);
+    assert.equal(JSON.parse(read('dialstudio/works/default/badge.json')).declared.label, 'Badge');
+    assert.equal(fs.existsSync(path.join(work('night'), 'badge.json')), false);
+  });
+
+  await test('Save checks the declaring module even when only an imported config changes', () => {
+    const { cwd, read } = titleFixture();
     const before = read('src/config.ts');
     const redirect = path.join(scratch, 'redirect.cjs');
     fs.writeFileSync(redirect, `
@@ -137,10 +130,7 @@ try {
   });
 
   await test('Save keeps the baseline of a config parsed through an import', () => {
-    const { cwd, work, read } = fixture();
-    const title = JSON.parse(read('dialstudio/works/default/hero.json'));
-    title.declared.label = 'Title';
-    fs.writeFileSync(path.join(work('default'), 'title.json'), JSON.stringify(title));
+    const { cwd, read } = titleFixture();
     // Save reads the import in Title.tsx before it visits config.ts as a
     // candidate. Let a real Add complete between those two reads.
     const inject = path.join(scratch, 'add.cjs');

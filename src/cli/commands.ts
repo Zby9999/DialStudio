@@ -35,7 +35,8 @@ ${ARCHIVE_USAGE}
 ${SAVE_USAGE}
 ${DISCARD_USAGE}
   options: --root <project> (default: the nearest folder with dialstudio/works or dialstudio/studio.json)
-           --work <id> (required when the Studio has no "default" Work; put it on batch itself)`;
+           --work <id> (required when the Studio has no "default" Work; put it on batch itself)
+           -- ends global options (e.g. dialstudio set -- hero.title --work=night)`;
 }
 
 export type CommandResult = { code: number; out: string; err: string };
@@ -59,7 +60,7 @@ function requestedSubjects(command: (typeof COMMANDS)[number], args: string[]): 
 /** Run one of COMMANDS. Never throws: failures come back as one `error: …` line and a non-zero code. */
 export async function runCommand(command: (typeof COMMANDS)[number], argv: string[], cwd: string): Promise<CommandResult> {
   try {
-    const { args, json, root, work: id } = parseOptions(argv);
+    const { args, json, root, work: id } = parseOptions(command, argv);
     const work = findWork(cwd, root, id);
     if (command === 'batch') return { code: 0, out: await batch(work, args, json), err: '' };
     const subjects = readSubjects(work, requestedSubjects(command, args));
@@ -122,7 +123,7 @@ async function batch(work: Work, args: string[], json: boolean): Promise<string>
     const [name, ...argv] = step;
     const command = FILE_COMMANDS.find(item => item === name);
     if (!command) throw new CommandError(`batch accepts only ${FILE_COMMANDS.join(', ')}`, 2);
-    const options = parseOptions(argv);
+    const options = parseOptions(command, argv);
     if (options.root !== undefined || options.work !== undefined || options.json) throw new CommandError('put --root, --work and --json on batch itself', 2);
     if (wanted) {
       const keys = requestedSubjects(command, options.args);
@@ -141,14 +142,20 @@ async function batch(work: Work, args: string[], json: boolean): Promise<string>
   return out;
 }
 
-function parseOptions(argv: string[]) {
+function parseOptions(command: string, argv: string[]) {
   const args: string[] = [];
   let json = false;
   let root: string | undefined;
   let work: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--json') json = true;
+    if (arg === '--' && i + 1 < argv.length) {
+      args.push(...argv.slice(i + 1));
+      break;
+    }
+    // A trailing token name is an existing set value, with no id after it.
+    if (command === 'set' && args.length % 2 && arg === '--work' && i === argv.length - 1) args.push(arg);
+    else if (arg === '--json') json = true;
     else if (arg === '--root') {
       root = argv[++i];
       if (root === undefined) throw new CommandError('--root needs a folder', 2);

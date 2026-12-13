@@ -294,6 +294,8 @@ dialstudio get card.radius --work=night --json
 dialstudio batch --work night '[["label","card.radius","圆角"],["set","card:圆角","20"]]'
 ```
 
+Use `--` to end global options before literal values that look like flags. For example, `dialstudio set --work day -- hero.title --work=night` sets the title in `day` to the text `--work=night`. A trailing color token in `dialstudio set hero.tint --work` still means the token. In a batch, put the separator in the step that needs it.
+
 The Work selection covers every step of a batch. Its value changes form one undo step in that Work, even across Subjects. Undo leaves labels and other structure in place.
 
 - `list` and `get` read the selected Work. `set`, `move`, `label`, `hint`, `section`, `archive`, `restore` and `discard` change only its Subject files. Only pages editing that Work receive the command's value changes.

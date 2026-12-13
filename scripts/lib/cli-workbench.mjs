@@ -114,6 +114,23 @@ export async function checkWorkCommands({ browser, base, project, cli }) {
   const next = await dragSize(day.page, 0.2);
   await day.reaches(next, 19);
   const guard = fs.mkdtempSync(path.join(project, '.dialstudio-publish-' + process.pid + '-'));
+  try {
+    await clickSaveWhileBusy(project, save, source, guard);
+    list('night');
+  } finally {
+    fs.rmdirSync(guard);
+  }
+  await until(async () => (await save.getAttribute('data-state')) === 'failed', 'Save reports the refusal');
+  assert.match(await save.getAttribute('title') ?? await save.getAttribute('data-dial-title'), /Work .*no longer listed/);
+  assert.equal(source(), before);
+  assert.equal(read('day').defaults.size, tuned);
+  assert.deepEqual(errors, []);
+  console.log('✓ Withdrawing a Work while its Save waits leaves the shared source unchanged');
+}
+
+// Observe the Vite writer's own marker before releasing the competing writer.
+export async function clickSaveWhileBusy(project, save, source, guard = '') {
+  const before = source();
   let waiting = false;
   const watcher = fs.watch(project, (_, name) => {
     if (name?.startsWith('.dialstudio-publish-' + process.pid + '-') && name !== path.basename(guard)) waiting = true;
@@ -123,15 +140,7 @@ export async function checkWorkCommands({ browser, base, project, cli }) {
     await until(async () => waiting || source() !== before || await save.getAttribute('data-state') === 'failed', 'Save reached the project guard');
     assert.ok(waiting, await save.getAttribute('title') ?? await save.getAttribute('data-dial-title') ?? 'Save bypassed the guard');
     assert.equal(source(), before, 'Save waits for the source guard');
-    list('night');
   } finally {
     watcher.close();
-    fs.rmdirSync(guard);
   }
-  await until(async () => (await save.getAttribute('data-state')) === 'failed', 'Save reports the refusal');
-  assert.match(await save.getAttribute('title') ?? await save.getAttribute('data-dial-title'), /Work .*no longer listed/);
-  assert.equal(source(), before);
-  assert.equal(read('day').defaults.size, tuned);
-  assert.deepEqual(errors, []);
-  console.log('✓ Withdrawing a Work while its Save waits leaves the shared source unchanged');
 }

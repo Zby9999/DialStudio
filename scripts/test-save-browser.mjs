@@ -11,6 +11,9 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { clickSaveWhileBusy } from './lib/cli-workbench.mjs';
+import { duringPublication } from './lib/paused-publication.mjs';
+import { dragSize, sizeSlider } from './lib/studio-workbench.mjs';
 
 const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -204,6 +207,38 @@ try {
   await until(async () => (await resets()).length === 0, 'and leaves no reset button');
   assert.ok(source('vanilla.js').includes('blur: [6, 0, 20, 1]') && source('vanilla.js').includes("tint: { type: 'color', default: 'var(--brand)' }"), source('vanilla.js'));
   await until(() => JSON.stringify(subjectFile('scene').defaults) === JSON.stringify(subjectFile('scene').values), "the vanilla Subject file's defaults follow");
+
+  // Reverse the CLI/workbench race. Add owns the project guard before Save
+  // reads card.js. This fixture accepts the hot update without a full reload.
+  fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
+    works: ['day', 'night'].map(id => ({ id, title: id, url: '/' })),
+  }));
+  const namedCard = id => JSON.parse(source(`dialstudio/works/${id}/card.json`));
+  await page.goto(`${origin}/__dialstudio?work=day`);
+  await sizeSlider(page).waitFor();
+  const current = await dragSize(page, 0.85);
+  const rendered = async () => Number(await page.frameLocator('iframe[data-dialstudio-stage]').locator('#size').innerText());
+  await until(async () => await rendered() === current && namedCard('day').values.size === current, 'day kept its drag');
+  const beforeAdd = source('card.js');
+  const add = ['add', 'card.glow', 'slider', '7', '0', '20', '--label', '光晕', '--work=night'];
+  await duringPublication(project, 'card.js', add, () => clickSaveWhileBusy(project, saveButton, () => source('card.js')));
+  await until(async () => await saveButton.getAttribute('data-state') === 'failed',
+    async () => `Save should report the source conflict, saw ${await saveTitle()}`);
+  assert.match(await saveTitle(), /card\.js.*changed on disk/);
+  const withGlow = source('card.js');
+  assert.match(withGlow, /glow: \[7, 0, 20\]/);
+  assert.equal(withGlow.replace(/^ +glow: .*\n/m, ''), beforeAdd);
+  assert.equal(namedCard('night').values.glow, 7);
+  assert.equal(namedCard('night').structure.controls.glow.label, '光晕');
+  await until(() => namedCard('day').defaults.glow === 7, 'day received the shared declaration');
+  assert.equal(namedCard('day').defaults.size, 55);
+  assert.equal(namedCard('day').values.size, current);
+  assert.equal(await rendered(), current);
+  assert.equal(await sizeSlider(page).getAttribute('aria-valuenow'), String(current));
+  await saveButton.click();
+  await until(() => namedCard('day').defaults.size === current, 'a retry saves the drag after the hot update');
+  assert.equal(source('card.js'), withGlow.replace('size: [55,', 'size: [' + current + ','));
+  console.log('Named workbench Save visibly refuses stale source after CLI Add, then saves the drag without losing Add.');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Save: no value change touches the source; dialstudio save and the sidebar\'s Save changes move the default dots and remove the reset buttons (React hot update, vanilla reload), the file\'s defaults follow, a value that can\'t be saved is reported');

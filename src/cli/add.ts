@@ -481,7 +481,7 @@ async function addSubject(work: Work, cwd: string, key: string, extra: string[],
   const label = checkLabel('subject', options.label, key);
   if ((options.file === undefined) === (options.beside === undefined)) throw new CommandError('say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
 
-  const scan = await scanSource(work);
+  const scan = await scanSource(work, { newSubject: true });
   const existing = scan.sites.find((site) => site.key === key);
   if (existing) throw new CommandError(`Subject "${key}" already exists (${existing.rel}:${existing.line})`);
   const filePath = subjectFilePath(work, key);
@@ -597,7 +597,7 @@ function variableName(key: string, text: string): string {
 // ---------- the source, as the command sees it ----------
 
 /** Every Subject declaration in the project's source (useDialKit, createDialKit and the controllers, with an `id`). */
-async function scanSource(work: Work) {
+async function scanSource(work: Work, { newSubject = false } = {}) {
   const project = work.root;
   const host = createFsHost(project);
   const loader = new Loader(host);
@@ -606,7 +606,11 @@ async function scanSource(work: Work) {
     // A preceding import may have loaded this module already. Keep the text
     // the parser saw as the host's baseline for the final comparison.
     const text = loader.loaded.get(file)?.text ?? (host.read(file) as string | null);
-    if (text === null || !DECLARING.test(text)) continue;
+    if (text === null) continue;
+    // A new key must be absent project-wide. Another Work can place its
+    // first Subject in a module that contained no call during this scan.
+    if (newSubject) host.dependOn?.(file);
+    if (!DECLARING.test(text)) continue;
     const mod = await loader.preload(file);
     if (!mod) continue;
     for (const site of findCallSites(loader, mod)) {
@@ -671,7 +675,7 @@ export async function copy(work: Work, args: string[], json: boolean, subjects: 
   if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);
   if (options.label === undefined) throw new CommandError(`${key} needs --label <English label>: the name people see in the sidebar`, 2);
   const label = checkLabel('subject', options.label, key);
-  const scan = await scanSource(work);
+  const scan = await scanSource(work, { newSubject: true });
   if (!subjects.some((subject) => subject.key === from) && scan.sites.some((site) => site.key === from)) {
     throw new CommandError(`${from} has no Subject file yet to copy values from; open the page with the dev server once`);
   }
