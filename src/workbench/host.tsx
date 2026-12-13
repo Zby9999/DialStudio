@@ -101,6 +101,15 @@ export function mountWorkbench(container: HTMLElement): void {
 
 function mountPage(container: HTMLElement, base: string, work?: StudioWork, back?: () => void, drafts?: Map<string, VariantEdits>) {
   const { stage, stageArea, sidebar, content, collapse, expand, playbar } = buildLayout(container);
+  // Zoom and moving between displays can change the grid without a window resize.
+  const scale = new AbortController();
+  const followScale = () => {
+    const ratio = window.devicePixelRatio;
+    stageArea.toggleAttribute('data-fractional', !Number.isInteger(ratio));
+    stageArea.style.setProperty('--device-pixel', 1 / ratio + 'px');
+    window.matchMedia(`(resolution: ${ratio}dppx)`).addEventListener('change', followScale, { once: true, signal: scale.signal });
+  };
+  followScale();
   if (work) stage.dataset.dialstudioWork = work.id;
   const tools = container.ownerDocument.createElement('div');
   tools.className = 'dialkit-root dialstudio-view-tools';
@@ -256,6 +265,7 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork, back
   return () => {
     stopWaiting();
     unbind();
+    scale.abort();
     keys.stop();
     window.removeEventListener('keydown', escape);
     unregisterStage();

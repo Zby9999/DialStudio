@@ -278,6 +278,8 @@ For a renderer that reads several Subjects, use `DialStore.subscribeSubjects([in
 
 A page made for a fixed aspect, such as a 3:4 poster, declares it, and the workbench sizes the stage to it: the stage is the largest box of that aspect that fits the stage area (above the play bar, if the page has one), centred, with the surround colour (`--dialstudio-surround` in theme.css) around it. The stage is the page's viewport, so the page sees a 3:4 window, and `vw`, `vh`, `position: fixed` and media queries follow it. The aspect holds as the window, the sidebar (collapsed, expanded, a new width) or the play bar change the room. It is the page's, not a Subject's value: it is not in any Subject file and the command line does not see it.
 
+The stage and hovered Seed preview round the fitted width and height to the nearest CSS pixel before centring. At fractional display scales the workbench also aligns the top and left edges to device pixels. This keeps the iframe edges aligned with the page viewport, even when the available space is odd. Transparent pages still show `--dialstudio-stage-bg` (white by default). Multiview and Seed Covers keep the page’s body margin, including a margin of zero for artwork that reaches the edges.
+
 ```tsx
 import { useStageAspect } from "dialstudio";
 

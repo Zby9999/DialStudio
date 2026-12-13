@@ -296,7 +296,7 @@ useStageAspect("3:4");     // React, from "dialstudio"
 setStageAspect("3:4");     // vanilla, from "dialstudio/vanilla"
 ```
 
-Or in the HTML: `<html data-dialstudio-aspect="3:4">`. A page opened directly fills its window as before. See [Stage aspect](docs/reference.md#stage-aspect).
+Or in the HTML: `<html data-dialstudio-aspect="3:4">`. The stage and hovered Seed preview use the same whole-pixel viewport. Transparent areas show the stage background. A page opened directly fills its window as before. See [Stage aspect](docs/reference.md#stage-aspect).
 
 ## Timeline
 
