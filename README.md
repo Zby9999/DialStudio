@@ -136,7 +136,7 @@ const ink = useDialKit("Ink", {
 return <div style={{ fontSize: ink.size, paddingLeft: ink.left, paddingRight: ink.right, color: ink.tint }}>Ink</div>;
 ```
 
-In **Variants**, pause the Play bar if available and hover over a Cover to compare the artwork at the same time. Click, scroll, drag, swipe, use the arrow keys, type a Seed or click **Randomize** to select it. Seed 7 gives size 38 and both sides 15. Seed 8 gives size 32 and both sides 8. Drag across the dot to feel the 12 CSS px Detent. Reset on the color row restores the generated color, keeping a token reference intact.
+In **Variants**, pause the Play bar if available and hover over a Cover to compare the artwork at the same time. As you move between Covers, the last preview stays visible until the next one is ready. Move back to the selected Cover or leave the strip to end the preview. Click, scroll, drag, swipe, use the arrow keys, type a Seed or click **Randomize** to select it. Seed 7 gives size 38 and both sides 15. Seed 8 gives size 32 and both sides 8. Drag across the dot to feel the 12 CSS px Detent. Reset on the color row restores the generated color, keeping a token reference intact.
 
 Try `dialstudio set ink.pattern 8 ink.size 52`. The page runs `derive` and keeps 52. Check `dialstudio get ink --json` for `derivePending`. Once it clears, `dialstudio save ink` writes the changed Seed and eligible tuning. The dot still marks 32. Only the current choice persists. Returning through Variants recalls this tab's earlier tuning, including after Multiview. The CLI starts a changed choice from its defaults without access to tab drafts.
 

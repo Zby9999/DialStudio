@@ -93,11 +93,14 @@ export function createVariants(doc: Document, actions: Actions) {
     if (rest && Math.hypot(e.clientX - rest.clientX, e.clientY - rest.clientY) < SLOP) return;
     rest = null;
     pointer = { x: e.clientX, y: e.clientY };
-    const seed = seedAt(e);
+    const seed = seedAt(e.target as Element);
+    if (seed === selected) return clearPreview();
     if (seed === hovered) return;
-    clearPreview();
-    if (seed === null || seed === selected) return;
+    win.clearTimeout(previewTimer);
     hovered = seed;
+    // A gap cancels first entry, but keeps the last preview until we leave the strip.
+    if (seed === null) return;
+    if (previewing) return actions.preview(seed);
     previewTimer = win.setTimeout(() => {
       if (!strip.isConnected || !strip.clientWidth) return;
       previewing = true;
@@ -168,8 +171,7 @@ export function createVariants(doc: Document, actions: Actions) {
     select((selected + steps) | 0);
   }
 
-  function seedAt(e: PointerEvent) {
-    const target = e.pointerType === 'touch' ? doc.elementFromPoint(e.clientX, e.clientY) : e.target as Element;
+  function seedAt(target: Element | null) {
     const option = target?.closest<HTMLElement>('[data-seed]');
     return option && strip.contains(option) ? Number(option.dataset.seed) : null;
   }
@@ -177,7 +179,7 @@ export function createVariants(doc: Document, actions: Actions) {
   strip.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !e.isPrimary || drag) return;
     e.preventDefault();
-    const seed = seedAt(e);
+    const seed = seedAt(e.pointerType === 'touch' ? doc.elementFromPoint(e.clientX, e.clientY) : e.target as Element);
     strip.focus({ preventScroll: true });
     strip.setPointerCapture(e.pointerId);
     rest = e;
@@ -280,9 +282,9 @@ export function createVariants(doc: Document, actions: Actions) {
     covers.draw(selected, offset, resized);
     // Keep a stationary hover through a Stage resize only while its Cover
     // remains under the pointer. Never preview a neighbour that moved under it.
-    if (hovered !== null && pointer) {
-      const option = doc.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>('[data-seed]');
-      if (option?.dataset.seed !== String(hovered)) clearPreview();
+    if ((hovered !== null || previewing) && pointer) {
+      const hit = doc.elementFromPoint(pointer.x, pointer.y);
+      if (!strip.contains(hit) || seedAt(hit) !== hovered) clearPreview();
     }
   }
 
