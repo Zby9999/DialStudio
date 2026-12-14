@@ -198,6 +198,110 @@ async function browse(address) {
   await page.close();
 }
 
+// The paused print has a black stripe every 9 pixels for the selection, and
+// every 2, 3 or 4 pixels for Seeds 8, 9 and 10. Check the drawing and badge
+// together on every frame, including frames spent waiting for the next page.
+async function sweepPreviews(page, picture, original, paused) {
+  const strip = page.getByRole('listbox', { name: 'Seed variants' });
+  const boxes = await Promise.all([7, 8, 9, 10].map(seed => strip.locator('[data-seed="' + seed + '"]').boundingBox()));
+  const x = boxes.map(box => box.x + box.width / 2);
+  const y = boxes[0].y + 20;
+  const move = (index, steps = 1) => page.mouse.move(x[index], y, { steps });
+  const peek = page.locator('[data-dialstudio-peek]');
+  const badge = page.locator('.dialstudio-view-tools > span');
+  const restored = async () => {
+    await peek.waitFor({ state: 'detached' });
+    assert.equal(await badge.count(), 0);
+    assert.ok(original.equals(await picture()), 'exit restores the selected print');
+  };
+
+  // A quick pass must not even start loading a hover page.
+  await page.evaluate(() => {
+    window.starts = 0;
+    window.watch = new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node.matches?.('iframe[data-dialstudio-preview]')) window.starts++;
+      }
+    });
+    window.watch.observe(document.querySelector('.dialstudio-stage-frame'), { childList: true });
+  });
+  await move(1);
+  await page.waitForTimeout(40);
+  await page.mouse.move(20, 100);
+  await page.waitForTimeout(110);
+  assert.equal(await page.evaluate(() => { window.watch.disconnect(); return window.starts; }), 0);
+  await restored();
+
+  await move(1);
+  await page.getByText('Preview Seed 008', { exact: true }).waitFor();
+  const first = await picture();
+  assert.ok(!first.equals(original));
+  await page.evaluate(() => {
+    const badge = document.querySelector('.dialstudio-view-tools > span');
+    const samples = window.samples = [];
+    const visible = el => el?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    function sample() {
+      const frame = document.querySelector('[data-dialstudio-peek]');
+      const canvas = frame?.contentDocument.querySelector('canvas');
+      const row = canvas?.getContext('2d').getImageData(0, 0, 10, 1).data;
+      const pitch = row && [2, 3, 4, 9].find(step => row.every((channel, index) =>
+        channel === (index % 4 === 3 || Math.floor(index / 4) % step ? 255 : 0)));
+      samples.push({ frame: visible(frame), badge: visible(badge), caption: badge.textContent, pitch });
+      window.sampling = requestAnimationFrame(sample);
+    }
+    sample();
+  });
+
+  // The buttons extend 3px on each side into the 6px visual gap. Also
+  // cross the bare strip below them, where the pointer has no Seed target.
+  const line = await strip.boundingBox();
+  const gap = (x[1] + x[2]) / 2;
+  await page.mouse.move(gap, y, { steps: 10 });
+  const [crossing] = await Promise.all([picture(), move(2, 10)]);
+  await page.getByText('Preview Seed 009', { exact: true }).waitFor();
+  assert.equal(await peek.contentFrame().locator('output').innerText(), paused.replace('7 /', '9 /'));
+  const second = await picture();
+  assert.ok(!second.equals(first) && !second.equals(original));
+  assert.ok(crossing.equals(first) || crossing.equals(second), 'only a complete preview is visible between Covers');
+  await page.mouse.move(gap, line.y + line.height - 1, { steps: 6 });
+  assert.ok(await strip.evaluate(el => el.matches(':hover') && !el.querySelector('[data-seed]:hover')));
+  const overGap = await picture();
+  await move(1, 6);
+  await page.getByText('Preview Seed 008', { exact: true }).waitFor();
+
+  // Hold the real request for 9 until 10 is on screen. A superseded
+  // page must not reclaim the stage, even if it finishes last.
+  let delayed;
+  await page.route('**/moving.html*', route => { delayed = route; }, { times: 1 });
+  await move(2);
+  await until(() => !!delayed, 'Seed 9 starts loading');
+  await move(3, 2);
+  await page.getByText('Preview Seed 010', { exact: true }).waitFor();
+  await delayed.continue();
+  await page.waitForTimeout(200);
+  assert.equal(await peek.contentFrame().locator('output').innerText(), paused.replace('7 /', '10 /'));
+  const samples = await page.evaluate(() => {
+    cancelAnimationFrame(window.sampling);
+    return window.samples;
+  });
+  assert.ok(samples.length >= 20);
+  assert.equal(samples.filter(s => !s.frame || !s.badge).length, 0, 'frames missing the preview or its badge');
+  assert.ok(second.equals(overGap), 'the last print remains over the bare strip');
+  const lastSwitch = samples.findIndex(s => s.pitch === 4);
+  assert.ok(lastSwitch >= 0 && samples.slice(lastSwitch).every(s => s.pitch === 4), 'Seed 10 stays visible');
+  for (const { caption, pitch } of samples) {
+    assert.ok([2, 3, 4].includes(pitch), 'no blank or selected print during the sweep');
+    assert.equal(caption, 'Preview Seed ' + String(pitch + 6).padStart(3, '0'));
+  }
+  await move(0);
+  await restored();
+  await move(1);
+  await peek.waitFor();
+  await move(2);
+  await page.mouse.move(20, 100);
+  await restored();
+}
+
 async function compareMotion(address, deviceScaleFactor) {
   const page = await browser.newPage({ viewport: { width: 1459, height: 938 }, deviceScaleFactor });
   const errors = [];
@@ -231,6 +335,7 @@ async function compareMotion(address, deviceScaleFactor) {
   const modified = () => fs.statSync(path.join(work, 'stripes.json')).mtimeMs;
   const stamp = modified();
   const before = read('stripes');
+  await sweepPreviews(page, picture, original, paused);
   await next.hover();
   await peek.waitFor();
   const first = await preview.innerText();

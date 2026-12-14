@@ -3,7 +3,7 @@ import type { Values } from '../store/variant-edits';
 import { iconElement } from '../dial-icon';
 import { pagePlaybar } from './stage';
 import { STORE_KEYS } from './protocol';
-import { capture, drawingDeadline, loaded, paint, previewPage, waitForArtwork } from './cover';
+import { capture, drawingDeadline, loaded, previewPage, waitForArtwork } from './cover';
 
 type Snapshot = Map<string, Values>;
 type Cover = { image: HTMLImageElement; key?: string };
@@ -26,8 +26,8 @@ function followTime(stage: Window, replica: Window, signal: AbortSignal) {
   sync();
 }
 
-/** One reusable renderer for all visible Covers. A second is present only during
- * hover. Neither holds a writer or ever replaces the live stage's state. */
+/** One reusable renderer for all visible Covers. Hover keeps its last painted
+ * page while the next one draws. All replicas are read-only. */
 export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, inputs: (seed: number) => Snapshot) {
   const doc = stage.ownerDocument;
   const win = doc.defaultView!;
@@ -39,7 +39,9 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
   let busy = false;
   let disposed = false;
   let current: ReturnType<typeof replica> | undefined;
-  let peek: (ReturnType<typeof replica> & { seed: number }) | undefined;
+  type Preview = ReturnType<typeof replica> & { seed: number };
+  let requested: Preview | undefined;
+  let shown: Preview | undefined;
   const badge = doc.createElement('span');
   const caption = doc.createTextNode('');
   badge.append(iconElement('preview', undefined, doc), caption);
@@ -74,12 +76,12 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
           firstDraw = false;
         }
         store.renderVariant(input);
-        if (peek?.frame === frame) {
+        // A visible page already follows both the stage viewport and its clock.
+        if (shown?.frame === frame) return;
+        if (requested?.frame === frame) {
           followTime(stage.contentWindow!, frame.contentWindow!, signal);
-          await paint(win);
-        } else {
-          await waitForArtwork(frame.contentDocument!, win, signal, deadline);
         }
+        await waitForArtwork(frame.contentDocument!, win, signal, deadline);
         return !signal.aborted ? frame.contentDocument : null;
       },
       stop() { controller.abort(); frame.remove(); },
@@ -124,7 +126,7 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
     if (cover.key === key) return;
     cover.key = key;
     // The hovered Seed can stay put while another Subject changes its picture.
-    if (peek?.seed === seed) preview(seed, input);
+    if (requested?.seed === seed) preview(seed, input);
     const still = stills.get(seed);
     if (still?.key === key) {
       pending.delete(seed);
@@ -163,18 +165,28 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
   }
 
   function preview(seed: number | null, input?: Snapshot) {
-    badge.remove();
-    peek?.stop();
-    peek = undefined;
-    if (seed === null || disposed) return;
-    const shown = peek = { seed, ...replica(stage.clientWidth, stage.clientHeight) };
-    void shown.draw(input ?? inputs(seed)).then(page => {
-      if (!page || peek !== shown) return;
+    if (requested !== shown) requested?.stop();
+    if (seed === null || disposed) {
+      shown?.stop();
+      shown = requested = undefined;
+      badge.remove();
+      return;
+    }
+    const next = requested = shown?.seed === seed ? shown : { seed, ...replica(stage.clientWidth, stage.clientHeight) };
+    void next.draw(input ?? inputs(seed)).then(page => {
+      if (!page || requested !== next) return;
+      next.frame.setAttribute('data-dialstudio-peek', '');
       caption.data = 'Preview Seed ' + (seed < 0 ? '−' : '') + String(Math.abs(seed)).padStart(3, '0');
-      tools.append(badge);
-      shown.frame.setAttribute('data-dialstudio-peek', '');
+      if (!shown) tools.append(badge);
+      shown?.stop();
+      shown = next;
     }).catch(error => {
-      if (peek === shown) console.warn('[dialstudio] Could not preview a variant', error);
+      if (requested !== next) return;
+      if (next !== shown) {
+        next.stop();
+        requested = undefined;
+      }
+      console.warn('[dialstudio] Could not preview a variant', error);
     });
   }
 
