@@ -67,7 +67,10 @@ The value the author supplies in code, including an implied default when the dec
 The value a Subject generates for a control from its selected Seed before tuning. The effective defaults for the Subject combine these values with the selected Seed and the declared defaults of all remaining controls.
 
 **Seed rule (Seed 规则)**:
-A declaration on a Seed that chooses a value for a control in the same Subject. Its key names the value, including either member of a Pair. A synchronous `derive` function can coordinate several values and override a rule.
+A rule that chooses a value for a control in the same Subject. Its key names the value, including either member of a Pair. The Seed's source declaration supplies the starting rules. A synchronous `derive` function in the page can coordinate several values and override a rule.
+
+**Seed rule override (Seed 规则覆盖)**:
+The complete set of rules a Work currently uses for one Subject in place of the source rules. The Subject file stores it in `seedRules`. An empty override leaves only declared defaults and `derive`. Removing the override follows the source rules again.
 
 **Detent (停顿)**:
 When a slider is dragged past its default value for the current choice, the value holds at the default for a short stretch of pointer travel, then follows the pointer again once past it. Dragging only; the keyboard and typed numbers have none.

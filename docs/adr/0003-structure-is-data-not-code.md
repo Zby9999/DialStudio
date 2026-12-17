@@ -17,6 +17,10 @@ Reading the code alone does not show labels and grouping; `dialstudio list` does
 - **Archived is `structure.archived: true`** in the Subject's file, read by `isArchived` in `src/store/structure.ts` for the page and the command line. `dialstudio archive|restore <subject>...` (`src/cli/archive.ts`) change only that field.
 - **Not undoable.** Undo covers values only (#16); archiving and restoring are not on the stack.
 
-## Seed rules (#161)
+## Seed rules (#161, #168)
 
-A Seed rule affects the value a control starts with. It belongs to the code declaration, alongside its range, and names a flat value key within the Subject. Moving that control between Sections or editing its label leaves its result unchanged. The file mirrors declarative rules and records the presence of a callback. Only the page runs the callback. See [ADR 0006](0006-seed-rule-randomization.md).
+The page declares the Seed, the initial rules and any pure `derive` callback. The file mirrors those rules in `declared.controls[seedKey].rules` and records whether the callback exists. Each rule names a flat value key within the Subject. Moving a control between Sections or editing its label leaves its result unchanged.
+
+Each Work can explore a different range on the same page. Its Subject file can hold a complete `seedRules` override. The CLI merges edits into the effective map before storing it. This freezes even the unedited rules until the override is cleared. Storing a partial patch instead would need a separate way to suppress individual source rules.
+
+`dialstudio variants` changes that data through the same guarded publication as other Subject edits. The page keeps the override across writes and hot updates. A rule change adds no value history step. The page recalculates the defaults that existing steps and previews use. See [ADR 0006](0006-seed-rule-randomization.md).

@@ -109,6 +109,33 @@ export class ValueHistory {
     }
   }
 
+  /** Walk from the current values in each direction. A Seed switch can
+   * acquire a delta even for a key that used to generate the same value
+   * on both sides. Keep the original steps and any sibling Subjects. */
+  rebase(panelId: string, current: DeferredValues['values'], project: (values: DeferredValues['values']) => DeferredValues['values']) {
+    for (const stack of [this.done, this.undone]) {
+      const undo = stack === this.done;
+      const values = { ...current };
+      let from = project(values);
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const step = stack[i];
+        const edits = [...step.values()].filter(c => c.panelId === panelId);
+        if (!edits.length) continue;
+        for (const change of edits) values[change.path] = undo ? change.before : change.after;
+        const to = project(values);
+        for (const path of Object.keys(to)) {
+          const key = keyOf({ panelId, path });
+          const existing = step.get(key);
+          if (this.same(from[path], to[path]) && !existing?.preset) step.delete(key);
+          else step.set(key, { panelId, path, preset: existing?.preset,
+            before: undo ? to[path] : from[path], after: undo ? from[path] : to[path] });
+        }
+        if (!step.size) stack.splice(i, 1);
+        from = to;
+      }
+    }
+  }
+
   /** Resolve pending selections in place, including commands that only
    * changed explicit keys. Keep unrelated edits in their original steps. */
   complete(panelId: string, resolve: (input: DeferredValues) => DeferredValues) {

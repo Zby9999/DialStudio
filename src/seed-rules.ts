@@ -1,7 +1,7 @@
 import { parseColor } from './color';
 import { referencedToken, tokenReference } from './color-reference';
 import { roundValue } from './numeric';
-import { isSeed, type SeedDerive, type SeedRule, type SeedRuleValue } from './seed';
+import { isSeed, type SeedDerive, type SeedRule, type SeedRules, type SeedRuleValue } from './seed';
 import { valueOwners } from './store/retired';
 import type { DeclaredControl, DeclaredSubject } from './writer/protocol';
 
@@ -130,13 +130,14 @@ export function validGenerated(controls: DeclaredSubject['controls'], generated:
 
 export function generateSeed(
   controls: DeclaredSubject['controls'], values: Record<string, unknown>,
-  derive?: SeedDerive, warn: (message: string) => void = () => {},
+  { override, derive, warn = () => {} }: { override?: SeedRules; derive?: SeedDerive; warn?: (message: string) => void } = {},
 ): SeedState | undefined {
   const entries = Object.entries(controls).filter(([, c]) => c.type === 'seed');
   if (!entries.length) return;
   if (entries.length > 1) throw Error('only one Seed is allowed');
   const [[key, config]] = entries;
-  const { rules, hasDerive, ruleVersion } = config;
+  const { hasDerive, ruleVersion = override === undefined ? undefined : 1 } = config;
+  const rules = override === undefined ? config.rules : override;
   if (ruleVersion === undefined && rules === undefined && hasDerive === undefined) return;
   const raw = values[key];
   if (ruleVersion !== 1 || !isSeed(raw) || (rules !== undefined && !record(rules)) ||

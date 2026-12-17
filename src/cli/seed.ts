@@ -1,4 +1,5 @@
 import { generateSeed, validGenerated, type SeedState } from '../seed-rules';
+import type { SeedRules } from '../seed';
 import type { DeclaredSubject } from '../writer/protocol';
 import { CommandError, isRecord, sameJson, type Json, type Subject } from './subjects';
 
@@ -6,7 +7,7 @@ export function provisional(file: Record<string, Json>, values: Record<string, J
   if (!isRecord(file.declared) || !isRecord(file.declared.controls)) return;
   const controls = file.declared.controls as DeclaredSubject['controls'];
   try {
-    const state = generateSeed(controls, values);
+    const state = generateSeed(controls, values, { override: file.seedRules as SeedRules | undefined });
     if (state) {
       for (const key of [state.key, ...Object.keys(state.generated)]) {
         if (!isRecord(file.defaults) || !Object.hasOwn(file.defaults, key) || !Object.hasOwn(values, key)) {

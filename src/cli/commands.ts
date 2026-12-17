@@ -6,6 +6,7 @@
 // it to the page, which shows the new value without a reload or a hot update and highlights the control
 // (src/control-presence.ts); a control the user is dragging keeps the user's value. Otherwise the file is
 // simply there for the next page load.
+import { ruleSummary, variantInfo, variants, VARIANTS_USAGE } from './variants';
 import { currentSeed, provisional } from './seed';
 import type { SeedState } from '../seed-rules';
 import { missingVariantDefault } from '../seed';
@@ -17,7 +18,7 @@ import { CommandError, findWork, findSubject, parseValue, readSubjects, resolveC
 
 const FILE_COMMANDS = ['list', 'get', 'set', ...ORGANIZE_COMMANDS] as const;
 type FileCommand = (typeof FILE_COMMANDS)[number];
-export const COMMANDS = [...FILE_COMMANDS, 'batch', 'add', 'copy', ...ARCHIVE_COMMANDS, 'save', 'discard'] as const;
+export const COMMANDS = [...FILE_COMMANDS, 'variants', 'batch', 'add', 'copy', ...ARCHIVE_COMMANDS, 'save', 'discard'] as const;
 
 // File-only commands do not need the source parser or writer.
 export async function commandUsage() {
@@ -30,6 +31,7 @@ export async function commandUsage() {
   dialstudio set <subject.control> <value>...       change values (all or none) by key or exact <subject:label>
   dialstudio batch '<JSON array of commands>'       list, get, set, move, label, hint and section together. Each command
                                                     is an array of strings. Check all steps before writing any file.
+${VARIANTS_USAGE}
 ${ADD_USAGE}
 ${ORGANIZE_USAGE}
   move, label, hint, section: put --brief immediately after the command for just "ok" on success
@@ -48,6 +50,7 @@ export type CommandResult = { code: number; out: string; err: string };
  * source edits and moves whose Subject cannot be inferred from the first argument. */
 function requestedSubjects(command: (typeof COMMANDS)[number], args: string[]): Set<string> | undefined {
   const owner = (name: string) => name.split(/[.:]/, 1)[0];
+  if (command === 'variants') return new Set(args.slice(0, 1));
   if (command === 'get') return new Set(args.map(owner));
   if (command === 'set') return new Set(args.filter((_, i) => i % 2 === 0).map(owner));
   if (args[0] === '--brief') args = args.slice(1);
@@ -73,6 +76,7 @@ function commandSubjects(work: Work, wanted: Set<string> | undefined, sets: stri
 export async function runCommand(command: (typeof COMMANDS)[number], argv: string[], cwd: string): Promise<CommandResult> {
   try {
     const { args, json, root, work: id } = parseOptions(command, argv);
+    if (command === 'variants' && args.includes('--help')) return { code: 0, out: VARIANTS_USAGE + '\n', err: '' };
     const work = findWork(cwd, root, id);
     if (command === 'batch') return { code: 0, out: await batch(work, args, json), err: '' };
     const subjects = commandSubjects(work, requestedSubjects(command, args), command === 'set' ? [args] : []);
@@ -89,7 +93,8 @@ export async function runCommand(command: (typeof COMMANDS)[number], argv: strin
     }
     const { stage, commit } = planEdits(work);
     let out: string;
-    if (command === 'discard') out = discard(subjects, args, json, control => valueText(control, false), stage);
+    if (command === 'variants') out = variants(subjects, args, json, stage);
+    else if (command === 'discard') out = discard(subjects, args, json, control => valueText(control, false), stage);
     else if ((ARCHIVE_COMMANDS as readonly string[]).includes(command)) out = archive(command as ArchiveCommand, subjects, args, json, stage);
     else out = fileCommand(command as FileCommand, subjects, args, json, stage);
     await commit();
@@ -365,6 +370,7 @@ function seedText(state: SeedState | undefined, control: Control) {
 }
 
 function subjectText(subject: Subject, controls: Control[], retired: Control[], brief = false): string {
+  const rules = variantInfo(subject)?.effectiveRules;
   const state = brief ? undefined : currentSeed(subject);
   const name = subject.label === null
     ? `${subject.key} (no declaration yet: open the page once to record types and ranges)`
@@ -384,7 +390,7 @@ function subjectText(subject: Subject, controls: Control[], retired: Control[], 
     // A pair without a lock has no value of its own.
     const value = brief || (control.type === 'pair' && !control.declared?.lock) ? '' : ` = ${valueText(control)}${seedText(state, control)}`;
     const declaration = control.pair === null ? declarationText(control, brief) : `value of ${control.pair}`;
-    return `${opens}${indent}${control.key}${label}${value} ${declaration}${hint}\n`;
+    return `${opens}${indent}${control.key}${label}${value} ${declaration}${rules ? ruleSummary(subject, rules, control) : ''}${hint}\n`;
   }).join('') + retired.map((control) => {
     const label = control.label === null ? '' : ` ${JSON.stringify(control.label)}`;
     const pair = control.pair === null ? '' : `, value of ${control.pair}`;
@@ -403,6 +409,7 @@ function subjectJson(subject: Subject, controls: Control[], retired: Control[]) 
   };
   return {
     key: subject.key,
+    variants: variantInfo(subject),
     ...(state ? { seedState: state, derivePending: !!state.pending } : {}),
     label: subject.label,
     archived: subject.archived,
