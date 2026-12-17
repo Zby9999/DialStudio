@@ -2,6 +2,14 @@
 
 A Work can have several Subjects with a Seed. Changing any one selects a new combination for the whole Work. A Subject computes its own defaults using only its own signed 32-bit Seed. Authors can reorder controls, change labels and move Sections without changing the outcome.
 
+## Effective rules per Work (#168)
+
+Read `seedRules` from the selected Work's Subject file when present. Otherwise use the Seed's source `rules`. Both maps use the same version 1 algorithm and validation. A plain Seed can acquire an override without changing the declaration. The page always applies its own `derive` last. If a later code change removes a control, the page drops its override entry so tuned values can retire. Removing the last target leaves an empty override.
+
+`dialstudio variants <subject> set` replaces the named rules in the effective map. With `--replace` it supplies the entire map. `drop` removes keys from that map. An omitted key starts at its declared default unless a locked Pair or the callback supplies a value. `set --replace --rules '{}'` disables every declarative rule. `clear` removes the override and follows the source again.
+
+For the selected Seed, compare current values to the previous effective defaults and carry only tuning over the new defaults. Keep explicit pending edits even when they equal a provisional result. The page updates reset targets and renders visible Covers and hover previews from the new inputs, even when all current values stay the same. Rule edits preserve the undo and redo stacks. Undoing a previous edit back to an untouched value uses that choice's new default.
+
 ## Selection
 
 1. Start with the declared defaults and put the candidate Seed in its own slot.
@@ -26,6 +34,6 @@ For a candidate count from 1 through 2³², accept a word below `Math.floor(2 **
 
 The Subject file keeps declared defaults D, current values, and only the current choice's `seedState` with version, key, seed and generated values. Without that field a legacy file starts from its recorded defaults. The tab alone remembers inactive edits. A hot update compares previous values with their previous effective defaults. Only tuned values retire, even when a tuned value equals D. Restoration reconciles against the new declaration without adding a history step.
 
-The CLI uses the mirrored rules and algorithm version. It never imports project code to calculate defaults. For `hasDerive` it publishes provisional results with `pending.explicitKeys`, including explicit values equal to provisional results. The page runs the callback before exposing the choice, preserves those edits and clears pending through the guarded file writer. The command and callback form one undo step. An unmounted Subject can complete the calculation on registration.
+The CLI resolves the override against the mirrored declaration. Samples show declarative results and flag any pending callback. It never imports project code to calculate defaults. For `hasDerive` it publishes provisional results with `pending.explicitKeys`, including explicit values equal to provisional results. The page runs the callback before exposing the choice, preserves those edits and clears pending through the guarded file writer. A value command and its callback form one undo step. Settling a rule edit adds none. An unmounted Subject can complete the calculation on registration.
 
 Save waits for the page to finish pending calculations. It can write a selected Seed that differs from D. Every other value must differ from both E(s) and D. Save changes only a safely identified default and refuses to synthesize a Seed override that could discard rules or a callback. A plain Seed without either option keeps its previous behavior.

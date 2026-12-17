@@ -401,7 +401,8 @@ export function planEdits(work: Work, batchSubjects?: Subject[]) {
       if (sameJson(file, original.file)) continue;
       const edit = { file: original.filePath, text: JSON.stringify(file, null, 2) + '\n' };
       writes.push(edit);
-      if (!sameJson(file.values, original.file.values) || !sameJson(file.seedState, original.file.seedState)) values.push(edit);
+      if (!sameJson(file.values, original.file.values) || !sameJson(file.seedState, original.file.seedState) ||
+          !sameJson(file.seedRules, original.file.seedRules)) values.push(edit);
     }
     await writeSubjectChanges(work, writes, () => {
       // A half-written or newly registered sibling must not remain on
