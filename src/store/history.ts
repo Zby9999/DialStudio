@@ -8,7 +8,7 @@
 // - What one command wrote to Subject files: one `set` or `batch` shares a command ID and a fallback mtime.
 //   Watcher delivery can be much later. An intervening step on top still separates the changes.
 import type { SeedState } from '../seed-rules';
-import type { DialValue } from './DialStore';
+import type { DialValue, SubjectFile } from './DialStore';
 import { VALUE_HISTORY_LIMIT } from '../writer/protocol';
 
 export type PresetSelection = { before: string | null; after: string | null };
@@ -112,28 +112,36 @@ export class ValueHistory {
   /** Walk from the current values in each direction. A Seed switch can
    * acquire a delta even for a key that used to generate the same value
    * on both sides. Keep the original steps and any sibling Subjects. */
-  rebase(panelId: string, current: DeferredValues['values'], project: (values: DeferredValues['values']) => DeferredValues['values']) {
+  rebase(
+    panelId: string, current: SubjectFile, project: (input: SubjectFile) => SubjectFile,
+    changes: (id: string, before: SubjectFile, after: SubjectFile) => HistoryChange[],
+  ) {
+    const projected = project(current);
     for (const stack of [this.done, this.undone]) {
       const undo = stack === this.done;
-      const values = { ...current };
-      let from = project(values);
+      const input = { values: { ...current.values }, seedState: current.seedState };
+      let from = projected;
       for (let i = stack.length - 1; i >= 0; i--) {
         const step = stack[i];
         const edits = [...step.values()].filter(c => c.panelId === panelId);
         if (!edits.length) continue;
-        for (const change of edits) values[change.path] = undo ? change.before : change.after;
-        const to = project(values);
-        for (const path of Object.keys(to)) {
-          const key = keyOf({ panelId, path });
-          const existing = step.get(key);
-          if (this.same(from[path], to[path]) && !existing?.preset) step.delete(key);
-          else step.set(key, { panelId, path, preset: existing?.preset,
-            before: undo ? to[path] : from[path], after: undo ? from[path] : to[path] });
+        for (const change of edits) {
+          input.values[change.path] = undo ? change.before : change.after;
+          if (change.generation) input.seedState = change.generation[undo ? 'before' : 'after'].state;
+          step.delete(keyOf(change));
         }
+        const to = project(input);
+        const updated = undo ? changes(panelId, to, from) : changes(panelId, from, to);
+        const preset = edits.find(c => c.preset);
+        if (preset?.preset && updated.length) {
+          (updated.find(c => c.path === preset.path) ?? updated[0]).preset = preset.preset;
+        }
+        for (const change of updated) step.set(keyOf(change), change);
         if (!step.size) stack.splice(i, 1);
         from = to;
       }
     }
+    return projected;
   }
 
   /** Resolve pending selections in place, including commands that only

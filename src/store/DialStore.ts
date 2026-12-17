@@ -1,6 +1,6 @@
 import { isSeed, missingVariantDefault, SEED_RANGE, type SeedConfig, type SeedRules } from '../seed';
 export type { SeedConfig, SeedRule, SeedRules, SeedRuleValue, SeedDerive, SeedRulesFor, SeedPatch } from '../seed';
-import { generateSeed, type SeedState } from '../seed-rules';
+import { generateSeed, retunedValues, type SeedState } from '../seed-rules';
 import { inferStep, roundValue } from '../numeric';
 import { parseColor } from '../color';
 import { readColorTokens, tokenNames, watchColorTokens, type ColorToken } from '../color-tokens';
@@ -844,10 +844,8 @@ class DialStoreClass {
     // Each state is paired with the defaults it was last reconciled against.
     const memory = this.panels.get(id)?.values ?? this.snapshots.get(id);
     const file = memory ? null : this.readSubjectFile(id, name);
-    if (!memory) {
-      this.structures.set(id, file?.structure);
-      this.seedRules.set(id, file?.seedRules);
-    }
+    if (!memory) this.structures.set(id, file?.structure);
+    this.seedRules.set(id, activeRules(memory ? this.seedRules.get(id) : file?.seedRules, defaultValues));
     const { controls, controlsByPath } = this.arrangeControls(id, parsed.controls, options.kind);
     const previousValues = memory
       ? { state: memory, defaults: this.getEffectiveDefaults(id) }
@@ -920,6 +918,7 @@ class DialStoreClass {
       controlsByPath,
     );
     this.retired.set(id, moved.retired);
+    this.seedRules.set(id, activeRules(this.seedRules.get(id), defaultValues));
     const state = seedFor(id, controlsByPath, defaultValues, moved.values, this.seedRules.get(id));
     const effective = withSeed(defaultValues, state);
     if (state) this.seedStates.set(id, state);
@@ -1418,7 +1417,7 @@ class DialStoreClass {
       defaultValues,
       controlsByPath,
     );
-    const state = seedFor(id, controlsByPath, defaultValues, moved.values, file?.seedRules);
+    const state = seedFor(id, controlsByPath, defaultValues, moved.values, activeRules(file?.seedRules, defaultValues));
     const effective = withSeed(defaultValues, state);
     const values = this.reconciledValues(effective, moved.values, controlsByPath, moved.defaults);
     this.initialValues.set(id, { key, values });
@@ -1920,18 +1919,20 @@ class DialStoreClass {
     else this.answeredRetirements.set(id, retirement);
     this.retired.set(id, moved.retired);
     // Untouched values in the file follow this page's own defaults.
+    if (file) file.seedRules = activeRules(file.seedRules, defaults);
+    const rulesChanged = !sameDialValue(this.seedRules.get(id), file?.seedRules);
     const state = seedFor(id, controls, defaults, moved.values, file?.seedRules);
     const values = this.reconcileValues(withSeed(defaults, state), moved.values, controls, moved.defaults);
     // ...but a value the file has as this page already shows it stays. A save (Ticket #15) writes the file with the
     // new defaults as the values are, and the hot update that brings them to this page may come after it: until then
     // the file's value is at its own default and this page's is not, and following would take it back for a moment.
     for (const path of Object.keys(values)) {
-      if (file && !file.seedState?.pending && path in file.values && sameDialValue(file.values[path], panel.values[path])) values[path] = panel.values[path];
+      if (!rulesChanged && file && !file.seedState?.pending && path in file.values && sameDialValue(file.values[path], panel.values[path])) values[path] = panel.values[path];
     }
     keepLockedPairsEqual(controls, values);
     const seed = this.seedControl(panel);
     const selection = seed && values[seed.path] !== panel.values[seed.path];
-    return { id, file, panel, state, values, selection, restored: moved.restored, retiredNow, writeBack, revision: commandId ?? writtenAt };
+    return { id, file, panel, state, values, selection, rulesChanged, restored: moved.restored, retiredNow, writeBack, revision: commandId ?? writtenAt };
   }
 
   /** Tuning is relative to each choice's own defaults. Rebase existing
@@ -1940,28 +1941,32 @@ class DialStoreClass {
     const { id, values } = panel;
     const controls = this.controlsByPanel.get(panel)!;
     const key = this.seedControl(panel)?.path;
-    if (!key) return;
+    if (!key) return values;
     const defaults = this.defaultValues.get(id)!;
     const previous = this.seedRules.get(id);
     const targets = new Map<DialValue, { before: Values; after: Values }>();
-    targets.set(values[key], { before: this.getEffectiveDefaults(id)!, after: withSeed(defaults, state) });
+    const generate = (input: Values, rules?: SeedRules) => withSeed(defaults, seedFor(id, controls, defaults, input, rules));
+    targets.set(values[key], {
+      before: this.getEffectiveDefaults(id)!,
+      after: state && state.seed !== values[key] ? generate(values, override) : withSeed(defaults, state),
+    });
     const project = (input: Values) => {
       const seed = input[key];
       let pair = targets.get(seed);
       if (!pair) {
         pair = {
-          before: withSeed(defaults, seedFor(id, controls, defaults, input, previous)),
-          after: withSeed(defaults, seedFor(id, controls, defaults, input, override)),
+          before: generate(input, previous),
+          after: generate(input, override),
         };
         targets.set(seed, pair);
       }
       return { ...this.reconciledValues(pair.after, input, controls, pair.before), [key]: seed };
     };
-    this.history.rebase(id, values, project);
     const base = this.baseValues.get(id);
     if (base) this.baseValues.set(id, project(base));
     const presets = this.presets.get(id);
     if (presets) this.presets.set(id, presets.map(p => ({ ...p, values: project(p.values) })));
+    return this.history.rebase(id, { values }, input => ({ values: project(input.values) }), fileChanges).values;
   }
 
   /** A remote selection supplies the incoming variant in full. Preserve the outgoing edits
@@ -1981,8 +1986,18 @@ class DialStoreClass {
     }
 
     for (const { subject, file, writtenAt, commandId } of unmounted) {
-      const previous = this.unmountedFiles.get(subject);
+      let previous = this.unmountedFiles.get(subject);
       if (previous && file && (includeDetached || selection)) {
+        const rulesChanged = !sameDialValue(previous.seedRules, file.seedRules);
+        const { declared, defaults } = file;
+        if (rulesChanged && declared && defaults) {
+          const { controls } = declared;
+          previous = this.history.rebase(subject, previous, input => {
+            const seedState = generateSeed(controls, input.values, { override: file.seedRules });
+            const values = retunedValues(controls, defaults, input.values, input.seedState, seedState, sameDialValue);
+            return { values, seedState };
+          }, fileChanges);
+        }
         const state = file.seedState;
         if (previous.seedState?.pending && state && !state.pending && state.seed === previous.seedState.seed && !selection) {
           // A peer mounted first. Its result also completes our local history.
@@ -1992,7 +2007,7 @@ class DialStoreClass {
             for (const key of input.state.pending.explicitKeys) values[key] = input.values[key];
             return { state, values };
           });
-        } else if (selection || sameDialValue(previous.seedRules, file.seedRules)) {
+        } else if (selection || !rulesChanged) {
           this.history.record(fileChanges(subject, previous, file), { from: 'file', revision: commandId ?? writtenAt });
         }
       }
@@ -2002,9 +2017,8 @@ class DialStoreClass {
 
     const notifications = new Map<string, string[]>();
     let rearranged = false;
-    for (const { id, panel, values, file, state, revision, restored, retiredNow, writeBack } of prepared) {
-      const rulesChanged = !sameDialValue(this.seedRules.get(id), file?.seedRules);
-      if (rulesChanged && !selection) this.changeRules(panel, file?.seedRules, state);
+    for (const { id, panel, values, file, state, revision, rulesChanged, restored, retiredNow, writeBack } of prepared) {
+      const before = rulesChanged ? this.changeRules(panel, file?.seedRules, state) : panel.values;
       this.seedRules.set(id, file?.seedRules);
       if (state) this.seedStates.set(id, state);
       else this.seedStates.delete(id);
@@ -2017,11 +2031,11 @@ class DialStoreClass {
           kept = true;
         } else changed.push(path);
       }
-      if (changed.length && (!rulesChanged || selection)) {
+      if (selection || (changed.length && !rulesChanged)) {
         // A value coming back from retired is not a change of anyone's: no undo step.
         const recorded = { ...values };
         for (const path of restored) recorded[path] = panel.values[path];
-        this.history.record(changesBetween(id, panel.values, recorded), { from: 'file', revision });
+        this.history.record(changesBetween(id, before, recorded), { from: 'file', revision });
       }
       // The active values can all be tuned while reset targets and other Covers change.
       if (changed.length || rulesChanged) {
@@ -2044,7 +2058,10 @@ class DialStoreClass {
         this.controlsByPanel.set(next, controlsByPath);
         this.declaredBySubject.set(next, declared);
       }
-      if (kept || retiredNow || writeBack || file?.seedState?.pending) this.writeSubjectFile(id);
+      // The bridge retains an in-flight selection over an incoming rule
+      // edit. Publish its recalculated state before the bridge retries it.
+      const regenerated = rulesChanged && !sameDialValue(state, file?.seedState);
+      if (kept || retiredNow || writeBack || regenerated || file?.seedState?.pending) this.writeSubjectFile(id);
     }
     if (rearranged) this.notifyGlobal();
     this.notifyTogether(notifications.keys());
@@ -2415,6 +2432,14 @@ function withSeed(defaults: Values, state?: SeedState): Values {
   return state ? { ...defaults, ...state.generated, [state.key]: state.seed } : defaults;
 }
 
+// The CLI validates new rules against the complete mirrored declaration.
+// If code later removes a target, let its tuning retire and keep the other
+// rules, including an empty override when the last target leaves.
+function activeRules(rules: SeedRules | undefined, defaults: Values) {
+  if (!rules || Object.keys(rules).every(key => Object.prototype.hasOwnProperty.call(defaults, key))) return rules;
+  return Object.fromEntries(Object.entries(rules).filter(([key]) => Object.prototype.hasOwnProperty.call(defaults, key)));
+}
+
 function seedFor(id: string, controls: Map<string, ControlMeta>, defaults: Values, values: Values, override: SeedRules | undefined) {
   const seed = [...controls.values()].find(c => c.seed)?.seed;
   if (!seed || (override === undefined && seed.rules === undefined && seed.derive === undefined)) return;
@@ -2423,10 +2448,13 @@ function seedFor(id: string, controls: Map<string, ControlMeta>, defaults: Value
     .map(c => [c.path, declaredControl(c)]));
   try {
     const key = Object.keys(declared).find(path => declared[path].type === 'seed')!;
-    return generateSeed(declared, { ...defaults, ...values }, { override, derive: seed.derive, warn: message => {
-      const revision = signatureValue('derive', seed.derive);
-      warnOnce(`${id}.${key}.derive (revision ${revision}): ${message}`);
-    } });
+    return generateSeed(declared, { ...defaults, ...values }, {
+      override, derive: seed.derive,
+      warn: message => {
+        const revision = signatureValue('derive', seed.derive);
+        warnOnce(`${id}.${key}.derive (revision ${revision}): ${message}`);
+      },
+    });
   } catch (error) {
     if (isDevDefault) throw new SubjectDeclarationError(id + ': ' + String(error));
   }

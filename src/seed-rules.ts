@@ -1,5 +1,6 @@
 import { parseColor } from './color';
 import { referencedToken, tokenReference } from './color-reference';
+import { enforcePairLocks } from './pair';
 import { roundValue } from './numeric';
 import { isSeed, type SeedDerive, type SeedRule, type SeedRules, type SeedRuleValue } from './seed';
 import { valueOwners } from './store/retired';
@@ -12,6 +13,30 @@ export type SeedState = {
   generated: Record<string, SeedRuleValue>;
   pending?: { explicitKeys: string[] };
 };
+
+// The CLI and an unmounted Subject both lack the page's callback. Carry
+// edits across a rule change even if they equal a provisional result.
+export function retunedValues<V>(
+  controls: DeclaredSubject['controls'], defaults: Record<string, V>, values: Record<string, V>,
+  prior: SeedState | undefined, next: SeedState | undefined, same: (a: V, b: V | SeedRuleValue) => boolean,
+) {
+  const result: Record<string, V | SeedRuleValue> = { ...values };
+  const explicit = new Set(prior?.pending?.explicitKeys);
+  for (const [key, value] of Object.entries(values)) {
+    if (key === (next ?? prior)?.key) continue;
+    if (!same(value, prior?.generated[key] ?? defaults[key])) explicit.add(key);
+    if (!explicit.has(key)) result[key] = next?.generated[key] ?? defaults[key];
+  }
+  const touched = new Set(explicit);
+  for (const [lockKey, pair] of Object.entries(controls)) {
+    if (pair.type !== 'pair' || !pair.keys || values[lockKey] !== true) continue;
+    const [a, b] = pair.keys;
+    enforcePairLocks([{ lockKey, valueKeys: pair.keys }], result, touched.add(lockKey));
+    if (explicit.has(a) || explicit.has(b)) explicit.add(a).add(b);
+  }
+  if (next?.pending) next.pending.explicitKeys = [...explicit];
+  return result;
+}
 
 const words = 0x100000000;
 const encoder = new TextEncoder();

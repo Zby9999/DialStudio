@@ -81,6 +81,33 @@ async function exercise(react) {
     assert.equal(await token(a), first);
     await until(() => !read().seedState.pending, 'derive settled');
     assert.deepEqual(read().seedRules, { size: { oneOf: [70] } });
+    if (!react) {
+      // A real Seed selection can still be travelling to the proxy when
+      // the CLI changes the rules. Let the two writers meet in that order.
+      const gate = Promise.withResolvers();
+      const writing = r => r.url().endsWith('/__dialstudio/write') && r.postDataJSON().event === 'dialstudio:subject-write';
+      await a.route('**/__dialstudio/write', async route => {
+        if (writing(route.request())) await gate.promise;
+        await route.continue();
+      });
+      try {
+        const sent = a.waitForRequest(writing);
+        await choice(a, 8).click();
+        await sent;
+        variants('set', 'size=41');
+        await caption(a, 8, 41);
+      } finally {
+        gate.resolve();
+        await a.unrouteAll({ behavior: 'wait' });
+      }
+      await until(() => read().values.pattern === 8 && read().values.size === 41 &&
+        read().seedState.generated.size === 41 && !read().seedState.pending, 'merged Seed and rule change');
+      cli('set', 'ink.pattern', '7');
+      await caption(a, 7, 41);
+      variants('set', 'size=70');
+      await caption(a, 7, 70);
+      await until(() => !read().seedState.pending, 'callback settled again');
+    }
     const b = await open(address);
     const other = await open(address, 'other');
     const tabs = [a, b];
@@ -92,6 +119,7 @@ async function exercise(react) {
     await check(7, 70);
     await caption(other, 7, 30);
     await cover(other, 8, 30);
+    await a.mouse.move(20, 100);
     await choice(a, 8).hover();
     const hover = a.frameLocator('iframe[data-dialstudio-peek]');
     await hover.getByText('8/70/0/32').waitFor();
@@ -106,6 +134,11 @@ async function exercise(react) {
     variants('set', 'size=50', 'title=fresh');
     await hover.getByText('8/50/0/32').waitFor();
     await Promise.all(tabs.map(p => cover(p, 8, 50)));
+    // The renderer is serial. Once a later visible Cover has painted,
+    // no earlier in-flight draw may have replaced the new picture.
+    await Promise.all(tabs.map(p => cover(p, 10, 50)));
+    for (const p of tabs) assert.ok(Math.abs((await printColors(choice(p, 8)))[1] - 50) < 8);
+    await hover.getByText('8/50/0/32').waitFor();
     await check(7, 85);
     assert.equal(read().values.title, 'mine');
     await cover(other, 8, 30);
@@ -172,6 +205,44 @@ async function exercise(react) {
     variants('clear');
     await caption(p, 10, 30);
     assert.equal(read().seedRules, undefined);
+    if (!react) {
+      await until(() => !read().seedState.pending, 'clear settled');
+      const port = server.port;
+      await server.close();
+      variants('set', 'size=65');
+      cli('set', 'ink.pattern', '11');
+      server = await startDevProxy({ root: project, serve: project, port });
+      await caption(p, 11, 65);
+      await stage(p).locator('canvas').click();
+      await p.keyboard.press('ControlOrMeta+z');
+      await caption(p, 10, 65);
+      await until(() => read().values.pattern === 10, 'reconnect undo persisted');
+      await p.close();
+      await server.close();
+      fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
+        works: [{ id: 'print', title: 'print', url: '/?ink-only' }],
+      }));
+      const solo = await context.newPage();
+      await solo.goto(await start() + '?work=print');
+      await stage(solo).getByText('10/65//', { exact: true }).waitFor();
+      cli('set', 'paper.gap', '59');
+      cli('variants', 'paper', 'set', 'gap=45');
+      cli('label', 'ink.size', '尺寸');
+      await solo.getByRole('slider', { name: '尺寸' }).waitFor();
+      await stage(solo).locator('canvas').click();
+      await solo.keyboard.press('ControlOrMeta+z');
+      await stage(solo).getByRole('button', { name: 'Toggle paper' }).click();
+      await stage(solo).getByText('10/65/0/45', { exact: true }).waitFor();
+      await solo.close();
+      await server.close();
+      variants('set', 'title=sample');
+      cli('set', 'ink.title', 'retire me');
+      fs.writeFileSync(module, fs.readFileSync(module, 'utf8').replace("title: { type: 'text', default: 'original' },", ''));
+      const retired = await context.newPage();
+      await retired.goto(await start() + '?work=print');
+      await until(() => read().retired?.title?.value === 'retire me', 'removed target retires tuning');
+      assert.deepEqual(JSON.parse(variants('--json')).effectiveRules, { size: { oneOf: [65] } });
+    }
     console.log(react ? 'React' : 'Vanilla', 'live rules, tabs, Covers, defaults, history and restart passed');
   } finally {
     await context.close();

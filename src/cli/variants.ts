@@ -1,4 +1,6 @@
-import { isSeed, SEED_RANGE, type SeedRules } from '../seed';
+import { retunedValues } from '../seed-rules';
+import type { DeclaredSubject } from '../writer/protocol';
+import { isSeed, missingVariantDefault, SEED_RANGE, type SeedRules } from '../seed';
 import { currentSeed, provisional } from './seed';
 import { CommandError, findSubject, isRecord, sameJson, type Control, type Json, type StageSubjectEdit, type Subject } from './subjects';
 
@@ -99,7 +101,7 @@ function editRules(subject: Subject, rules: SeedRules, action: string, args: str
 
 // Compare to the last effective defaults, including any resolved callback.
 // Pending explicit edits can equal a provisional result and still be tuning.
-function applyRules(subject: Subject, seed: string, rules: SeedRules | undefined, stage: StageSubjectEdit) {
+function applyRules(subject: Subject, seedKey: string, rules: SeedRules | undefined, stage: StageSubjectEdit) {
   const prior = currentSeed(subject);
   const file: Subject['file'] = { ...subject.file, values: { ...subject.file.values } };
   if (rules === undefined) delete file.seedRules;
@@ -108,20 +110,10 @@ function applyRules(subject: Subject, seed: string, rules: SeedRules | undefined
   const next = provisional(file, file.values);
   if (next) file.seedState = next;
   else delete file.seedState;
-  const explicit = new Set(prior?.pending?.explicitKeys);
-  for (const [key, value] of Object.entries(file.values)) {
-    if (key === seed) continue;
-    if (!isRecord(file.defaults) || !Object.hasOwn(file.defaults, key)) throw new CommandError(`Missing default for ${key}`);
-    if (!sameJson(value, prior?.generated[key] ?? file.defaults[key])) explicit.add(key);
-    if (!explicit.has(key)) file.values[key] = next?.generated[key] ?? file.defaults[key];
-  }
-  for (const pair of subject.controls) {
-    if (pair.type !== 'pair' || !pair.declared?.keys || file.values[pair.key] !== true) continue;
-    const [a, b] = pair.declared.keys;
-    file.values[a] = file.values[b] = file.values[explicit.has(b) ? b : a];
-    if (explicit.has(a) || explicit.has(b)) explicit.add(a).add(b);
-  }
-  if (next?.pending) next.pending.explicitKeys = [...explicit];
+  const error = missingVariantDefault(subject.key, file.values, file.defaults, seedKey);
+  if (error) throw new CommandError(error);
+  const { controls } = file.declared as DeclaredSubject;
+  file.values = retunedValues(controls, file.defaults as Record<string, Json>, file.values, prior, next, sameJson);
   stage(subject, file, 'changing Seed rules for ' + subject.key);
   return { ...subject, file };
 }

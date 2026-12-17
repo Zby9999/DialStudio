@@ -4,7 +4,7 @@ A Work can have several Subjects with a Seed. Changing any one selects a new com
 
 ## Effective rules per Work (#168)
 
-Read `seedRules` from the selected Work's Subject file when present. Otherwise use the Seed's source `rules`. Both maps use the same version 1 algorithm and validation. A plain Seed can acquire an override without changing the declaration. The page always applies its own `derive` last.
+Read `seedRules` from the selected Work's Subject file when present. Otherwise use the Seed's source `rules`. Both maps use the same version 1 algorithm and validation. A plain Seed can acquire an override without changing the declaration. The page always applies its own `derive` last. If a later code change removes a control, the page drops its override entry so tuned values can retire. Removing the last target leaves an empty override.
 
 `dialstudio variants <subject> set` replaces the named rules in the effective map. With `--replace` it supplies the entire map. `drop` removes keys from that map. An omitted key starts at its declared default unless a locked Pair or the callback supplies a value. `set --replace --rules '{}'` disables every declarative rule. `clear` removes the override and follows the source again.
 
