@@ -221,6 +221,8 @@ type SubjectFileChange = {
   file: SubjectFile | null;
   writtenAt?: number | null;
   commandId?: string;
+  /** The bridge kept this tab's in-flight choice over the incoming file. */
+  retainedSelection?: boolean;
 };
 
 /**
@@ -1985,7 +1987,7 @@ class DialStoreClass {
       if (this.heldControls.size) this.beginGesture();
     }
 
-    for (const { subject, file, writtenAt, commandId } of unmounted) {
+    for (const { subject, file, writtenAt, commandId, retainedSelection } of unmounted) {
       let previous = this.unmountedFiles.get(subject);
       if (previous && file && (includeDetached || selection)) {
         const rulesChanged = !sameDialValue(previous.seedRules, file.seedRules);
@@ -1997,6 +1999,14 @@ class DialStoreClass {
             const values = retunedValues(controls, defaults, input.values, input.seedState, seedState, sameDialValue);
             return { values, seedState };
           }, fileChanges);
+          if (retainedSelection) {
+            // Only metadata came from disk. The retained values still
+            // belong to the old rules, even for an unchanged sibling.
+            const next = { ...file, values: previous.values, seedState: previous.seedState };
+            this.unmountedFiles.set(subject, next);
+            this.writeSubjectFile(subject);
+            continue;
+          }
         }
         const state = file.seedState;
         if (previous.seedState?.pending && state && !state.pending && state.seed === previous.seedState.seed && !selection) {
@@ -2007,7 +2017,7 @@ class DialStoreClass {
             for (const key of input.state.pending.explicitKeys) values[key] = input.values[key];
             return { state, values };
           });
-        } else if (selection || !rulesChanged) {
+        } else {
           this.history.record(fileChanges(subject, previous, file), { from: 'file', revision: commandId ?? writtenAt });
         }
       }
@@ -2031,14 +2041,14 @@ class DialStoreClass {
           kept = true;
         } else changed.push(path);
       }
-      if (selection || (changed.length && !rulesChanged)) {
+      // A reconnect may carry both rules and a genuine edit. Compare
+      // against the rebased values so only the latter enters history.
+      if (changed.length || rulesChanged) {
         // A value coming back from retired is not a change of anyone's: no undo step.
         const recorded = { ...values };
         for (const path of restored) recorded[path] = panel.values[path];
         this.history.record(changesBetween(id, before, recorded), { from: 'file', revision });
-      }
-      // The active values can all be tuned while reset targets and other Covers change.
-      if (changed.length || rulesChanged) {
+        // Tuned values can stay put while reset targets and other Covers change.
         panel.values = values;
         this.snapshots.set(id, { ...values });
         notifications.set(id, changed);

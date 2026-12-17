@@ -263,11 +263,11 @@ try {
   await check(tabs, [6, 56, 0, 41]);
   console.log('Two commands, two gestures, atomic selection and detached Paper passed.');
   await click(a, 'Versions');
-  await click(a, 'New');
+  await stage(a).getByRole('menuitem', { name: 'New', exact: true }).click();
   await click(a, 'Reset ink');
   await check(tabs, base);
   await click(a, 'Versions');
-  await click(a, 'V2');
+  await stage(a).getByRole('menuitemradio', { name: 'V2', exact: true }).click();
   await check(tabs, [6, 56, 0, 41]);
   await undo(a);
   await check(tabs, base);
@@ -276,10 +276,10 @@ try {
   await undo(a);
   await check(tabs, base);
   await click(a, 'Versions');
-  await click(a, 'V1');
+  await stage(a).getByRole('menuitemradio', { name: 'V1', exact: true }).click();
   await check(tabs, base);
   await click(a, 'Versions');
-  await click(a, 'V2');
+  await stage(a).getByRole('menuitemradio', { name: 'V2', exact: true }).click();
   await check(tabs, [6, 56, 0, 41]);
   console.log('Reset and preset selection, undo, V1 and V2 passed.');
 

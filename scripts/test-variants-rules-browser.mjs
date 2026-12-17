@@ -30,6 +30,25 @@ try {
   await browser.close();
 }
 
+// Pause the real request while the proxy delivers a concurrent CLI edit.
+async function duringSelection(page, seed, edit) {
+  const gate = Promise.withResolvers();
+  const writing = r => r.url().endsWith('/__dialstudio/write') && r.postDataJSON().event === 'dialstudio:subject-write';
+  await page.route('**/__dialstudio/write', async route => {
+    if (writing(route.request())) await gate.promise;
+    await route.continue();
+  });
+  try {
+    const sent = page.waitForRequest(writing);
+    await choice(page, seed).click();
+    await sent;
+    await edit();
+  } finally {
+    gate.resolve();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+}
+
 async function exercise(react) {
   const project = fs.mkdtempSync(path.join(scratch, 'variants-rules-'));
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -82,24 +101,10 @@ async function exercise(react) {
     await until(() => !read().seedState.pending, 'derive settled');
     assert.deepEqual(read().seedRules, { size: { oneOf: [70] } });
     if (!react) {
-      // A real Seed selection can still be travelling to the proxy when
-      // the CLI changes the rules. Let the two writers meet in that order.
-      const gate = Promise.withResolvers();
-      const writing = r => r.url().endsWith('/__dialstudio/write') && r.postDataJSON().event === 'dialstudio:subject-write';
-      await a.route('**/__dialstudio/write', async route => {
-        if (writing(route.request())) await gate.promise;
-        await route.continue();
-      });
-      try {
-        const sent = a.waitForRequest(writing);
-        await choice(a, 8).click();
-        await sent;
+      await duringSelection(a, 8, async () => {
         variants('set', 'size=41');
         await caption(a, 8, 41);
-      } finally {
-        gate.resolve();
-        await a.unrouteAll({ behavior: 'wait' });
-      }
+      });
       await until(() => read().values.pattern === 8 && read().values.size === 41 &&
         read().seedState.generated.size === 41 && !read().seedState.pending, 'merged Seed and rule change');
       cli('set', 'ink.pattern', '7');
@@ -193,6 +198,7 @@ async function exercise(react) {
     assert.equal(JSON.parse(variants('--sample', '9', '--json')).samples[0].derivePending, true);
     const restarted = await start();
     const p = await context.newPage();
+    p.setDefaultTimeout(10000);
     await p.goto(restarted + '?work=print');
     await caption(p, 9, 44);
     await until(() => !read().seedState.pending && read().seedState.generated.size === 99, 'offline derive settlement');
@@ -217,6 +223,14 @@ async function exercise(react) {
       await p.keyboard.press('ControlOrMeta+z');
       await caption(p, 10, 65);
       await until(() => read().values.pattern === 10, 'reconnect undo persisted');
+      await server.close();
+      variants('set', 'size=60');
+      cli('set', 'ink.size', '53');
+      server = await startDevProxy({ root: project, serve: project, port });
+      await caption(p, 10, 53);
+      await p.keyboard.press('ControlOrMeta+z');
+      await caption(p, 10, 60);
+      await until(() => read().values.size === 60, 'undo the offline tuning alone');
       await p.close();
       await server.close();
       fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
@@ -224,15 +238,25 @@ async function exercise(react) {
       }));
       const solo = await context.newPage();
       await solo.goto(await start() + '?work=print');
-      await stage(solo).getByText('10/65//', { exact: true }).waitFor();
+      await stage(solo).getByText('10/60//', { exact: true }).waitFor();
       cli('set', 'paper.gap', '59');
       cli('variants', 'paper', 'set', 'gap=45');
       cli('label', 'ink.size', '尺寸');
       await solo.getByRole('slider', { name: '尺寸' }).waitFor();
       await stage(solo).locator('canvas').click();
       await solo.keyboard.press('ControlOrMeta+z');
+      const paper = () => JSON.parse(fs.readFileSync(path.join(project, 'dialstudio/works/print/paper.json')));
+      await until(() => paper().values.gap === 45, 'undo uses the new unmounted default');
+      await duringSelection(solo, 11, async () => {
+        cli('variants', 'paper', 'set', 'gap=40');
+        cli('label', 'ink.size', '大小');
+        await solo.getByRole('slider', { name: '大小' }).waitFor();
+      });
+      await until(() => read().values.pattern === 11, 'delayed selection persisted');
+      assert.equal(paper().values.gap, 40);
+      assert.equal(paper().seedState.generated.gap, 40);
       await stage(solo).getByRole('button', { name: 'Toggle paper' }).click();
-      await stage(solo).getByText('10/65/0/45', { exact: true }).waitFor();
+      await stage(solo).getByText('11/60/0/40', { exact: true }).waitFor();
       await solo.close();
       await server.close();
       variants('set', 'title=sample');
@@ -241,7 +265,7 @@ async function exercise(react) {
       const retired = await context.newPage();
       await retired.goto(await start() + '?work=print');
       await until(() => read().retired?.title?.value === 'retire me', 'removed target retires tuning');
-      assert.deepEqual(JSON.parse(variants('--json')).effectiveRules, { size: { oneOf: [65] } });
+      assert.deepEqual(JSON.parse(variants('--json')).effectiveRules, { size: { oneOf: [60] } });
     }
     console.log(react ? 'React' : 'Vanilla', 'live rules, tabs, Covers, defaults, history and restart passed');
   } finally {

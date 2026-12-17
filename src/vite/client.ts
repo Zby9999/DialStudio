@@ -355,7 +355,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
       if (merged === text) pending.delete(subject);
       else schedule(subject, merged);
     }
-    return { subject, file, writtenAt, commandId };
+    return { subject, file, writtenAt, commandId, ...(selecting ? { retainedSelection: true } : {}) };
   };
   const announceChanges = changes => {
     if (!changes.length) return;
