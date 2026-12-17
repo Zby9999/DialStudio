@@ -68,6 +68,8 @@ try {
   refuse(original.replace(seed, "{ type: 'seed', rules: { blur: true } }"), /rules changed/);
   refuse(original.replace(seed, "{ ...base, type: 'seed' }"), /spread/);
   refuse(original.replace('blur: [4, 0, 20]', 'other: [4, 0, 20]'), /blur/);
+  refuse(original.replace('blur: [4, 0, 20]', 'blur: [4, 0, 5]'), /blur/);
+  refuse(original.replace('blur: [4, 0, 20]', "blur: { type: 'action' }"), /blur/);
   const other = path.join(project, 'dialstudio/works/other');
   fs.mkdirSync(other);
   fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
@@ -107,6 +109,17 @@ try {
   ok('variants', 'backdrop', 'drop', 'left');
   ok('save', 'backdrop');
   assert.match(source(), /\n    \/\/ Right margin\n    right: \{ oneOf: \[10\] \}/);
+  // The selection, rule map and genuine tuning are separate edits.
+  ok('variants', 'backdrop', 'set', 'blur=6');
+  ok('set', 'backdrop.pattern', '-1', 'backdrop.blur', '8');
+  const [mixed] = JSON.parse(ok('save', 'backdrop', '--json'));
+  assert.deepEqual(mixed.saved.map(e => e.path).sort(), ['backdrop.blur', 'backdrop.pattern', 'backdrop.pattern.rules']);
+  assert.match(source(), /default: -1/);
+  assert.match(source(), /blur: \[8, 0, 20\]/);
+  assert.match(source(), /blur: \{ oneOf: \[6\]/);
+  assert.deepEqual(read().seedState.generated, { right: 10, blur: 6 });
+  assert.equal(read().defaults['pattern.rules'], undefined);
+  assert.match(ok('save', 'backdrop'), /nothing to save/);
   console.log('Seed rule insertion, updates, removal and safe refusals passed');
 } finally {
   fs.rmSync(project, { recursive: true, force: true });

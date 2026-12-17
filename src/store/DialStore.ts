@@ -1,7 +1,7 @@
 import { isSeed, missingVariantDefault, SEED_RANGE, type SeedConfig, type SeedRules } from '../seed';
 export type { SeedConfig, SeedRule, SeedRules, SeedRuleValue, SeedDerive, SeedRulesFor, SeedPatch } from '../seed';
 import { generateSeed, retunedValues, type SeedState } from '../seed-rules';
-import { inferStep, roundValue } from '../numeric';
+import { inferStep, roundValue, sliderRange, type SliderRange } from '../numeric';
 import { parseColor } from '../color';
 import { readColorTokens, tokenNames, watchColorTokens, type ColorToken } from '../color-tokens';
 import { referencedToken } from '../color-reference';
@@ -484,49 +484,6 @@ export { MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT } from '../capacity'
 
 function isSliderTuple(value: unknown): value is [number, number, number, number?] {
   return Array.isArray(value) && value.length <= 4 && typeof value[0] === 'number';
-}
-
-function inferRange(value: number): { min: number; max: number; step: number } {
-  if (value >= 0 && value <= 1) return { min: 0, max: 1, step: 0.01 };
-  if (value >= 0 && value <= 10) return { min: 0, max: value * 3 || 10, step: 0.1 };
-  if (value >= 0 && value <= 100) return { min: 0, max: value * 3 || 100, step: 1 };
-  if (value >= 0) return { min: 0, max: value * 3 || 1000, step: 10 };
-  return { min: value * 3, max: -value * 3, step: 1 };
-}
-
-type SliderRange = { initial: number; min: number; max: number; step: number };
-
-/**
- * The one reading of a numeric config, used for defaults and control metadata
- * alike. Ranges may be computed by the host (a width that is 0 on first render),
- * so a bad one is repaired and reported instead of taking the host down.
- */
-function sliderRange(
-  value: number | readonly (number | undefined)[],
-  report?: (problem: string) => void
-): SliderRange {
-  const isFinite = (part: unknown): part is number => typeof part === 'number' && Number.isFinite(part);
-  const raw = typeof value === 'number' ? [value] : value;
-  const seed = isFinite(raw[0]) ? raw[0] : 0;
-  const inferred = inferRange(seed);
-  if (typeof value === 'number') return { initial: seed, ...inferred };
-
-  let min = isFinite(raw[1]) ? raw[1] : inferred.min;
-  let max = isFinite(raw[2]) ? raw[2] : inferred.max;
-  if (!isFinite(raw[1]) || !isFinite(raw[2])) report?.('needs a finite min and max, so its range was inferred');
-  if (min > max) {
-    [min, max] = [max, min];
-    report?.('has min above max, so they were swapped');
-  } else if (min === max) {
-    max = min + 1;
-    report?.(`has an empty range, so ${min}-${max} is used`);
-  }
-  const explicitStep = raw[3];
-  const validStep = isFinite(explicitStep) && explicitStep > 0;
-  if (explicitStep !== undefined && !validStep) report?.('needs a positive step, so one was inferred');
-  const initial = Math.max(min, Math.min(max, seed));
-  if (initial !== seed) report?.(`has default ${seed} outside ${min}-${max}, so ${initial} is used`);
-  return { initial, min, max, step: validStep ? explicitStep : inferStep(min, max) };
 }
 
 /** Controls whose `type` field makes them a control rather than a folder. */

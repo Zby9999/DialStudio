@@ -54,7 +54,7 @@ export interface SourceApplyOptions {
 
 function sourceEdits(panelId: string): { paths: string[]; count: number; ruleEdit?: SeedRuleEdit } {
   const values = DialStore.getValues(panelId);
-  const defaults = DialStore.getDefaults(panelId);
+  const defaults = DialStore.getDefaults?.(panelId);
   if (!defaults) return { paths: [], count: 0 };
   const effective = DialStore.getEffectiveDefaults?.(panelId) ?? defaults;
   const controls = controlsByPath(DialStore.getPanel(panelId)?.controls ?? []);
@@ -447,6 +447,7 @@ export function createSourceApplyControl(panelId: string, options: () => SourceA
   let current: SourceActionsView | undefined;
   let offer: SourceActionFeedback | undefined;
   let offerValues: Record<string, DialValue> | undefined;
+  let offerRules: SeedRuleEdit['value'] | undefined;
   const listeners = new Set<() => void>();
   let stop: (() => void) | undefined;
 
@@ -461,6 +462,7 @@ export function createSourceApplyControl(panelId: string, options: () => SourceA
     if (copyShown?.offer && copyShown !== offer) {
       offer = copyShown;
       offerValues = DialStore.getValues(panelId);
+      offerRules = DialStore.getSeedRules?.(panelId);
     }
     const busy = !!entry?.busy;
     const disabled = !saveShown && !busy && countSourceEdits(panelId) === 0;
@@ -481,7 +483,8 @@ export function createSourceApplyControl(panelId: string, options: () => SourceA
   const onValues = () => {
     const k = key();
     const shown = k ? held.requests.get(k)?.shown.copy?.feedback : undefined;
-    if (k && shown?.offer && shown === offer && !sameDialValue(offerValues, DialStore.getValues(panelId))) show(k, { copy: undefined });
+    if (k && shown?.offer && shown === offer && (!sameDialValue(offerValues, DialStore.getValues(panelId)) ||
+        !sameDialValue(offerRules, DialStore.getSeedRules?.(panelId)))) show(k, { copy: undefined });
     else emit();
   };
 

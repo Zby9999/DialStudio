@@ -1,7 +1,11 @@
-import { sameRules, type SeedRuleEdit, type SeedRules } from '../seed';
+import { parseColor } from '../color';
+import { sliderRange } from '../numeric';
+import { sameRules, type SeedRuleEdit } from '../seed';
+import { generateSeed } from '../seed-rules';
+import type { DeclaredControl } from '../writer/protocol';
 import { fmtLiteral, objectQuote, Plan, removalRange, skip } from './emit';
 import { isObj } from './guards';
-import { UNKNOWN, evalStatic, findKey, keyName, unwrap, type Mod, type N, type Ref } from './module';
+import { hasUnknown, evalStatic, findKey, keyName, unwrap, type Mod, type N, type Ref } from './module';
 import { composite, isShared, outsideUses, sharedWhy, type Ctx, type Outcome } from './panel';
 
 // Only edit data literals. A statically evaluable expression may still be a
@@ -79,21 +83,50 @@ function update(ctx: Ctx, plan: Plan, mod: Mod, node: N, value: unknown, quote: 
   }
 }
 
-// The file validates the ranges and candidates. Check membership and
-// Pair locks again against what is actually in the module being edited.
-function checkTargets(ctx: Ctx, root: Ref, rules: SeedRules) {
-  const missing = new Set(Object.keys(rules));
+// Revalidate against today's source. The file might still describe a
+// wider slider range, an old option list or a different kind of control.
+function target(key: string, value: unknown): DeclaredControl {
+  if (typeof value === 'number' || (Array.isArray(value) && value.length <= 4 && typeof value[0] === 'number' && !hasUnknown(value))) {
+    const { min, max, step } = sliderRange(value);
+    return { type: 'slider', min, max, step };
+  }
+  if (typeof value === 'boolean') return { type: 'toggle' };
+  if (typeof value === 'string') return { type: parseColor(value) && value !== 'transparent' ? 'color' : 'text' };
+  if (isObj(value)) {
+    const { type, options, tokens } = value;
+    if (type === 'text') return { type };
+    if (type === 'spring' || type === 'easing') return { type: 'transition' };
+    if (type === 'color' && !hasUnknown(tokens)) return { type, allowedTokens: Array.isArray(tokens) ? tokens : undefined };
+    if ((type === 'select' || type === 'image') && Array.isArray(options) && !hasUnknown(options)) return { type, options };
+  }
+  return skip('cannot verify Seed target in source: ' + key);
+}
+
+function checkTargets(ctx: Ctx, root: Ref, { key, value }: SeedRuleEdit) {
+  const missing = new Set(Object.keys(value));
   if (!missing.size) return;
   const config = evalStatic(ctx.loader, root.mod, root.node);
   if (!isObj(config)) return skip('cannot verify Seed targets in a dynamic declaration');
-  for (const [key, control] of Object.entries(config)) {
+  const controls: Record<string, DeclaredControl> = { [key]: { type: 'seed', ruleVersion: 1 } };
+  for (const [name, control] of Object.entries(config)) {
     if (isObj(control) && control.type === 'pair' && isObj(control.of)) {
       const members = Object.keys(control.of).filter(member => missing.has(member));
-      if (members.length > 1 && (control.lock === 'locked' || control.lock === UNKNOWN)) return skip('a locked Pair can have a Seed rule for only one member');
-      for (const member of members) missing.delete(member);
-    } else if (control !== UNKNOWN) missing.delete(key);
+      if (members.length > 1 && control.lock !== undefined && control.lock !== 'unlocked') {
+        return skip('a locked Pair can have a Seed rule for only one member');
+      }
+      for (const member of members) {
+        const raw = control.of[member];
+        controls[member] = target(member, Array.isArray(control.range) && typeof raw === 'number' ? [raw, ...control.range] : raw);
+        missing.delete(member);
+      }
+    } else if (missing.delete(name)) controls[name] = target(name, control);
   }
   if (missing.size) return skip('cannot verify Seed targets in source: ' + [...missing].join(', '));
+  try {
+    generateSeed(controls, ctx.defaults, { override: value });
+  } catch (error) {
+    return skip('invalid Seed rules for the current source: ' + String(error));
+  }
 }
 
 export function writeSeedRules(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], edit: SeedRuleEdit): Outcome {
@@ -122,7 +155,7 @@ export function writeSeedRules(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], ed
   const prop = fields.get('rules');
   if (prop && (prop.type !== 'ObjectProperty' || !literal(prop.value))) return skip('the Seed rules are shared or dynamic, expected a literal map');
   const current = prop ? evalStatic(ctx.loader, mod, prop.value) : {};
-  checkTargets(ctx, root, edit.value);
+  checkTargets(ctx, root, edit);
   if (sameRules(current, edit.value)) {
     ctx.loader.host.dependOn?.(mod.file);
     return { strategy: 'derived', note: 'source already declares these rules' };

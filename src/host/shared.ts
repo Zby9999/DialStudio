@@ -266,11 +266,10 @@ export async function saveRequest(request: ApplyRequest, host: WritingHost, logg
   // Legacy clients have no selection. A named page keeps the identity it
   // mounted with, even if the same address is still used by another Work.
   const checkWork = () => {
-    if (request.kind === 'panel') checkSettled(host.files.root, work, request.id);
-    if (work === undefined) return;
-    if (typeof work !== 'string' || !loadStudio(host.files.root, { required: true }).works.some(entry => entry.id === work)) {
+    if (work !== undefined && (typeof work !== 'string' || !loadStudio(host.files.root, { required: true }).works.some(entry => entry.id === work))) {
       throw new Error(`Work ${JSON.stringify(work)} is no longer listed.`);
     }
+    if (request.kind === 'panel') checkSettled(host.files.root, work, request.id);
   };
   const checkRules = (edit: ApplyEdit) => checkRuleEdit(host.files.root, work, request.id, edit);
   let result: ApplyResult;

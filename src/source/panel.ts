@@ -2,6 +2,7 @@
 import { Plan, Skip, skip, fmtNumber, fmtString, fmtLiteral, fmtKey, quoteOf, objectQuote, decimalsForStep, usesAsConst, lineStart } from './emit';
 import { derefNode, evalStatic, findKey, hasUnknown, keyName, unwrap, UNKNOWN, children, lookupBinding, refIndex, isTopLevel, enclosingBindings, keyPathTo, memberPathOf, lineOf, type Binding, type CallSite, type Loader, type Mod, type N, type Ref, type Static } from './module';
 import { isNum, isObj } from './guards';
+import { sliderRange } from '../numeric';
 import { referencedToken } from '../color-reference';
 import { lockedPairProblem, lockState } from '../pair';
 import { isSeed, SEED_RANGE, type SeedRules } from '../seed';
@@ -123,17 +124,6 @@ export function usersFrom(uses: Use[]) {
 }
 
 // ---------- DialKit semantics needed for `expected` checks ----------
-// Copies of DialStore's private inferRange / sliderRange / configDefaultValue, kept here so the Node bundle does
-// not pull in the store.
-
-function inferRange(v: number) {
-  if (v >= 0 && v <= 1) return { min: 0, max: 1 };
-  if (v >= 0 && v <= 10) return { min: 0, max: v * 3 || 10 };
-  if (v >= 0 && v <= 100) return { min: 0, max: v * 3 || 100 };
-  if (v >= 0) return { min: 0, max: v * 3 || 1000 };
-  return { min: v * 3, max: -v * 3 };
-}
-
 const firstOption = (o: unknown) => Array.isArray(o) ? (o.length ? (isObj(o[0]) ? o[0].value : o[0]) : '') : UNKNOWN;
 
 /** DialStore's default for a statically evaluated control declaration (configDefaultValue + sliderRange). */
@@ -141,14 +131,8 @@ export function controlDefault(v: Static): Static {
   if (v === UNKNOWN) return UNKNOWN;
   if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') return v;
   if (Array.isArray(v)) {
-    const [d, lo, hi] = v;
-    if (!isNum(d)) return UNKNOWN;
-    const inf = inferRange(d);
-    let min = isNum(lo) ? lo : lo === UNKNOWN ? UNKNOWN : inf.min, max = isNum(hi) ? hi : hi === UNKNOWN ? UNKNOWN : inf.max;
-    if (min === UNKNOWN || max === UNKNOWN) return UNKNOWN;
-    if ((min as number) > (max as number)) [min, max] = [max, min];
-    else if (min === max) max = (min as number) + 1;
-    return Math.max(min as number, Math.min(max as number, d));
+    if (!isNum(v[0]) || v[1] === UNKNOWN || v[2] === UNKNOWN) return UNKNOWN;
+    return sliderRange(v).initial;
   }
   if (!isObj(v)) return UNKNOWN;
   const pick = (k: string, fallback: Static) => (v[k] === UNKNOWN ? UNKNOWN : v[k] ?? fallback);
