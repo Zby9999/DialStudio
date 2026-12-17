@@ -11,7 +11,7 @@
 //   - the reply (paths relative to the project) and the terminal lines.
 import fs from 'node:fs';
 import path from 'node:path';
-import { checkRuleEdit } from './seed-rules';
+import { checkRuleEdit, checkSettled } from './seed-rules';
 import { publishSubjects } from '../writer/subject-publication';
 import { loadStudio } from '../studio/manifest';
 import { applyToSource, isNum, isObj } from '../source';
@@ -266,6 +266,7 @@ export async function saveRequest(request: ApplyRequest, host: WritingHost, logg
   // Legacy clients have no selection. A named page keeps the identity it
   // mounted with, even if the same address is still used by another Work.
   const checkWork = () => {
+    if (request.kind === 'panel') checkSettled(host.files.root, work, request.id);
     if (work === undefined) return;
     if (typeof work !== 'string' || !loadStudio(host.files.root, { required: true }).works.some(entry => entry.id === work)) {
       throw new Error(`Work ${JSON.stringify(work)} is no longer listed.`);

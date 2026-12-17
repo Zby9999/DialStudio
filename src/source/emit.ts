@@ -47,7 +47,10 @@ export const fmtKey = (k: string, q: string) => (IDENT.test(k) ? k : fmtString(k
 
 /** Plain data as source text (synthesized declarations). Numbers get `decimals` when given. */
 export function fmtLiteral(v: unknown, q: string, decimals?: number | 'exact'): string {
-  if (typeof v === 'number') return decimals === 'exact' && Number.isFinite(v) ? String(v) : fmtNumber(v, decimals === 'exact' ? undefined : decimals);
+  if (typeof v === 'number') {
+    if (decimals !== 'exact') return fmtNumber(v, decimals);
+    return Number.isFinite(v) ? String(v) : skip('expected a finite number');
+  }
   if (typeof v === 'boolean') return String(v);
   if (typeof v === 'string') return fmtString(v, q);
   if (Array.isArray(v)) return '[' + v.map((x) => fmtLiteral(x, q, decimals)).join(', ') + ']';

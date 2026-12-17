@@ -67,6 +67,7 @@ try {
   refuse('const shared = ' + seed + '; console.log(shared);\n' + original.replace(seed, 'shared'), /also read|shared/);
   refuse(original.replace(seed, "{ type: 'seed', rules: { blur: true } }"), /rules changed/);
   refuse(original.replace(seed, "{ ...base, type: 'seed' }"), /spread/);
+  refuse(original.replace('blur: [4, 0, 20]', 'other: [4, 0, 20]'), /blur/);
   const other = path.join(project, 'dialstudio/works/other');
   fs.mkdirSync(other);
   fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
@@ -75,6 +76,37 @@ try {
   fs.copyFileSync(file, path.join(other, 'backdrop.json'));
   ok('variants', 'backdrop', 'set', 'blur=11', '--work', 'other');
   refuse(original, /Work.*other/);
+  ok('variants', 'backdrop', 'set', 'blur=10', '--work', 'other');
+  const sibling = path.join(other, 'backdrop.json');
+  const untouched = fs.readFileSync(sibling, 'utf8');
+  ok('save', 'backdrop');
+  assert.equal(fs.readFileSync(sibling, 'utf8'), untouched);
+  const sharedSource = source();
+  ok('save', 'backdrop', '--work', 'other');
+  assert.equal(source(), sharedSource);
+  assert.equal(JSON.parse(fs.readFileSync(sibling)).seedRules, undefined);
+  assert.match(ok('save', 'backdrop', '--work', 'other'), /nothing to save/);
+  // Switch back to a single Work for edits that change the shared range.
+  fs.writeFileSync(path.join(project, 'dialstudio/studio.json'), JSON.stringify({
+    works: [{ id: 'default', title: 'default', url: '/' }],
+  }));
+  fs.writeFileSync(module, original.replace(seed, "{ rules: { blur: { oneOf: [10] } } /* first\nsecond */, type: 'seed', default: 7 }"));
+  ok('variants', 'backdrop', 'drop', 'blur');
+  ok('save', 'backdrop');
+  assert.equal(source(), original.replace(seed, "{ /* first\nsecond */ type: 'seed', default: 7 }"));
+  ok('add', 'backdrop.padding', 'pair', 'left=4', 'right=4', '0', '64', '--label', '间距', '--names', '左,右', '--lock');
+  ok('variants', 'backdrop', 'set', 'left=10', 'right=10');
+  const unlocked = source();
+  refuse(unlocked.replace("lock: 'unlocked'", "lock: 'locked'"), /locked Pair/);
+  fs.writeFileSync(module, unlocked);
+  ok('save', 'backdrop');
+  const annotated = source().replace('left: { oneOf: [10] }, right: { oneOf: [10] }',
+    'left: { oneOf: [10] },\n    // Right margin\n    right: { oneOf: [10] }');
+  assert.match(annotated, /Right margin/);
+  fs.writeFileSync(module, annotated);
+  ok('variants', 'backdrop', 'drop', 'left');
+  ok('save', 'backdrop');
+  assert.match(source(), /\n    \/\/ Right margin\n    right: \{ oneOf: \[10\] \}/);
   console.log('Seed rule insertion, updates, removal and safe refusals passed');
 } finally {
   fs.rmSync(project, { recursive: true, force: true });

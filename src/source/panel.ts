@@ -4,7 +4,7 @@ import { derefNode, evalStatic, findKey, hasUnknown, keyName, unwrap, UNKNOWN, c
 import { isNum, isObj } from './guards';
 import { referencedToken } from '../color-reference';
 import { lockedPairProblem, lockState } from '../pair';
-import { isSeed, SEED_RANGE } from '../seed';
+import { isSeed, SEED_RANGE, type SeedRules } from '../seed';
 import type { ApplyEdit, Strategy, WireControl } from './types';
 
 export interface Outcome { strategy: Strategy; note?: string }
@@ -792,7 +792,7 @@ function certainKey(ctx: Ctx, obj: Ref, name: string, label: string): { pos: Ref
  * at the first edit that can't be written, so the caller writes all of them or none: a lock saved without its values
  * (or the other way round) could leave a pair that starts locked with two different defaults, which the page refuses.
  */
-export function writePair(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], pairKey: string, edits: ApplyEdit[], savedRules?: object): Map<ApplyEdit, Outcome> {
+export function writePair(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], pairKey: string, edits: ApplyEdit[], savedRules?: SeedRules): Map<ApplyEdit, Outcome> {
   const at = certainKey(ctx, root, pairKey, `the pair "${pairKey}"`);
   const decl = container(ctx, at.pos, [...chain, ...at.refs], `the pair "${pairKey}"`);
   const declared = evalStatic(ctx.loader, decl.ref.mod, decl.ref.node);
@@ -806,12 +806,9 @@ export function writePair(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], pairKey
     const members = declared.of;
     const keys = Object.keys(members);
     const next = keys.map(key => edits.find(edit => edit.path === key)?.value ?? controlDefault(members[key]));
-    const problem = lockedPairProblem(keys, next);
+    const problem = lockedPairProblem(keys, next, savedRules);
     if (problem) return skip(problem);
-    if (savedRules) {
-      const conflict = lockedPairProblem(keys, next, savedRules);
-      if (conflict) return skip(conflict);
-    } else for (const control of Object.values(config)) {
+    for (const control of savedRules ? [] : Object.values(config)) {
       if (control === UNKNOWN || (isObj(control) && control.type === UNKNOWN)) {
         return skip('cannot verify Seed rules for a locked Pair in a dynamic declaration');
       }

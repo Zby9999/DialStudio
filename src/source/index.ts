@@ -1,6 +1,7 @@
 /** Apply to source: write values tuned in the DialKit panel back into the file that declares the panel. */
 import { Plan, Session, Skip, objectQuote, quoteOf } from './emit';
-import { DECLARING, Loader, UNKNOWN, evalStatic, findCallSites, keyName, lineOf, unwrap, derefNode, type CallSite, type N, type Static } from './module';
+import type { SeedRuleEdit, SeedRules } from '../seed';
+import { parseModule, DECLARING, Loader, UNKNOWN, evalStatic, findCallSites, keyName, lineOf, unwrap, derefNode, type CallSite, type N, type Static } from './module';
 import { PairSkip, collectUses, container, controlDefault, near, usersFrom, validate, writeConfigPath, writePair, type Ctx, type Outcome } from './panel';
 import { isObj } from './guards';
 import { writeSeedRules } from './seed-rules';
@@ -90,7 +91,7 @@ function pickSite(loader: Loader, sites: CallSite[], defaults: Record<string, un
   return clean.length === 1 ? { site: clean[0] } : { clean };
 }
 
-export async function applyToSource(request: ApplyRequest, host: SourceHost, checkRules?: (edit: ApplyEdit) => void): Promise<ApplyResult> {
+export async function applyToSource(request: ApplyRequest, host: SourceHost, checkRules?: (edit: ApplyEdit) => SeedRuleEdit): Promise<ApplyResult> {
   const edits = Array.isArray(request?.edits) ? request.edits : [];
   const skipAll = (reason: string, site?: CallSite): ApplyResult => ({
     files: [], results: edits.map((e) => ({ path: String(e?.path), status: 'skipped', reason })),
@@ -170,12 +171,14 @@ export async function applyToSource(request: ApplyRequest, host: SourceHost, che
     }
   };
 
+  let rules: SeedRuleEdit | undefined;
   const valid = edits.filter((e) => {
     try {
       if (!e || typeof e.path !== 'string' || !isObj(e.control)) throw new Skip('malformed edit');
       if (e.control.type === 'seedRules') {
-        if (request.kind !== 'panel' || !/^[^.]+\.rules$/.test(e.path) || !isObj(e.expected) || !isObj(e.value)) throw new Skip('malformed Seed rule edit');
-        try { checkRules?.(e); } catch (error) { throw new Skip(error instanceof Error ? error.message : String(error)); }
+        if (request.kind !== 'panel' || !checkRules || rules) throw new Skip('malformed Seed rule edit');
+        if (site.id !== request.id) throw new Skip('cannot verify the Subject key of a dynamic declaration');
+        try { rules = checkRules(e); } catch (error) { throw new Skip(error instanceof Error ? error.message : String(error)); }
         if (shareNote || root.note) throw new Skip(shareNote ?? root.note);
       } else validate(e);
       return true;
@@ -188,11 +191,12 @@ export async function applyToSource(request: ApplyRequest, host: SourceHost, che
   if (request.kind === 'panel') {
     // A pair's lock and its two values are written together or not at all (writePair).
     const pairs = new Map<string, typeof valid>();
-    let savedRules: object | undefined;
+    let savedRules: SeedRules | undefined;
     for (const e of valid) {
-      if (e.control.type === 'seedRules') {
-        attempt([e], plan => new Map([[e, writeSeedRules(ctx, plan, root.ref, root.chain, e)]]));
-        if (byEdit.get(e)?.status === 'written') savedRules = e.value as object;
+      if (e.control.type === 'seedRules' && rules) {
+        const edit = rules;
+        attempt([e], plan => new Map([[e, writeSeedRules(ctx, plan, root.ref, root.chain, edit)]]));
+        if (byEdit.get(e)?.status === 'written') savedRules = edit.value;
         continue;
       }
       const pair = e.control.type === 'pair' ? e.path : e.control.pair;
@@ -214,8 +218,16 @@ export async function applyToSource(request: ApplyRequest, host: SourceHost, che
   } else {
     for (const unit of timelineWork(ctx, root, valid, (e, reason) => record(e, reason, null))) attempt(unit.edits, unit.run);
   }
+  const files = session.finish();
+  if (rules) {
+    try {
+      for (const { file, text } of files) parseModule(file, text);
+    } catch {
+      return skipAll('cannot safely apply the Seed rules without breaking source syntax', site);
+    }
+  }
   return {
-    files: session.finish(),
+    files,
     results: edits.map((e) => byEdit.get(e) ?? { path: String(e?.path), status: 'skipped', reason: 'nothing to write' }),
     site: { file: site.mod.file, line: lineOf(site.mod.text, site.node.start) },
   };

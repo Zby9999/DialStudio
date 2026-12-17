@@ -1,9 +1,8 @@
-import { sameRules } from '../seed';
+import { sameRules, type SeedRuleEdit, type SeedRules } from '../seed';
 import { fmtLiteral, objectQuote, Plan, removalRange, skip } from './emit';
 import { isObj } from './guards';
-import { evalStatic, findKey, keyName, unwrap, type Mod, type N, type Ref } from './module';
+import { UNKNOWN, evalStatic, findKey, keyName, unwrap, type Mod, type N, type Ref } from './module';
 import { composite, isShared, outsideUses, sharedWhy, type Ctx, type Outcome } from './panel';
-import type { ApplyEdit } from './types';
 
 // Only edit data literals. A statically evaluable expression may still be a
 // reference to another author's data or contain code that must keep running.
@@ -36,21 +35,69 @@ function replace(plan: Plan, mod: Mod, range: { start: number; end: number }, te
   plan.replace(mod, range, ownLine && prefix ? indent + prefix.trimEnd() + mod.eol + text : prefix + text);
 }
 
+// A comment or line break can separate a property from its comma. Only
+// consume a real separator, never punctuation inside a comment.
+function remove(plan: Plan, mod: Mod, obj: N, prop: N, previousRemoved = false) {
+  const range = removalRange(mod.text, obj, prop);
+  const trivia = /\s+|\/\*[\s\S]*?\*\/|\/\/[^\n]*/y;
+  let cursor = prop.end;
+  trivia.lastIndex = cursor;
+  while (trivia.test(mod.text)) cursor = trivia.lastIndex;
+  if ((previousRemoved || mod.text[cursor] === ',') && mod.text[range.start] === ',') range.start = prop.start;
+  if (mod.text[cursor] === ',') {
+    cursor++;
+    while (mod.text[cursor] === ' ' || mod.text[cursor] === '\t') cursor++;
+    range.end = Math.max(range.end, cursor);
+  }
+  replace(plan, mod, range, '');
+}
+
 function update(ctx: Ctx, plan: Plan, mod: Mod, node: N, value: unknown, quote: string) {
   const n = unwrap(node)!;
   if (sameRules(evalStatic(ctx.loader, mod, n), value)) return;
-  if (n.type === 'ObjectExpression' && isObj(value) && n.properties.length === Object.keys(value).length &&
-      n.properties.every((p: N) => Object.hasOwn(value, keyName(p)!))) {
-    for (const p of n.properties) update(ctx, plan, mod, p.value, value[keyName(p)!], quote);
-  } else if (n.type === 'ArrayExpression' && Array.isArray(value) && n.elements.length === value.length) {
+  if (n.type === 'ObjectExpression' && isObj(value)) {
+    const props: N[] = n.properties;
+    const retained = props.filter(p => Object.hasOwn(value, keyName(p)!));
+    if (retained.length) {
+      let removed = false;
+      for (const p of props) {
+        const key = keyName(p)!;
+        if (Object.hasOwn(value, key)) update(ctx, plan, mod, p.value, value[key], quote);
+        else remove(plan, mod, n, p, removed);
+        removed = !Object.hasOwn(value, key);
+      }
+      for (const [key, entry] of Object.entries(value)) {
+        if (!retained.some(p => keyName(p) === key)) plan.insert(mod, n, key, fmtLiteral(entry, quote, 'exact'), retained.at(-1));
+      }
+      return;
+    }
+  }
+  if (n.type === 'ArrayExpression' && Array.isArray(value) && n.elements.length === value.length) {
     value.forEach((v, i) => update(ctx, plan, mod, n.elements[i], v, quote));
   } else {
     replace(plan, mod, n, fmtLiteral(value, quote, 'exact'));
   }
 }
 
-export function writeSeedRules(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], edit: ApplyEdit): Outcome {
-  const [key] = edit.path.split('.');
+// The file validates the ranges and candidates. Check membership and
+// Pair locks again against what is actually in the module being edited.
+function checkTargets(ctx: Ctx, root: Ref, rules: SeedRules) {
+  const missing = new Set(Object.keys(rules));
+  if (!missing.size) return;
+  const config = evalStatic(ctx.loader, root.mod, root.node);
+  if (!isObj(config)) return skip('cannot verify Seed targets in a dynamic declaration');
+  for (const [key, control] of Object.entries(config)) {
+    if (isObj(control) && control.type === 'pair' && isObj(control.of)) {
+      const members = Object.keys(control.of).filter(member => missing.has(member));
+      if (members.length > 1 && (control.lock === 'locked' || control.lock === UNKNOWN)) return skip('a locked Pair can have a Seed rule for only one member');
+      for (const member of members) missing.delete(member);
+    } else if (control !== UNKNOWN) missing.delete(key);
+  }
+  if (missing.size) return skip('cannot verify Seed targets in source: ' + [...missing].join(', '));
+}
+
+export function writeSeedRules(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], edit: SeedRuleEdit): Outcome {
+  const { key } = edit;
   const hit = findKey(ctx.loader, root.mod, root.node, key);
   if (hit.where !== 'prop' || !hit.certain || hit.prop.type !== 'ObjectProperty' || hit.prop.computed) {
     return skip('cannot safely change a Seed supplied by a spread or dynamic declaration');
@@ -75,12 +122,16 @@ export function writeSeedRules(ctx: Ctx, plan: Plan, root: Ref, chain: Ref[], ed
   const prop = fields.get('rules');
   if (prop && (prop.type !== 'ObjectProperty' || !literal(prop.value))) return skip('the Seed rules are shared or dynamic, expected a literal map');
   const current = prop ? evalStatic(ctx.loader, mod, prop.value) : {};
+  checkTargets(ctx, root, edit.value);
+  if (sameRules(current, edit.value)) {
+    ctx.loader.host.dependOn?.(mod.file);
+    return { strategy: 'derived', note: 'source already declares these rules' };
+  }
   if (!sameRules(current, edit.expected)) return skip('the source Seed rules changed since the page loaded');
   const quote = objectQuote(node, ctx.quote);
-  if (!isObj(edit.value)) return skip('expected a Seed rule map');
   if (!Object.keys(edit.value).length) {
     if (!prop) return skip('the Seed already has no rules');
-    replace(plan, mod, removalRange(mod.text, node, prop), '');
+    remove(plan, mod, node, prop);
   } else if (prop) {
     update(ctx, plan, mod, prop.value, edit.value, quote);
   } else {

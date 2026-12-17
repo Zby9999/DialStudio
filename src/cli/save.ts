@@ -14,7 +14,7 @@
 // skipped silently. Its default stays what it was, in the source and in the file.
 import { checkRuleEdit } from '../host/seed-rules';
 import { currentSeed, provisional } from './seed';
-import { saveable, seedRuleEdit, type SeedRules } from '../seed';
+import { saveable, savedEdits, seedRuleEdit, type SeedRules } from '../seed';
 import path from 'node:path';
 import { applyToSource, type ApplyEdit, type ApplyResultEntry, type WireControl } from '../source';
 import { DECLARING, Loader, findCallSites, lineOf } from '../source/module';
@@ -108,9 +108,9 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
     result.site = timeline;
   }
   const written = entries.filter((entry) => entry.status === 'written');
-  const savedRules = rules && written.some(entry => entry.path === rules.path);
+  const saved = savedEdits(written.map(entry => entry.path), rules);
   const nextDefaults: Record<string, Json> = { ...defaults };
-  for (const entry of written) if (entry.path !== rules?.path) nextDefaults[entry.path] = values[entry.path];
+  for (const key of saved.values) nextDefaults[key] = values[key];
   // The declaration the file mirrors names a pair's starting lock state, which is the lock's default.
   const declared = structuredClone(subject.file.declared);
   for (const entry of written) {
@@ -120,11 +120,11 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
   if (written.length) {
     try {
       const file: Subject['file'] = { ...subject.file, defaults: nextDefaults, ...(declared === undefined ? {} : { declared }) };
-      if (seed && savedRules) {
-        const mirrored = (declared as { controls: Record<string, Record<string, Json>> }).controls[seed.key];
+      if (saved.rules) {
+        const mirrored = (declared as { controls: Record<string, Record<string, Json>> }).controls[saved.rules.key];
         delete file.seedRules;
-        if (Object.keys(rules.value).length) {
-          mirrored.rules = rules.value as Json;
+        if (Object.keys(saved.rules.value).length) {
+          mirrored.rules = saved.rules.value as Json;
           mirrored.ruleVersion = 1;
         } else {
           delete mirrored.rules;
@@ -150,7 +150,7 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
       }
       const edit = { file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' };
       await writeSubjectChanges(work, [edit], () => {
-        if (savedRules) checkRules(rules);
+        if (saved.rules) checkRules(saved.rules);
         checkUnchanged(subject, `saving ${subject.key}`);
       }, { host, sources: result.files });
       subject.file = file;

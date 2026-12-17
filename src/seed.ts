@@ -58,7 +58,7 @@ export function seedRuleEdit(key: string, source: SeedRules | undefined, overrid
   if (override === undefined) return;
   const expected = source ?? {};
   if (sameRules(expected, override)) return;
-  return { path: key + '.rules', control: { type: 'seedRules' }, expected, value: override };
+  return { key, path: key + '.rules', control: { type: 'seedRules' }, expected, value: override } as const;
 }
 
 /** Object order is immaterial. Candidate order is part of the sampling algorithm. */
@@ -67,4 +67,14 @@ export function sameRules(a: unknown, b: unknown): boolean {
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
   return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) =>
     Object.prototype.hasOwnProperty.call(b, key) && sameRules(value, (b as Record<string, unknown>)[key]));
+}
+
+export type SeedRuleEdit = NonNullable<ReturnType<typeof seedRuleEdit>>;
+
+/** Rule paths are report entries only. Never add one to the value defaults. */
+export function savedEdits(paths: string[], edit?: SeedRuleEdit) {
+  return {
+    values: paths.filter(path => path !== edit?.path),
+    rules: edit && paths.includes(edit.path) ? edit : undefined,
+  };
 }

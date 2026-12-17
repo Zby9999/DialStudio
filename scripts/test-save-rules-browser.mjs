@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { createFsHost, saveRequest } from '../dist/host/index.js';
 import { dialkit } from '../dist/vite/index.js';
 import { dialstudio, until } from './lib/host-checks.mjs';
 
@@ -99,6 +100,18 @@ try {
   const pending = spawnSync(process.execPath, [cli, 'save', '--all'], { cwd: project, encoding: 'utf8' });
   assert.equal(pending.status, 1);
   assert.match(pending.stderr, /derive pending.*page/i);
+  assert.equal(source(), original.replace('[30]', '[73]'));
+  // A sidebar request can already be in flight when the CLI leaves a
+  // callback pending. Neither its ordinary edit nor its rules may land.
+  const { defaults, declared, seedRules } = read();
+  const reply = await saveRequest({
+    kind: 'panel', name: 'Ink', id: 'ink', defaults,
+    edits: [
+      { path: 'pattern', expected: 7, value: 8, control: { type: 'seed' } },
+      { path: 'pattern.rules', expected: declared.controls.pattern.rules, value: seedRules, control: { type: 'seedRules' } },
+    ],
+  }, createFsHost(project), console);
+  assert.match(reply.error, /derive pending.*page/i);
   assert.equal(source(), original.replace('[30]', '[73]'));
   await exercise(false);
   assert.deepEqual(errors, []);

@@ -5,7 +5,7 @@
 // what both buttons show: words, icons, timing, and the result held across a
 // remount or reload. source-actions.ts renders them.
 import { lockedPairProblem } from './pair';
-import { saveable, seedRuleEdit } from './seed';
+import { saveable, savedEdits, seedRuleEdit, type SeedRuleEdit } from './seed';
 import { DialStore, sameDialValue } from './store/DialStore';
 import { callListeners, pageSingleton } from './store/shared';
 import type { ControlMeta, DialValue } from './store/DialStore';
@@ -52,7 +52,7 @@ export interface SourceApplyOptions {
   normalizeCopy?: (values: Record<string, DialValue>) => Record<string, DialValue>;
 }
 
-function sourceEdits(panelId: string): { paths: string[]; count: number; ruleEdit?: ReturnType<typeof seedRuleEdit> } {
+function sourceEdits(panelId: string): { paths: string[]; count: number; ruleEdit?: SeedRuleEdit } {
   const values = DialStore.getValues(panelId);
   const defaults = DialStore.getDefaults(panelId);
   if (!defaults) return { paths: [], count: 0 };
@@ -148,9 +148,8 @@ export async function applyPanelToSource(panelId: string, options: SourceApplyOp
       // Before anything else is awaited: the file's hot update is already on its way,
       // and must find the new defaults in place.
       if (written.length) {
-        const applied = written.filter(path => path !== ruleEdit?.path);
-        DialStore.markApplied(panelId, Object.fromEntries(applied.map(path => [path, values[path]])),
-          ruleEdit && written.includes(ruleEdit.path) ? ruleEdit.value : undefined);
+        const saved = savedEdits(written, ruleEdit);
+        DialStore.markApplied(panelId, Object.fromEntries(saved.values.map(path => [path, values[path]])), saved.rules?.value);
       }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
