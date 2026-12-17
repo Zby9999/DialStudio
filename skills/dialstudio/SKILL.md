@@ -1,11 +1,23 @@
 ---
 name: dialstudio
-description: Add, change, organize or save the tuning controls of a project that uses Dialstudio (a `dialstudio/` folder, `useDialKit`, `createDialKit`, the `dialstudio` command). Use when the user asks for a parameter, slider, colour, toggle, pair or play bar to tune something on the page, asks where something is tuned, asks to tidy the sidebar, asks to set Dialstudio up (装上 Dialstudio), or says 保存 / save.
+description: Guide Variants style exploration (探索风格, 换一批, 收窄范围) with adjustable Seed ranges, compare Covers and refine a starting point. Add, change, organize or save the tuning controls of a project that uses Dialstudio (a `dialstudio/` folder, `useDialKit`, `createDialKit`, the `dialstudio` command). Use when the user asks for a parameter, slider, colour, toggle, pair or play bar to tune something on the page, asks where something is tuned, asks to tidy the sidebar, asks to set Dialstudio up (装上 Dialstudio), or says 保存 / save.
 ---
 
 # Dialstudio
 
-Dialstudio puts a sidebar beside the page. A **Subject** (one thing on screen) holds **Sections** (one level, never nested), a Section holds **controls**. Code declares only keys, types, ranges and defaults; current values, Sections, labels and hints live in `dialstudio/works/default/<subject>.json`. Every change goes through the `dialstudio` command line ([commands.md](commands.md)); a running page follows at once.
+**Variants** is the strip below the stage. Each Cover shows a repeatable combination of settings generated from a Seed within ranges you choose. Let the user browse styles in one **Work**, pick a starting point and fine-tune it. Use separate **Works** for independent pages or compositions to compare side by side in Multiview. Use a **Select** for a short list of named options.
+
+A **Subject** is one thing on screen. It groups controls into one level of **Sections**. Code declares keys, types, ranges and defaults. The [CLI](commands.md) manages current values, labels, hints, Sections and rule overrides in `dialstudio/works/<work>/<subject>.json`.
+
+## Guide a Variants session
+
+1. **Choose what should vary.** Run `dialstudio list` for the intended Work. Pick 3–6 controls that change the character of the image. For lettering, try size, spacing and weight. Leave positioning alone if moving the text might crop it.
+2. **Set safe limits.** Use at most one Seed per Subject. Start with [rules on existing keys](commands.md#variants). For coordinated palettes or shapes, use a pure synchronous `derive(seed)` in the declaration. Its valid values win over rules. For a Pair declared locked, target one member for both.
+3. **Show the range.** Run `dialstudio variants ink --sample 7,8,9` for the Ink example. Explain what varies and invite a comparison. “Size runs from 20 to 44 px in steps of 2, spacing is 0, 2 or 4 px, and weight is 400 or 700. Hover over 7 and 9. Which spacing reads better?” Pause motion to compare at the same time.
+4. **Refine one round at a time.** For smaller type, try `dialstudio variants ink set 'size=24..32/2'`. To stop varying weight, use `dialstudio variants ink drop weight` for its declared default or `dialstudio variants ink set 'weight=700'` for a specific target. Use `set --replace --rules` with a complete JSON map to swap dimensions or `dialstudio variants ink clear` to follow source again. Repeat the sample and describe what changed. These edits update Covers and live previews for this Work without editing source or reloading. Pass the same `--work` throughout a named Work session.
+5. **Let the user choose.** Hover previews without selecting. Click a Cover, then tune the selected result. Only the current Seed combination and its tuning persist. Returning through Variants recalls other choices in this tab. A CLI Seed switch starts from defaults across the Work. [Save](#defaults-and-saving) only on request.
+
+Samples omit page callbacks. Check `dialstudio get ink.size --json` after selecting. If `derivePending` is true, open the development page and check again. The dot, 12 CSS px drag Detent and reset follow `effectiveDefault`.
 
 ## Adding a control
 
@@ -86,25 +98,9 @@ Check the user's wording before changing an existing control. Include the outcom
 - **Label**: short and natural, what the user would call it, Chinese for controls, Sections, options and pair value names, English for Subjects. Widths in CJK characters (a Latin letter about 0.6): control 7, option 11, a pair's value name 5, Subject 18, action button 20, Section 22 (`LABEL_LIMITS` in `src/label-limits.ts`, measured in `docs/label-limits.md`). Each limit is only what fits: write the shortest natural label. Each value name of a pair says on its own what it is (上边距, not 上).
 - **Hint**: every explanation, unit or caveat goes in `--hint`, never in the label.
 
-## Seed choices
-
-Use [the Seed commands](commands.md#seed-choices) to declare rules on existing flat keys. For coordinated values add a pure synchronous `derive` to the Seed declaration in code. With an unlocked Pair named `padding` whose members are `left` and `right` in 0–32, and a color control `tint` allowing the page's `--brand` token, this declaration generates both sides and keeps the color reference.
-
-```js
-const pattern = {
-  type: "seed", default: 7,
-  rules: { left: { oneOf: [8, 16] }, tint: { oneOf: ["var(--brand)"] } },
-  derive: seed => ({ right: 8 + (seed & 7) }),
-};
-```
-
-Use `pattern` in the Subject config. A Pair declared locked takes a rule for one member only. Switching a Seed keeps sibling Seeds and changes the whole Work's choice. Hover over a Cover to compare without selecting. Switching back in Variants recalls edits for that complete choice in this tab. Only the current choice reaches disk.
-
-Inspect `dialstudio get ink.left --json` for the current value, declared `default` and `effectiveDefault`. The dot and 12 CSS px Detent follow the effective default. Reset restores it in one undo step. When `derivePending` is true, open the development page to finish the callback and check again before reporting results or saving. Explicit edits survive that calculation.
-
 ## Defaults and saving
 
-Changes to values go through `dialstudio set`; they are current values and never touch defaults. Run `dialstudio save <subject>` (or `--all`) only when the user asks to save. A changed Seed is eligible. Other tuning must differ from both declared and effective defaults. Generated controls keep their Seed targets after Save. Report the `saved` lines and every `not saved:` line with its reason.
+Use `dialstudio set` for tuning. Only when asked, run `dialstudio save <subject>` (or `--all` for all Subjects). Save can change shared source rules, a changed Seed and tuning that differs from both declared and effective defaults. A successful rule edit removes this Work’s override. Report saved items and every refusal with its reason. Never change another Work to bypass a conflict.
 
 ## Installing
 

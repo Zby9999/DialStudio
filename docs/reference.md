@@ -46,24 +46,23 @@ The example generates size 38 at Seed 7 and 32 at Seed 8. The event handler then
 dialstudio set ink.pattern 8 ink.size 52 --json
 dialstudio get ink.size --json
 dialstudio get ink --json
-dialstudio save ink
 ```
 
-Run Save after the page finishes generation. The CLI uses mirrored rules without executing project code. A changed selection with a callback can report `derivePending: true`. Its provisional `seedState.pending.explicitKeys` preserves explicit edits, even when they equal a provisional result. Open the development page to run the callback and clear pending. Inspect `default`, `effectiveDefault` and `value` with `get ink.size --json`. Save can write Seed 8 and size 52 while the generated target stays 32. A generated value alone is ineligible.
+Only on request, run `dialstudio save ink` after the page finishes generation. The CLI uses mirrored rules without executing project code. A changed selection with a callback can report `derivePending: true`. Its provisional `seedState.pending.explicitKeys` preserves explicit edits, even when they equal a provisional result. Open the development page to run the callback and clear pending. Inspect `default`, `effectiveDefault` and `value` with `get ink.size --json`. Save can write Seed 8 and size 52 while the generated target stays 32. A generated value alone is ineligible.
 
 #### Variants
 
-The strip appears below the stage when a visible Subject declares a Seed. If multiple Subjects have Seeds, choose the Subject in the sidebar to browse its Seed. Tuning a Subject without a Seed leaves the current strip available.
+Use Variants to explore styles in one Work, then tune a chosen starting point. Compare independent Works in Multiview or use a Select for a few named options. The strip appears below the stage when a visible Subject declares a Seed. If multiple Subjects have Seeds, choose the Subject in the sidebar to browse its Seed. Tuning a Subject without a Seed leaves the current strip available.
 
 - Scroll, drag or swipe to select the Cover at the left edge. One continuous gesture is one undo step. Click a Cover to select it directly. With the strip focused, use the left and right arrow keys to step through Seeds. Stepping past either integer limit wraps to the other end.
 - Type a signed integer and press Enter or leave the field to apply it. Escape cancels the edit. Invalid input returns to the current Seed. **Randomize** selects a different Seed.
 - Hover over another Cover to preview its rendering on the stage. The preview uses the same size and alignment as the live stage and follows its play bar, including while paused. Moving away reveals the live stage again. Previewing leaves the selection, Subject files and undo history alone. Covers use the Work's current viewport and each choice's own tuning.
 - Click the chevron to fold the Covers and keep the field and **Randomize** available. Collapsing the sidebar hides both Variants and the play bar above it. At widths of 620px or less the sidebar moves below the stage and scrolls separately.
 
-Use the CLI to declare a Seed with a label and a hint.
+In a separate Work named `print` with an Ink Subject without a Seed and a Paper gap slider, declare a Seed and change two Subjects together.
 
 ```sh
-dialstudio add ink.pattern seed 7 --label 图案 --hint 选择图案
+dialstudio add ink.pattern seed 7 --label 图案 --hint 选择图案 --work print
 dialstudio set ink.pattern 8 paper.gap 24 --work print
 ```
 
@@ -72,6 +71,55 @@ All the Work's Seed values together identify a selection. Changing one keeps the
 The Subject files contain only the current selection and its tuning. Reopening a Work from Multiview first reads those files, including any changes made while the stage was closed. The tab keeps its earlier choices available until the workbench reloads or closes. Other tabs follow the current selection and keep their own inactive drafts. The CLI has no access to drafts, even with a browser open. When a command changes a Seed, it starts from defaults across the Work and applies explicit overrides in any argument order. A legacy file can supply defaults without a declaration. A missing default for a saved parameter blocks the switch until the page registers that Subject again. The plain-site proxy accepts up to 64 MiB per grouped request, including the current and proposed file contents.
 
 A selection, including a change of Seed through a reset or preset, forms one undo step across Subjects. Reset and preset operations supply the chosen Subject's complete values. Both tabs see drag updates as they reach disk, and one undo takes back a whole drag in either tab. A write for an outgoing selection cannot carry its pending tuning into another one.
+
+#### Variants commands
+
+Use the [lettering example](../README.md#variants) in a fresh default Work for this session. It has size, gap and weight controls and no callback. Run from the project folder. For a named Work, add `--work <id>` to every command, including Save.
+
+```sh
+dialstudio variants --help
+dialstudio list ink --work default
+dialstudio variants ink
+dialstudio variants ink --sample 7,8,9 --json
+```
+
+- `list` appends a Variants summary to each affected control, such as `Variants 20..44 step 2`. Inspect `subjects[].variants` in `dialstudio list --json` for the Seed key, rule origin, source and effective maps and `hasDerive`.
+- `variants` reads the effective rules. With `--json`, `source` is `source` or `override`. Compare `sourceRules` and `effectiveRules`. The top-level `derivePending` describes the current choice.
+- `--sample` takes comma-separated Seeds. Each sample contains `seed` and `generated` before tuning or callbacks. A sample with a callback has its own `derivePending: true`. Sampling changes neither the selection nor the file.
+
+**Narrow the range.** Use flat keys within the Subject. Quote shorthand for the shell. Here size goes from 28 to 40 by twos, excluding 30. Removing weight leaves its declared 400 on fresh choices. To generate 700 instead, use `dialstudio variants ink set 'weight=700'`.
+
+```sh
+dialstudio variants ink set 'size=28..40/2!30'
+dialstudio variants ink drop weight
+dialstudio variants ink --sample 7,8,9
+```
+
+**Replace the dimensions.** A normal `set` replaces each named rule in the effective map. It stores the complete result as `seedRules` in this Work’s Subject file. Other keys keep their rules even if source changes later. `drop` removes one or more existing rules. A locked Pair or `derive` can still supply a dropped value. `clear` removes the override and follows source again.
+
+```sh
+dialstudio variants ink clear
+dialstudio variants ink set --replace --rules '{}'
+dialstudio variants ink set --replace --rules '{"size":{"min":28,"max":40,"step":2},"gap":{"oneOf":[2,4]}}'
+```
+
+Use either shorthand or a JSON object with `--rules`. Commas list candidates, `*` uses all legal choices where supported and `!` lists exclusions. With `--replace`, omitted keys lose their rules. The empty map disables declarative generation and leaves `derive` active.
+
+**Choose and tune.** Edits to the rules update defaults, visible Covers and hover previews without changing source or reloading the stage. They preserve tuning relative to the previous defaults and add no undo step. Select Seed 8, then tune its generated size of 40 to 42 in the same command.
+
+```sh
+dialstudio set ink.pattern 8 ink.size 42
+dialstudio get ink.size --json
+```
+
+**Save only on request.** The following changes shared source. Check the `saved` and `notSaved` entries. Expect `ink.pattern.rules`, `ink.pattern` and `ink.size`. Sampling again shows the source generating size 40 and gap 4. The current size remains 42.
+
+```sh
+dialstudio save ink --json
+dialstudio variants ink --sample 8
+```
+
+[Production](#production) uses the same effective rules and tuning from the default Work. A fresh build with its files renders 42 px type with 4 px spacing both before and after Save.
 
 ### Sliders
 
@@ -466,7 +514,7 @@ The proxy listens on `localhost` only and answers only requests addressed to `lo
 
 ### Production
 
-A production page has the current values in the Subject files and none of the workbench: no panel, sidebar, play bar, timeline dock, label check, Subject file bridge or interface fonts. It reads `values`, `defaults` and the current `seedState` when present. It generates fresh defaults for the file's Seed and keeps valid tuning. Legacy files use their recorded defaults for comparison. Without a file the declared Seed generates the first values. Pending callbacks resolve in memory, including during server rendering and hydration. Sections, labels and `declared` stay behind. The page writes nothing, and `setValue` changes values only until it reloads.
+A production page has the current values in the Subject files and none of the workbench: no panel, sidebar, play bar, timeline dock, label check, Subject file bridge or interface fonts. It reads the default Work’s `values`, `defaults` and optional `seedState` and `seedRules`. An override, including an empty map, takes precedence over source rules. The page still runs `derive` last during generation. It generates fresh defaults for the file's Seed and keeps valid tuning. Legacy files use their recorded defaults for comparison. Without a file the declared Seed generates the first values. Pending callbacks resolve in memory, including during server rendering and hydration. Sections, labels and `declared` stay behind. The page writes nothing, and `setValue` changes values only until it reloads.
 
 - **Vite**: `vite build` with `dialkit()` in the config puts the values of `dialstudio/works/default/` into the build, read when the build starts. Without the plugin the page shows the defaults.
 - **Next.js**: `next build` with `withDialKit` does the same, through `env` (`DIALSTUDIO_VALUES`); the server-rendered HTML already has the current values.
@@ -601,6 +649,7 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 | Type | Values | Declared as |
 | --- | --- | --- |
 | `slider` | `<default> <min> <max> [<step>]` | `[12, 0, 40]` |
+| `seed` | `[<default>] [--rules '<json>']` | `{ type: "seed", default: 7 }` with optional [rules](#variants-commands) |
 | `toggle` | `[true\|false]` (false) | `true` |
 | `text` | `[<default>]` | `'Hello'` |
 | `color` | `[<default>]` (`#000000`), a color or a color token as `var(--brand)` | `'#223344'`; a token `{ type: 'color', default: 'var(--brand)' }` |
@@ -643,7 +692,7 @@ dialstudio move card.visible --no-section                  # back among the cont
 dialstudio label card.radius 圆角                           # card.radius "半径" → "圆角"
 dialstudio hint card.radius 卡片四角的半径                   # no text removes the hint
 dialstudio section card 外观 --rename 样式                   # card section "外观" → "样式"
-dialstudio section card 外观 --before 形状 --collapsed       # reorder; start collapsed (--expanded: start open)
+dialstudio section card 样式 --before 形状 --collapsed       # reorder; start collapsed (--expanded: start open)
 ```
 
 Controls in no Section keep the order the code declares them in, so only controls in a Section can be ordered. A Section is made by putting a control in it and goes away with its last control. A Subject's own label is declared in the source with its key, so `label` takes controls only: given a Subject, it checks the label (English, within its width) and says where to write it. `--json` gives each result as an object.
@@ -676,7 +725,11 @@ Archiving and restoring are these commands only, like every other structure chan
 
 ### Saving
 
-Save writes a changed Seed and any other current value that differs from both its effective default and its declared default. It waits for pending generation to finish. It is the one thing that changes a default in the source, and it happens only when you ask: dragging, `set`, a reset, undo and every other command change values and the Subject's file, never the code. There are two ways in, the same writer behind both: `dialstudio save`, and the sidebar's [Save changes](#save-changes) button.
+Save can write a changed Seed and tuning that differs from both effective and declared defaults. Finish pending generation on the development page first. The CLI and [Save changes](#save-changes) button use the same writer.
+
+A changed rule map is separately eligible, even with no value edits. Save updates the Seed’s `rules` in shared source, preserving `derive`. Saving an empty override over existing rules removes them. After a successful rule edit the selected Work follows source again. An override identical to the mirrored source map needs no rule edit. Use `dialstudio variants ink clear` for Ink to remove that override.
+
+Check the `<subject>.<seedKey>.rules` report entry. Save refuses unsafe source edits and conflicting effective rules in another Work with the same Subject. Inspect both Works before deciding whether they should share rules. Other eligible edits can succeed independently.
 
 ```sh
 dialstudio save card               # eligible changes in card
@@ -693,7 +746,7 @@ card "Card": saved 3 of 4 values (src/Card.tsx)
 error: 1 value was not saved; its default stays as it was (see "not saved" above)
 ```
 
-Each eligible value is written where the Subject's code declares it (found by the Subject key, the declaring call's `id`), with the rules of [What is written](#what-is-written): only the default's literal changes and the rest of the file stays as it was. Every control type is saved: a pair's two values go into its `of` and its lock's state into `lock` (`'locked'` or `'unlocked'`), written together or not at all, so a pair never starts locked with two different defaults; a color token reference becomes `{ type: 'color', default: 'var(--brand)' }`, since as a bare string it would be text; a Transition is rewritten in place or, when its mode changed, as a whole. Then the Subject file's `defaults` take the written values (and `declared` a pair's new starting lock state), so the file says what the source declares; its `values` do not change.
+Each eligible value is written where the Subject's code declares it (found by the Subject key, the declaring call's `id`), with the rules of [What is written](#what-is-written): for a value edit only the default's literal changes and the rest of the file stays as it was. Every control type is saved: a pair's two values go into its `of` and its lock's state into `lock` (`'locked'` or `'unlocked'`), written together or not at all, so a pair never starts locked with two different defaults; a color token reference becomes `{ type: 'color', default: 'var(--brand)' }`, since as a bare string it would be text; a Transition is rewritten in place or, when its mode changed, as a whole. Then the Subject file's `defaults` take the written values (and `declared` a pair's new starting lock state), so the file says what the source declares; its `values` do not change.
 
 A value whose declaration can't be written is never skipped silently: it gets a `not saved:` line saying why, its default stays as it was in the source and in the file, and the command exits 1 after writing the rest (see [What is not written](#what-is-not-written)). The usual reasons are a config built by a function, a value read from a name other code also reads, one known only when the code runs (a parameter), an uploaded image, and a default the code changed since the page last wrote the file (open the page once, then save again). `--json` gives each Subject as `{ subject, label, files, saved, notSaved }`, every entry with its `path`, `from` and `to`, and a `reason` for what was not saved.
 
@@ -816,7 +869,7 @@ With the helper, the panel toolbar shows a wide **Save changes** button and an i
 
 | Save reads | Meaning |
 | --- | --- |
-| **Save changes** | Ready to write the changed Seed and eligible tuning |
+| **Save changes** | Ready to write changed rules, the changed Seed or eligible tuning |
 | **Save changes**, dimmed | No changes are eligible for Save. Generated values can differ from source. |
 | **Saving…** | The values are being written; it shows for a moment even when the write is instant |
 | **Saved** | Every changed value was written |
@@ -954,7 +1007,7 @@ Open the same URL in a browser. Pick a visibility toggle such as `card.visible`,
 
 The package ships a Skill for coding agents in `skills/dialstudio/` (issue #25). Its files are Markdown:
 
-- `SKILL.md`: the frontmatter (`name`, and the `description` an agent matches requests against), then the steps for adding a control (look, tidy, choose, name, add, wire), the table of which control serves which need, the grouping rules with the recommended Section words, the tidy check (what to reorganize without asking, what to ask about first), the naming rules, and when to save.
+- `SKILL.md`: the frontmatter (`name`, and the `description` an agent matches requests against), then the Variants exploration workflow, the steps for adding a control (look, tidy, choose, name, add, wire), the table of which control serves which need, the grouping rules with the recommended Section words, the tidy check (what to reorganize without asking, what to ask about first), the naming rules, and when to save.
 - `commands.md`: the command line cheat sheet, which `SKILL.md` points to.
 - `install.md`: what to do when the user says 装上 Dialstudio: run [`dialstudio init`](#setting-a-project-up), fix what a failed step names, start the dev server and hand over the workbench address (issue #26).
 
