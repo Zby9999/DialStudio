@@ -1,3 +1,4 @@
+import type { SeedRules } from './seed';
 import type { DialValue } from './store/DialStore';
 
 // The copy-for-agent export shared by the panel toolbar and the timeline dock.
@@ -10,7 +11,8 @@ export function buildCopyInstruction(
   panelName: string,
   values: Record<string, DialValue>,
   paths?: string[],
-  rawValues: Record<string, DialValue> = values
+  rawValues: Record<string, DialValue> = values,
+  ruleEdit?: { path: string; value: SeedRules }
 ): string {
   const pick = (path: string) => (path in values ? values[path] : rawValues[path]);
   const shownPaths = paths?.flatMap((path) => path.endsWith('.transition') ? [path, path.replace(/transition$/, 'duration')] : [path]);
@@ -35,6 +37,14 @@ Add this comment immediately above the ${hookName} call as a production handoff 
 // Replace them with equivalent real Motion animations using the tuned timeline
 // timings and transitions, then remove ${hookName} and <DialTimeline />.
 \`\`\``;
+  }
+
+  if (ruleEdit && paths?.includes(ruleEdit.path)) {
+    const rules = Object.keys(ruleEdit.value).length
+      ? `Set \`${ruleEdit.path}\` to this complete rule map:\n\n\`\`\`json\n${JSON.stringify(ruleEdit.value, null, 2)}\n\`\`\``
+      : `Remove the \`${ruleEdit.path}\` property.`;
+    const defaults = Object.keys(shown).length ? `\n\nApply these new defaults:\n\n\`\`\`json\n${jsonStr}\n\`\`\`` : '';
+    return `Update the ${hookName} configuration for "${panelName}". Keep the Seed's \`derive\` callback intact.\n\n${rules}${defaults}`;
   }
 
   return `Update the ${hookName} configuration for "${panelName}" with these values:

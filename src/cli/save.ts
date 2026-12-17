@@ -12,8 +12,9 @@
 // A value whose declaration can't be written (built by a function, read from a name other code reads too, an
 // uploaded image, ...) is reported on a line of its own with the reason, and the command exits 1: nothing is
 // skipped silently. Its default stays what it was, in the source and in the file.
+import { checkRuleEdit } from '../host/seed-rules';
 import { currentSeed, provisional } from './seed';
-import { saveable } from '../seed';
+import { saveable, seedRuleEdit, type SeedRules } from '../seed';
 import path from 'node:path';
 import { applyToSource, type ApplyEdit, type ApplyResultEntry, type WireControl } from '../source';
 import { DECLARING, Loader, findCallSites, lineOf } from '../source/module';
@@ -70,7 +71,9 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
   const state = currentSeed(subject);
   const changed = declarationOrder(subject).filter(({ key, type }) => key in values &&
     saveable(type === 'seed', values[key], defaults[key] ?? null, state?.generated[key] ?? defaults[key] ?? null, sameJson));
-  if (!changed.length) return report;
+  const seed = subject.controls.find(c => c.type === 'seed');
+  const rules = seed && seedRuleEdit(seed.key, seed.declared?.rules, subject.file.seedRules as SeedRules | undefined);
+  if (!changed.length && !rules) return report;
   const change = (control: Control) => ({ path: control.path, from: defaults[control.key] ?? null, to: values[control.key], ...(control.type === 'pair' ? { lock: true as const } : {}) });
   const notSaved = (control: Control, reason: string) => report.notSaved.push({ ...change(control), reason });
   if (subject.label === null) {
@@ -88,11 +91,13 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
     edits.push({ path: control.key, value: values[control.key], expected: defaults[control.key], control: wireControlFromFile(control) });
     controls.set(control.key, control);
   }
+  if (rules) edits.push(rules);
   if (!edits.length) return report;
 
   const host = createFsHost(project);
   const realRoot = host.files.realRoot;
-  const result = await applyToSource({ kind: 'panel', name: subject.label, id: subject.key, defaults: { ...defaults }, edits }, host);
+  const checkRules = (edit: ApplyEdit) => checkRuleEdit(project, path.basename(work.dir), subject.key, edit);
+  const result = await applyToSource({ kind: 'panel', name: subject.label, id: subject.key, defaults: { ...defaults }, edits }, host, checkRules);
   const where = (file: string) => relative(project, realRoot, file);
   let entries: ApplyResultEntry[] = result.results;
   // A timeline with an id has a Subject file too, but its dock's Save changes is what saves it.
@@ -103,8 +108,9 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
     result.site = timeline;
   }
   const written = entries.filter((entry) => entry.status === 'written');
+  const savedRules = rules && written.some(entry => entry.path === rules.path);
   const nextDefaults: Record<string, Json> = { ...defaults };
-  for (const entry of written) nextDefaults[entry.path] = values[entry.path];
+  for (const entry of written) if (entry.path !== rules?.path) nextDefaults[entry.path] = values[entry.path];
   // The declaration the file mirrors names a pair's starting lock state, which is the lock's default.
   const declared = structuredClone(subject.file.declared);
   for (const entry of written) {
@@ -114,6 +120,20 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
   if (written.length) {
     try {
       const file: Subject['file'] = { ...subject.file, defaults: nextDefaults, ...(declared === undefined ? {} : { declared }) };
+      if (seed && savedRules) {
+        const mirrored = (declared as { controls: Record<string, Record<string, Json>> }).controls[seed.key];
+        delete file.seedRules;
+        if (Object.keys(rules.value).length) {
+          mirrored.rules = rules.value as Json;
+          mirrored.ruleVersion = 1;
+        } else {
+          delete mirrored.rules;
+          if (!mirrored.hasDerive) {
+            delete mirrored.ruleVersion;
+            delete file.seedState;
+          }
+        }
+      }
       // A member rule mirrors to its partner only while the declaration
       // starts locked. Reconcile untouched members as a hot update would.
       if (state && written.some(entry => controls.get(entry.path)?.type === 'pair')) {
@@ -130,6 +150,7 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
       }
       const edit = { file: subject.filePath, text: JSON.stringify(file, null, 2) + '\n' };
       await writeSubjectChanges(work, [edit], () => {
+        if (savedRules) checkRules(rules);
         checkUnchanged(subject, `saving ${subject.key}`);
       }, { host, sources: result.files });
       subject.file = file;
@@ -141,10 +162,12 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
 
   const strip = (text: string | undefined) => text && [realRoot, project].reduce((out, dir) => out.split(dir.replace(/\/?$/, '/')).join(''), text);
   for (const entry of entries) {
-    const control = controls.get(entry.path)!;
+    const item = rules && entry.path === rules.path
+      ? { path: subject.key + '.' + rules.path, from: rules.expected as Json, to: rules.value as Json }
+      : change(controls.get(entry.path)!);
     if (entry.status === 'written') {
-      report.saved.push({ ...change(control), ...(entry.note ? { note: strip(entry.note) } : {}), ...(entry.file ? { file: where(entry.file), line: entry.line } : {}) });
-    } else notSaved(control, cliReason(subject, strip(entry.reason) ?? 'nothing to write'));
+      report.saved.push({ ...item, ...(entry.note ? { note: strip(entry.note) } : {}), ...(entry.file ? { file: where(entry.file), line: entry.line } : {}) });
+    } else report.notSaved.push({ ...item, reason: cliReason(subject, strip(entry.reason) ?? 'nothing to write') });
   }
   const files = new Set(report.saved.map((entry) => entry.file).filter((file): file is string => !!file));
   report.files = files.size ? [...files] : result.site ? [where(result.site.file)] : [];

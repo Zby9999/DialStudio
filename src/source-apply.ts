@@ -5,7 +5,7 @@
 // what both buttons show: words, icons, timing, and the result held across a
 // remount or reload. source-actions.ts renders them.
 import { lockedPairProblem } from './pair';
-import { saveable } from './seed';
+import { saveable, seedRuleEdit } from './seed';
 import { DialStore, sameDialValue } from './store/DialStore';
 import { callListeners, pageSingleton } from './store/shared';
 import type { ControlMeta, DialValue } from './store/DialStore';
@@ -52,7 +52,7 @@ export interface SourceApplyOptions {
   normalizeCopy?: (values: Record<string, DialValue>) => Record<string, DialValue>;
 }
 
-function sourceEdits(panelId: string): { paths: string[]; count: number } {
+function sourceEdits(panelId: string): { paths: string[]; count: number; ruleEdit?: ReturnType<typeof seedRuleEdit> } {
   const values = DialStore.getValues(panelId);
   const defaults = DialStore.getDefaults(panelId);
   if (!defaults) return { paths: [], count: 0 };
@@ -62,19 +62,20 @@ function sourceEdits(panelId: string): { paths: string[]; count: number } {
     saveable(controls.get(path)?.control.type === 'seed', values[path], defaults[path], effective[path], sameDialValue));
   // Keep refused edits in mixed requests so the writer can explain every
   // skipped value, but a blocked Pair alone cannot enable Save.
-  if (!paths.length) return { paths, count: 0 };
   const eligible = new Set(paths);
-  const rules = [...controls.values()].find(({ control }) => control.seed)?.control.seed?.rules;
+  const seed = [...controls.values()].find(({ control }) => control.seed)?.control;
+  const rules = seed?.seed?.rules;
+  const ruleEdit = seed && seedRuleEdit(seed.path, rules, DialStore.getSeedRules?.(panelId));
   for (const path of paths) {
     const keys = controls.get(path)?.control.pair?.keys;
     if (!keys || values[path] !== true) continue;
     const next = keys.map(key => eligible.has(key) ? values[key] : defaults[key]);
-    if (lockedPairProblem(keys, next, rules)) {
+    if (lockedPairProblem(keys, next, ruleEdit?.value ?? rules)) {
       eligible.delete(path);
       for (const key of keys) eligible.delete(key);
     }
   }
-  return { paths, count: eligible.size };
+  return { paths, count: eligible.size + (ruleEdit ? 1 : 0), ruleEdit };
 }
 
 /** Number of eligible edits before the source writer checks the actual call site. */
@@ -105,7 +106,7 @@ function wireControl(entry: ControlAt | undefined): WireControl {
 export async function applyPanelToSource(panelId: string, options: SourceApplyOptions): Promise<SourceApplySummary> {
   const panel = DialStore.getPanel(panelId);
   const defaults = DialStore.getDefaults(panelId);
-  const { paths, count } = sourceEdits(panelId);
+  const { paths, count, ruleEdit } = sourceEdits(panelId);
   if (!panel || !defaults || !count) return { status: 'unchanged', written: 0, skipped: [], copied: false };
 
   // Values as sent: what gets marked applied even if the user keeps tuning meanwhile.
@@ -117,6 +118,10 @@ export async function applyPanelToSource(panelId: string, options: SourceApplyOp
     expected: defaults[path],
     control: wireControl(controls.get(path)),
   }));
+  if (ruleEdit) {
+    paths.push(ruleEdit.path);
+    edits.push(ruleEdit);
+  }
   const request: SourceApplyRequest = {
     kind: panel.kind === 'timeline' ? 'timeline' : 'panel',
     name: panel.name,
@@ -142,7 +147,11 @@ export async function applyPanelToSource(panelId: string, options: SourceApplyOp
       site = reply?.site;
       // Before anything else is awaited: the file's hot update is already on its way,
       // and must find the new defaults in place.
-      if (written.length) DialStore.markApplied(panelId, Object.fromEntries(written.map((path) => [path, values[path]])));
+      if (written.length) {
+        const applied = written.filter(path => path !== ruleEdit?.path);
+        DialStore.markApplied(panelId, Object.fromEntries(applied.map(path => [path, values[path]])),
+          ruleEdit && written.includes(ruleEdit.path) ? ruleEdit.value : undefined);
+      }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       skipped = paths.map((path) => ({ path, reason }));
@@ -153,7 +162,7 @@ export async function applyPanelToSource(panelId: string, options: SourceApplyOp
   let copyPrompt: string | undefined;
   if (skipped.length) {
     const copyValues = options.normalizeCopy ? options.normalizeCopy(values) : values;
-    const prompt = buildCopyInstruction(options.hookName, panel.name, copyValues, skipped.map((entry) => entry.path), values);
+    const prompt = buildCopyInstruction(options.hookName, panel.name, copyValues, skipped.map((entry) => entry.path), values, ruleEdit);
     // Safari and Firefox may refuse this, since the click that started the request is
     // long past; Copy prompt then offers the copy on its next click.
     copied = await copyText(prompt);
@@ -525,7 +534,9 @@ export function createSourceApplyControl(panelId: string, options: () => SourceA
       if (!panel) return;
       const { hookName, normalizeCopy } = options();
       const values = DialStore.getValues(panelId);
-      const prompt = buildCopyInstruction(hookName, panel.name, normalizeCopy ? normalizeCopy(values) : values);
+      const { paths, ruleEdit } = sourceEdits(panelId);
+      const prompt = buildCopyInstruction(hookName, panel.name, normalizeCopy ? normalizeCopy(values) : values,
+        ruleEdit ? [...paths, ruleEdit.path] : undefined, values, ruleEdit);
       void copyText(getSourceWriter() ? prompt : `${prompt}\n\n${SAVE_HELPER_HINT}`).then((copied) => {
         // Refused (no clipboard, or not allowed): nothing changes, as before.
         if (copied) show(k, { copy: COPY_DONE_FEEDBACK, message: COPY_DONE_FEEDBACK.title });

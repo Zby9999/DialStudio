@@ -85,6 +85,10 @@ try {
   cli('set', 'ink.pattern', '9', 'ink.gap', '12');
   const pending = read('ink');
   assert.deepEqual(pending.seedState.pending.explicitKeys, ['gap']);
+  cli('variants', 'ink', 'set', 'size=73');
+  const override = read('ink');
+  cli('variants', 'ink', 'set', '--replace', '--rules', '{}');
+  const empty = read('ink');
   write('index.html', '<!doctype html><body><output></output><script src="/vendor.js"></script><script>' + plain + '</script>');
   write('vanilla.html', '<!doctype html><body><output></output><script type="module" src="/vanilla.js"></script>');
   write('vanilla.js', "import * as DialKit from 'dialstudio/vanilla';" + plain);
@@ -107,6 +111,7 @@ try {
     hydrateRoot(document.querySelector('main'), <Print />);`);
   const legacy = { defaults: tuned.defaults, values: { ...tuned.defaults, pattern: 8, gap: 80 } };
   for (const [name, input, expected] of [
+    ['override', override, '9/73/12/49'], ['empty', empty, '9/62/12/49'],
     ['tuning', tuned, '8/81/38/48'], ['pending', pending, '9/44/12/49'],
     ['legacy', legacy, '8/32/80/48'], ['absent', null, '7/38/37/47'],
   ]) {

@@ -11,6 +11,7 @@
 //   - the reply (paths relative to the project) and the terminal lines.
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkRuleEdit } from './seed-rules';
 import { publishSubjects } from '../writer/subject-publication';
 import { loadStudio } from '../studio/manifest';
 import { applyToSource, isNum, isObj } from '../source';
@@ -270,10 +271,11 @@ export async function saveRequest(request: ApplyRequest, host: WritingHost, logg
       throw new Error(`Work ${JSON.stringify(work)} is no longer listed.`);
     }
   };
+  const checkRules = (edit: ApplyEdit) => checkRuleEdit(host.files.root, work, request.id, edit);
   let result: ApplyResult;
   try {
     checkWork();
-    result = await applyToSource(request, host);
+    result = await applyToSource(request, host, checkRules);
     checkWork();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -299,6 +301,9 @@ export async function saveRequest(request: ApplyRequest, host: WritingHost, logg
         if (host.checkAsyncImports) await host.checkAsyncImports(result.files);
         checkWork();
         host.checkSources(result.files);
+        for (const edit of request.edits) {
+          if (edit.control.type === 'seedRules' && result.results.some(r => r.path === edit.path && r.status === 'written')) checkRules(edit);
+        }
         for (const { file, text } of result.files) {
           fs.writeFileSync(file, text);
           written.add(file);

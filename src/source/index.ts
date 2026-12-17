@@ -3,8 +3,9 @@ import { Plan, Session, Skip, objectQuote, quoteOf } from './emit';
 import { DECLARING, Loader, UNKNOWN, evalStatic, findCallSites, keyName, lineOf, unwrap, derefNode, type CallSite, type N, type Static } from './module';
 import { PairSkip, collectUses, container, controlDefault, near, usersFrom, validate, writeConfigPath, writePair, type Ctx, type Outcome } from './panel';
 import { isObj } from './guards';
+import { writeSeedRules } from './seed-rules';
 import { timelineWork } from './timeline';
-import type { ApplyRequest, ApplyResult, ApplyResultEntry, SourceHost } from './types';
+import type { ApplyEdit, ApplyRequest, ApplyResult, ApplyResultEntry, SourceHost } from './types';
 
 export type * from './types';
 export { CONTROL_TYPES } from './panel';
@@ -89,7 +90,7 @@ function pickSite(loader: Loader, sites: CallSite[], defaults: Record<string, un
   return clean.length === 1 ? { site: clean[0] } : { clean };
 }
 
-export async function applyToSource(request: ApplyRequest, host: SourceHost): Promise<ApplyResult> {
+export async function applyToSource(request: ApplyRequest, host: SourceHost, checkRules?: (edit: ApplyEdit) => void): Promise<ApplyResult> {
   const edits = Array.isArray(request?.edits) ? request.edits : [];
   const skipAll = (reason: string, site?: CallSite): ApplyResult => ({
     files: [], results: edits.map((e) => ({ path: String(e?.path), status: 'skipped', reason })),
@@ -172,7 +173,11 @@ export async function applyToSource(request: ApplyRequest, host: SourceHost): Pr
   const valid = edits.filter((e) => {
     try {
       if (!e || typeof e.path !== 'string' || !isObj(e.control)) throw new Skip('malformed edit');
-      validate(e);
+      if (e.control.type === 'seedRules') {
+        if (request.kind !== 'panel' || !/^[^.]+\.rules$/.test(e.path) || !isObj(e.expected) || !isObj(e.value)) throw new Skip('malformed Seed rule edit');
+        try { checkRules?.(e); } catch (error) { throw new Skip(error instanceof Error ? error.message : String(error)); }
+        if (shareNote || root.note) throw new Skip(shareNote ?? root.note);
+      } else validate(e);
       return true;
     } catch (err) {
       if (!(err instanceof Skip)) throw err;
@@ -183,7 +188,13 @@ export async function applyToSource(request: ApplyRequest, host: SourceHost): Pr
   if (request.kind === 'panel') {
     // A pair's lock and its two values are written together or not at all (writePair).
     const pairs = new Map<string, typeof valid>();
+    let savedRules: object | undefined;
     for (const e of valid) {
+      if (e.control.type === 'seedRules') {
+        attempt([e], plan => new Map([[e, writeSeedRules(ctx, plan, root.ref, root.chain, e)]]));
+        if (byEdit.get(e)?.status === 'written') savedRules = e.value as object;
+        continue;
+      }
       const pair = e.control.type === 'pair' ? e.path : e.control.pair;
       if (pair === undefined) attempt([e], (plan) => new Map([[e, writeConfigPath(ctx, plan, root.ref, e.path.split('.'), e, root.chain, '')]]));
       else pairs.set(pair, [...(pairs.get(pair) ?? []), e]);
@@ -191,7 +202,7 @@ export async function applyToSource(request: ApplyRequest, host: SourceHost): Pr
     for (const [pair, list] of pairs) {
       const plan = new Plan();
       try {
-        const out = writePair(ctx, plan, root.ref, root.chain, pair, list);
+        const out = writePair(ctx, plan, root.ref, root.chain, pair, list, savedRules);
         session.commit(plan);
         for (const e of list) record(e, out.get(e) ?? 'nothing to write', plan);
       } catch (err) {

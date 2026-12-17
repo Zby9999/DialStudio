@@ -52,3 +52,19 @@ export function missingVariantDefault(id: string, values: object, defaults: unkn
 export function saveable<T>(seed: boolean, value: T, declared: T, effective: T, same: (a: T, b: T) => boolean): boolean {
   return !same(value, declared) && (seed || !same(value, effective));
 }
+
+/** A rule map is one edit, independent of the selected Seed value. */
+export function seedRuleEdit(key: string, source: SeedRules | undefined, override: SeedRules | undefined) {
+  if (override === undefined) return;
+  const expected = source ?? {};
+  if (sameRules(expected, override)) return;
+  return { path: key + '.rules', control: { type: 'seedRules' }, expected, value: override };
+}
+
+/** Object order is immaterial. Candidate order is part of the sampling algorithm. */
+export function sameRules(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) =>
+    Object.prototype.hasOwnProperty.call(b, key) && sameRules(value, (b as Record<string, unknown>)[key]));
+}
