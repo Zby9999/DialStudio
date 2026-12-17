@@ -61,7 +61,7 @@ dialstudio add ink.weight slider 400 100 900 100 --label 字重
 dialstudio add ink.pattern seed 7 --label 图案 --rules '{"size":{"min":20,"max":44,"step":2},"gap":{"oneOf":[0,2,4]},"weight":{"oneOf":[400,700]}}'
 ```
 
-Inspect and sample without selecting. `list` shows each target’s Variants range or choices and exclusions. `dialstudio list --json` includes each seeded Subject’s `variants` with `sourceRules` and `effectiveRules`. Use the same `--work <id>` on every command for a named Work.
+Inspect and sample without selecting. `list` shows each target’s Variants range or choices and exclusions. `dialstudio list --json` includes each seeded Subject’s `variants` with `sourceRules` and `effectiveRules`. For a named Work, replace `--work default` below and supply the same `--work <id>` once per command, including setup and Save.
 
 ```sh
 dialstudio list ink --work default

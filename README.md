@@ -122,7 +122,7 @@ Images accept local uploads up to 10 MB, which never leave the browser. See the 
 
 ## Variants
 
-Explore styles in one Work with the **Variants** strip below the stage. Each Cover shows a repeatable combination of settings from a [Seed](docs/reference.md#seeds). For independent pages, compare Works in Multiview. For a few named choices, use a Select.
+Explore styles in one Work with the **Variants** strip below the stage. Each Cover represents a combination of the Work’s [Seeds](docs/reference.md#seeds). Browsing one Subject’s Seed keeps the other Seeds unchanged. For independent pages, compare Works in Multiview. For a few named choices, use a Select.
 
 Try this inside a React component with the Vite plugin running. Open the workbench once to register Ink in the default Work.
 
@@ -151,7 +151,7 @@ dialstudio variants ink
 dialstudio variants ink --sample 7,8,9 --json
 ```
 
-If the letters feel too large and heavy, narrow the size range, skip 30 px and drop weight from generation. Fresh choices now use weight 400. The stage, Covers and hover preview follow the Work’s data without reloading or editing source. Existing tuning survives. For named Works, pass the same `--work <id>` throughout.
+If the letters feel too large and heavy, narrow the size range, skip 30 px and drop weight from generation. Fresh choices now use weight 400. The stage, Covers and hover preview follow the Work’s data without reloading or editing source. Existing tuning survives. For a named Work, replace `--work default` with its selector and use that selector once per command.
 
 ```sh
 dialstudio variants ink set 'size=28..40/2!30'
@@ -396,7 +396,7 @@ The dock has an icon button for **Copy prompt** and, with the helper, one for **
 
 With the [helper line](#quick-start) in your project, the panel toolbar shows a wide **Save changes** button and an icon-only **Copy prompt** button. The timeline dock shows both as icons. Without the helper, the toolbar shows a single **Copy prompt** button.
 
-Save changes writes the selected version's values into the file that declares the panel or timeline. It can write changed Seed rules, a changed Seed and other values that differ from both the declared and effective defaults. Generated values alone leave the source untouched. Saved values become the new defaults, and in React the page keeps its values and versions through the hot update. `dialstudio save <subject>` (or `--all`) does the same from the command line, without the helper.
+Save changes writes the selected version's values into the file that declares the panel or timeline. It can write changed Seed rules, a changed Seed and other values that differ from both the declared and effective defaults. Generated values alone leave the source untouched. Saved values become declared defaults. Generated controls still reset to their Seed defaults. In the Ink example, Save declares 42 px and Reset returns to 40 px. React keeps the page’s values and versions through the hot update. `dialstudio save <subject>` (or `--all`) does the same from the command line, without the helper.
 
 | Save reads | Meaning |
 | --- | --- |

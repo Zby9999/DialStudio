@@ -74,7 +74,7 @@ A selection, including a change of Seed through a reset or preset, forms one und
 
 #### Variants commands
 
-Use the [lettering example](../README.md#variants) in a fresh default Work for this session. It has size, gap and weight controls and no callback. Run from the project folder. For a named Work, add `--work <id>` to every command, including Save.
+Use the [lettering example](../README.md#variants) in a fresh default Work for this session. It has size, gap and weight controls and no callback. Run from the project folder. For a named Work, replace `--work default` with `--work <id>` and append that selector once to each remaining data command, including Save.
 
 ```sh
 dialstudio variants --help
@@ -888,11 +888,12 @@ Save can write these file types: `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `
 
 ### What is written
 
-Save changes writes only the values that differ from your code. Each one is changed where it is written, and the rest of the file stays as it was.
+Save changes edits [eligible values and rule maps](#saving) where they are declared. Generated defaults alone leave source unchanged.
 
 | In source | Save changes |
 | --- | --- |
 | A literal at the call site | Changes the literal |
+| A Seed with a changed rule map | Adds, updates or removes `rules` while preserving `derive` |
 | A config in a `const`, including `satisfies DialConfig` | Edits that object |
 | A config imported from another file | Follows relative imports and aliases such as `@/…`, and edits the object there. Vite resolves aliases through its own `resolve.alias`; the other helpers through `paths` and `baseUrl` in the project's `tsconfig.json` or `jsconfig.json` |
 | A constant used only for this value and not exported | Changes the constant where it is defined |
@@ -921,9 +922,9 @@ These always go to Copy prompt instead (and `dialstudio save` lists each with wh
 
 ### After saving
 
-Saved values become the defaults in your code and are written into the selected version, so it shows no unsaved edits. Other versions keep their values: select one and save again to switch to it. The Subject file's `defaults` reflect the saved values. For controls governed by a Seed, `resetValues()`, the dots and Reset still use the generated defaults.
+Saved values become the declared defaults in your code and are written into the selected version, so it shows no unsaved edits. Other versions keep their values: select one and save again to switch to it. The Subject file's `defaults` reflect the saved values. For controls governed by a Seed, `resetValues()`, the dots and Reset still use the generated defaults.
 
-React applies the edit as a hot update and keeps the panel's values. Plain JavaScript pages reload instead. The saved values come back from the source file; other panels' values come back from their Subject files when the Vite plugin or the dev proxy serves the page, and are lost otherwise.
+React applies the edit as a hot update and keeps the panel's values. Plain JavaScript pages reload instead. Keep the Subject files to retain tuning over generated defaults. Without those files, the page generates values from source rules and the declared Seed.
 
 Known limits:
 
