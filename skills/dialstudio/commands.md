@@ -1,6 +1,6 @@
 # Dialstudio commands
 
-Run from the project or any folder in it (`npx dialstudio …`, or `--root <project>`). A control is `<subject>.<control>`. Output is one line per item; `--json` gives the same structured. A failed command prints one `error:` line saying why and writes nothing. `dialstudio --help` lists every option.
+Run from the project or any folder in it (`npx dialstudio …`, or `--root <project>`). A control is `<subject>.<control>`. Output is one line per item; `--json` gives the same structured. Check failures for `error:` and any partial Save results. `dialstudio --help` lists every option.
 
 ## Set up
 
@@ -50,27 +50,43 @@ dialstudio copy hero heroHover --label "Hero hover" # another state: same contro
 
 `add` prints `in code: <path>`, the name to read the value by. A config built by a function is refused with the line to write by hand; then add `--no-code` to record the label, Section and value only.
 
-## Seed choices
+## Variants
 
-For an existing Ink Subject without a Seed, with a `--brand` color on the page root, add the targets first.
+Start with an existing Ink Subject in the default Work without these keys. Add the targets before the Seed, then use size and gap in pixels and weight as the font weight in the page.
 
 ```sh
 dialstudio add ink.size slider 62 0 100 1 --label 大小
-dialstudio add ink.padding pair left=8 right=8 0 32 --names 左边距,右边距 --label 边距 --lock
-dialstudio add ink.tint color '#224466' --label 颜色
-dialstudio add ink.pattern seed 7 --label 图案 --rules '{"size":{"min":20,"max":44,"step":2},"left":{"oneOf":[8,16]},"tint":{"oneOf":["var(--brand)"]}}'
-dialstudio get ink.size --json
+dialstudio add ink.gap slider 2 0 12 1 --label 字距
+dialstudio add ink.weight slider 400 100 900 100 --label 字重
+dialstudio add ink.pattern seed 7 --label 图案 --rules '{"size":{"min":20,"max":44,"step":2},"gap":{"oneOf":[0,2,4]},"weight":{"oneOf":[400,700]}}'
 ```
 
-Add `derive: seed => ({ right: 8 + (seed & 7) })` to the Seed in source and open the development page so it records the callback. Valid callback values override rules. For a Pair declared locked, generate one side for both. Locking in the sidebar gives both tracks the first member's Detent. Unlock to tune each member independently.
+Inspect and sample without selecting. `list` shows each target’s Variants range or choices and exclusions. `dialstudio list --json` includes each seeded Subject’s `variants` with `sourceRules` and `effectiveRules`. For a named Work, replace `--work default` below and supply the same `--work <id>` once per command, including setup and Save.
 
 ```sh
-dialstudio set ink.pattern 8 ink.size 52 --json
-dialstudio get ink --json
+dialstudio list ink --work default
+dialstudio variants ink
+dialstudio variants ink --sample 7,8,9 --json
+```
+
+Narrow size, exclude 30 and let weight return to 400 on fresh choices. A rule edit keeps existing tuning. It changes only this Work’s data and refreshes Covers and hover previews without a reload or a source edit.
+
+```sh
+dialstudio variants ink set 'size=28..40/2!30'
+dialstudio variants ink drop weight
+dialstudio variants ink --sample 7,8,9
+```
+
+Start over from source, then try just size and spacing. Each `set` replaces named rules in a complete Work override. `--replace` supplies the entire map. Use `dialstudio variants ink set --replace --rules '{}'` separately to disable all rules while keeping any callback. Only `clear` resumes following source during exploration.
+
+```sh
+dialstudio variants ink clear
+dialstudio variants ink set --replace --rules '{"size":{"min":28,"max":40,"step":2},"gap":{"oneOf":[2,4]}}'
+dialstudio set ink.pattern 8 ink.size 42
 dialstudio get ink.size --json
 ```
 
-The CLI uses rules and leaves callbacks to the page. When `derivePending` is true the results are provisional. Open the development page, then repeat `get` to confirm completion. The explicit 52 survives. Size has declared default 62 and Seed default 32. Drag through 32 for a 12 CSS px Detent. Reset on Tint restores `var(--brand)` if tuned away. A changed choice starts fresh in the CLI. Only Variants and the page can recall that tab's edits.
+Seed 8 now generates size 40 and gap 4. The explicit size 42 survives. Samples omit any page-only `derive`. If the selected Subject reports `derivePending`, open the development page and repeat `get` until it clears before saving.
 
 ## Organize (data only: no code, no value changes)
 
@@ -82,7 +98,7 @@ dialstudio move card.visible --no-section
 dialstudio label card.radius 圆角
 dialstudio hint card.radius 卡片四角的半径                      # no text removes the hint
 dialstudio section card 外观 --rename 样式
-dialstudio section card 外观 --before 布局 --collapsed          # --expanded: start open
+dialstudio section card 样式 --before 布局 --collapsed          # --expanded: start open
 dialstudio archive card                                       # out of the sidebar, values still apply; when the user is done with it
 dialstudio restore card
 ```
@@ -105,8 +121,8 @@ dialstudio discard card.size        # deletes a retired value for good
 
 ```sh
 dialstudio save card                # write eligible changes to source
-dialstudio save ink --json          # Seed 8 and size 52 above, after generation finishes
+dialstudio save ink --json          # the final rules, Seed 8 and size 42 above
 dialstudio save --all
 ```
 
-Save writes a changed Seed and other values that differ from both their declared and effective defaults. Rules and callbacks stay in place. In the example the Size dot stays at 32 after Save.
+Save writes a changed rule map to the Seed in shared source and removes the saved override. It also writes a changed Seed and tuning that differs from both declared and effective defaults. Check `saved` and `notSaved`, including `ink.pattern.rules`. Conflicting rules in another Work can block the rule edit. Verify with `dialstudio variants ink --sample 8`. Production uses the default Work’s files, including unsaved rule overrides. Ship those files or rebuild with them to keep size 42 and its generated target 40.

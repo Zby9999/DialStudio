@@ -138,8 +138,13 @@ try {
   }
   // Enter a different Work during a fresh, delayed draw. The cancelled page
   // must never start its illustration request or publish an early picture.
+  // Returning to Multiview validates the previous Cover asynchronously.
+  // Finish that HEAD before counting requests from the new document.
+  const validation = page.waitForResponse(response =>
+    response.request().method() === 'HEAD' && new URL(response.url()).pathname === '/print.svg');
   await page.keyboard.press('Escape');
   await glass.waitFor();
+  assert.ok((await validation).ok());
   const requests = [];
   page.on('request', request => {
     if (new URL(request.url()).pathname === '/print.svg') requests.push(request.method());

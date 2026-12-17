@@ -4,7 +4,7 @@ A workbench for tuning design parameters beside the page. Adjust values, keep th
 
 Dialstudio is a personal hard fork of [DialKit](https://github.com/joshpuckett/dialkit) 2.3.0 by Josh Puckett (MIT). It keeps only the React and plain JavaScript adapters; see [`docs/adr/`](docs/adr/) for why, and [`GLOSSARY.md`](GLOSSARY.md) for the vocabulary. The JavaScript API still uses DialKit's names (`useDialKit`, `DialRoot`, the `DialKit` global); only the package and the command are called `dialstudio`.
 
-[Quick start](#quick-start) · [Controls](#controls) · [Panel API](#panel-api) · [Play bar](#play-bar) · [Stage aspect](#stage-aspect) · [Timeline](#timeline) · [Save changes](#save-changes) · [Reference](docs/reference.md)
+[Quick start](#quick-start) · [Variants](#variants) · [Controls](#controls) · [Panel API](#panel-api) · [Play bar](#play-bar) · [Stage aspect](#stage-aspect) · [Timeline](#timeline) · [Save changes](#save-changes) · [Reference](docs/reference.md)
 
 ## Quick start
 
@@ -120,25 +120,62 @@ Colors accept hex, RGB, HSL, OKLCH, and Display P3. Choose **OKLCH** in the [col
 
 Images accept local uploads up to 10 MB, which never leave the browser. See the [control reference](docs/reference.md#controls) for every option.
 
-Each Subject can have one [Seed](docs/reference.md#seeds). Together the Seeds select a combination for the whole Work. Try this in a React component on a page with a `--brand` color token.
+## Variants
+
+Explore styles in one Work with the **Variants** strip below the stage. Each Cover represents a combination of the Work’s [Seeds](docs/reference.md#seeds). Browsing one Subject’s Seed keeps the other Seeds unchanged. For independent pages, compare Works in Multiview. For a few named choices, use a Select.
+
+Try this inside a React component with the Vite plugin running. Open the workbench once to register Ink in the default Work.
 
 ```tsx
 const ink = useDialKit("Ink", {
+  size: [62, 0, 100, 1],
+  gap: [2, 0, 12, 1],
+  weight: [400, 100, 900, 100],
   pattern: {
     type: "seed", default: 7,
-    rules: { size: { min: 20, max: 44, step: 2 }, tint: { oneOf: ["var(--brand)", "#334455"] } },
-    derive: seed => ({ left: 8 + (seed & 7) }),
+    rules: {
+      size: { min: 20, max: 44, step: 2 },
+      gap: { oneOf: [0, 2, 4] },
+      weight: { oneOf: [400, 700] },
+    },
   },
-  size: [62, 0, 100, 1],
-  padding: { type: "pair", of: { left: 8, right: 8 }, range: [0, 32, 1], lock: "locked" },
-  tint: { type: "color", default: "#334455", tokens: ["--brand"] },
 }, { id: "ink" });
-return <div style={{ fontSize: ink.size, paddingLeft: ink.left, paddingRight: ink.right, color: ink.tint }}>Ink</div>;
+return <div style={{ fontSize: ink.size, letterSpacing: ink.gap, fontWeight: ink.weight }}>Ink</div>;
 ```
 
-In **Variants**, pause the Play bar if available and hover over a Cover to compare the artwork at the same time. As you move between Covers, the last preview stays visible until the next one is ready. Move back to the selected Cover or leave the strip to end the preview. Click, scroll, drag, swipe, use the arrow keys, type a Seed or click **Randomize** to select it. Seed 7 gives size 38 and both sides 15. Seed 8 gives size 32 and both sides 8. Drag across the dot to feel the 12 CSS px Detent. Reset on the color row restores the generated color, keeping a token reference intact.
+Read the Variants summaries in `list`, then sample without changing the selection. Seed 7 sets 38 px type with no extra spacing. Seed 9 sets 44 px type with 4 px spacing. Hover to compare, then leave the strip to see the selection again.
 
-Try `dialstudio set ink.pattern 8 ink.size 52`. The page runs `derive` and keeps 52. Check `dialstudio get ink --json` for `derivePending`. Once it clears, `dialstudio save ink` writes the changed Seed and eligible tuning. The dot still marks 32. Only the current choice persists. Returning through Variants recalls this tab's earlier tuning, including after Multiview. The CLI starts a changed choice from its defaults without access to tab drafts.
+```sh
+dialstudio list ink --work default
+dialstudio variants ink
+dialstudio variants ink --sample 7,8,9 --json
+```
+
+If the letters feel too large and heavy, narrow the size range, skip 30 px and drop weight from generation. Fresh choices now use weight 400. The stage, Covers and hover preview follow the Work’s data without reloading or editing source. Existing tuning survives. For a named Work, replace `--work default` with its selector and use that selector once per command.
+
+```sh
+dialstudio variants ink set 'size=28..40/2!30'
+dialstudio variants ink drop weight
+dialstudio variants ink --sample 7,8,9
+```
+
+To try a different direction, return to source rules with `clear`, then replace the whole map. Click a Cover to choose and tune it, or run the last two lines to select Seed 8 and adjust its generated 40 px size to 42 px. Switching by CLI starts a fresh choice across the Work. Only the current choice persists.
+
+```sh
+dialstudio variants ink clear
+dialstudio variants ink set --replace --rules '{"size":{"min":28,"max":40,"step":2},"gap":{"oneOf":[2,4]}}'
+dialstudio set ink.pattern 8 ink.size 42
+dialstudio get ink.size --json
+```
+
+Only on request, save the new rules, Seed and tuning to source. Expect `ink.pattern.rules`, `ink.pattern` and `ink.size` in the saved entries. The final sample shows source rules generating 40 px and a 4 px gap.
+
+```sh
+dialstudio save ink --json
+dialstudio variants ink --sample 8
+```
+
+Keep the default Work’s files with the project. [Production](docs/reference.md#production) uses them to retain the tuned 42 px and also respects rule overrides before Save. See [Variants commands](docs/reference.md#variants-commands) for callbacks, locked Pairs and shared source conflicts.
 
 ## Panel API
 
@@ -359,7 +396,7 @@ The dock has an icon button for **Copy prompt** and, with the helper, one for **
 
 With the [helper line](#quick-start) in your project, the panel toolbar shows a wide **Save changes** button and an icon-only **Copy prompt** button. The timeline dock shows both as icons. Without the helper, the toolbar shows a single **Copy prompt** button.
 
-Save changes writes the selected version's values into the file that declares the panel or timeline. It writes a changed Seed and other values that differ from both the declared and effective defaults. Generated values alone leave the source untouched. Saved values become the new defaults, and in React the page keeps its values and versions through the hot update. `dialstudio save <subject>` (or `--all`) does the same from the command line, without the helper.
+Save changes writes the selected version's values into the file that declares the panel or timeline. It can write changed Seed rules, a changed Seed and other values that differ from both the declared and effective defaults. Generated values alone leave the source untouched. Saved values become declared defaults. Generated controls still reset to their Seed defaults. In the Ink example, Save declares 42 px and Reset returns to 40 px. React keeps the page’s values and versions through the hot update. `dialstudio save <subject>` (or `--all`) does the same from the command line, without the helper.
 
 | Save reads | Meaning |
 | --- | --- |
@@ -385,7 +422,7 @@ Individual controls and `DialStore` are exported for building your own layout. A
 
 ## Agent Skill
 
-`npx dialstudio install-skill` installs the Skill that teaches agents to pick the right control, group by meaning, tidy before adding and leave defaults alone until you say save. See [agent Skill](docs/reference.md#agent-skill).
+`npx dialstudio install-skill` installs the Skill that teaches agents to guide Variants exploration, pick the right control, group by meaning, tidy before adding and leave defaults alone until you say save. See [agent Skill](docs/reference.md#agent-skill).
 
 The [Skill evaluation guide](eval/skill/README.md#verifying-v1) explains how to verify the 48 reviewed cases. The runner checks the frozen set before starting an agent. The [v1 results](eval/skill/results-v1.md) cover three consecutive runs of the revised Skill, including the two replies that failed a removal check.
 
