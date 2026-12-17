@@ -46,8 +46,11 @@ const IDENT = /^[A-Za-z_$][\w$]*$/;
 export const fmtKey = (k: string, q: string) => (IDENT.test(k) ? k : fmtString(k, q));
 
 /** Plain data as source text (synthesized declarations). Numbers get `decimals` when given. */
-export function fmtLiteral(v: unknown, q: string, decimals?: number): string {
-  if (typeof v === 'number') return fmtNumber(v, decimals);
+export function fmtLiteral(v: unknown, q: string, decimals?: number | 'exact'): string {
+  if (typeof v === 'number') {
+    if (decimals !== 'exact') return fmtNumber(v, decimals);
+    return Number.isFinite(v) ? String(v) : skip('expected a finite number');
+  }
   if (typeof v === 'boolean') return String(v);
   if (typeof v === 'string') return fmtString(v, q);
   if (Array.isArray(v)) return '[' + v.map((x) => fmtLiteral(x, q, decimals)).join(', ') + ']';
@@ -80,11 +83,11 @@ export function ownLineIndent(text: string, pos: number): string | null {
 
 /** Index just after `node`'s trailing comma (if any) and where its line ends, when only comments follow on that line. */
 function tailOf(text: string, end: number): { comma: number | null; lineEnd: number | null } {
-  const re = /[ \t]*(?:\/\*[^\n]*?\*\/[ \t]*)*(,)?[ \t]*(?:\/\*[^\n]*?\*\/[ \t]*)*(?:\/\/[^\r\n]*)?(\r?\n)?/y;
+  const re = /([ \t]*(?:\/\*[^\n]*?\*\/[ \t]*)*)(,)?[ \t]*(?:\/\*[^\n]*?\*\/[ \t]*)*(?:\/\/[^\r\n]*)?(\r?\n)?/y;
   re.lastIndex = end;
   const m = re.exec(text)!;
-  const comma = m[1] ? end + m[0].indexOf(',') : null;
-  const lineEnd = m[2] ? end + m[0].length - m[2].length : null;
+  const comma = m[2] ? end + m[1].length : null;
+  const lineEnd = m[3] ? end + m[0].length - m[3].length : null;
   return { comma, lineEnd };
 }
 

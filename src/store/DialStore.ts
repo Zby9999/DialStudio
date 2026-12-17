@@ -1,7 +1,7 @@
 import { isSeed, missingVariantDefault, SEED_RANGE, type SeedConfig, type SeedRules } from '../seed';
 export type { SeedConfig, SeedRule, SeedRules, SeedRuleValue, SeedDerive, SeedRulesFor, SeedPatch } from '../seed';
 import { generateSeed, retunedValues, type SeedState } from '../seed-rules';
-import { inferStep, roundValue } from '../numeric';
+import { inferStep, roundValue, sliderRange, type SliderRange } from '../numeric';
 import { parseColor } from '../color';
 import { readColorTokens, tokenNames, watchColorTokens, type ColorToken } from '../color-tokens';
 import { referencedToken } from '../color-reference';
@@ -486,49 +486,6 @@ function isSliderTuple(value: unknown): value is [number, number, number, number
   return Array.isArray(value) && value.length <= 4 && typeof value[0] === 'number';
 }
 
-function inferRange(value: number): { min: number; max: number; step: number } {
-  if (value >= 0 && value <= 1) return { min: 0, max: 1, step: 0.01 };
-  if (value >= 0 && value <= 10) return { min: 0, max: value * 3 || 10, step: 0.1 };
-  if (value >= 0 && value <= 100) return { min: 0, max: value * 3 || 100, step: 1 };
-  if (value >= 0) return { min: 0, max: value * 3 || 1000, step: 10 };
-  return { min: value * 3, max: -value * 3, step: 1 };
-}
-
-type SliderRange = { initial: number; min: number; max: number; step: number };
-
-/**
- * The one reading of a numeric config, used for defaults and control metadata
- * alike. Ranges may be computed by the host (a width that is 0 on first render),
- * so a bad one is repaired and reported instead of taking the host down.
- */
-function sliderRange(
-  value: number | readonly (number | undefined)[],
-  report?: (problem: string) => void
-): SliderRange {
-  const isFinite = (part: unknown): part is number => typeof part === 'number' && Number.isFinite(part);
-  const raw = typeof value === 'number' ? [value] : value;
-  const seed = isFinite(raw[0]) ? raw[0] : 0;
-  const inferred = inferRange(seed);
-  if (typeof value === 'number') return { initial: seed, ...inferred };
-
-  let min = isFinite(raw[1]) ? raw[1] : inferred.min;
-  let max = isFinite(raw[2]) ? raw[2] : inferred.max;
-  if (!isFinite(raw[1]) || !isFinite(raw[2])) report?.('needs a finite min and max, so its range was inferred');
-  if (min > max) {
-    [min, max] = [max, min];
-    report?.('has min above max, so they were swapped');
-  } else if (min === max) {
-    max = min + 1;
-    report?.(`has an empty range, so ${min}-${max} is used`);
-  }
-  const explicitStep = raw[3];
-  const validStep = isFinite(explicitStep) && explicitStep > 0;
-  if (explicitStep !== undefined && !validStep) report?.('needs a positive step, so one was inferred');
-  const initial = Math.max(min, Math.min(max, seed));
-  if (initial !== seed) report?.(`has default ${seed} outside ${min}-${max}, so ${initial} is used`);
-  return { initial, min, max, step: validStep ? explicitStep : inferStep(min, max) };
-}
-
 /** Controls whose `type` field makes them a control rather than a folder. */
 const CONTROL_FIELDS: Record<string, readonly string[]> = {
   action: ['label'],
@@ -803,6 +760,7 @@ class DialStoreClass {
   private externalChangeListeners = new Set<(panelId: string, paths: string[]) => void>();
   private history = new ValueHistory(sameDialValue);
   private seedRules = new Map<string, SeedRules | undefined>();
+  private awaitingSeedSource = new Map<string, { key: string; previous?: SeedRules; rules?: SeedRules }>();
   private seedStates = new Map<string, SeedState>();
   private variantListeners = new Set<Listener>();
   private variants: VariantEdits = new Map();
@@ -907,6 +865,15 @@ class DialStoreClass {
 
     const parsed = this.parseConfig(config, shortcuts ?? existing.shortcuts);
     const { defaultValues } = parsed;
+    // An inline callback can re-register the old rules on the render
+    // triggered by Save itself. Stop bridging once the module changes.
+    const saved = this.awaitingSeedSource.get(id);
+    if (saved) {
+      const seed = parsed.controlsByPath.get(saved.key);
+      if (seed?.seed && sameDialValue(seed.seed.rules, saved.previous)) {
+        seed.seed = { ...seed.seed, rules: saved.rules };
+      } else this.awaitingSeedSource.delete(id);
+    }
     const { controls, controlsByPath } = this.arrangeControls(id, parsed.controls, options.kind ?? existing.kind);
     this.configSignatures.set(id, configSignature(name, config));
     this.configurePanelRetention(id, options);
@@ -988,7 +955,7 @@ class DialStoreClass {
   private releasablePanelState(): Map<string, unknown>[] {
     return [
       this.panelOpenStates, this.snapshots, this.baseValues, this.baseNames,
-      this.defaultValues, this.seedRules, this.seedStates, this.presets, this.activePreset,
+      this.defaultValues, this.seedRules, this.awaitingSeedSource, this.seedStates, this.presets, this.activePreset,
       this.panelOrder, this.structures,
     ];
   }
@@ -1607,6 +1574,24 @@ class DialStoreClass {
     return defaults && withSeed(defaults, this.seedStates.get(panelId));
   }
 
+  getSeedRules(panelId: string): SeedRules | undefined {
+    return this.seedRules.get(panelId);
+  }
+
+  private applySeedRules(panel: PanelConfig, saved: SeedRules): void {
+    const control = this.seedControl(panel);
+    const declared = this.declaredBySubject.get(panel)?.find(c => c.type === 'seed');
+    if (!control?.seed || !declared) return;
+    const rules = Object.keys(saved).length ? saved : undefined;
+    const previous = control.seed.rules;
+    if (sameDialValue(previous, rules)) return;
+    this.awaitingSeedSource.set(panel.id, { key: control.path, previous, rules });
+    declared.seed = control.seed = { ...control.seed, rules };
+    if (!rules && !control.seed.derive && sameDialValue(this.seedRules.get(panel.id), saved)) {
+      this.seedStates.delete(panel.id);
+    }
+  }
+
   /** Whether the panel was declared with an `id` option, which then names its call site in source. */
   hasExplicitId(panelId: string): boolean {
     return this.explicitIds.has(panelId);
@@ -1619,11 +1604,16 @@ class DialStoreClass {
    * default is the new one). Other versions keep what they hold, to switch back
    * to and apply again.
    */
-  markApplied(panelId: string, written: Record<string, DialValue>): void {
+  markApplied(panelId: string, written: Record<string, DialValue>, savedRules?: SeedRules): void {
     const panel = this.panels.get(panelId);
     const defaults = this.defaultValues.get(panelId);
     const controls = panel && this.controlsByPanel.get(panel);
     if (!panel || !defaults || !controls) return;
+    if (savedRules) {
+      this.applySeedRules(panel, savedRules);
+      // A later variants command may already have reached this tab.
+      if (sameDialValue(this.seedRules.get(panelId), savedRules)) this.seedRules.delete(panelId);
+    }
     const applied: Record<string, DialValue> = {};
     for (const [path, value] of Object.entries(written)) {
       if (path in defaults && controls.has(path)) applied[path] = cloneDialValue(value);
@@ -1922,7 +1912,15 @@ class DialStoreClass {
     this.retired.set(id, moved.retired);
     // Untouched values in the file follow this page's own defaults.
     if (file) file.seedRules = activeRules(file.seedRules, defaults);
-    const rulesChanged = !sameDialValue(this.seedRules.get(id), file?.seedRules);
+    const previous = this.seedRules.get(id);
+    const seed = this.seedControl(panel);
+    const mirrored = seed && file?.declared?.controls[seed.path];
+    // CLI Save can arrive before HMR. The former override has become the
+    // declaration. Clearing it must not regenerate from the old module.
+    if (previous && !file?.seedRules && mirrored?.type === 'seed' && sameDialValue(previous, mirrored.rules ?? {})) {
+      this.applySeedRules(panel, previous);
+    }
+    const rulesChanged = !sameDialValue(previous, file?.seedRules);
     const state = seedFor(id, controls, defaults, moved.values, file?.seedRules);
     const values = this.reconcileValues(withSeed(defaults, state), moved.values, controls, moved.defaults);
     // ...but a value the file has as this page already shows it stays. A save (Ticket #15) writes the file with the
@@ -1932,7 +1930,6 @@ class DialStoreClass {
       if (!rulesChanged && file && !file.seedState?.pending && path in file.values && sameDialValue(file.values[path], panel.values[path])) values[path] = panel.values[path];
     }
     keepLockedPairsEqual(controls, values);
-    const seed = this.seedControl(panel);
     const selection = seed && values[seed.path] !== panel.values[seed.path];
     return { id, file, panel, state, values, selection, rulesChanged, restored: moved.restored, retiredNow, writeBack, revision: commandId ?? writtenAt };
   }

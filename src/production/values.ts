@@ -5,13 +5,13 @@
 //   `process.env.DIALSTUDIO_VALUES`, which the bundler replaces with the text (./payload.ts);
 // - the vanilla browser build without a dev server (a static host): read from the site's files at run time
 //   (installSiteFiles).
-// Values, declared defaults and current Seed state travel: the same reconciliation as in development
+// Values, declared defaults and current Seed state and rules travel: the same reconciliation as in development
 // then gives the same values. Sections, labels and declarations stay behind.
 import type { SubjectFile, SubjectFileBridge } from '../store/DialStore';
 import { DEFAULT_WORK, FILE_KEY, STUDIO_DIR, SUBJECT_FILES_KEY } from '../writer/protocol';
 import { isRecord, valuesFileOf } from './payload';
 
-type ValuesFile = Pick<SubjectFile, 'values' | 'defaults' | 'seedState'>;
+type ValuesFile = Pick<SubjectFile, 'values' | 'defaults' | 'seedState' | 'seedRules'>;
 const valuesOf = (file: unknown) => valuesFileOf(file) as ValuesFile | null;
 
 /** A bridge that only reads. Writes go nowhere: in production current values change only in the files. */

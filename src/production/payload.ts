@@ -5,17 +5,23 @@
 export const PRODUCTION_VALUES_ENV = 'DIALSTUDIO_VALUES';
 
 type Values = Record<string, unknown>;
+type ProductionFile = { values: Values; defaults?: Values; seedState?: Values; seedRules?: Values };
 export const isRecord = (value: unknown): value is Values => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A Subject file reduced to what production needs (its values and the defaults they were reconciled against), or null when it holds no values. */
-export function valuesFileOf(file: unknown): { values: Values; defaults?: Values; seedState?: Values } | null {
+export function valuesFileOf(file: unknown): ProductionFile | null {
   if (!isRecord(file) || !isRecord(file.values)) return null;
-  return { values: file.values, ...(isRecord(file.seedState) ? { seedState: file.seedState } : {}), ...(isRecord(file.defaults) ? { defaults: file.defaults } : {}) };
+  return {
+    values: file.values,
+    ...(isRecord(file.seedState) ? { seedState: file.seedState } : {}),
+    ...(isRecord(file.seedRules) ? { seedRules: file.seedRules } : {}),
+    ...(isRecord(file.defaults) ? { defaults: file.defaults } : {}),
+  };
 }
 
 /** The payload for a work's Subject files (compact JSON text keyed by Subject), as one JSON string. */
 export function productionPayload(subjects: Record<string, string>): string {
-  const out: Record<string, { values: Values; defaults?: Values; seedState?: Values }> = {};
+  const out: Record<string, ProductionFile> = {};
   for (const subject of Object.keys(subjects).sort()) {
     try {
       const file = valuesFileOf(JSON.parse(subjects[subject]));
