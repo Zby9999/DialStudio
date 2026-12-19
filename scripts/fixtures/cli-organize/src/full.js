@@ -1,4 +1,4 @@
-import { createDialKit } from 'dialstudio/vanilla';
+import { createDialKit } from 'mallestudio/vanilla';
 
 // A Subject at both limits: Section "一" holds 12 controls, and it has 8 Sections.
 const full = createDialKit('Full', {

@@ -1,20 +1,20 @@
-// `dialstudio`: the command line. Two jobs share it:
+// `mallestudio`: the command line. Two jobs share it:
 //
-//   dialstudio list|get|set|add ... Read and change current values, and add controls and Subjects (src/cli/commands.ts);
-//   dialstudio save ...           make current values the code's defaults (src/cli/save.ts).
-//   dialstudio migrate ...        move a DialKit project to Dialstudio (src/cli/migrate).
-//   dialstudio install-skill      install the agent Skill for this computer's agents (src/cli/skill.ts).
-//   dialstudio init [<dir>]       set a Vite, Next.js or bundler-free project up and check the workbench opens (src/cli/init.ts).
-//   dialstudio serve [<dir>]       Serve a site that has no bundler, with the workbench and its Subject files
+//   mallestudio list|get|set|add ... Read and change current values, and add controls and Subjects (src/cli/commands.ts);
+//   mallestudio save ...           make current values the code's defaults (src/cli/save.ts).
+//   mallestudio migrate ...        move a DialKit project to Dialstudio (src/cli/migrate).
+//   mallestudio install-skill      install the agent Skill for this computer's agents (src/cli/skill.ts).
+//   mallestudio init [<dir>]       set a Vite, Next.js or bundler-free project up and check the workbench opens (src/cli/init.ts).
+//   mallestudio serve [<dir>]       Serve a site that has no bundler, with the workbench and its Subject files
 //                                 (the dev proxy, src/proxy), until Ctrl-C.
 //
 // and DialKit's source writer for any dev setup without a DialKit plugin (the generic fallback; Vite, Next.js,
 // webpack and Rspack have one-line plugins):
 //
-//   dialstudio -- <dev command...>   Main form, put in the project's dev script ("dev": "dialstudio -- webpack serve").
+//   mallestudio -- <dev command...>   Main form, put in the project's dev script ("dev": "mallestudio -- webpack serve").
 //                                 Starts the writer, runs the command with DIALKIT_WRITER="<port>:<token>" in its
 //                                 environment, passes output and signals through, and exits when it exits.
-//   dialstudio                    Fallback: just the writer, until Ctrl-C. Nothing can hand the page a token
+//   mallestudio                    Fallback: just the writer, until Ctrl-C. Nothing can hand the page a token
 //                                 then, so it runs without one and accepts only one page origin: the first
 //                                 that saves, or the one given with --origin.
 //
@@ -25,7 +25,7 @@ import type { Writer } from '../host';
 import { COMMANDS, commandUsage, runCommand } from '../cli/commands';
 import { CommandError } from '../cli/subjects';
 
-const SERVE_USAGE = `  dialstudio serve [<dir>] [--port <n>]             serve a site without a bundler, with the workbench`;
+const SERVE_USAGE = `  mallestudio serve [<dir>] [--port <n>]             serve a site without a bundler, with the workbench`;
 async function usage() {
   const { SKILL_USAGE } = await import('../cli/skill');
   const { MIGRATE_USAGE } = await import('../cli/migrate');
@@ -36,7 +36,7 @@ ${MIGRATE_USAGE}
 ${SKILL_USAGE}
 ${INIT_USAGE}
 ${SERVE_USAGE}
-  dialstudio [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]
+  mallestudio [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]
                                                     run the source writer, or a dev command with it`;
 }
 
@@ -69,11 +69,11 @@ async function parse(argv: string[]) {
 }
 
 function fail(message: string): never {
-  console.error(`[dialstudio] ${message}`);
+  console.error(`[mallestudio] ${message}`);
   process.exit(2);
 }
 
-/** `dialstudio serve`: the folder's files, the workbench and the Subject files under `<dir>/dialstudio`, on one origin. */
+/** `mallestudio serve`: the folder's files, the workbench and the Subject files under `<dir>/dialstudio`, on one origin. */
 async function serve(argv: string[]) {
   let dir: string | undefined;
   let port: number | undefined;
@@ -96,10 +96,10 @@ async function serve(argv: string[]) {
   } catch (error) {
     fail(`could not serve ${root}: ${error instanceof Error ? error.message : error}`);
   }
-  console.log(`[dialstudio] serving ${root}`);
-  console.log(`[dialstudio] Page:      ${proxy.origin}/`);
-  console.log(`[dialstudio] Workbench: ${proxy.workbench}`);
-  console.log(`[dialstudio] current values are kept in ${path.join(root, 'dialstudio')}. Ctrl-C to stop.`);
+  console.log(`[mallestudio] serving ${root}`);
+  console.log(`[mallestudio] Page:      ${proxy.origin}/`);
+  console.log(`[mallestudio] Workbench: ${proxy.workbench}`);
+  console.log(`[mallestudio] current values are kept in ${path.join(root, 'dialstudio')}. Ctrl-C to stop.`);
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => {
     void proxy.close().then(() => process.exit(0));
   });
@@ -163,8 +163,8 @@ async function main() {
   if (!wrapping && !writer) process.exit(0); // saving is off: the line saying so is printed
   if (!wrapping) {
     console.log(saveOnLine(`source writer at http://127.0.0.1:${writer!.port} for ${options.root}`));
-    console.log(`[dialstudio] no token in this mode; it accepts ${options.origin ?? 'the first local page that saves'} only.`);
-    console.log(`[dialstudio] pages find it with ${WRITER_ENV}="${writer!.config}" (inlined by the bundler, or globalThis.${WRITER_ENV} = '${writer!.config}' in the page). Ctrl-C to stop.`);
+    console.log(`[mallestudio] no token in this mode; it accepts ${options.origin ?? 'the first local page that saves'} only.`);
+    console.log(`[mallestudio] pages find it with ${WRITER_ENV}="${writer!.config}" (inlined by the bundler, or globalThis.${WRITER_ENV} = '${writer!.config}' in the page). Ctrl-C to stop.`);
     // The server is unref'd so it never holds a dev process open; here it is the process.
     const keepAlive = setInterval(() => {}, 1 << 30);
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => {
@@ -191,7 +191,7 @@ async function main() {
   };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, forward(signal));
   child.on('error', (error) => {
-    console.error(`[dialstudio] could not run ${command}: ${error.message}`);
+    console.error(`[mallestudio] could not run ${command}: ${error.message}`);
     process.exit(127);
   });
   child.on('exit', (code, signal) => {

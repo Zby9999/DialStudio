@@ -2,7 +2,7 @@
 // command line (written by hand into a Subject file, or a Subject label or option label in the code) is reported in
 // development, on the page and in the console, naming the Subject and the control; so is a Subject label in the code
 // that is not English (Ticket #64), React and vanilla; in production nothing is checked. The sidebar never cuts a label off with an ellipsis. The page measures with the real font, the command
-// line estimates; both agree on mixed, full-width and English labels. A Vite dev server with dialstudio/vite serves
+// line estimates; both agree on mixed, full-width and English labels. A Vite dev server with mallestudio/vite serves
 // scripts/fixtures/label-limits, driven headlessly.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
@@ -39,11 +39,11 @@ const serve = (mode) => createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
-      { find: /^dialstudio\/vanilla$/, replacement: dist('vanilla/index.js') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
+      { find: /^mallestudio\/vanilla$/, replacement: dist('vanilla/index.js') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
 });
@@ -68,7 +68,7 @@ async function until(check, message, timeout = 5000) {
 }
 
 const RULE = '(a CJK character counts 1);';
-const hint = (where, label) => ` shorten it and put the explanation in the hint: dialstudio hint ${where} "${label}"`;
+const hint = (where, label) => ` shorten it and put the explanation in the hint: mallestudio hint ${where} "${label}"`;
 const ERRORS = {
   angle: `hero.angle: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 7 a control label may be ${RULE}${hint('hero.angle', '静止时的上下角度（度，正数从上往下看）')}`,
   section: `hero section "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置": the label "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置" is 25 wide, over the 22 a Section label may be ${RULE} shorten it`,

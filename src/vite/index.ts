@@ -1,4 +1,4 @@
-// dialstudio/vite: the Vite dev server half of DialKit. It keeps every Subject's current values
+// mallestudio/vite: the Vite dev server half of DialKit. It keeps every Subject's current values
 // in its file under `dialstudio/` (subject-files.ts), and, for Save changes, writes values tuned
 // in the panel into the file that declares them. `vite build` gets only the current values (src/production).
 //
@@ -64,9 +64,9 @@ export function isVulnerableVite(version: string): boolean {
   return false;
 }
 
-// A DialKit entry in compiled module code: `from 'dialstudio'`, `import 'dialstudio/styles.css'`, `import('dialstudio/vanilla')`.
+// A DialKit entry in compiled module code: `from 'mallestudio'`, `import 'mallestudio/styles.css'`, `import('mallestudio/vanilla')`.
 // A false positive (the text inside a string) only loads the client, which does nothing without DialKit.
-const DIALKIT_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*(['"])dialstudio(?:\/(?!vite\1)[^'"\s]*)?\1/;
+const DIALKIT_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*(['"])mallestudio(?:\/(?!vite\1)[^'"\s]*)?\1/;
 const STYLE_OR_ASSET = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss|json|wasm)(?:$|\?)|[?&](?:raw|url|inline|worker_file|sharedworker)\b/;
 const CLIENT_IMPORT = `import ${JSON.stringify(SOURCE_WRITER_ID)};`;
 
@@ -251,7 +251,7 @@ export function dialkit(options: DialkitPluginOptions = {}): Plugin[] {
             };
             queue = queue
               .then(() => handleSave(server, message.data, reply, address, options, pages))
-              .catch((error) => server.config.logger.error(`[dialstudio] Save changes failed: ${error instanceof Error ? error.message : error}`));
+              .catch((error) => server.config.logger.error(`[mallestudio] Save changes failed: ${error instanceof Error ? error.message : error}`));
           });
         });
       },
@@ -287,7 +287,7 @@ async function handleSave(server: ViteDevServer, data: unknown, reply: (payload:
   if (!options.allowRemote && !isLoopback(address)) {
     const from = address ? `another machine (${address})` : 'an address the server could not determine';
     reply({ id, error: `the dev server only saves values sent from this computer; this request came from ${from}. To allow it on a trusted network, use dialkit({ allowRemote: true }).` });
-    config.logger.warn(`[dialstudio] refused a save request from ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
+    config.logger.warn(`[mallestudio] refused a save request from ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
     return;
   }
   const request = parseRequest(isObj(data) ? data.request : undefined);
@@ -309,7 +309,7 @@ async function handleSave(server: ViteDevServer, data: unknown, reply: (payload:
 function writeSubject(server: ViteDevServer, studio: StudioHost, data: unknown, address: string | undefined, options: DialkitPluginOptions): void {
   const logger = server.config.logger;
   if (!options.allowRemote && !isLoopback(address)) {
-    logger.warn(`[dialstudio] refused to write a Subject file for ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
+    logger.warn(`[mallestudio] refused to write a Subject file for ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
     return;
   }
   const files = studio.forMessage(data);
@@ -317,7 +317,7 @@ function writeSubject(server: ViteDevServer, studio: StudioHost, data: unknown, 
   const write = parseSubjectWrite(data, files.work);
   if (typeof write === 'string') return;
   keepSubjectWrite(files, write, (change) => studio.publish(files.work, change), (message) => {
-    logger.error(`[dialstudio] ${message}`, { timestamp: true });
+    logger.error(`[mallestudio] ${message}`, { timestamp: true });
   });
 }
 
@@ -328,7 +328,7 @@ function writeSubject(server: ViteDevServer, studio: StudioHost, data: unknown, 
 function syncSubjects(server: ViteDevServer, studio: StudioHost, data: unknown, address: string | undefined, options: DialkitPluginOptions, socket: RawSocket): void {
   const logger = server.config.logger;
   if (!options.allowRemote && !isLoopback(address)) {
-    logger.warn(`[dialstudio] refused to send the Subject files to ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
+    logger.warn(`[mallestudio] refused to send the Subject files to ${address ?? 'an unknown address'} (not this computer)`, { timestamp: true });
     return;
   }
   const files = studio.forMessage(data);
@@ -336,7 +336,7 @@ function syncSubjects(server: ViteDevServer, studio: StudioHost, data: unknown, 
   answerSubjectSync(files, data, (snapshot) => {
     if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'custom', event: SUBJECT_SNAPSHOT_EVENT, data: snapshot }));
   }, (message) => {
-    logger.error(`[dialstudio] ${message}`, { timestamp: true });
+    logger.error(`[mallestudio] ${message}`, { timestamp: true });
   });
 }
 
@@ -391,7 +391,7 @@ function serveWorkbench(server: ViteDevServer, studio: StudioHost, base: string,
       return;
     }
     readFile(path.join(distDir(), entry[0])).then((body) => send(entry[1], body), (error) => {
-      server.config.logger.error(`[dialstudio] couldn't serve the workbench's ${entry[0]}: ${error instanceof Error ? error.message : error}`, { timestamp: true });
+      server.config.logger.error(`[mallestudio] couldn't serve the workbench's ${entry[0]}: ${error instanceof Error ? error.message : error}`, { timestamp: true });
       res.statusCode = 500;
       res.end();
     });

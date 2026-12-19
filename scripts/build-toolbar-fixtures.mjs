@@ -11,8 +11,8 @@ const out = path.resolve(
 fs.mkdirSync(out, { recursive: true });
 const config = `{ title: 'Original', amount: [10, 0, 100] }`;
 const entries = {
-  react: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DialRoot,useDialKit} from 'dialstudio'; function App(){useDialKit('Fixture',${config},{id:'fixture'});return React.createElement(DialRoot,{defaultOpen:true});}createRoot(document.getElementById('app')).render(React.createElement(App));`,
-  vanilla: `import {createDialKit,createDialRoot} from 'dialstudio/vanilla';createDialKit('Fixture',${config},{id:'fixture'});createDialRoot({defaultOpen:true});`,
+  react: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DialRoot,useDialKit} from 'mallestudio'; function App(){useDialKit('Fixture',${config},{id:'fixture'});return React.createElement(DialRoot,{defaultOpen:true});}createRoot(document.getElementById('app')).render(React.createElement(App));`,
+  vanilla: `import {createDialKit,createDialRoot} from 'mallestudio/vanilla';createDialKit('Fixture',${config},{id:'fixture'});createDialRoot({defaultOpen:true});`,
 };
 const timelineConfig = `{ enter: { at: 0, duration: 0.5, from: { opacity: 0 }, to: { opacity: 1 } } }`;
 for (const name of ["react", "vanilla"]) {
@@ -49,8 +49,8 @@ for (const [name, entry] of Object.entries(entries)) {
     nodePaths: [path.join(root, "node_modules")],
     alias: Object.fromEntries(
       ["store", "vanilla", "timeline"]
-        .map((n) => ["dialstudio/" + n, path.join(root, "dist", n, "index.js")])
-        .concat([["dialstudio", path.join(root, "dist/index.js")]]),
+        .map((n) => ["mallestudio/" + n, path.join(root, "dist", n, "index.js")])
+        .concat([["mallestudio", path.join(root, "dist/index.js")]]),
     ),
     define: { "process.env.NODE_ENV": '"development"' },
     logLevel: "error",

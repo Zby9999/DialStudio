@@ -35,10 +35,10 @@ export async function until(check, message, timeout = 8000) {
   }
 }
 
-/** Run `dialstudio <args>` in `cwd` with the built CLI; it must succeed. */
+/** Run `mallestudio <args>` in `cwd` with the built CLI; it must succeed. */
 export function dialstudio(cli, cwd, ...args) {
   const result = spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
-  assert.equal(result.status, 0, `dialstudio ${args.join(' ')} succeeds (${result.stderr})`);
+  assert.equal(result.status, 0, `mallestudio ${args.join(' ')} succeeds (${result.stderr})`);
   return result.stdout;
 }
 
@@ -64,7 +64,7 @@ export async function checkSuccessiveSets({ bench, project, cli, gap, original }
 
 /**
  * The page opened through the host's dev server (directly and in the workbench): the Subject file appears on load,
- * the sidebar drives the page and keeps the value in the file, `dialstudio set` reaches the running page without a
+ * the sidebar drives the page and keeps the value in the file, `mallestudio set` reaches the running page without a
  * reload, the values come back after a reload, and the file's text is the same as on every other host.
  */
 export async function checkHost({ browser, origin, project, cli, host }) {
@@ -112,7 +112,7 @@ export async function checkHost({ browser, origin, project, cli, host }) {
   await until(async () => (await shown('size')) === dragged, `${host}: the page follows the sidebar`);
   await until(() => values().size === dragged, `${host}: the drag is kept in the file`);
 
-  // `dialstudio set` reaches the running page: no reload, the sidebar follows, the file holds it.
+  // `mallestudio set` reaches the running page: no reload, the sidebar follows, the file holds it.
   const started = Date.now();
   assert.equal(dialstudio(cli, project, 'set', 'hero.gap', '20'), 'hero.gap 8 → 20\n');
   await until(async () => (await shown('gap')) === 20, `${host}: the page in the stage follows the command`);
@@ -227,7 +227,7 @@ export async function checkChangeBeforeConnect({ browser, url, file, host, kind 
 }
 
 /**
- * Retired values (issue #74), end to end on a running dev server. The page is tuned with `dialstudio set`, then the
+ * Retired values (issue #74), end to end on a running dev server. The page is tuned with `mallestudio set`, then the
  * code loses the size control (`withoutSize`), an agent sets another value (`other`, when the Subject has one) at the
  * same moment, and the page is reloaded: size no longer applies or shows, its value waits under `retired` in the file,
  * and the agent's value is kept. Then the code declares size again over a narrower range (`narrowed`): after a reload the page and the sidebar

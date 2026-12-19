@@ -4,8 +4,8 @@
 // answer. Prints one line per case, then a summary with what the runs cost. Not part of npm test: it calls a model.
 //
 // The agent is Claude Code run headless (`claude -p`) with:
-//   - a temporary HOME holding only the Skill, installed there by `dialstudio install-skill` (never the real home);
-//   - no MCP servers, no web tools, no subagents; Bash for `dialstudio`, `npx tsc`, `cd` and read-only commands
+//   - a temporary HOME holding only the Skill, installed there by `mallestudio install-skill` (never the real home);
+//   - no MCP servers, no web tools, no subagents; Bash for `mallestudio`, `npx tsc`, `cd` and read-only commands
 //     (ls, cat, head, tail, grep, find, wc) plus `sed`; the file tools denied under the real home folder and this
 //     repo, so the answers stay out of reach;
 //   - the fixture copy as its working folder, with a copy of the built package (`package.json`, `dist` without source
@@ -58,7 +58,7 @@ const SYSTEM_NOTE = 'This is a non-interactive run: nobody will answer questions
   + 'If something needs the user\'s yes first, leave it undone and say so at the end.';
 // Agents chain `cd <project> && …` and read with cat, grep and sed; a trial run (#28) had those refused. No interpreter
 // (node, python) is allowed: it would reach anything.
-const BASH = ['dialstudio', 'npx dialstudio', 'npx tsc', 'tsc', 'cd', 'ls', 'cat', 'head', 'tail', 'grep', 'find', 'wc', 'sed'];
+const BASH = ['mallestudio', 'npx mallestudio', 'npx tsc', 'tsc', 'cd', 'ls', 'cat', 'head', 'tail', 'grep', 'find', 'wc', 'sed'];
 const TOOLS = [...BASH.map((command) => `Bash(${command}:*)`), 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill'];
 // The real home folder and this repo (which holds the answers) are out of bounds for the file tools.
 const DENIED = [...new Set([os.homedir(), root])].flatMap((dir) => ['Read', 'Glob', 'Grep', 'Edit', 'Write'].map((tool) => `${tool}(/${dir}/**)`));
@@ -84,19 +84,19 @@ function agentEnv(home, work) {
 }
 
 /**
- * Copies a case's fixture and the built `dialstudio` package into it (a copy, so the agent can read its types: the file
+ * Copies a case's fixture and the built `mallestudio` package into it (a copy, so the agent can read its types: the file
  * tools are denied under this repo), and links the page's packages. The command line bundles its own dependencies.
  */
 function prepareFixture(evalCase, dir) {
   fs.cpSync(path.join(evalDir, 'fixtures', evalCase.fixture), dir, { recursive: true });
   const modules = path.join(dir, 'node_modules');
   fs.mkdirSync(path.join(modules, '.bin'), { recursive: true });
-  const pkg = path.join(modules, 'dialstudio');
+  const pkg = path.join(modules, 'mallestudio');
   fs.mkdirSync(pkg);
   for (const name of ['package.json', 'dist', 'skills']) {
     fs.cpSync(path.join(root, name), path.join(pkg, name), { recursive: true, filter: (file) => !file.endsWith('.map') });
   }
-  fs.symlinkSync(path.join(pkg, 'dist/writer/cli.js'), path.join(modules, '.bin/dialstudio'));
+  fs.symlinkSync(path.join(pkg, 'dist/writer/cli.js'), path.join(modules, '.bin/mallestudio'));
   for (const name of LINKED) {
     const source = path.join(root, 'node_modules', name);
     if (!fs.existsSync(source)) continue;
@@ -144,7 +144,7 @@ function runAgent(options, evalCase, work, home, transcriptFile) {
         for (const part of event.message?.content ?? []) {
           if (part.type !== 'tool_use') continue;
           stats.tools++;
-          if (part.name === 'Skill' || JSON.stringify(part.input ?? {}).includes('skills/dialstudio')) stats.skill = true;
+          if (part.name === 'Skill' || JSON.stringify(part.input ?? {}).includes('skills/mallestudio')) stats.skill = true;
         }
       } else if (event.type === 'result') {
         stats.cost = event.total_cost_usd ?? 0;

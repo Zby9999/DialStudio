@@ -22,7 +22,7 @@ function run(args) {
 }
 function ok(args) {
   const result = run(args);
-  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
+  assert.equal(result.code, 0, `mallestudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
   return result.out;
 }
 function snapshot() {
@@ -40,9 +40,9 @@ function snapshot() {
 function fails(args, message) {
   const before = snapshot();
   const result = run(args);
-  assert.equal(result.code, 1, `dialstudio ${args.join(' ')} exits 1 (stdout: ${result.out}, stderr: ${result.err})`);
-  assert.equal(result.err, `error: ${message}\n`, `dialstudio ${args.join(' ')} says why`);
-  assert.deepEqual(snapshot(), before, `dialstudio ${args.join(' ')} leaves every file as it was`);
+  assert.equal(result.code, 1, `mallestudio ${args.join(' ')} exits 1 (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.err, `error: ${message}\n`, `mallestudio ${args.join(' ')} says why`);
+  assert.deepEqual(snapshot(), before, `mallestudio ${args.join(' ')} leaves every file as it was`);
 }
 
 let passed = 0;
@@ -55,21 +55,21 @@ function test(name, body) {
 try {
   test('label: a control label wider than 7 CJK characters is refused, with its width and the hint to move the explanation into', () => {
     fails(['label', 'hero.gap', '静止时的上下角度（度，正数从上往下看）'],
-      'hero.gap: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 7 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "静止时的上下角度（度，正数从上往下看）"');
+      'hero.gap: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 7 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: mallestudio hint hero.gap "静止时的上下角度（度，正数从上往下看）"');
     assert.equal(ok(['label', 'hero.gap', '上下角度']), 'hero.gap "间距" → "上下角度"\n');
   });
 
   test('width is by how the label renders: CJK and full-width punctuation count 1, Latin letters about half, so mixed and English labels are measured, not counted', () => {
     // 12 characters, but 9.6 wide: "Hero " is about 2.6.
     fails(['label', 'hero.gap', 'Hero 标题的字体大小'],
-      'hero.gap: the label "Hero 标题的字体大小" is 9.6 wide, over the 7 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "Hero 标题的字体大小"');
+      'hero.gap: the label "Hero 标题的字体大小" is 9.6 wide, over the 7 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: mallestudio hint hero.gap "Hero 标题的字体大小"');
     // 22 characters of English, 11.1 wide.
     fails(['label', 'hero.gap', 'Background blur radius'],
-      'hero.gap: the label "Background blur radius" is 11.1 wide, over the 7 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "Background blur radius"');
+      'hero.gap: the label "Background blur radius" is 11.1 wide, over the 7 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: mallestudio hint hero.gap "Background blur radius"');
     // Full-width brackets and comma are as wide as a CJK character, but the second of two in a row takes half:
     // 10 characters, 9.5 wide.
     fails(['label', 'hero.gap', '旋转角度（度），正数'],
-      'hero.gap: the label "旋转角度（度），正数" is 9.5 wide, over the 7 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.gap "旋转角度（度），正数"');
+      'hero.gap: the label "旋转角度（度），正数" is 9.5 wide, over the 7 a control label may be (a CJK character counts 1); shorten it and put the explanation in the hint: mallestudio hint hero.gap "旋转角度（度），正数"');
     // Within the limit, though longer in characters than some refused above.
     for (const fits of ['Blur radius', '字号（px）', '角度（度），正', 'Hero 标题大小', '七个汉字的宽度']) ok(['label', 'hero.gap', fits]);
   });

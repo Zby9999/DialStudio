@@ -23,7 +23,7 @@ const write = entries => fs.writeFileSync(manifest, JSON.stringify({ works: entr
 let browser, server, denied;
 try {
   fs.cpSync(path.join(import.meta.dirname, 'fixtures/vanilla-host'), project, { recursive: true });
-  const vendor = path.join(project, 'vendor/dialstudio');
+  const vendor = path.join(project, 'vendor/mallestudio');
   fs.mkdirSync(vendor, { recursive: true });
   for (const file of ['browser.global.js', 'styles.css']) fs.copyFileSync(path.join(root, 'dist/vanilla', file), path.join(vendor, file));
   fs.mkdirSync(path.dirname(manifest));

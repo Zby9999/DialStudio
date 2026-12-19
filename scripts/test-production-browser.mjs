@@ -1,10 +1,10 @@
 // Run after npm run build. Production carries only current values (Ticket #20), for a Vite project and a site with
 // no bundler (Next.js: test-production-next-browser.mjs):
-// - Vite: scripts/fixtures/production/vite, built with `vite build` and dialstudio/vite, with the package installed as
+// - Vite: scripts/fixtures/production/vite, built with `vite build` and mallestudio/vite, with the package installed as
 //   a project gets it (package.json and dist/, so its `production` export condition applies). The output holds
 //   none of the workbench's code, and the page, served as plain files, shows the current values in its Subject file.
 // - Bundler-free: scripts/fixtures/vanilla-host with the vendored browser build, served by a plain static server
-//   (no `dialstudio serve`, no helper process): the page reads the same Subject file at run time, and draws no panel.
+//   (no `mallestudio serve`, no helper process): the page reads the same Subject file at run time, and draws no panel.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -61,7 +61,7 @@ try {
   // ---------- bundler-free ----------
   const site = fs.mkdtempSync(path.join(scratch, 'production-vanilla-'));
   fs.cpSync(path.join(root, 'scripts/fixtures/vanilla-host'), site, { recursive: true });
-  const vendor = path.join(site, 'vendor/dialstudio');
+  const vendor = path.join(site, 'vendor/mallestudio');
   fs.mkdirSync(vendor, { recursive: true });
   fs.copyFileSync(path.join(root, 'dist/vanilla/browser.global.js'), path.join(vendor, 'browser.global.js'));
   fs.copyFileSync(path.join(root, 'dist/vanilla/styles.css'), path.join(vendor, 'styles.css'));

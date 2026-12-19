@@ -1,3 +1,3 @@
-import { createDialRoot } from 'dialstudio/vanilla';
+import { createDialRoot } from 'mallestudio/vanilla';
 
 createDialRoot();

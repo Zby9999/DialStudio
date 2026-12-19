@@ -2,8 +2,8 @@
 // Every render's time is logged, so the test can tell what the page drew in each frame.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit, usePlaybar } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit, usePlaybar } from 'mallestudio';
+import 'mallestudio/styles.css';
 
 window.__replays = 0;
 window.__drawn = [];

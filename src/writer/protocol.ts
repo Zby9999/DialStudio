@@ -9,7 +9,7 @@ export const SOURCE_WRITER_EVENT = 'dialkit:source-writer';
 /**
  * The one value a page needs to reach the standalone writer: `"<port>:<token>"`, or `"<port>"` for a writer that
  * runs without a token (bare CLI, pinned to one origin). Bundlers inline it as `process.env.DIALKIT_WRITER`:
- * withDialKit() sets it through Next's `env`, the webpack plugin defines it, `dialstudio -- <dev command>` puts it in
+ * withDialKit() sets it through Next's `env`, the webpack plugin defines it, `mallestudio -- <dev command>` puts it in
  * the command's environment (for a bundler that inlines it).
  */
 export const WRITER_ENV = 'DIALKIT_WRITER';
@@ -81,7 +81,7 @@ export const MAX_SUBJECT_FILE = 1_000_000;
 
 /**
  * One control as the page's code declares it, mirrored into the Subject file (`declared.controls`) every time
- * the page writes it, so `dialstudio list|get|set` can check values without the page. The code stays the
+ * the page writes it, so `mallestudio list|get|set` can check values without the page. The code stays the
  * source: the page rewrites this whenever the declaration changes. Buttons have no entry. Labels are not here:
  * they are data, in the file's `structure` (src/store/structure.ts, docs/adr/0003).
  */
@@ -106,7 +106,7 @@ export type DeclaredControl = {
   lock?: 'locked' | 'unlocked';
   /**
    * color: the names of the page's color tokens it offers, as the page last had them (Ticket #23). What
-   * `dialstudio set` checks a token against when no browser is open.
+   * `mallestudio set` checks a token against when no browser is open.
    */
   tokens?: string[];
 };
@@ -116,7 +116,7 @@ export type DeclaredControl = {
  * code, kept with the default it was tuned from and the declaration it had then (for a pair's value, a slider over
  * its own range, with `pair` naming the pair; for a pair's lock, the pair). It applies to nothing and the sidebar does
  * not show it. When the code declares a control of that key and type again, the value comes back and the entry goes.
- * Only `dialstudio discard` deletes an entry otherwise.
+ * Only `mallestudio discard` deletes an entry otherwise.
  */
 export type RetiredValue = {
   value: unknown;

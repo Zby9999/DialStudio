@@ -2,8 +2,8 @@
 // replays, scrubs (drag or click the track) and steps frames (Space, ← →). Linked from the showcase's top bar.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit, usePlaybar } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit, usePlaybar } from 'mallestudio';
+import 'mallestudio/styles.css';
 import './showcase.css';
 import { useKeptAppearance } from './use-appearance';
 

@@ -1,4 +1,4 @@
-// Exercise the built command against a Subject created by dialstudio add.
+// Exercise the built command against a Subject created by mallestudio add.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,7 +21,7 @@ function ok(...args) {
 const variants = (...args) => JSON.parse(ok('variants', 'backdrop', ...args, '--json'));
 try {
   fs.cpSync(path.join(root, 'scripts/fixtures/cli-add'), project, { recursive: true });
-  assert.match(run('variants', 'backdrop').stderr, /dialstudio add/);
+  assert.match(run('variants', 'backdrop').stderr, /mallestudio add/);
   ok('add', 'backdrop.mode', 'select', 'day', 'night', '--label', '模式');
   ok('add', 'backdrop.padding', 'pair', 'left=4', 'right=4', '0', '64', '--label', '间距', '--names', '左,右', '--locked');
   // A plain Seed has no version or rule metadata until it gets an override.

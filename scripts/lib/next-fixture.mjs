@@ -1,7 +1,7 @@
 // The Next.js fixture's scratch copy (scripts/fixtures/next-host), shared by the Next.js tests: one copy at
 // .test-projects/next-host, kept between runs for its node_modules; everything else in it is made afresh. The
 // app's own dependencies (next, react, motion; pinned in its package-lock.json) are installed once, which needs the
-// network the first time; the built package is copied in beside them as node_modules/dialstudio on every run.
+// network the first time; the built package is copied in beside them as node_modules/mallestudio on every run.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -26,7 +26,7 @@ export function prepareNextFixture(root) {
     fs.writeFileSync(stamp, lock);
   }
   // The package as a project gets it from npm: package.json and dist/.
-  const pkg = path.join(modules, 'dialstudio');
+  const pkg = path.join(modules, 'mallestudio');
   fs.rmSync(pkg, { recursive: true, force: true });
   fs.mkdirSync(pkg, { recursive: true });
   fs.copyFileSync(path.join(root, 'package.json'), path.join(pkg, 'package.json'));

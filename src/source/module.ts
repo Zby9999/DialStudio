@@ -150,7 +150,7 @@ function buildScopes(mod: Mod): void {
           const imported = sp.type === 'ImportDefaultSpecifier' ? 'default' : sp.type === 'ImportNamespaceSpecifier' ? '*'
             : sp.imported.type === 'Identifier' ? sp.imported.name : sp.imported.value;
           declare(scope, sp.local, { kind: 'import', source, imported });
-          if (/^dialstudio(\/|$)/.test(source)) mod.dialkitImports.set(sp.local.name, { imported, source });
+          if (/^mallestudio(\/|$)/.test(source)) mod.dialkitImports.set(sp.local.name, { imported, source });
         }
         break;
       }

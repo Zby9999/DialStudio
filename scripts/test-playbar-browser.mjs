@@ -31,10 +31,10 @@ const server = await createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/vanilla$/, replacement: dist('vanilla/index.js') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/vanilla$/, replacement: dist('vanilla/index.js') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
 });

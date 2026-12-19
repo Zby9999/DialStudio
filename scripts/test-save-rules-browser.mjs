@@ -25,7 +25,7 @@ async function exercise(save) {
   const server = await createServer({
     root: project, configFile: false, logLevel: 'error',
     server: { host: '127.0.0.1', port: 0 }, plugins: [dialkit({ save })],
-    resolve: { alias: [{ find: /^dialstudio$/, replacement: path.join(root, 'dist/index.js') }] },
+    resolve: { alias: [{ find: /^mallestudio$/, replacement: path.join(root, 'dist/index.js') }] },
   });
   const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'] });
   page.setDefaultTimeout(8000);

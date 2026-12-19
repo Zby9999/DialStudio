@@ -1,4 +1,4 @@
-import { useDialKit } from 'dialstudio';
+import { useDialKit } from 'mallestudio';
 
 export function Card() {
   const card = useDialKit('Card', {

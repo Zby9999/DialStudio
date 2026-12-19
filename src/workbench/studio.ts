@@ -134,7 +134,7 @@ export async function mountStudio(container: HTMLElement, base: string, mount: M
         covers[i].aspect = picture.aspect;
         overview.update(covers);
       } catch (error) {
-        if (!signal.aborted) console.warn('[dialstudio] Could not capture ' + works[i].title, error);
+        if (!signal.aborted) console.warn('[mallestudio] Could not capture ' + works[i].title, error);
       }
     };
     await captureQueue(jobs, signal,

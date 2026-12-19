@@ -1,6 +1,6 @@
 // The vanilla page: its module takes no hot update, so a change to it reloads the page.
-import { createDialKit, createDialRoot } from 'dialstudio/vanilla';
-import 'dialstudio/vanilla/styles.css';
+import { createDialKit, createDialRoot } from 'mallestudio/vanilla';
+import 'mallestudio/vanilla/styles.css';
 
 const scene = createDialKit('Scene', {
   blur: [4, 0, 20, 1],

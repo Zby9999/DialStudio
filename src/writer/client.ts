@@ -4,7 +4,7 @@
 //
 // Inert unless the project opted in, so the library never contacts localhost by itself:
 //   - the build must have inlined process.env.DIALKIT_WRITER (withDialKit() in next.config,
-//     dialkit() in a webpack/Rspack config, or `dialstudio -- <dev command>` plus a bundler that
+//     dialkit() in a webpack/Rspack config, or `mallestudio -- <dev command>` plus a bundler that
 //     inlines that variable), or the page set globalThis.DIALKIT_WRITER itself (no bundler);
 //   - and the page is on a loopback hostname (a deployed site never contacts a visitor's machine);
 //   - and the build is not a production build (process.env.NODE_ENV, where the bundler defines it).
@@ -59,7 +59,7 @@ export function startHttpSourceWriter(): void {
   if (!raw || !isLoopbackHostname(window.location.hostname)) return;
   const config = parseWriterConfig(raw);
   if (!config) {
-    console.warn(`[dialstudio] DIALKIT_WRITER is set but is not "<port>" or "<port>:<token>": ${JSON.stringify(raw)}`);
+    console.warn(`[mallestudio] DIALKIT_WRITER is set but is not "<port>" or "<port>:<token>": ${JSON.stringify(raw)}`);
     return;
   }
   g[STARTED] = true;
@@ -109,7 +109,7 @@ export function startHttpSourceWriter(): void {
   void fetch(base + PING_PATH, { headers, credentials: 'omit', cache: 'no-store' })
     .then((response) => {
       if (!response.ok) {
-        console.warn(`[dialstudio] the source writer at ${base} refused this page (${response.status}); Save changes stays off`);
+        console.warn(`[mallestudio] the source writer at ${base} refused this page (${response.status}); Save changes stays off`);
         return;
       }
       if (g[KEY] === writer) return;
@@ -117,7 +117,7 @@ export function startHttpSourceWriter(): void {
       announce();
     })
     .catch(() => {
-      console.warn(`[dialstudio] DIALKIT_WRITER points at ${base}, but nothing answered there; Save changes stays off. Is the dev server running?`);
+      console.warn(`[mallestudio] DIALKIT_WRITER points at ${base}, but nothing answered there; Save changes stays off. Is the dev server running?`);
     });
 }
 

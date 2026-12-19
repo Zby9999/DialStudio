@@ -2,8 +2,8 @@
 // Its Sections, labels and hints are data in dialstudio/works/default/hero.json (docs/adr/0003).
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit } from 'mallestudio';
+import 'mallestudio/styles.css';
 
 const HERO = { size: [40, 0, 100, 1], gap: [8, 0, 32, 1], tint: { type: 'color', default: '#ff0000' }, radius: [4, 0, 24, 1] };
 

@@ -11,13 +11,13 @@ const report = JSON.parse(execFileSync(process.execPath, ['scripts/benchmark-spe
 const width = report.tasks.find(task => task.id === 'card-width');
 assert.equal(width.fixture, 'landing');
 assert.equal(width.category, 'change');
-const studio = width.dialstudio;
-assert.deepEqual(studio.trace.map(call => call.request), [{ tool: 'dialstudio', args: ['set', 'card.width', '400'] }]);
+const studio = width.mallestudio;
+assert.deepEqual(studio.trace.map(call => call.request), [{ tool: 'mallestudio', args: ['set', 'card.width', '400'] }]);
 assert.equal(studio.trace[0].response, 'card.width 360 → 400\n');
 assert.equal(studio.calls, 1);
 assert.ok(studio.ms > 0);
 assert.equal(report.encoding, 'o200k_base');
-assert.equal(studio.tokens, 24); // 16 for the compact JSON request, 8 for the raw reply.
+assert.equal(studio.tokens, 25); // 17 for the compact JSON request, 8 for the raw reply.
 
 for (const version of ['2.2.1', '2.3.0']) {
   const baseline = width[version];
@@ -37,24 +37,24 @@ for (const version of ['2.2.1', '2.3.0']) {
 const changes = report.tasks.filter(task => task.category === 'change');
 assert.equal(changes.length, 10);
 const radius = changes.find(task => task.id === 'cta-radius');
-const [change] = radius.dialstudio.trace;
-assert.equal(radius.dialstudio.calls, 1);
+const [change] = radius.mallestudio.trace;
+assert.equal(radius.mallestudio.calls, 1);
 assert.deepEqual(change.request.args, ['set', 'cta:圆角', '14']);
 assert.equal(change.response, 'cta.radius 8 → 14\n');
 assert.ok(changes.some(task => task.fixture === 'scene' && task['2.2.1'].trace[0].request.file === 'src/scene.js'));
-assert.ok(changes.some(task => task.dialstudio.trace.at(-1).response.includes('var(--accent)')));
+assert.ok(changes.some(task => task.mallestudio.trace.at(-1).response.includes('var(--accent)')));
 
 const adds = report.tasks.filter(task => task.category === 'add');
 assert.equal(adds.length, 10);
 for (const task of adds) {
-  assert.deepEqual(task.dialstudio.trace.map(call => call.request.args?.[0] ?? call.request.tool), ['list', 'add', 'edit']);
-  assert.equal(task.dialstudio.trace[0].request.args[1], '--brief');
-  assert.match(task.dialstudio.trace[0].response, /section "/);
+  assert.deepEqual(task.mallestudio.trace.map(call => call.request.args?.[0] ?? call.request.tool), ['list', 'add', 'edit']);
+  assert.equal(task.mallestudio.trace[0].request.args[1], '--brief');
+  assert.match(task.mallestudio.trace[0].response, /section "/);
 }
 const color = adds.find(task => task.id === 'particle-color');
 assert.equal(color.fixture, 'scene');
-assert.ok(color.dialstudio.trace.some(call => call.response.includes('added particles.color color')));
-for (const runtime of ['dialstudio', '2.2.1', '2.3.0']) {
+assert.ok(color.mallestudio.trace.some(call => call.response.includes('added particles.color color')));
+for (const runtime of ['mallestudio', '2.2.1', '2.3.0']) {
   const wire = color[runtime].trace.at(-1).request;
   assert.equal(wire.file, 'src/scene.js');
   assert.ok(wire.edits.some(([from, to]) => from.includes('ctx.fillStyle') && to.includes('ctx.fillStyle = p')));
@@ -85,9 +85,9 @@ assert.ok(batch.tokens > 0 && individual.tokens > 0 && batch.ms > 0 && individua
 assert.equal(batch.samples.length, report.runs);
 assert.equal(new Set(report.tasks.map(task => task.id)).size, 30);
 const split = organization.find(task => task.id === 'split-shadow');
-assert.deepEqual(split.dialstudio.trace[0].request.args,
+assert.deepEqual(split.mallestudio.trace[0].request.args,
   ['move', '--brief', 'panel.shadowBlur', 'shadowSpread', 'shadowOpacity', '--section', '阴影']);
-assert.ok(organization.every(task => task.dialstudio.trace[0].response === 'ok\n'));
+assert.ok(organization.every(task => task.mallestudio.trace[0].response === 'ok\n'));
 assert.ok(split['2.3.0'].trace[1].request.edits.some(([, to]) => to.includes('["阴影"]["阴影模糊"]')));
 
 for (const version of ['2.2.1', '2.3.0']) {
@@ -108,8 +108,8 @@ assert.match(native.trace[2].response, /hero.blur 2 → 4/);
 assert.match(native.trace[3].response, /"效果"/);
 // A separate page-wide request. Never count these six changes as independent cases in the score.
 const page = report.pageChange;
-assert.equal(page.dialstudio.calls, 1);
-assert.deepEqual(page.dialstudio.trace[0].request.args, ['set',
+assert.equal(page.mallestudio.calls, 1);
+assert.deepEqual(page.mallestudio.trace[0].request.args, ['set',
   'hero.titleSize', '72', 'background.glowSize', '620', 'cta.radius', '14',
   'card.width', '400', 'banner.height', '64', 'panel.shadowBlur', '24']);
 for (const version of ['2.2.1', '2.3.0']) {
@@ -125,7 +125,7 @@ for (const version of ['2.2.1', '2.3.0']) {
   assert.deepEqual(grouped.panel, upstream.panel);
 }
 assert.equal(report.fullOutput.calls, 10);
-assert.ok(report.fullOutput.tokens > report.summary.organize.dialstudio.tokens);
+assert.ok(report.fullOutput.tokens > report.summary.organize.mallestudio.tokens);
 const { pair, archive, outOfRange, save } = report.probes;
 assert.match(pair.trace.at(-1).response, /padRight.*locked.*padLeft/);
 assert.match(archive.trace[1].response, /card.radius 20 → 26/);
@@ -137,7 +137,7 @@ assert.match(save.trace[0].response, /saved 1 value.*\n  hero.titleSize 56 → 6
 
 assert.equal(report.runs, 1);
 for (const task of report.tasks) {
-  for (const engine of ['dialstudio', '2.2.1', '2.3.0']) {
+  for (const engine of ['mallestudio', '2.2.1', '2.3.0']) {
     const run = task[engine];
     assert.equal(run.processMs?.length, run.calls, `${task.id}: each tool call has a fresh process timing`);
     assert.ok(run.processMs.every(ms => Number.isFinite(ms) && ms > 0));
@@ -147,7 +147,7 @@ for (const task of report.tasks) {
 for (const [category, calls] of [['add', 30], ['change', 10], ['organize', 10]]) {
   const group = report.summary[category];
   assert.equal(group.tasks, 10);
-  assert.equal(group.dialstudio.calls, calls);
+  assert.equal(group.mallestudio.calls, calls);
   for (const version of ['2.2.1', '2.3.0']) {
     const baseline = group[version];
     const expected = category === 'organize' ? 16 : 20;
@@ -164,12 +164,12 @@ for (const [category, calls] of [['add', 30], ['change', 10], ['organize', 10]])
     }
     for (const key of ['tokens', 'ms']) {
       assert.equal(focused[key], runs.reduce((sum, run) => sum + run[key], 0));
-      assert.equal(focused.ratios[key], focused[key] / group.dialstudio[key]);
+      assert.equal(focused.ratios[key], focused[key] / group.mallestudio[key]);
     }
     assert.ok(baseline.gaps.includes('calls'));
     for (const metric of ['tokens', 'ms']) {
       assert.ok(baseline.ratios[metric] > 0);
-      assert.equal(baseline.ratios[metric], baseline[metric] / group.dialstudio[metric]);
+      assert.equal(baseline.ratios[metric], baseline[metric] / group.mallestudio[metric]);
     }
   }
 }

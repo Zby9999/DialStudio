@@ -1,7 +1,7 @@
 // The React page's Subject, declared in its own module so main.js can take a hot update of it the way React Fast
 // Refresh does (same component, the hook run again with the new config). `shadow` comes from a name other code may
 // read, so a save leaves it and says so.
-import { useDialKit } from 'dialstudio';
+import { useDialKit } from 'mallestudio';
 
 export const SHADOW = '#000000';
 

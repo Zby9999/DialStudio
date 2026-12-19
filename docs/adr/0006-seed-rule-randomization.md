@@ -6,7 +6,7 @@ A Work can have several Subjects with a Seed. Changing any one selects a new com
 
 Read `seedRules` from the selected Work's Subject file when present. Otherwise use the Seed's source `rules`. Both maps use the same version 1 algorithm and validation. A plain Seed can acquire an override without changing the declaration. The page always applies its own `derive` last. If a later code change removes a control, the page drops its override entry so tuned values can retire. Removing the last target leaves an empty override.
 
-`dialstudio variants <subject> set` replaces the named rules in the effective map. With `--replace` it supplies the entire map. `drop` removes keys from that map. An omitted key starts at its declared default unless a locked Pair or the callback supplies a value. `set --replace --rules '{}'` disables every declarative rule. `clear` removes the override and follows the source again.
+`mallestudio variants <subject> set` replaces the named rules in the effective map. With `--replace` it supplies the entire map. `drop` removes keys from that map. An omitted key starts at its declared default unless a locked Pair or the callback supplies a value. `set --replace --rules '{}'` disables every declarative rule. `clear` removes the override and follows the source again.
 
 For the selected Seed, compare current values to the previous effective defaults and carry only tuning over the new defaults. Keep explicit pending edits even when they equal a provisional result. The page updates reset targets and renders visible Covers and hover previews from the new inputs, even when all current values stay the same. Rule edits preserve the undo and redo stacks. Undoing a previous edit back to an untouched value uses that choice's new default.
 

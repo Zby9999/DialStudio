@@ -1,4 +1,4 @@
-// dialstudio/next: Dialstudio for Next.js. `export default withDialKit(nextConfig)` in next.config,
+// mallestudio/next: Dialstudio for Next.js. `export default withDialKit(nextConfig)` in next.config,
 // with `next dev`, starts
 //   - the dev proxy (src/proxy, docs/adr/0004): the workbench at http://localhost:<port>/__dialstudio
 //     and the Subject files under `dialstudio/`; it forwards everything else to `next dev`, so open the
@@ -74,10 +74,10 @@ function startProxyOnce(options: WithDialKitOptions): Promise<DevProxy | null> {
   return (g[PROXY] ??= (async () => {
     const root = path.resolve(options.root ?? process.cwd());
     const proxy = await startSavedDevProxy({ root, port: options.workbenchPort, target: { port: nextPort() } });
-    console.log(`[dialstudio] Workbench: ${proxy.workbench} (current values are kept in ${path.join(root, 'dialstudio')} for pages opened through ${proxy.origin})`);
+    console.log(`[mallestudio] Workbench: ${proxy.workbench} (current values are kept in ${path.join(root, 'dialstudio')} for pages opened through ${proxy.origin})`);
     return proxy;
   })().catch((error) => {
-    console.warn(`[dialstudio] could not start the workbench: ${error instanceof Error ? error.message : error}`);
+    console.warn(`[mallestudio] could not start the workbench: ${error instanceof Error ? error.message : error}`);
     return null;
   }));
 }

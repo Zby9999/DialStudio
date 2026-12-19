@@ -1,7 +1,7 @@
 'use client';
 // The same Subject as the Vite and bundler-free fixtures (scripts/lib/host-checks.mjs).
 import { useEffect } from 'react';
-import { DialRoot, useDialKit } from 'dialstudio';
+import { DialRoot, useDialKit } from 'mallestudio';
 
 export default function Hero() {
   const hero = useDialKit('Hero', { size: [40, 0, 100, 1], gap: [8, 0, 32, 1] }, { id: 'hero' });

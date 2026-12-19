@@ -1,4 +1,4 @@
-// Run after npm run build. `dialstudio add` (Ticket #9) on a copy of a fixture project (scripts/fixtures/cli-add):
+// Run after npm run build. `mallestudio add` (Ticket #9) on a copy of a fixture project (scripts/fixtures/cli-add):
 // one command puts the declaration in the source, the label, hint and Section in the Subject file, and prints the
 // path to read the value by. Asserts the source text, the JSON and the output; a refused command changes nothing.
 import assert from 'node:assert/strict';
@@ -23,8 +23,8 @@ function run(args, cwd = project) {
 }
 function ok(args) {
   const result = run(args);
-  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
-  assert.equal(result.err, '', `dialstudio ${args.join(' ')} prints nothing to stderr`);
+  assert.equal(result.code, 0, `mallestudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
+  assert.equal(result.err, '', `mallestudio ${args.join(' ')} prints nothing to stderr`);
   return result.out;
 }
 /** Every file of the project, by path, so a refused command can be shown to change none. */
@@ -43,10 +43,10 @@ function snapshot() {
 function fails(args, message, code = 1) {
   const before = snapshot();
   const result = run(args);
-  assert.equal(result.code, code, `dialstudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
-  assert.equal(result.out, '', `dialstudio ${args.join(' ')} prints nothing to stdout`);
-  assert.equal(result.err, message + '\n', `dialstudio ${args.join(' ')} says why`);
-  assert.deepEqual(snapshot(), before, `dialstudio ${args.join(' ')} leaves the source and every Subject file as they were`);
+  assert.equal(result.code, code, `mallestudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.out, '', `mallestudio ${args.join(' ')} prints nothing to stdout`);
+  assert.equal(result.err, message + '\n', `mallestudio ${args.join(' ')} says why`);
+  assert.deepEqual(snapshot(), before, `mallestudio ${args.join(' ')} leaves the source and every Subject file as they were`);
 }
 
 let passed = 0;
@@ -281,7 +281,7 @@ try {
     fails(['add', 'hero.x', 'select', 'a', 'a', '--label', '间'], 'error: hero.x: option "a" is listed twice');
     fails(['add', 'hero.x', 'select', 'a', 'b', '--default', 'c', '--label', '间'], 'error: hero.x: default "c" is not an option (a, b)');
     // The XY pad was removed (#56): the refusal gives the pair that adds the same position.
-    fails(['add', 'hero.offset', 'pad', '--label', '偏移'], 'error: the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add hero.offset pair offsetX=0,-1,1,0.01 offsetY=0,-1,1,0.01 --names 水平,垂直 --label <label>', 2);
+    fails(['add', 'hero.offset', 'pad', '--label', '偏移'], 'error: the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: mallestudio add hero.offset pair offsetX=0,-1,1,0.01 offsetY=0,-1,1,0.01 --names 水平,垂直 --label <label>', 2);
     fails(['add', 'hero.x', 'transition', 'fast', '--label', '间'], 'error: hero.x: a transition is JSON, e.g. {"type":"spring","visualDuration":0.3,"bounce":0.2}');
     fails(['add', 'hero.x', 'action', 'go', '--label', '间'], 'error: hero.x: action takes no value, got go');
     // Playback is the play bar's (Ticket #24): a button named for it is refused by its key or by its label.
@@ -294,9 +294,9 @@ try {
     fails(['add', 'hero.x', 'toggle'], 'error: hero.x needs --label <label>: the name people see in the sidebar', 2);
     fails(['add', 'hero.x', 'toggle', '--label', '  '], 'error: hero.x: the label is empty');
     fails(['add', 'hero.x', 'toggle', '--label', '间', '--section', ''], 'error: hero.x: the Section label is empty');
-    fails(['add', 'hero.x', '--label', '间'], 'error: hero.x needs a type; usage: dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>]', 2);
+    fails(['add', 'hero.x', '--label', '间'], 'error: hero.x needs a type; usage: mallestudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>]', 2);
     fails(['add', 'heor.x', 'toggle', '--label', '间'], 'error: no Subject "heor" in the source; did you mean hero?');
-    fails(['add', 'zzz.x', 'toggle', '--label', '间'], 'error: no Subject "zzz" in the source (Subjects: backdrop, card, dynamic, hero, title, twin); to make one: dialstudio add zzz --label <English label> --file <file>');
+    fails(['add', 'zzz.x', 'toggle', '--label', '间'], 'error: no Subject "zzz" in the source (Subjects: backdrop, card, dynamic, hero, title, twin); to make one: mallestudio add zzz --label <English label> --file <file>');
     fails(['add', 'dynamic.x', 'toggle', '--label', '间'],
       'error: dynamic\'s config is not an object literal the command can change (src/App.tsx:24); write x: false into it by hand, then run the same command with --no-code to record the rest');
   });
@@ -316,9 +316,9 @@ try {
 
   test('add <subject>: a new Subject next to the only one in a file, or after the imports of a vanilla file', () => {
     let out = ok(['add', 'panel', '--label', 'Panel', '--file', 'src/extra.js']);
-    assert.equal(out, 'added Subject panel "Panel" (src/extra.js:3)\nadd controls: dialstudio add panel.<control> <type> ... --label <label>\n');
+    assert.equal(out, 'added Subject panel "Panel" (src/extra.js:3)\nadd controls: mallestudio add panel.<control> <type> ... --label <label>\n');
     assert.equal(source('extra.js'), [
-      "import { createDialRoot, createDialKit } from 'dialstudio/vanilla';",
+      "import { createDialRoot, createDialKit } from 'mallestudio/vanilla';",
       '',
       "const panel = createDialKit('Panel', {}, { id: 'panel' });",
       '',
@@ -330,21 +330,21 @@ try {
     assert.ok(source('extra.js').includes("const panel = createDialKit('Panel', { size: [10, 0, 20] }, { id: 'panel' });"));
 
     out = ok(['add', 'fog', '--label', 'Fog', '--file', 'src/scene.js']);
-    assert.equal(out, 'added Subject fog "Fog" (src/scene.js:4)\nadd controls: dialstudio add fog.<control> <type> ... --label <label>\n');
+    assert.equal(out, 'added Subject fog "Fog" (src/scene.js:4)\nadd controls: mallestudio add fog.<control> <type> ... --label <label>\n');
     assert.ok(source('scene.js').includes("}, { id: 'backdrop' });\nconst fog = createDialKit('Fog', {}, { id: 'fog' });\nbackdrop.subscribe"), source('scene.js'));
   });
 
   test('add <subject> --beside: in the same component as another Subject, a free name for the variable', () => {
     fs.appendFileSync(path.join(project, 'src/App.tsx'), 'export const footer = 1;\n');
     const out = ok(['add', 'footer', '--label', 'Footer', '--beside', 'hero']);
-    assert.equal(out, 'added Subject footer "Footer" (src/App.tsx:15)\nadd controls: dialstudio add footer.<control> <type> ... --label <label>\n');
+    assert.equal(out, 'added Subject footer "Footer" (src/App.tsx:15)\nadd controls: mallestudio add footer.<control> <type> ... --label <label>\n');
     assert.ok(source('App.tsx').includes("  }, { id: 'hero' });\n  const footerParams = useDialKit('Footer', {}, { id: 'footer' });\n  return <h1"), source('App.tsx'));
     assert.equal(ok(['add', 'footer.height', 'slider', '48', '0', '120', '--label', '高度']), 'added footer.height slider 48 (0..120 step 10) "高度" (src/App.tsx:15)\nin code: footerParams.height\n');
   });
 
   test('add <subject>: refused when it cannot be placed safely, with the line to write by hand', () => {
     fails(['add', 'banner', '--label', 'Banner', '--file', 'src/Page.tsx'],
-      'error: src/Page.tsx has no Subject to put banner beside, and a hook must go inside a component; add this line to the component that uses it: const banner = useDialKit(\'Banner\', {}, { id: \'banner\' }); (import { useDialKit } from \'dialstudio\')');
+      'error: src/Page.tsx has no Subject to put banner beside, and a hook must go inside a component; add this line to the component that uses it: const banner = useDialKit(\'Banner\', {}, { id: \'banner\' }); (import { useDialKit } from \'mallestudio\')');
     fails(['add', 'banner', '--label', 'Banner', '--file', 'src/App.tsx'], 'error: src/App.tsx declares several Subjects (hero, footer, card, dynamic); say which one the new one goes beside: --beside <subject>');
     fails(['add', 'hero', '--label', 'Another', '--file', 'src/extra.js'], 'error: Subject "hero" already exists (src/App.tsx:9)');
     fails(['add', 'bad key', '--label', 'Bad', '--file', 'src/extra.js'], 'error: Subject key "bad key" must be up to 64 letters, digits, "-" and "_", starting with a letter');

@@ -1,5 +1,5 @@
 // Run after npm run build, or pass the release .tgz to test that exact archive (#27).
-// `dialstudio init` (issue #26) with the package as npm would hand it out: `npm pack` of this
+// `mallestudio init` (issue #26) with the package as npm would hand it out: `npm pack` of this
 // checkout, installed by init itself into three fresh projects (Vite with React, Next.js, a site without a bundler).
 // One command each sets the project up and checks the workbench; then a Subject is declared as an agent would, the dev
 // server is started the way init's last line says, and a headless browser opens the workbench: the page is in the
@@ -40,16 +40,19 @@ function packageUnderTest() {
 }
 const tarball = packageUnderTest();
 
-// The command itself from the tarball too (as `npx --package <tgz> dialstudio` would run it), installed into a folder
+// The command itself from the tarball too (as `npx --package <tgz> mallestudio` would run it), installed into a folder
 // of its own; the plain site's vendored build and its `serve` come from there.
 const tool = path.join(work, 'tool');
 fs.mkdirSync(tool);
 fs.writeFileSync(path.join(tool, 'package.json'), '{"private":true}');
 const toolInstall = spawnSync('npm', ['install', '--ignore-scripts', '--loglevel=error', tarball], { cwd: tool, encoding: 'utf8', env: offline });
 assert.equal(toolInstall.status, 0, toolInstall.stderr);
-const installed = path.join(tool, 'node_modules/dialstudio');
+const installed = path.join(tool, 'node_modules/mallestudio');
 const manifest = JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8'));
-assert.equal(manifest.name, 'dialstudio');
+assert.equal(manifest.name, 'mallestudio');
+assert.equal(manifest.license, 'MIT');
+assert.equal(manifest.publishConfig.access, 'public');
+assert.deepEqual(Object.keys(manifest.bin), ['mallestudio']);
 assert.equal(manifest.version, JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version);
 function files(dir) {
   return fs.readdirSync(dir, { recursive: true }).filter(file => fs.statSync(path.join(dir, file)).isFile());
@@ -57,17 +60,21 @@ function files(dir) {
 const expected = [
   'LICENSE', 'README.md', 'package.json',
   ...files(path.join(root, 'dist')).map(name => path.join('dist', name)),
-  ...['SKILL.md', 'commands.md', 'install.md'].map(name => path.join('skills/dialstudio', name)),
+  ...['SKILL.md', 'commands.md', 'install.md'].map(name => path.join('skills/mallestudio', name)),
 ];
 assert.deepEqual(files(installed).sort(), expected.sort(), 'only the expected build, package metadata and Skill files');
 for (const file of expected) {
   assert.ok(fs.readFileSync(path.join(installed, file)).equals(fs.readFileSync(path.join(root, file))), `stale packed file: ${file}`);
 }
-const cli = path.join(installed, manifest.bin.dialstudio);
-const bin = path.join(tool, 'node_modules/.bin/dialstudio');
-if (process.platform === 'win32') assert.ok(fs.existsSync(bin + '.cmd'), 'npm links the dialstudio command');
+for (const file of expected.filter(name => /\.[cm]?js$/.test(name))) {
+  const code = fs.readFileSync(path.join(installed, file), 'utf8');
+  assert.doesNotMatch(code, /\b(?:from\s*|import\s*\(?\s*|require\s*\(\s*)['"]dialstudio(?:\/|['"])/, file);
+}
+const cli = path.join(installed, manifest.bin.mallestudio);
+const bin = path.join(tool, 'node_modules/.bin/mallestudio');
+if (process.platform === 'win32') assert.ok(fs.existsSync(bin + '.cmd'), 'npm links the mallestudio command');
 else assert.equal(fs.realpathSync(bin), fs.realpathSync(cli), 'npm links the packed CLI');
-console.log(`✓ dialstudio@${manifest.version}: ${expected.length} installed files match this build`);
+console.log(`✓ mallestudio@${manifest.version}: ${expected.length} installed files match this build`);
 
 const nextPins = JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/next-host/package.json'), 'utf8')).dependencies;
 
@@ -139,7 +146,7 @@ let browser;
 try {
   browser = await chromium.launch({ channel: 'chrome', headless: true });
 
-  // Vite with React: no dialstudio, no motion, no plugin yet.
+  // Vite with React: no mallestudio, no motion, no plugin yet.
   {
     const dir = path.join(work, 'vite');
     write(dir, {
@@ -152,12 +159,12 @@ try {
     npmInstall(dir);
     const out = init(dir);
     assert.match(out, /^project: Vite \(React\), npm\n✓ install   npm install \S+\.tgz\n✓ wire      added dialkit\(\) to the plugins in vite\.config\.js\n✓ folder    .*\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npm run dev`/);
-    assert.match(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'), /"dialstudio": "file:.*\.tgz"/);
+    assert.match(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'), /"mallestudio": "file:.*\.tgz"/);
     assert.match(init(dir), /already set up: nothing changed/);
     // An agent's next step: a Subject on the page.
-    write(dir, { 'main.js': `import { createElement } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { DialRoot, useDialKit } from 'dialstudio';\nimport 'dialstudio/styles.css';\nfunction App() {\n  const v = useDialKit('Card', { radius: [24, 0, 64] }, { id: 'card' });\n  return createElement('div', null, createElement('p', null, 'Hello from Vite ' + v.radius), createElement(DialRoot));\n}\ncreateRoot(document.getElementById('root')).render(createElement(App));\n` });
+    write(dir, { 'main.js': `import { createElement } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { DialRoot, useDialKit } from 'mallestudio';\nimport 'mallestudio/styles.css';\nfunction App() {\n  const v = useDialKit('Card', { radius: [24, 0, 64] }, { id: 'card' });\n  return createElement('div', null, createElement('p', null, 'Hello from Vite ' + v.radius), createElement(DialRoot));\n}\ncreateRoot(document.getElementById('root')).render(createElement(App));\n` });
     const list = spawnSync(process.execPath, [cli, 'list'], { cwd: dir, encoding: 'utf8' });
-    assert.equal(list.status, 0, `dialstudio list after init: ${list.stderr}`);
+    assert.equal(list.status, 0, `mallestudio list after init: ${list.stderr}`);
     const server = await start(dir, 'npm run dev');
     try {
       await checkWorkbench(browser, dir, server.url, 'Hello from Vite 24');
@@ -180,7 +187,7 @@ try {
     assert.match(out, /^project: Next\.js \(React\), npm\n✓ install   npm install \S+\.tgz\n✓ wire      created next\.config\.mjs with withDialKit\n✓ folder    .*\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npm run dev`/);
     assert.match(init(dir), /already set up: nothing changed/);
     write(dir, {
-      'app/card.js': `'use client';\nimport { DialRoot, useDialKit } from 'dialstudio';\nimport 'dialstudio/styles.css';\nexport function Card() {\n  const v = useDialKit('Card', { radius: [24, 0, 64] }, { id: 'card' });\n  return <><p>Hello from Next {v.radius}</p><DialRoot /></>;\n}\n`,
+      'app/card.js': `'use client';\nimport { DialRoot, useDialKit } from 'mallestudio';\nimport 'mallestudio/styles.css';\nexport function Card() {\n  const v = useDialKit('Card', { radius: [24, 0, 64] }, { id: 'card' });\n  return <><p>Hello from Next {v.radius}</p><DialRoot /></>;\n}\n`,
       'app/page.js': `import { Card } from './card';\nexport default function Page() {\n  return <Card />;\n}\n`,
     });
     const server = await start(dir, 'npm run dev');
@@ -200,12 +207,12 @@ try {
       'app.js': '',
     });
     const out = init(dir);
-    assert.match(out, /^project: a site without a bundler\n✓ install   copied the browser build into vendor\/dialstudio\/\n✓ wire      index\.html loads .*\n✓ folder    .*\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npx --package \S+\.tgz dialstudio serve`/);
+    assert.match(out, /^project: a site without a bundler\n✓ install   copied the browser build into vendor\/mallestudio\/\n✓ wire      index\.html loads .*\n✓ folder    .*\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npx --package \S+\.tgz mallestudio serve`/);
     assert.ok(!fs.existsSync(path.join(dir, 'package.json')), 'no package.json is made');
-    assert.equal(fs.readFileSync(path.join(dir, 'vendor/dialstudio/browser.global.js'), 'utf8'), fs.readFileSync(path.join(tool, 'node_modules/dialstudio/dist/vanilla/browser.global.js'), 'utf8'), 'the packed browser build');
+    assert.equal(fs.readFileSync(path.join(dir, 'vendor/mallestudio/browser.global.js'), 'utf8'), fs.readFileSync(path.join(tool, 'node_modules/mallestudio/dist/vanilla/browser.global.js'), 'utf8'), 'the packed browser build');
     assert.match(init(dir), /already set up: nothing changed/);
     write(dir, { 'app.js': `const kit = DialKit.createDialKit('Card', { radius: [24, 0, 64] }, { id: 'card' });\nDialKit.createDialRoot();\nkit.subscribe((v) => { document.getElementById('out').textContent = 'Hello from HTML ' + v.radius; });\n` });
-    // What init's last line says, `npx --package <tgz> dialstudio serve`: the packed CLI.
+    // What init's last line says, `npx --package <tgz> mallestudio serve`: the packed CLI.
     const server = await start(dir, `"${process.execPath}" "${cli}" serve`);
     try {
       await checkWorkbench(browser, dir, server.url, 'Hello from HTML 24');
@@ -218,4 +225,20 @@ try {
   console.log(`✓ init with the packed package: ${results.join(', ')} set up by one command each, idempotent, workbench open with the page and its Subject`);
 } finally {
   await browser?.close();
+}
+
+// A release candidate also runs the integration suites against the installed files.
+// Keep the test harness outside node_modules so Vite processes the fixtures normally.
+if (candidate) {
+  const verify = path.join(work, 'verify');
+  fs.cpSync(installed, verify, { recursive: true });
+  for (const dir of ['scripts', 'eval/skill']) {
+    fs.cpSync(path.join(root, dir), path.join(verify, dir), { recursive: true });
+  }
+  for (const name of fs.readdirSync(path.join(verify, 'scripts')).sort()) {
+    if (!/^test-(?:cli-migrate.*|cli-skill|skill-eval-check|(?:seed-)?production.*)\.mjs$/.test(name)) continue;
+    console.log(`Checking packed package with ${name}`);
+    const result = spawnSync(process.execPath, [path.join('scripts', name)], { cwd: verify, stdio: 'inherit', env: offline });
+    assert.equal(result.status, 0, name);
+  }
 }

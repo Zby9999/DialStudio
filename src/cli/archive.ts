@@ -1,4 +1,4 @@
-// Archiving a Subject (Ticket #13): `dialstudio archive|restore <subject>...`. Archived is structure (docs/adr/0003):
+// Archiving a Subject (Ticket #13): `mallestudio archive|restore <subject>...`. Archived is structure (docs/adr/0003):
 // `"archived": true` under `structure` in the Subject's file. Its values still apply on the page and `set` still
 // changes them; only the workbench's sidebar leaves the Subject out until it is restored. Nothing else in the file
 // changes, so a restored Subject comes back where it was, with the values it has.
@@ -8,14 +8,14 @@ import { CommandError, findSubject, isRecord, subjectLocation, type StageSubject
 export const ARCHIVE_COMMANDS = ['archive', 'restore'] as const;
 export type ArchiveCommand = (typeof ARCHIVE_COMMANDS)[number];
 
-export const ARCHIVE_USAGE = `  dialstudio archive <subject>...                   take Subjects out of the sidebar; their values still apply
-  dialstudio restore <subject>...                   put archived Subjects back in the sidebar, where they were`;
+export const ARCHIVE_USAGE = `  mallestudio archive <subject>...                   take Subjects out of the sidebar; their values still apply
+  mallestudio restore <subject>...                   put archived Subjects back in the sidebar, where they were`;
 
 export function archive(command: ArchiveCommand, subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
-  if (!args.length) throw new CommandError(`usage: dialstudio ${command} <subject>...`, 2);
+  if (!args.length) throw new CommandError(`usage: mallestudio ${command} <subject>...`, 2);
   for (const arg of args) {
-    if (arg.startsWith('--')) throw new CommandError(`unknown option ${arg}; usage: dialstudio ${command} <subject>...`, 2);
-    if (arg.includes('.')) throw new CommandError(`${command} takes Subjects, not controls: dialstudio ${command} ${arg.split('.')[0]}`, 2);
+    if (arg.startsWith('--')) throw new CommandError(`unknown option ${arg}; usage: mallestudio ${command} <subject>...`, 2);
+    if (arg.includes('.')) throw new CommandError(`${command} takes Subjects, not controls: mallestudio ${command} ${arg.split('.')[0]}`, 2);
   }
   // Check everything before writing anything.
   const targets = [...new Set(args)].map((key) => findSubject(subjects, key));

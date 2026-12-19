@@ -39,7 +39,7 @@ function measure(dir, work) {
   const trace = [];
   const processMs = [];
   function call(request, code = 0) {
-    const isCli = request.tool === 'dialstudio';
+    const isCli = request.tool === 'mallestudio';
     const args = isCli ? [cli, ...request.args] : [fileTool];
     const input = isCli ? undefined : JSON.stringify(request);
     const started = performance.now();
@@ -53,8 +53,8 @@ function measure(dir, work) {
   }
   const start = performance.now();
   work({
-    dialstudio: (...args) => call({ tool: 'dialstudio', args }),
-    reject: (...args) => call({ tool: 'dialstudio', args }, 1),
+    mallestudio: (...args) => call({ tool: 'mallestudio', args }),
+    reject: (...args) => call({ tool: 'mallestudio', args }, 1),
     read: (file, subject) => call({ tool: 'read', file, subject }),
     edit: (file, edits) => call({ tool: 'edit', file, edits }),
     readMany: files => JSON.parse(call({ tool: 'read', files })),
@@ -92,7 +92,7 @@ function benchmark(scratch, task, run) {
   const { id, fixture: name, category, subject } = task;
   const dir = fixture(scratch, name);
   const before = snapshot(dir);
-  const arms = [{ name: 'dialstudio', dir, run: task.run }];
+  const arms = [{ name: 'mallestudio', dir, run: task.run }];
   if (task.full) arms.push({ name: 'full', dir: fixture(scratch, name), run: task.full });
   const variants = task.components
     ? { grouped: groupedEdits }
@@ -133,7 +133,7 @@ function benchmark(scratch, task, run) {
 function persistence(rows) {
   const changes = rows.filter(row => row.category === 'change');
   let extraCalls = 0;
-  for (const { dialstudio: { trace } } of changes) {
+  for (const { mallestudio: { trace } } of changes) {
     const set = trace.findIndex(call => call.request.args?.[0] === 'set');
     assert.ok(set >= 0);
     extraCalls += trace.length - set - 1;
@@ -147,7 +147,7 @@ function persistence(rows) {
 function nativeSite(scratch) {
   const site = fs.mkdtempSync(path.join(scratch, 'native-'));
   fs.cpSync(path.join(root, 'scripts/fixtures/vanilla-host'), site, { recursive: true });
-  const vendor = path.join(site, 'vendor/dialstudio');
+  const vendor = path.join(site, 'vendor/mallestudio');
   fs.mkdirSync(vendor, { recursive: true });
   for (const name of ['browser.global.js', 'styles.css']) {
     fs.copyFileSync(path.join(root, 'dist/vanilla', name), path.join(vendor, name));
@@ -163,11 +163,11 @@ function nativeSite(scratch) {
   const original = fs.readFileSync(script, 'utf8');
   const anchor = "document.getElementById('box').style.width";
   const bind = access => `document.getElementById('box').style.filter = 'blur(' + ${access} + 'px)';\n  ${anchor}`;
-  const run = measure(site, ({ dialstudio, edit }) => {
-    const result = dialstudio('add', 'hero.blur', 'slider', '2', '0', '10', '0.1', '--label', '模糊');
+  const run = measure(site, ({ mallestudio, edit }) => {
+    const result = mallestudio('add', 'hero.blur', 'slider', '2', '0', '10', '0.1', '--label', '模糊');
     edit('app.js', [[anchor, bind(result.match(/in code: (.+)/)[1])]]);
-    dialstudio('set', 'hero:模糊', '4');
-    dialstudio('move', 'hero.blur', '--section', '效果');
+    mallestudio('set', 'hero:模糊', '4');
+    mallestudio('move', 'hero.blur', '--section', '效果');
   });
   const after = fs.readFileSync(script, 'utf8');
   assert.match(after, /DialKit\.createDialKit/);
@@ -190,9 +190,9 @@ function probes(scratch) {
   });
   assert.deepEqual(snapshot(dir), before);
 
-  const archive = measure(dir, ({ dialstudio }) => {
-    dialstudio('archive', 'card');
-    dialstudio('set', 'card.radius', '26');
+  const archive = measure(dir, ({ mallestudio }) => {
+    mallestudio('archive', 'card');
+    mallestudio('set', 'card.radius', '26');
   });
   const expected = structuredClone(before);
   expected.subjects.card.structure.archived = true;
@@ -200,10 +200,10 @@ function probes(scratch) {
   assert.deepEqual(snapshot(dir), expected);
 
   const pairDir = fixture(scratch, 'landing');
-  const pair = measure(pairDir, ({ dialstudio }) => {
-    dialstudio('add', 'card.padding', 'pair', 'padLeft=16', 'padRight=16', '0', '64',
+  const pair = measure(pairDir, ({ mallestudio }) => {
+    mallestudio('add', 'card.padding', 'pair', 'padLeft=16', 'padRight=16', '0', '64',
       '--names', '左边距,右边距', '--label', '内边距', '--section', '布局', '--locked');
-    dialstudio('set', 'card.padRight', '24');
+    mallestudio('set', 'card.padRight', '24');
   });
   const card = snapshot(pairDir).subjects.card;
   assert.deepEqual(card.declared.controls.padding.keys, ['padLeft', 'padRight']);
@@ -211,7 +211,7 @@ function probes(scratch) {
   assert.deepEqual(card.defaults, { ...before.subjects.card.defaults, padding: true, padLeft: 16, padRight: 16 });
 
   const saveDir = fixture(scratch, 'landing');
-  const save = measure(saveDir, ({ dialstudio }) => dialstudio('save', 'hero'));
+  const save = measure(saveDir, ({ mallestudio }) => mallestudio('save', 'hero'));
   const saved = snapshot(saveDir);
   assert.equal(saved.subjects.hero.defaults.titleSize, 64);
   assert.deepEqual(saved.subjects.hero.values, before.subjects.hero.values);
@@ -224,10 +224,10 @@ function tidyBatch(scratch, run) {
   const steps = fixture(scratch, tidy.fixture);
   const together = fixture(scratch, tidy.fixture);
   const before = snapshot(steps);
-  const individual = () => measure(steps, ({ dialstudio }) => {
-    for (const args of tidy.steps) dialstudio(...args);
+  const individual = () => measure(steps, ({ mallestudio }) => {
+    for (const args of tidy.steps) mallestudio(...args);
   });
-  const batch = () => measure(together, ({ dialstudio }) => dialstudio('batch', JSON.stringify(tidy.steps)));
+  const batch = () => measure(together, ({ mallestudio }) => mallestudio('batch', JSON.stringify(tidy.steps)));
   const result = run % 2 ? { batch: batch(), individual: individual() } : { individual: individual(), batch: batch() };
   tidy.check(before, snapshot(steps));
   tidy.check(before, snapshot(together));
@@ -256,8 +256,8 @@ function summary(rows, suffix = '') {
     const group = rows.filter(row => row.category === category);
     assert.equal(group.length, 10);
     const totals = { tasks: group.length };
-    for (const name of ['dialstudio', ...versions]) {
-      const key = name === 'dialstudio' ? name : name + suffix;
+    for (const name of ['mallestudio', ...versions]) {
+      const key = name === 'mallestudio' ? name : name + suffix;
       totals[name] = {};
       for (const metric of metrics) {
         totals[name][metric] = group.reduce((sum, row) => sum + row[key][metric], 0);
@@ -265,7 +265,7 @@ function summary(rows, suffix = '') {
     }
     for (const version of versions) {
       const baseline = totals[version];
-      baseline.ratios = Object.fromEntries(metrics.map(key => [key, baseline[key] / totals.dialstudio[key]]));
+      baseline.ratios = Object.fromEntries(metrics.map(key => [key, baseline[key] / totals.mallestudio[key]]));
       baseline.gaps = metrics.filter(key => baseline.ratios[key] < 10);
     }
     result[category] = totals;
@@ -282,7 +282,7 @@ function print(report) {
   console.log('| Task | Fixture | Dialstudio | DialKit 2.2.1 | DialKit 2.3.0 |');
   console.log('| --- | --- | ---: | ---: | ---: |');
   for (const row of report.tasks) {
-    console.log(`| ${row.category} / ${row.id} | ${row.fixture} | ${stats(row.dialstudio)} | ${stats(row['2.2.1'])} | ${stats(row['2.3.0'])} |`);
+    console.log(`| ${row.category} / ${row.id} | ${row.fixture} | ${stats(row.mallestudio)} | ${stats(row['2.2.1'])} | ${stats(row['2.3.0'])} |`);
   }
   console.log('\n| Category | Version | Dialstudio | Upstream | Ratios | Below 10× |');
   console.log('| --- | --- | ---: | ---: | ---: | --- |');
@@ -291,7 +291,7 @@ function print(report) {
       for (const version of versions) {
         const base = group[version];
         const ratios = metrics.map(key => +base.ratios[key].toPrecision(4) + '×').join(' / ');
-        console.log(`| ${category} | ${version}${label} | ${stats(group.dialstudio)} | ${stats(base)} | ${ratios} | ${base.gaps.join(', ') || 'none'} |`);
+        console.log(`| ${category} | ${version}${label} | ${stats(group.mallestudio)} | ${stats(base)} | ${ratios} | ${base.gaps.join(', ') || 'none'} |`);
       }
     }
   }
@@ -301,7 +301,7 @@ function print(report) {
   const page = report.pageChange;
   console.log(`\nOrganization with full replies: ${stats(report.fullOutput)}.`);
   console.log('Separate page request across six files (excluded from the 30 tasks):');
-  for (const name of ['dialstudio', ...versions, ...versions.map(v => v + '-grouped')]) {
+  for (const name of ['mallestudio', ...versions, ...versions.map(v => v + '-grouped')]) {
     console.log(`${name}  ${stats(page[name])}`);
   }
   console.log('Separate Card and Banner tidy request (Dialstudio against itself, excluded from the 30 tasks):');

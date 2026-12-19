@@ -3,8 +3,8 @@
 // page's store sees the new defaults without a reload.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot } from 'mallestudio';
+import 'mallestudio/styles.css';
 import * as first from './card.js';
 
 let card = first;

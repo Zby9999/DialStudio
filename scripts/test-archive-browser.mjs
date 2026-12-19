@@ -1,8 +1,8 @@
 // Run after npm run build. Archiving in the workbench (Tickets #13, #77), on a copy of the initials bar's fixture
 // (scripts/fixtures/subject-bar: Subjects title "Title", tag "Tag", particles "particles"), opened at /__dialstudio and
-// driven headlessly. Archiving and restoring go through `dialstudio` only (docs/adr/0003): the sidebar has no archive
+// driven headlessly. Archiving and restoring go through `mallestudio` only (docs/adr/0003): the sidebar has no archive
 // or restore entry and the page never writes the mark. Checks that an archived Subject leaves the initials bar and the
-// sidebar while the page keeps its values, that `dialstudio set` still reaches it, that a restored Subject comes back
+// sidebar while the page keeps its values, that `mallestudio set` still reaches it, that a restored Subject comes back
 // where it was with its values, that a lone unarchived Subject gets no bar (#12), what the sidebar shows with every
 // Subject archived, and that the state is kept across a reload (it is in the Subject files).
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
@@ -34,9 +34,9 @@ const server = await createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
 });
@@ -79,7 +79,7 @@ try {
   assert.equal(await stageFrame().evaluate(() => typeof globalThis[Symbol.for('dialkit.v2.DialStore')].setArchived), 'undefined',
     'the page\'s store has no way to write the archived mark');
 
-  // 1. `dialstudio archive`: the Subject leaves the bar and the sidebar; the page is unchanged; no entry appears.
+  // 1. `mallestudio archive`: the Subject leaves the bar and the sidebar; the page is unchanged; no entry appears.
   run('set', 'tag.tagGap', '9');
   await until(async () => (await text('tagGap')) === '9', 'the page follows set');
   run('archive', 'tag');
@@ -88,7 +88,7 @@ try {
   assert.equal(await sidebar.getByRole('slider', { name: '间距', exact: true }).count(), 0, 'nor is it anywhere in the sidebar');
   assert.deepEqual(await archiveUi(), [], 'no archived or restore entry while something is archived');
 
-  // 2. `dialstudio set` on an archived Subject still reaches the page.
+  // 2. `mallestudio set` on an archived Subject still reaches the page.
   run('set', 'tag.tagGap', '12');
   await until(async () => (await text('tagGap')) === '12', 'set on an archived Subject changes the page');
   // A re-declaration (a hot update, a config that changes while the page runs) keeps it archived.
@@ -105,7 +105,7 @@ try {
   assert.equal(file('title').structure?.archived, undefined, 'the page does not mark what it writes');
   assert.equal(file('tag').structure.archived, true, 'the archived Subject\'s file keeps its mark');
 
-  // 4. `dialstudio restore`: back in its old place, with its values.
+  // 4. `mallestudio restore`: back in its old place, with its values.
   run('restore', 'tag');
   await until(async () => (await subjects()).join() === 'title,tag,particles', 'restored into its old place');
   assert.equal(file('tag').values.tagGap, 12, 'values unchanged');

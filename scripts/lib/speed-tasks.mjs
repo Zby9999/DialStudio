@@ -12,11 +12,11 @@ function add(id, fixture, { path, type, args, section, label }, [from, to]) {
   const binding = access => [from, to.replace('@', access)];
   return {
     id, fixture, subject, category: 'add',
-    run({ dialstudio, edit }) {
-      const list = dialstudio('list', '--brief', subject);
+    run({ mallestudio, edit }) {
+      const list = mallestudio('list', '--brief', subject);
       assert.ok(list.includes(`${subject} "`));
       assert.ok(!list.includes(` "${label}" `), 'control already present');
-      const added = dialstudio('add', path, type, ...args.map(String), '--label', label, '--section', section);
+      const added = mallestudio('add', path, type, ...args.map(String), '--label', label, '--section', section);
       const access = added.match(/in code: (.+)/)[1].replace(`${subject}.values.`, receiver + '.');
       edit(file, [binding(access)]);
     },
@@ -64,7 +64,7 @@ function change(id, fixture, path, label, value, { byLabel = false } = {}) {
       if (typeof old === 'object') return [[old.default, value]];
       return [[`"${label}": ${JSON.stringify(old)}`, `"${label}": ${JSON.stringify(value)}`]];
     },
-    run: ({ dialstudio }) => dialstudio('set', ...args),
+    run: ({ mallestudio }) => mallestudio('set', ...args),
     apply(expected) { expected.subjects[subject].values[key] = value; },
     check(before, after) {
       const expected = structuredClone(before);
@@ -101,8 +101,8 @@ function organize(id, fixture, args, edits) {
   const subject = args[1].split('.')[0];
   return {
     id, fixture, subject, category: 'organize', edits,
-    run: ({ dialstudio }) => dialstudio(args[0], '--brief', ...args.slice(1)),
-    full: ({ dialstudio }) => dialstudio(...args),
+    run: ({ mallestudio }) => mallestudio(args[0], '--brief', ...args.slice(1)),
+    full: ({ mallestudio }) => mallestudio(...args),
     check(before, after) {
       const expected = structuredClone(before);
       organization[id](expected.subjects[subject].structure);
@@ -204,7 +204,7 @@ const components = [
 ];
 export const pageChange = {
   id: 'page-change', category: 'supplement', fixture: 'page', subject: 'hero', components,
-  run: ({ dialstudio }) => dialstudio('set', ...components.flatMap(part => part.args)),
+  run: ({ mallestudio }) => mallestudio('set', ...components.flatMap(part => part.args)),
   check(before, after) {
     const expected = structuredClone(before);
     for (const part of components) part.apply(expected);

@@ -1,4 +1,4 @@
-// Run after npm run build. Saving (Ticket #15): `dialstudio save` makes a Subject's current values the code's new
+// Run after npm run build. Saving (Ticket #15): `mallestudio save` makes a Subject's current values the code's new
 // defaults, on a copy of scripts/fixtures/cli-save with no dev server. After a save the default the source declares
 // for each control is the value it had (every control type, a pair's two values and its lock, a color token
 // reference, Transitions; React and vanilla), only those literals change, and the Subject file's `defaults` say the
@@ -31,8 +31,8 @@ function run(args) {
 }
 function ok(args) {
   const result = run(args);
-  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stdout: ${result.out}, stderr: ${result.err})`);
-  assert.equal(result.err, '', `dialstudio ${args.join(' ')} prints nothing to stderr`);
+  assert.equal(result.code, 0, `mallestudio ${args.join(' ')} exits 0 (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.err, '', `mallestudio ${args.join(' ')} prints nothing to stderr`);
   return result.out;
 }
 /** Every file of the project, by path, to show nothing at all was written. */
@@ -191,7 +191,7 @@ try {
     const before = snapshot();
     const result = run(['save', 'intro']);
     assert.equal(result.code, 1);
-    const why = 'a timeline (useDialTimeline or createDialTimeline, src/Intro.tsx:5): save it with Save changes in the timeline dock; dialstudio save writes Subjects declared with useDialKit or createDialKit';
+    const why = 'a timeline (useDialTimeline or createDialTimeline, src/Intro.tsx:5): save it with Save changes in the timeline dock; mallestudio save writes Subjects declared with useDialKit or createDialKit';
     assert.equal(result.out, [
       'intro "Intro": saved 0 of 2 values (src/Intro.tsx)',
       `  not saved: intro.title.at 0.4 → 0.6: ${why}`,
@@ -230,16 +230,16 @@ try {
     const before = snapshot();
     const refused = (args, message, code = 2) => {
       const result = run(args);
-      assert.equal(result.code, code, `dialstudio ${args.join(' ')} exits ${code}`);
+      assert.equal(result.code, code, `mallestudio ${args.join(' ')} exits ${code}`);
       assert.equal(result.err, `error: ${message}\n`);
       assert.equal(result.out, '');
       assert.deepEqual(snapshot(), before, 'nothing written');
     };
-    refused(['save'], 'name the Subjects to save, or --all; usage: dialstudio save <subject>... | --all');
-    refused(['save', 'card', '--all'], 'name Subjects or --all, not both; usage: dialstudio save <subject>... | --all');
-    refused(['save', 'card.size'], "save takes Subjects, not controls: a Subject's values are saved together (dialstudio save card)");
+    refused(['save'], 'name the Subjects to save, or --all; usage: mallestudio save <subject>... | --all');
+    refused(['save', 'card', '--all'], 'name Subjects or --all, not both; usage: mallestudio save <subject>... | --all');
+    refused(['save', 'card.size'], "save takes Subjects, not controls: a Subject's values are saved together (mallestudio save card)");
     refused(['save', 'crad'], 'no Subject "crad"; did you mean card?', 1);
-    refused(['save', 'card', '--force'], 'unknown option --force; usage: dialstudio save <subject>... | --all');
+    refused(['save', 'card', '--force'], 'unknown option --force; usage: mallestudio save <subject>... | --all');
   });
 
   await test('without save, no command changes a default in the source', () => {
@@ -259,7 +259,7 @@ try {
     assert.equal(file('card').values.size, 90, 'while the current values did change');
   });
 
-  console.log(`dialstudio save: ${passed} checks passed`);
+  console.log(`mallestudio save: ${passed} checks passed`);
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }

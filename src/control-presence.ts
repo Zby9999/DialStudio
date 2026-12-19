@@ -1,5 +1,5 @@
 // Which control the user has in hand, and a short flash on a control whose value came from elsewhere
-// (an agent's `dialstudio set`). Every control row is wrapped in `.dialkit-control` carrying
+// (an agent's `mallestudio set`). Every control row is wrapped in `.dialkit-control` carrying
 // `data-dial-panel` and `data-dial-path` (both renderers); this module works on those attributes, once per
 // document, for every root on it.
 import { DialStore } from './store/DialStore';

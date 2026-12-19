@@ -12,7 +12,7 @@ paper.setValues({ palette: 'blue' });
 createDialKit('Cover', { choice: { type: 'seed', default: '1' } }, { id: 'cover' });
 
 import type { SeedRule, SeedRules, SeedPatch, SeedRulesFor, SeedRuleValue, SeedDerive } from '../../../src/vanilla/index';
-import type { SeedConfig as StoreSeed } from 'dialstudio/store';
+import type { SeedConfig as StoreSeed } from 'mallestudio/store';
 const controls = {
   size: [1, 0, 10], visible: false, pattern,
   padding: { type: 'pair', of: { left: 0, right: 0 } },

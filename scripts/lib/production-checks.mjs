@@ -89,7 +89,7 @@ export async function checkProductionPage(browser, url, label) {
 const root = path.resolve(import.meta.dirname, "../..");
 /** Install the built package into `project` as npm would: package.json and dist/. */
 export function installPackage(project) {
-  const pkg = path.join(project, 'node_modules/dialstudio');
+  const pkg = path.join(project, 'node_modules/mallestudio');
   fs.mkdirSync(pkg, { recursive: true });
   fs.copyFileSync(path.join(root, 'package.json'), path.join(pkg, 'package.json'));
   fs.cpSync(path.join(root, 'dist'), path.join(pkg, 'dist'), { recursive: true });

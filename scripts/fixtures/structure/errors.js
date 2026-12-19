@@ -1,8 +1,8 @@
 // Declarations that break a rule of docs/adr/0003, one per `?case=`: each must fail in development, naming where.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit } from 'dialstudio';
-import { createDialKit } from 'dialstudio/vanilla';
+import { DialRoot, useDialKit } from 'mallestudio';
+import { createDialKit } from 'mallestudio/vanilla';
 
 const which = new URLSearchParams(location.search).get('case');
 const react = {

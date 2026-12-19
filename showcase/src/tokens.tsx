@@ -5,8 +5,8 @@
 // chosen control and the card follow, the value stays the reference. Linked from the showcase's top bar.
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit } from 'mallestudio';
+import 'mallestudio/styles.css';
 import './showcase.css';
 import { useKeptAppearance } from './use-appearance';
 

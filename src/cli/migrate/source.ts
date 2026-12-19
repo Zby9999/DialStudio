@@ -1,8 +1,8 @@
-// The source side of `dialstudio migrate` (issue #32): where a DialKit project declares its panels and reads their
+// The source side of `mallestudio migrate` (issue #32): where a DialKit project declares its panels and reads their
 // values, and the edits that make that code Dialstudio's. Only what can be read off the code for certain is changed;
 // everything else becomes a line of the report.
 //
-//   - imports of `dialkit` and its entries become `dialstudio`'s;
+//   - imports of `dialkit` and its entries become `mallestudio`'s;
 //   - a panel declared with a literal config (inline, or a const in the same file) gets a flat config with English
 //     keys, in the order DialKit showed them; reads of its values (`v.外形.圆角`, through `const shape = v.外形`
 //     too) are rewritten to the new keys;
@@ -56,7 +56,7 @@ export type BuildTag = {
   end: number;
   /** The copy kept in the project (a folder named dialkit, or a file named dialkit…); null for the installed package. */
   copy: string | null;
-  /** Where Dialstudio's build goes, beside the copy (`…/vendor/dialstudio/browser.global.js`), and its URL. */
+  /** Where Dialstudio's build goes, beside the copy (`…/vendor/mallestudio/browser.global.js`), and its URL. */
   target: string | null;
   next: string | null;
 };
@@ -235,14 +235,14 @@ function configAliases(root: string, mod: Mod, remaining: Set<string>): Alias[] 
     if (sub === null) return;
     const to = mod.text.slice(target.start, target.end).replace(/\s+/g, ' ');
     const label = `alias for ${name} to ${to}`;
-    const next = `dialstudio${sub}`;
+    const next = `mallestudio${sub}`;
     const existing = entries.find((other) => covers(other.name, next) || covers(next, other.name));
     const consumer = [...remaining].find((source) => source === 'dialkit/*' || covers(name, source));
     if (entries.some((other) => other.key !== key && other.name === name)) uncertain = true;
     const edit = removable && !exact && !consumer && !existing && !uncertain && ENTRIES.has(sub) && isProjectFile(root, mod.file, target)
       ? removeAlias(mod, removable) : null;
     let description: string;
-    if (!ENTRIES.has(sub)) description = `${label} has no matching entry in dialstudio. Replace those imports with dialstudio or dialstudio/vanilla before removing the alias`;
+    if (!ENTRIES.has(sub)) description = `${label} has no matching entry in mallestudio. Replace those imports with mallestudio or mallestudio/vanilla before removing the alias`;
     else if (existing) description = `${label} was left in place. Check the existing alias for ${existing.name}, then remove the old alias and let ${next} resolve directly`;
     else if (uncertain) description = `${label} was left in place. Check who else uses this table and whether other settings override ${next} before you remove this alias`;
     else if (consumer) description = `${label} was left in place. Move the remaining imports of ${consumer} before you remove this alias and let ${next} resolve directly`;
@@ -355,7 +355,7 @@ export function scan(root: string): Scan {
       const source = match[1];
       remaining.add(source);
       const sub = source.slice('dialkit'.length);
-      const fix = ENTRIES.has(sub) && sub.endsWith('.css') ? `change the path to dialstudio${sub}` : 'use dialstudio/styles.css for the panel, or a relative path for project styles';
+      const fix = ENTRIES.has(sub) && sub.endsWith('.css') ? `change the path to mallestudio${sub}` : 'use mallestudio/styles.css for the panel, or a relative path for project styles';
       mentions.push({ file, line: lineOf(text, match.index), text: `imports ${source}. Before dropping DialKit, ${fix}` });
     }
     if (copyOf(file)) continue;
@@ -383,8 +383,8 @@ export function scan(root: string): Scan {
       remaining.add('dialkit/*');
       const line = (error as { loc?: { line: number } }).loc?.line ?? 0;
       const fix = configKind(file)
-        ? 'remove obsolete dialkit aliases once the new imports resolve to dialstudio'
-        : 'move any DialKit package imports to dialstudio before removing their aliases';
+        ? 'remove obsolete dialkit aliases once the new imports resolve to mallestudio'
+        : 'move any DialKit package imports to mallestudio before removing their aliases';
       mentions.push({ file, line, text: `could not parse this file. First fix the syntax, then ${fix}` });
       continue;
     }
@@ -476,8 +476,8 @@ function buildTags(root: string, file: string, text: string): Page {
       tags.push({
         kind, line: lineOf(text, m.index), start, end: start + url.length,
         copy: installed ? null : copy,
-        target: installed ? null : path.join(path.dirname(copy), 'dialstudio', buildFile(kind)),
-        next: installed ? null : `${base ? `${base}/` : ''}dialstudio/${buildFile(kind)}`,
+        target: installed ? null : path.join(path.dirname(copy), 'mallestudio', buildFile(kind)),
+        next: installed ? null : `${base ? `${base}/` : ''}mallestudio/${buildFile(kind)}`,
       });
     } else if (kind === 'script' && fs.existsSync(local)) scripts.push(local);
   }
@@ -549,7 +549,7 @@ function stringMentions(mod: Mod, aliases: Alias[], nodes: N[]): (Scan['mentions
       const parent = mod.parents.get(n);
       if (/^dialkit:/.test(value)) out.push({ file: mod.file, line, key: value, op: storageOp(mod, n), ...((n.type === 'TemplateElement' && !n.tail) || /[-_:./]$/.test(value) ? { open: true } : {}) });
       else if (parent?.type === 'ImportDeclaration' && parent.source === n && /^(?:\.{1,2}|@)\//.test(value)) {
-        out.push({ file: mod.file, line, text: `imports from ${JSON.stringify(value)}: keep this path for project code such as a feature flag. Import any DialKit APIs directly from dialstudio` });
+        out.push({ file: mod.file, line, text: `imports from ${JSON.stringify(value)}: keep this path for project code such as a feature flag. Import any DialKit APIs directly from mallestudio` });
       } else out.push({ file: mod.file, line, text: `mentions ${JSON.stringify(value.length > 60 ? `${value.slice(0, 57)}...` : value)}; check it by hand` });
     }
     for (const c of children(n)) visit(c);
@@ -1073,7 +1073,7 @@ function shapeFunction(mod: Mod, edit: SiteEdit, fn: string, str: (text: string)
   return [
     `const ${map} = new WeakMap${typed ? '<object, unknown>' : ''}();`,
     '',
-    `/** ${edit.label}'s values in the shape DialKit gave them, for the code that takes them whole (dialstudio migrate). */`,
+    `/** ${edit.label}'s values in the shape DialKit gave them, for the code that takes them whole (mallestudio migrate). */`,
     `function ${fn}${typed ? `<V extends Record<${edit.controls.map(([, key]) => str(key)).join(' | ')}, unknown>>(v: V)` : '(v)'} {`,
     `  const shape = ${write(tree)};`,
     `  if (!${map}.has(v)) ${map}.set(v, shape);`,
@@ -1128,9 +1128,9 @@ export function rewriteModule(mod: Mod, edits: Map<Site, SiteEdit>, manual: (lin
   const str = quoter(mod);
   for (const { node, sub, indirect } of sourceNodes(mod)) {
     const quote = node.type === 'TemplateElement' ? 0 : 1;
-    if (indirect) manual(lineOf(mod.text, indirect.start), 'builds a DialKit import. Move each package path to a published dialstudio entry before dropping DialKit');
-    else if (ENTRIES.has(sub)) s.overwrite(node.start + quote, node.end - quote, `dialstudio${sub}`);
-    else manual(lineOf(mod.text, node.start), `imports dialkit${sub}, which Dialstudio does not export. Import project code by its local path or use dialstudio (React) or dialstudio/vanilla`);
+    if (indirect) manual(lineOf(mod.text, indirect.start), 'builds a DialKit import. Move each package path to a published mallestudio entry before dropping DialKit');
+    else if (ENTRIES.has(sub)) s.overwrite(node.start + quote, node.end - quote, `mallestudio${sub}`);
+    else manual(lineOf(mod.text, node.start), `imports dialkit${sub}, which Dialstudio does not export. Import project code by its local path or use mallestudio (React) or mallestudio/vanilla`);
   }
   dropRootOptions(mod, s);
   let needsReplay: string | null = null;
@@ -1343,7 +1343,7 @@ function removeDeclarators(s: MagicString, mod: Mod, declarators: N[]): void {
   }
 }
 
-/** Add `name` to the module's import from dialstudio (the one that was dialkit's). */
+/** Add `name` to the module's import from mallestudio (the one that was dialkit's). */
 function addImport(s: MagicString, mod: Mod, name: string, str: (text: string) => string): void {
   const decl = (mod.ast.program.body as N[]).find((st) => st.type === 'ImportDeclaration' && st.importKind !== 'type' && dialkitSource(st.source.value) !== null
     && (st.specifiers as N[]).some((sp) => sp.type === 'ImportSpecifier'));
@@ -1353,5 +1353,5 @@ function addImport(s: MagicString, mod: Mod, name: string, str: (text: string) =
     return;
   }
   const vanilla = name.startsWith('create');
-  s.prepend(`import { ${name} } from ${str(vanilla ? 'dialstudio/vanilla' : 'dialstudio')};${mod.eol}`);
+  s.prepend(`import { ${name} } from ${str(vanilla ? 'mallestudio/vanilla' : 'mallestudio')};${mod.eol}`);
 }

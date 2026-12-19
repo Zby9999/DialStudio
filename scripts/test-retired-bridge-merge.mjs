@@ -2,7 +2,7 @@
 // Vite and proxy hosts alike), run in a sandbox with a fake channel to the dev server: a change made elsewhere that
 // lands while the page's own write is still waiting is merged with it entry by entry in `retired` (issue #74), as it
 // is value by value: the page's retirement survives an agent's `set` on the file as it was, an agent's
-// `dialstudio discard` survives the page's write, and a value the page took back does not stay retired.
+// `mallestudio discard` survives the page's write, and a value the page took back does not stay retired.
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import vm from 'node:vm';

@@ -3,8 +3,8 @@
 // `window.__show(['title', ...])` changes which are mounted, as a route change would.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit } from 'mallestudio';
+import 'mallestudio/styles.css';
 
 function Title() {
   const v = useDialKit('Title', { fontSize: [32, 8, 96, 1] }, { id: 'title' });

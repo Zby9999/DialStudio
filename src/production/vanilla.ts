@@ -1,4 +1,4 @@
-// `dialstudio/vanilla` in a production build (Ticket #20): the package's `production` export condition. The
+// `mallestudio/vanilla` in a production build (Ticket #20): the package's `production` export condition. The
 // Subjects, play bar and timeline values work as in development and read the current values the build put in
 // (./values.ts); everything that draws the workbench mounts nothing.
 import type { setStageAspect as devSetStageAspect } from '../vanilla/setStageAspect';

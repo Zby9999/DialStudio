@@ -1,16 +1,16 @@
-// `dialstudio add` (Ticket #9): one command adds a control, or a Subject.
+// `mallestudio add` (Ticket #9): one command adds a control, or a Subject.
 //
-//   dialstudio add hero.gap slider 8 0 32 --label 间距 --section 布局 --hint 标题与正文之间
+//   mallestudio add hero.gap slider 8 0 32 --label 间距 --section 布局 --hint 标题与正文之间
 //
 // puts `gap: [8, 0, 32]` into the config of the Subject whose key is `hero` (found by key in the source, never by
 // line), writes the label, hint and Section into dialstudio/works/<work>/hero.json (`structure`, docs/adr/0003),
 // together with the value, default and declaration the page would write, and prints the path to read it by. The
 // agent then only wires the value into its component.
 //
-//   dialstudio add footer --label Footer --beside hero    (or --file <file>)
+//   mallestudio add footer --label Footer --beside hero    (or --file <file>)
 //
 // adds a Subject: a new useDialKit / createDialKit call right after another Subject's (same component, same scope),
-// or after the imports of a vanilla module that imports dialstudio/vanilla. Anywhere else (a React file with no
+// or after the imports of a vanilla module that imports mallestudio/vanilla. Anywhere else (a React file with no
 // Subject yet, where a hook must go inside some component) it is refused with the line to write by hand.
 //
 // Everything is checked before anything is written; the source and the Subject file are then written as one change
@@ -34,7 +34,7 @@ import { REMOVED_PAD_AXIS } from '../pair';
 import { comesBackAs, parseRetired } from '../store/retired';
 import { sameJson, CommandError, checkUnchanged, findSubject, isRecord, isTransition, nearest, subjectFilePath, writeSubjectChanges, type FileEdit, type Json, type Subject, type Work } from './subjects';
 
-export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>] [--json]
+export const ADD_USAGE = `  mallestudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>] [--json]
                                                     add a control: declared in the source, labelled and placed in the
                                                     Subject file; prints the path to read it by. Types and values:
                                                       slider <default> <min> <max> [<step>]   toggle [true|false]   seed [<integer>] [--rules <json>]
@@ -46,11 +46,11 @@ export const ADD_USAGE = `  dialstudio add <subject.control> <type> [<value>...]
                                                         --names <value name>,<value name> [--lock | --locked]
                                                         (two values read by their own keys; --lock adds the lock button)
                                                     --no-code: only record it, for a config written by hand
-  dialstudio add <subject> --label <English label> (--beside <subject> | --file <file>)
+  mallestudio add <subject> --label <English label> (--beside <subject> | --file <file>)
                                                     add a Subject next to another, or in a vanilla module;
                                                     a Subject's label is English`;
 
-const CONTROL_USAGE = 'dialstudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>]';
+const CONTROL_USAGE = 'mallestudio add <subject.control> <type> [<value>...] --label <label> [--section <Section>] [--hint <hint>]';
 const TYPES = ['slider', 'toggle', 'text', 'color', 'select', 'image', 'pair', 'transition', 'seed', 'action'] as const;
 type ControlType = (typeof TYPES)[number];
 const CONTROL_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -118,7 +118,7 @@ async function addControl(work: Work, target: string, type: string | undefined, 
   // The XY pad was removed (#56); the pair that takes its place, with the pad's default axes.
   if (type === 'pad') {
     const axis = REMOVED_PAD_AXIS.join(',');
-    throw new CommandError(`the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: dialstudio add ${target} pair ${key}X=${axis} ${key}Y=${axis} --names 水平,垂直 --label <label>`, 2);
+    throw new CommandError(`the XY pad (pad) was removed; add a position as a pair of two values read by their own keys: mallestudio add ${target} pair ${key}X=${axis} ${key}Y=${axis} --names 水平,垂直 --label <label>`, 2);
   }
   if (!(TYPES as readonly string[]).includes(type)) throw new CommandError(`unknown control type ${JSON.stringify(type)}; use ${TYPES.slice(0, -1).join(', ')} or ${TYPES[TYPES.length - 1]}`, 2);
   if (options.label === undefined) throw new CommandError(`${target} needs --label <label>: the name people see in the sidebar`, 2);
@@ -508,7 +508,7 @@ function valueNames(target: string, subjectKey: string, members: { key: string }
 async function addSubject(work: Work, cwd: string, key: string, extra: string[], options: Options, json: boolean, subjects: Subject[]): Promise<string> {
   const project = work.root;
   if (!FILE_KEY.test(key)) throw new CommandError(`Subject key ${JSON.stringify(key)} must be up to 64 letters, digits, "-" and "_", starting with a letter`);
-  if (extra.length) throw new CommandError(`a new Subject takes no type or value (${extra.join(' ')}); add its controls afterwards with: dialstudio add ${key}.<control> <type> ...`, 2);
+  if (extra.length) throw new CommandError(`a new Subject takes no type or value (${extra.join(' ')}); add its controls afterwards with: mallestudio add ${key}.<control> <type> ...`, 2);
   if (options.label === undefined) throw new CommandError(`${key} needs --label <English label>: the name people see in the sidebar`, 2);
   const label = checkLabel('subject', options.label, key);
   if ((options.file === undefined) === (options.beside === undefined)) throw new CommandError('say where the new Subject goes: --file <file> or --beside <subject> (one of them)', 2);
@@ -548,13 +548,13 @@ async function addSubject(work: Work, cwd: string, key: string, extra: string[],
     statement = `const ${name} = ${mod.text.slice(callee.start, callee.end)}(${fmtString(label, quote)}, {}, { id: ${fmtString(key, quote)} });`;
     at = insertBeside(ms, beside, statement);
   } else {
-    const vanilla = (mod.ast.program.body as N[]).find((node) => node.type === 'ImportDeclaration' && node.source.value === 'dialstudio/vanilla' && node.importKind !== 'type');
-    const react = /\.[jt]sx$/i.test(mod.file) || [...mod.dialkitImports.values()].some((entry) => entry.source === 'dialstudio');
+    const vanilla = (mod.ast.program.body as N[]).find((node) => node.type === 'ImportDeclaration' && node.source.value === 'mallestudio/vanilla' && node.importKind !== 'type');
+    const react = /\.[jt]sx$/i.test(mod.file) || [...mod.dialkitImports.values()].some((entry) => entry.source === 'mallestudio');
     if (!vanilla || mod.blocks) {
       if (react) {
-        throw new CommandError(`${where} has no Subject to put ${key} beside, and a hook must go inside a component; add this line to the component that uses it: const ${name} = useDialKit(${fmtString(label, "'")}, {}, { id: ${fmtString(key, "'")} }); (import { useDialKit } from 'dialstudio')`);
+        throw new CommandError(`${where} has no Subject to put ${key} beside, and a hook must go inside a component; add this line to the component that uses it: const ${name} = useDialKit(${fmtString(label, "'")}, {}, { id: ${fmtString(key, "'")} }); (import { useDialKit } from 'mallestudio')`);
       }
-      throw new CommandError(`${where} has no Subject to put ${key} beside and does not import dialstudio/vanilla; add this line where the page sets up its Subjects: const ${name} = createDialKit(${fmtString(label, "'")}, {}, { id: ${fmtString(key, "'")} }); (DialKit.createDialKit on a site without a bundler)`);
+      throw new CommandError(`${where} has no Subject to put ${key} beside and does not import mallestudio/vanilla; add this line where the page sets up its Subjects: const ${name} = createDialKit(${fmtString(label, "'")}, {}, { id: ${fmtString(key, "'")} }); (DialKit.createDialKit on a site without a bundler)`);
     }
     const specifiers = vanilla.specifiers as N[];
     const quote = quoteOf(vanilla.source) ?? "'";
@@ -568,7 +568,7 @@ async function addSubject(work: Work, cwd: string, key: string, extra: string[],
       callee = 'createDialKit';
       ms.appendLeft(last.end, ', createDialKit');
     } else {
-      throw new CommandError(`${where} has no named import from dialstudio/vanilla to add createDialKit to; add these lines by hand: import { createDialKit } from 'dialstudio/vanilla'; const ${name} = createDialKit(${fmtString(label, "'")}, {}, { id: ${fmtString(key, "'")} });`);
+      throw new CommandError(`${where} has no named import from mallestudio/vanilla to add createDialKit to; add these lines by hand: import { createDialKit } from 'mallestudio/vanilla'; const ${name} = createDialKit(${fmtString(label, "'")}, {}, { id: ${fmtString(key, "'")} });`);
     }
     statement = `const ${name} = ${callee}(${fmtString(label, quote)}, {}, { id: ${fmtString(key, quote)} });`;
     const lastImport = [...(mod.ast.program.body as N[])].reverse().find((node) => node.type === 'ImportDeclaration')!;
@@ -581,7 +581,7 @@ async function addSubject(work: Work, cwd: string, key: string, extra: string[],
   await scan.publish([{ file: filePath, text: JSON.stringify(file, null, 2) + '\n' }, { file: mod.file, text }], `adding ${key}`);
 
   if (json) return JSON.stringify({ subject: key, label, code: name, file: where, line }) + '\n';
-  return `added Subject ${key} ${JSON.stringify(label)} (${where}:${line})\nadd controls: dialstudio add ${key}.<control> <type> ... --label <label>\n`;
+  return `added Subject ${key} ${JSON.stringify(label)} (${where}:${line})\nadd controls: mallestudio add ${key}.<control> <type> ... --label <label>\n`;
 }
 
 /** Put `statement` on its own line after the statement declaring `beside`, indented like it; where it went. */
@@ -667,7 +667,7 @@ function noSubject(key: string, sites: Site[]): CommandError {
   const near = nearest(key, keys);
   if (near) return new CommandError(`no Subject "${key}" in the source; did you mean ${near}?`);
   const known = keys.length ? ` (Subjects: ${keys.join(', ')})` : '';
-  return new CommandError(`no Subject "${key}" in the source${known}; to make one: dialstudio add ${key} --label <English label> --file <file>`);
+  return new CommandError(`no Subject "${key}" in the source${known}; to make one: mallestudio add ${key} --label <English label> --file <file>`);
 }
 
 /** The quote a call's label is written with, for new strings beside it. */
@@ -682,12 +682,12 @@ function rel(project: string, file: string): string {
 
 // ---------- copy a Subject ----------
 
-export const COPY_USAGE = `  dialstudio copy <subject> <new key> --label <English label>
+export const COPY_USAGE = `  mallestudio copy <subject> <new key> --label <English label>
                                                     a new Subject beside it with the same controls, Sections and
                                                     labels and, from then on, values of its own`;
 
 /**
- * `dialstudio copy hero heroHover --label "Hero hover"` (Ticket #10): declares heroHover right after hero's declaration,
+ * `mallestudio copy hero heroHover --label "Hero hover"` (Ticket #10): declares heroHover right after hero's declaration,
  * with the same config (the same text; a config kept in a constant is named, so both declare the same controls) and
  * hero's options with the new id, and gives it a Subject file that starts as a copy of hero's: values, defaults,
  * declaration and structure. From then on its values are its own.
@@ -695,7 +695,7 @@ export const COPY_USAGE = `  dialstudio copy <subject> <new key> --label <Englis
 export async function copy(work: Work, args: string[], json: boolean, subjects: Subject[]): Promise<string> {
   const project = work.root;
   const { positional, options } = parseAddOptions(args);
-  if (positional.length !== 2) throw new CommandError('usage: dialstudio copy <subject> <new key> --label <English label>', 2);
+  if (positional.length !== 2) throw new CommandError('usage: mallestudio copy <subject> <new key> --label <English label>', 2);
   const [from, key] = positional;
   if (options.rules !== undefined || options.file !== undefined || options.beside !== undefined || options.section !== undefined || options.hint !== undefined || options.default !== undefined || options.noCode) {
     throw new CommandError('copy takes only --label; the copy goes right after the Subject it copies', 2);

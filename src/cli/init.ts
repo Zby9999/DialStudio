@@ -1,4 +1,4 @@
-// `dialstudio init` (issue #26): set a project up for Dialstudio with one command.
+// `mallestudio init` (issue #26): set a project up for Dialstudio with one command.
 //
 // Steps, in order; each says what it did, or that it was already done, so running init again changes nothing:
 //
@@ -7,9 +7,9 @@
 //              lock file.
 //   install    Next.js and Vite: the package (and `motion` for React) with the project's package manager, unless
 //              package.json lists them. A site without a bundler: the vanilla browser build and its styles copied from
-//              this package into vendor/dialstudio/ (nothing to install; `dialstudio serve` is the dev server).
-//   wire       Vite: `dialkit()` from dialstudio/vite in the config's plugins. Next.js: the config's export wrapped in
-//              `withDialKit(…)` from dialstudio/next. No bundler: the stylesheet and script tags in index.html's head.
+//              this package into vendor/mallestudio/ (nothing to install; `mallestudio serve` is the dev server).
+//   wire       Vite: `dialkit()` from mallestudio/vite in the config's plugins. Next.js: the config's export wrapped in
+//              `withDialKit(…)` from mallestudio/next. No bundler: the stylesheet and script tags in index.html's head.
 //              A config that does not exist yet is created.
 //   folder     dialstudio/works/default, where the Subject files go.
 //   workbench  Start the dev server on a free port, wait for the Workbench address it prints, fetch the workbench, its
@@ -29,10 +29,10 @@ import { CommandError } from './subjects';
 import { findConfig } from './config-files';
 import { WORKBENCH_SCRIPT } from '../workbench/html';
 
-export const INIT_USAGE = `  dialstudio init [<dir>] [--package <spec>] [--no-start]
+export const INIT_USAGE = `  mallestudio init [<dir>] [--package <spec>] [--no-start]
                                                     set a project up (Vite, Next.js or no bundler): install, add the
                                                     plugin or script tags, make dialstudio/, check the workbench opens;
-                                                    --package installs <spec> (a version, a path or a .tgz) instead of dialstudio`;
+                                                    --package installs <spec> (a version, a path or a .tgz) instead of mallestudio`;
 
 export type InitResult = { code: number; err: string };
 type Kind = 'vite' | 'next' | 'plain';
@@ -45,7 +45,7 @@ type Project = {
 };
 
 const KIND_NAMES: Record<Kind, string> = { vite: 'Vite', next: 'Next.js', plain: 'a site without a bundler' };
-const VENDOR_DIR = 'vendor/dialstudio';
+const VENDOR_DIR = 'vendor/mallestudio';
 const VENDOR_FILES = [['vanilla/browser.global.js', 'browser.global.js'], ['vanilla/styles.css', 'styles.css']] as const;
 const START_TIMEOUT_MS = 120_000;
 
@@ -96,7 +96,7 @@ export async function init(args: string[], cwd: string, log: (line: string) => v
 
 function parseArgs(args: string[], cwd: string) {
   let dir: string | undefined;
-  let spec = 'dialstudio';
+  let spec = 'mallestudio';
   let start = true;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -106,7 +106,7 @@ function parseArgs(args: string[], cwd: string) {
       if (!value) throw new StepError('detect', '--package needs a value', 2);
       spec = /^[./~]|^[A-Za-z]:[\\/]/.test(value) && fs.existsSync(path.resolve(cwd, value)) ? path.resolve(cwd, value) : value;
     } else if (!arg.startsWith('-') && dir === undefined) dir = arg;
-    else throw new StepError('detect', `unknown argument ${arg} (dialstudio --help lists init's options)`, 2);
+    else throw new StepError('detect', `unknown argument ${arg} (mallestudio --help lists init's options)`, 2);
   }
   const resolved = path.resolve(cwd, dir ?? '.');
   if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) throw new StepError('detect', `no folder ${resolved}`);
@@ -131,7 +131,7 @@ function detect(dir: string): Project {
     }
   }
   const deps = dependencies(pkg);
-  if (deps.dialkit) throw new StepError('detect', 'this project uses DialKit: move it with `dialstudio migrate` instead');
+  if (deps.dialkit) throw new StepError('detect', 'this project uses DialKit: move it with `mallestudio migrate` instead');
   const other = OTHER_BUNDLERS.find((name) => deps[name]);
   if (!deps.next && !deps.vite && other) {
     throw new StepError('detect', `this project builds with ${other}; init sets up Vite, Next.js and sites without a bundler: add the plugin by hand (README, Quick start)`);
@@ -141,6 +141,11 @@ function detect(dir: string): Project {
     : fs.existsSync(path.join(dir, 'index.html')) ? 'plain'
     : null;
   if (!kind) throw new StepError('detect', `${dir} is not a Vite or Next.js project and has no index.html`);
+  // Older projects already have the plugin. Adding another binding would break their config.
+  const config = kind === 'plain' ? null : findConfig(dir, kind);
+  if (config && /['"]dialstudio\/(vite|next)['"]/.test(fs.readFileSync(config, 'utf8'))) {
+    throw new StepError('detect', `replace the old package imports with mallestudio in ${path.basename(config)} and your app, then run init again. Keep dialstudio/ for project data`);
+  }
   const manager = fs.existsSync(path.join(dir, 'pnpm-lock.yaml')) ? 'pnpm'
     : fs.existsSync(path.join(dir, 'yarn.lock')) ? 'yarn'
     : fs.existsSync(path.join(dir, 'bun.lockb')) || fs.existsSync(path.join(dir, 'bun.lock')) ? 'bun'
@@ -152,8 +157,8 @@ type StepResult = { done: boolean; text: string };
 
 function install(project: Project, spec: string): StepResult {
   const deps = dependencies(project.pkg);
-  const wanted = [deps.dialstudio ? null : spec, project.react && !deps.motion ? 'motion' : null].filter((s): s is string => Boolean(s));
-  if (!wanted.length) return { done: false, text: `already in package.json: dialstudio${project.react ? ', motion' : ''}` };
+  const wanted = [deps.mallestudio ? null : spec, project.react && !deps.motion ? 'motion' : null].filter((s): s is string => Boolean(s));
+  if (!wanted.length) return { done: false, text: `already in package.json: mallestudio${project.react ? ', motion' : ''}` };
   const verb = project.manager === 'npm' ? 'install' : 'add';
   const result = spawnSync(project.manager, [verb, ...wanted], { cwd: project.dir, encoding: 'utf8', shell: process.platform === 'win32' });
   if (result.error) throw new StepError('install', `could not run ${project.manager}: ${result.error.message}`);
@@ -187,6 +192,12 @@ function vendor(project: Project): StepResult {
 function wirePlain(project: Project): StepResult {
   const file = path.join(project.dir, 'index.html');
   const html = fs.readFileSync(file, 'utf8');
+  // Update the two local URLs written by the previous installer without touching CDN URLs.
+  const updated = html.replace(/(\b(?:src|href)=["'])vendor\/dialstudio\/(?=(?:browser\.global\.js|styles\.css)["'])/gi, `$1${VENDOR_DIR}/`);
+  if (updated !== html && /browser\.global\.js/.test(updated)) {
+    fs.writeFileSync(file, updated);
+    return { done: true, text: `updated index.html to load ${VENDOR_DIR}/` };
+  }
   // Any copy of the browser build (vendored here, from node_modules, from a CDN) counts: a second one would be a duplicate.
   if (/browser\.global\.js/.test(html)) return { done: false, text: 'index.html already loads Dialstudio' };
   const end = /<\/head>/i.exec(html);
@@ -271,16 +282,16 @@ function wireVite(project: Project): StepResult {
     const created = path.join(project.dir, project.pkg?.type === 'module' ? 'vite.config.js' : 'vite.config.mjs');
     // A React project keeps Fast Refresh when it has the React plugin installed.
     const react = Boolean(dependencies(project.pkg)['@vitejs/plugin-react']);
-    fs.writeFileSync(created, `import { defineConfig } from 'vite';\n${react ? `import react from '@vitejs/plugin-react';\n` : ''}import { dialkit } from 'dialstudio/vite';\n\nexport default defineConfig({\n  plugins: [${react ? 'react(), ' : ''}dialkit()],\n});\n`);
+    fs.writeFileSync(created, `import { defineConfig } from 'vite';\n${react ? `import react from '@vitejs/plugin-react';\n` : ''}import { dialkit } from 'mallestudio/vite';\n\nexport default defineConfig({\n  plugins: [${react ? 'react(), ' : ''}dialkit()],\n});\n`);
     return { done: true, text: `created ${path.basename(created)} with dialkit()` };
   }
   const name = path.basename(file);
   const text = fs.readFileSync(file, 'utf8');
-  if (/['"]dialstudio\/vite['"]/.test(text)) return { done: false, text: `${name} already uses dialkit()` };
+  if (/['"]mallestudio\/vite['"]/.test(text)) return { done: false, text: `${name} already uses dialkit()` };
   const program = parseConfig(file, text, 'wire');
   const target = exported(program);
   const object = viteObject(program, target?.node ?? null);
-  const byHand = `add \`dialkit()\` from 'dialstudio/vite' to the plugins in ${name} by hand, then run init again`;
+  const byHand = `add \`dialkit()\` from 'mallestudio/vite' to the plugins in ${name} by hand, then run init again`;
   if (!target || !object) throw new StepError('wire', `could not find the config object in ${name}; ${byHand}`);
   const s = new MagicString(text);
   const plugins = (object.properties as N[]).find((p) => p.type === 'ObjectProperty' && !p.computed && (p.key.name ?? p.key.value) === 'plugins');
@@ -300,7 +311,7 @@ function wireVite(project: Project): StepResult {
     } else s.appendLeft(object.start + 1, ' plugins: [dialkit()] ');
   }
   const esm = target.esm || (program.body as N[]).some((statement) => statement.type === 'ImportDeclaration');
-  importLine(program, esm ? `import { dialkit } from 'dialstudio/vite';` : `const { dialkit } = require('dialstudio/vite');`, s);
+  importLine(program, esm ? `import { dialkit } from 'mallestudio/vite';` : `const { dialkit } = require('mallestudio/vite');`, s);
   fs.writeFileSync(file, s.toString());
   return { done: true, text: `added dialkit() to the plugins in ${name}` };
 }
@@ -309,23 +320,23 @@ function wireNext(project: Project): StepResult {
   const file = findConfig(project.dir, 'next');
   if (!file) {
     const created = path.join(project.dir, 'next.config.mjs');
-    fs.writeFileSync(created, `import { withDialKit } from 'dialstudio/next';\n\n/** @type {import('next').NextConfig} */\nconst nextConfig = {};\n\nexport default withDialKit(nextConfig);\n`);
+    fs.writeFileSync(created, `import { withDialKit } from 'mallestudio/next';\n\n/** @type {import('next').NextConfig} */\nconst nextConfig = {};\n\nexport default withDialKit(nextConfig);\n`);
     return { done: true, text: `created ${path.basename(created)} with withDialKit` };
   }
   const name = path.basename(file);
   const text = fs.readFileSync(file, 'utf8');
-  if (/['"]dialstudio\/next['"]/.test(text)) return { done: false, text: `${name} already uses withDialKit` };
+  if (/['"]mallestudio\/next['"]/.test(text)) return { done: false, text: `${name} already uses withDialKit` };
   const program = parseConfig(file, text, 'wire');
   const target = exported(program);
   if (!target || target.node.type === 'ClassDeclaration') {
-    throw new StepError('wire', `could not find the exported config in ${name}; wrap it in \`withDialKit(…)\` from 'dialstudio/next' by hand, then run init again`);
+    throw new StepError('wire', `could not find the exported config in ${name}; wrap it in \`withDialKit(…)\` from 'mallestudio/next' by hand, then run init again`);
   }
   const s = new MagicString(text);
   s.appendLeft(target.node.start, 'withDialKit(');
   s.appendRight(target.node.end, ')');
   // A default-exported function declaration becomes an expression; it needs a semicolon after the call.
   if (target.node.type === 'FunctionDeclaration') s.appendRight(target.node.end, ';');
-  importLine(program, target.esm ? `import { withDialKit } from 'dialstudio/next';` : `const { withDialKit } = require('dialstudio/next');`, s);
+  importLine(program, target.esm ? `import { withDialKit } from 'mallestudio/next';` : `const { withDialKit } = require('mallestudio/next');`, s);
   fs.writeFileSync(file, s.toString());
   return { done: true, text: `wrapped the config in ${name} in withDialKit(…)` };
 }
@@ -341,7 +352,7 @@ function makeFolder(project: Project): StepResult {
 
 function devCommand(project: Project, spec: string): string {
   // Before the package is on npm, npx needs the same spec init installed from.
-  if (project.kind === 'plain') return spec === 'dialstudio' ? 'npx dialstudio serve' : `npx --package ${spec} dialstudio serve`;
+  if (project.kind === 'plain') return spec === 'mallestudio' ? 'npx mallestudio serve' : `npx --package ${spec} mallestudio serve`;
   const run = project.manager === 'npm' ? 'npm run' : project.manager;
   if (project.pkg?.scripts?.dev) return `${run} dev`;
   return project.kind === 'vite' ? 'npx vite' : 'npx next dev';

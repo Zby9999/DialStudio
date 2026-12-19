@@ -2,7 +2,7 @@
 
 [Quick start](../README.md#quick-start) · [Timeline guide](timeline.md)
 
-Import APIs and types from the entry for your adapter: `dialstudio` (React) or `dialstudio/vanilla`.
+Import APIs and types from the entry for your adapter: `mallestudio` (React) or `mallestudio/vanilla`.
 
 ## Controls
 
@@ -43,12 +43,12 @@ A pure, synchronous `derive(seed)` returns a flat patch. A valid entry overrides
 The example generates size 38 at Seed 7 and 32 at Seed 8. The event handler then tunes 32 to 52. The dot and 12 CSS px Detent stay at 32. Other controls keep their declared defaults unless generated. A Reset button appears only off the effective default. It restores that value in one undo step, preserving references such as `var(--brand)`. Transition field markers appear only in the default mode. Reset restores the complete Transition, including its mode. Resetting a Subject with rules or a callback keeps its Seed.
 
 ```sh
-dialstudio set ink.pattern 8 ink.size 52 --json
-dialstudio get ink.size --json
-dialstudio get ink --json
+mallestudio set ink.pattern 8 ink.size 52 --json
+mallestudio get ink.size --json
+mallestudio get ink --json
 ```
 
-Only on request, run `dialstudio save ink` after the page finishes generation. The CLI uses mirrored rules without executing project code. A changed selection with a callback can report `derivePending: true`. Its provisional `seedState.pending.explicitKeys` preserves explicit edits, even when they equal a provisional result. Open the development page to run the callback and clear pending. Inspect `default`, `effectiveDefault` and `value` with `get ink.size --json`. Save can write Seed 8 and size 52 while the generated target stays 32. A generated value alone is ineligible.
+Only on request, run `mallestudio save ink` after the page finishes generation. The CLI uses mirrored rules without executing project code. A changed selection with a callback can report `derivePending: true`. Its provisional `seedState.pending.explicitKeys` preserves explicit edits, even when they equal a provisional result. Open the development page to run the callback and clear pending. Inspect `default`, `effectiveDefault` and `value` with `get ink.size --json`. Save can write Seed 8 and size 52 while the generated target stays 32. A generated value alone is ineligible.
 
 #### Variants
 
@@ -62,8 +62,8 @@ Use Variants to explore styles in one Work, then tune a chosen starting point. C
 In a separate Work named `print` with an Ink Subject without a Seed and a Paper gap slider, declare a Seed and change two Subjects together.
 
 ```sh
-dialstudio add ink.pattern seed 7 --label 图案 --hint 选择图案 --work print
-dialstudio set ink.pattern 8 paper.gap 24 --work print
+mallestudio add ink.pattern seed 7 --label 图案 --hint 选择图案 --work print
+mallestudio set ink.pattern 8 paper.gap 24 --work print
 ```
 
 All the Work's Seed values together identify a selection. Changing one keeps the other Seeds and switches the tuning of every Subject, including those with a saved file that have yet to mount on this visit. A new selection starts at each Subject's effective defaults. Returning to a selection through the page restores its edits from this tab's memory. Explicit values in the same call override that starting point. Setting the same Seed again keeps the current tuning.
@@ -77,30 +77,30 @@ A selection, including a change of Seed through a reset or preset, forms one und
 Use the [lettering example](../README.md#variants) in a fresh default Work for this session. It has size, gap and weight controls and no callback. Run from the project folder. For a named Work, replace `--work default` with `--work <id>` and append that selector once to each remaining data command, including Save.
 
 ```sh
-dialstudio variants --help
-dialstudio list ink --work default
-dialstudio variants ink
-dialstudio variants ink --sample 7,8,9 --json
+mallestudio variants --help
+mallestudio list ink --work default
+mallestudio variants ink
+mallestudio variants ink --sample 7,8,9 --json
 ```
 
-- `list` appends a Variants summary to each affected control, such as `Variants 20..44 step 2`. Inspect `subjects[].variants` in `dialstudio list --json` for the Seed key, rule origin, source and effective maps and `hasDerive`.
+- `list` appends a Variants summary to each affected control, such as `Variants 20..44 step 2`. Inspect `subjects[].variants` in `mallestudio list --json` for the Seed key, rule origin, source and effective maps and `hasDerive`.
 - `variants` reads the effective rules. With `--json`, `source` is `source` or `override`. Compare `sourceRules` and `effectiveRules`. The top-level `derivePending` describes the current choice.
 - `--sample` takes comma-separated Seeds. Each sample contains `seed` and `generated` before tuning or callbacks. A sample with a callback has its own `derivePending: true`. Sampling changes neither the selection nor the file.
 
-**Narrow the range.** Use flat keys within the Subject. Quote shorthand for the shell. Here size goes from 28 to 40 by twos, excluding 30. Removing weight leaves its declared 400 on fresh choices. To generate 700 instead, use `dialstudio variants ink set 'weight=700'`.
+**Narrow the range.** Use flat keys within the Subject. Quote shorthand for the shell. Here size goes from 28 to 40 by twos, excluding 30. Removing weight leaves its declared 400 on fresh choices. To generate 700 instead, use `mallestudio variants ink set 'weight=700'`.
 
 ```sh
-dialstudio variants ink set 'size=28..40/2!30'
-dialstudio variants ink drop weight
-dialstudio variants ink --sample 7,8,9
+mallestudio variants ink set 'size=28..40/2!30'
+mallestudio variants ink drop weight
+mallestudio variants ink --sample 7,8,9
 ```
 
 **Replace the dimensions.** A normal `set` replaces each named rule in the effective map. It stores the complete result as `seedRules` in this Work’s Subject file. Other keys keep their rules even if source changes later. `drop` removes one or more existing rules. A locked Pair or `derive` can still supply a dropped value. `clear` removes the override and follows source again.
 
 ```sh
-dialstudio variants ink clear
-dialstudio variants ink set --replace --rules '{}'
-dialstudio variants ink set --replace --rules '{"size":{"min":28,"max":40,"step":2},"gap":{"oneOf":[2,4]}}'
+mallestudio variants ink clear
+mallestudio variants ink set --replace --rules '{}'
+mallestudio variants ink set --replace --rules '{"size":{"min":28,"max":40,"step":2},"gap":{"oneOf":[2,4]}}'
 ```
 
 Use either shorthand or a JSON object with `--rules`. Commas list candidates, `*` uses all legal choices where supported and `!` lists exclusions. With `--replace`, omitted keys lose their rules. The empty map disables declarative generation and leaves `derive` active.
@@ -108,15 +108,15 @@ Use either shorthand or a JSON object with `--rules`. Commas list candidates, `*
 **Choose and tune.** Edits to the rules update defaults, visible Covers and hover previews without changing source or reloading the stage. They preserve tuning relative to the previous defaults and add no undo step. Select Seed 8, then tune its generated size of 40 to 42 in the same command.
 
 ```sh
-dialstudio set ink.pattern 8 ink.size 42
-dialstudio get ink.size --json
+mallestudio set ink.pattern 8 ink.size 42
+mallestudio get ink.size --json
 ```
 
 **Save only on request.** The following changes shared source. Check the `saved` and `notSaved` entries. Expect `ink.pattern.rules`, `ink.pattern` and `ink.size`. Sampling again shows the source generating size 40 and gap 4. The current size remains 42.
 
 ```sh
-dialstudio save ink --json
-dialstudio variants ink --sample 8
+mallestudio save ink --json
+mallestudio variants ink --sample 8
 ```
 
 [Production](#production) uses the same effective rules and tuning from the default Work. A fresh build with its files renders 42 px type with 4 px spacing both before and after Save.
@@ -124,7 +124,7 @@ dialstudio variants ink --sample 8
 ### Sliders
 
 ```ts
-import type { SubjectConfig } from "dialstudio";
+import type { SubjectConfig } from "mallestudio";
 
 const config = {
   radius: [24, 0, 64],       // [default, min, max]
@@ -154,7 +154,7 @@ Controls without a track (checkboxes, text, selects, colors, images, transitions
 ### Text and selects
 
 ```ts
-import type { DialConfig } from "dialstudio";
+import type { DialConfig } from "mallestudio";
 
 const config = {
   title: "Hello",
@@ -177,7 +177,7 @@ Select options accept strings or `{ value, label }` objects. The default is the 
 ### Colors
 
 ```ts
-import type { DialConfig } from "dialstudio";
+import type { DialConfig } from "mallestudio";
 
 const config = {
   accent: "#a78bfa",
@@ -219,7 +219,7 @@ On every write, the page mirrors the names of the tokens each color control offe
 ### Images
 
 ```ts
-import type { DialConfig } from "dialstudio";
+import type { DialConfig } from "mallestudio";
 
 const config = {
   cover: {
@@ -239,7 +239,7 @@ Upload or drop an image up to 10 MB. Dialstudio reads it locally as a data URL a
 
 ### Pairs
 
-A pair adjusts two side-by-side numbers in one row: a left and a right spacing, or a position's X and Y. Each value has a key of its own, so the component reads it directly, and a name of its own in the sidebar (at most three CJK characters wide, in `structure.controls` under the value's key). The row shows only the two values and, when declared, the lock button at its right end; the pair's own label is not drawn, so each name should say on its own what it is ("上边距", not "上"). The pair's label still appears in `dialstudio list` and in the values' and the lock's accessible names.
+A pair adjusts two side-by-side numbers in one row: a left and a right spacing, or a position's X and Y. Each value has a key of its own, so the component reads it directly, and a name of its own in the sidebar (at most three CJK characters wide, in `structure.controls` under the value's key). The row shows only the two values and, when declared, the lock button at its right end; the pair's own label is not drawn, so each name should say on its own what it is ("上边距", not "上"). The pair's label still appears in `mallestudio list` and in the values' and the lock's accessible names.
 
 ```ts
 const config = {
@@ -256,7 +256,7 @@ const config = {
 A position is a pair whose two values each have a range of their own. Upstream DialKit's XY pad (`type: "pad"`) was removed (#56): declaring one throws in development, with the pair that declares the same axes.
 
 ```ts
-import type { SubjectConfig } from "dialstudio";
+import type { SubjectConfig } from "mallestudio";
 
 const config = {
   offset: { type: "pair", of: { offsetX: [0, -1, 1, 0.01], offsetY: [0, -1, 1, 0.01] } },
@@ -264,12 +264,12 @@ const config = {
 // values.offsetX, values.offsetY
 ```
 
-Name the two values so each says on its own what it is, for example `dialstudio label hero.offsetX 水平` and `dialstudio label hero.offsetY 垂直`, or add the whole pair with `dialstudio add hero.offset pair offsetX=0,-1,1,0.01 offsetY=0,-1,1,0.01 --names 水平,垂直 --label 偏移`. A Subject file that still holds a pad's `{ x, y }` value loads as before: the value belongs to nothing declared, so it is left out, and the next write drops it.
+Name the two values so each says on its own what it is, for example `mallestudio label hero.offsetX 水平` and `mallestudio label hero.offsetY 垂直`, or add the whole pair with `mallestudio add hero.offset pair offsetX=0,-1,1,0.01 offsetY=0,-1,1,0.01 --names 水平,垂直 --label 偏移`. A Subject file that still holds a pad's `{ x, y }` value loads as before: the value belongs to nothing declared, so it is left out, and the next write drops it.
 
 ### Transitions
 
 ```ts
-import type { DialConfig } from "dialstudio";
+import type { DialConfig } from "mallestudio";
 
 const config = {
   spring: { type: "spring", visualDuration: 0.3, bounce: 0.2 },
@@ -288,7 +288,7 @@ All three definitions open the same transition editor:
 
 Switching modes restores the previous edits for that mode while the editor remains mounted.
 
-On a page with replay only (`usePlaybarReplay` / `createPlaybarReplay`, see [Play bar](../README.md#play-bar)), a change in a transition editor replays the page once when it is done: when a drag lets go, when the mode switches, when an easing curve is entered. Nothing replays while dragging. Undo and redo that put a transition value back replay too. A change from the Subject's file (`dialstudio set`) does not. A page with a clock, or without replay, never replays by itself. The returned type is `TransitionConfig`, a union of `SpringConfig` and `EasingConfig`, because users can switch between them.
+On a page with replay only (`usePlaybarReplay` / `createPlaybarReplay`, see [Play bar](../README.md#play-bar)), a change in a transition editor replays the page once when it is done: when a drag lets go, when the mode switches, when an easing curve is entered. Nothing replays while dragging. Undo and redo that put a transition value back replay too. A change from the Subject's file (`mallestudio set`) does not. A page with a clock, or without replay, never replays by itself. The returned type is `TransitionConfig`, a union of `SpringConfig` and `EasingConfig`, because users can switch between them.
 
 ### Actions
 
@@ -331,7 +331,7 @@ When the code changes under kept values (Ticket #6):
 - A tuned slider or pair value is clamped to a narrowed range and snapped to the new step; a locked pair stays equal.
 - A value that no longer fits goes back to the default: a dropdown option that was removed, a color token reference the control's `tokens` no longer lists, a value of a control that changed type. A token the page lacks right now is not a reason (tokens can load late or change with a media query), and a reference outside a control's declared `tokens` is refused when set.
 - Text, checkbox, image (an upload need not be one of the options) and Transition values are kept while they are of the right type.
-- A control removed from the code leaves the page, the sidebar and the Subject's `values` as soon as the page runs the new code, also when an agent's `dialstudio set` lands first. If it was tuned, its value is [retired](#retired-values), not lost: a control of the same key and type declared again (after a reload, a hot update, in another page) gets it back, reconciled by these rules.
+- A control removed from the code leaves the page, the sidebar and the Subject's `values` as soon as the page runs the new code, also when an agent's `mallestudio set` lands first. If it was tuned, its value is [retired](#retired-values), not lost: a control of the same key and type declared again (after a reload, a hot update, in another page) gets it back, reconciled by these rules.
 - Following new code is not an undo step (a change to the file from elsewhere still is, as before).
 
 ### Vanilla lifecycle
@@ -347,7 +347,7 @@ Vanilla controllers additionally expose:
 
 Snapshots are plain objects. Read them again after updates or use a subscription. Destroying a root removes the UI; destroy its controllers separately to release their registrations.
 
-For a renderer that reads several Subjects, use `DialStore.subscribeSubjects([ink.id, paper.id], draw)` from `dialstudio/vanilla`. Call `draw()` once for the initial frame. After that the callback runs once per update, even when a Seed selection changes both Subjects. Read `ink.values` and `paper.values` inside the callback. Call the returned unsubscribe function when the renderer stops or its group changes.
+For a renderer that reads several Subjects, use `DialStore.subscribeSubjects([ink.id, paper.id], draw)` from `mallestudio/vanilla`. Call `draw()` once for the initial frame. After that the callback runs once per update, even when a Seed selection changes both Subjects. Read `ink.values` and `paper.values` inside the callback. Call the returned unsubscribe function when the renderer stops or its group changes.
 
 ## Stage aspect
 
@@ -356,7 +356,7 @@ A page made for a fixed aspect, such as a 3:4 poster, declares it, and the workb
 The stage and hovered Seed preview round the fitted width and height to the nearest CSS pixel before centring. At fractional display scales the workbench also aligns the top and left edges to device pixels. This keeps the iframe edges aligned with the page viewport, even when the available space is odd. Transparent pages still show `--dialstudio-stage-bg` (white by default). Multiview and Seed Covers keep the page’s body margin, including a margin of zero for artwork that reaches the edges.
 
 ```tsx
-import { useStageAspect } from "dialstudio";
+import { useStageAspect } from "mallestudio";
 
 function Poster() {
   useStageAspect("3:4"); // while mounted; null declares none
@@ -365,7 +365,7 @@ function Poster() {
 ```
 
 ```js
-import { setStageAspect } from "dialstudio/vanilla";
+import { setStageAspect } from "mallestudio/vanilla";
 
 const aspect = setStageAspect("3:4");
 aspect.destroy(); // take it back
@@ -463,12 +463,12 @@ For WebGL, keep the drawing buffer readable until capture. A renderer that clear
 Subject commands use the nearest project with `dialstudio/studio.json` or `dialstudio/works/`, unless you supply `--root <project>`. Without a manifest, only `default` is available. With a manifest, omit `--work` only if the manifest lists `default`. The id must match exactly, even on case-insensitive disks. A missing Subject in the selected Work stays missing even if another Work has it.
 
 ```sh
-dialstudio list --work day
-dialstudio get card.radius --work=night --json
-dialstudio batch --work night '[["label","card.radius","圆角"],["set","card:圆角","20"]]'
+mallestudio list --work day
+mallestudio get card.radius --work=night --json
+mallestudio batch --work night '[["label","card.radius","圆角"],["set","card:圆角","20"]]'
 ```
 
-For edits, put `--` before the first positional argument to end global options. In `list`, `--` remains a search term. For example, `dialstudio set --work day -- hero.title --work=night` sets the title in `day` to the text `--work=night`. In `set`, put `--work day` before, after or between complete key/value pairs. In a value position, `--` is literal text and a bare `--work` remains a color token or literal text, as in `dialstudio set hero.tint --work hero.size 42 --json`. In a batch, put the separator in the step that needs it.
+For edits, put `--` before the first positional argument to end global options. In `list`, `--` remains a search term. For example, `mallestudio set --work day -- hero.title --work=night` sets the title in `day` to the text `--work=night`. In `set`, put `--work day` before, after or between complete key/value pairs. In a value position, `--` is literal text and a bare `--work` remains a color token or literal text, as in `mallestudio set hero.tint --work hero.size 42 --json`. In a batch, put the separator in the step that needs it.
 
 The Work selection covers every step of a batch. Its value changes form one undo step in that Work, even across Subjects. Undo leaves labels and other structure in place.
 
@@ -482,7 +482,7 @@ Source edits take a project-wide publication guard. The CLI also takes the selec
 
 Every Subject has a key, its `id`, which reconnects it across mounts. Several places that declare the same key with the same label and controls are one Subject rendered several times and share one set of values. A different declaration under a key already taken throws in development (a warning in production, where the most recent one is used). In a production build a missing `id` is not checked: that panel gets a generated one and starts fresh when it is mounted again.
 
-While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (Next.js with `withDialKit`, a site without a bundler with `dialstudio serve`; see [the workbench elsewhere](#the-workbench-with-nextjs-and-without-a-bundler)), each change to a Subject's values is kept in `dialstudio/works/<work>/<id>.json` (using `default` for an implicit Work) at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, the Subject's structure, and its declaration as the page last saw it, which the command line checks values against:
+While the [Vite plugin](#save-changes) serves the page, or the dev proxy does (Next.js with `withDialKit`, a site without a bundler with `mallestudio serve`; see [the workbench elsewhere](#the-workbench-with-nextjs-and-without-a-bundler)), each change to a Subject's values is kept in `dialstudio/works/<work>/<id>.json` (using `default` for an implicit Work) at the project root, the only place current values are kept: the values in your code are defaults. The file holds the values, the defaults they were reconciled against, the Subject's structure, and its declaration as the page last saw it, which the command line checks values against:
 
 ```json
 {
@@ -505,10 +505,10 @@ The page rewrites `declared` whenever the code changes, and writes `structure` b
 
 Vite serves the workbench itself. For Next.js and for sites without a bundler, Dialstudio runs a small dev proxy on this computer instead: it serves the workbench at `/__dialstudio`, keeps the Subject files, and puts a short script at the top of each HTML page it passes on, which connects the page to them. The page and the workbench come from one origin, which the workbench needs.
 
-- **Next.js**: `withDialKit` starts the proxy with `next dev` and prints `[dialstudio] Workbench: http://localhost:<port>/__dialstudio`. The proxy forwards every other request to `next dev`, WebSocket hot updates included. Values are kept for pages opened through the proxy's port, not on `next dev`'s own. The port is the one the project used last (kept in `node_modules/.cache/dialstudio/workbench.json`), or a free one; `withDialKit(nextConfig, { workbenchPort: 4000 })` fixes it.
-- **No bundler**: `npx dialstudio serve [<folder>] [--port <n>]` serves the folder (default: the current one) as a static site and prints `Page:` and `Workbench:` addresses. Values go in `<folder>/dialstudio/`. Files and folders whose names start with `.` are not served, and nothing outside the folder is, so a page that loads `../shared/x.js` needs the parent folder served. A plain site has no hot updates; reload the stage to see code changes.
+- **Next.js**: `withDialKit` starts the proxy with `next dev` and prints `[mallestudio] Workbench: http://localhost:<port>/__dialstudio`. The proxy forwards every other request to `next dev`, WebSocket hot updates included. Values are kept for pages opened through the proxy's port, not on `next dev`'s own. The port is the one the project used last (kept in `node_modules/.cache/dialstudio/workbench.json`), or a free one; `withDialKit(nextConfig, { workbenchPort: 4000 })` fixes it.
+- **No bundler**: `npx mallestudio serve [<folder>] [--port <n>]` serves the folder (default: the current one) as a static site and prints `Page:` and `Workbench:` addresses. Values go in `<folder>/dialstudio/`. Files and folders whose names start with `.` are not served, and nothing outside the folder is, so a page that loads `../shared/x.js` needs the parent folder served. A plain site has no hot updates; reload the stage to see code changes.
 
-For static assets, `dialstudio serve` accepts one byte range per GET request. A request such as `Range: bytes=128-191` returns those 64 bytes with status 206 if the file is long enough. Open-ended and suffix ranges work too. A range outside the file returns 416. Invalid or multipart ranges fall back to the full file. HEAD returns the full file's headers without a body. HTML pages that receive the workbench script are always sent whole.
+For static assets, `mallestudio serve` accepts one byte range per GET request. A request such as `Range: bytes=128-191` returns those 64 bytes with status 206 if the file is long enough. Open-ended and suffix ranges work too. A range outside the file returns 416. Invalid or multipart ranges fall back to the full file. HEAD returns the full file's headers without a body. HTML pages that receive the workbench script are always sent whole.
 
 The proxy listens on `localhost` only and answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]`; it takes a Subject file only from a page of its own origin.
 
@@ -518,16 +518,16 @@ A production page has the current values in the Subject files and none of the wo
 
 - **Vite**: `vite build` with `dialkit()` in the config puts the values of `dialstudio/works/default/` into the build, read when the build starts. Without the plugin the page shows the defaults.
 - **Next.js**: `next build` with `withDialKit` does the same, through `env` (`DIALSTUDIO_VALUES`); the server-rendered HTML already has the current values.
-- **webpack and Rspack**: a build with `dialkit()` from `dialstudio/webpack` does the same, through `DefinePlugin`.
-- **No bundler**: the vendored browser build, on any server other than `dialstudio serve`, reads `/dialstudio/works/default/<id>.json` when a Subject is created, so deploy the `dialstudio/` folder with the site. The request is synchronous, so the first values the page draws are the current ones; a Subject without a file keeps its defaults. For a site under a sub-path, say where the folder's parent is on the script tag: `<script src="vendor/dialstudio/browser.global.js" data-dialstudio-root="/my-site/"></script>`. The browser build itself is the same file as in development; it draws nothing there because no dev server put its bridge in the page.
+- **webpack and Rspack**: a build with `dialkit()` from `mallestudio/webpack` does the same, through `DefinePlugin`.
+- **No bundler**: the vendored browser build, on any server other than `mallestudio serve`, reads `/dialstudio/works/default/<id>.json` when a Subject is created, so deploy the `dialstudio/` folder with the site. The request is synchronous, so the first values the page draws are the current ones; a Subject without a file keeps its defaults. For a site under a sub-path, say where the folder's parent is on the script tag: `<script src="vendor/mallestudio/browser.global.js" data-dialstudio-root="/my-site/"></script>`. The browser build itself is the same file as in development; it draws nothing there because no dev server put its bridge in the page.
 
-`dialstudio` and `dialstudio/vanilla` have a `production` export condition, which Vite, webpack, Turbopack and esbuild (with `conditions: ["production"]`) pick for production builds; it is the same API, with every component that draws the workbench rendering nothing (`productionEnabled` has no effect there). `dialstudio/styles.css` resolves to an empty stylesheet in production. Values change in production only when the files change and the site is built (or, without a bundler, deployed) again.
+`mallestudio` and `mallestudio/vanilla` have a `production` export condition, which Vite, webpack, Turbopack and esbuild (with `conditions: ["production"]`) pick for production builds; it is the same API, with every component that draws the workbench rendering nothing (`productionEnabled` has no effect there). `mallestudio/styles.css` resolves to an empty stylesheet in production. Values change in production only when the files change and the site is built (or, without a bundler, deployed) again.
 
 ### Sections, labels and hints
 
 `structure` says how the sidebar shows the Subject (docs/adr/0003):
 
-- `sections`: a list of `{ "label", "controls" }`, in the order shown; `controls` lists control keys in their order. Sections are one level: a Section lists control keys, never another Section. `"collapsed": true` makes the sidebar start with that Section closed (all start open otherwise). People can still open and close it; when the field itself changes (`dialstudio section … --collapsed` or `--expanded`), an open page closes or opens the Section at once, and other changes to the structure leave it as the person set it.
+- `sections`: a list of `{ "label", "controls" }`, in the order shown; `controls` lists control keys in their order. Sections are one level: a Section lists control keys, never another Section. `"collapsed": true` makes the sidebar start with that Section closed (all start open otherwise). People can still open and close it; when the field itself changes (`mallestudio section … --collapsed` or `--expanded`), an open page closes or opens the Section at once, and other changes to the structure leave it as the person set it.
 - `controls`: by control key, its `label` (shown in the sidebar, Chinese by default) and `hint` (shown when the pointer rests on the control).
 - `archived`: `true` when the Subject is archived (see [Archiving](#archiving)). Absent otherwise.
 
@@ -537,9 +537,9 @@ Controls in no Section come first, in the order the code declares them, then eac
 
 A Subject's label is in English: printable ASCII only (letters, digits, spaces, `-`, `_`, `&` and the other punctuation on the keyboard), so the initials bar can show its first letter. The labels of controls, Sections, options and the values of a pair are Chinese by default and may use any character.
 
-A label is kept short and natural: an explanation goes in the hint, not the label. Each kind has a limit on how wide it is drawn, counted in CJK characters (one CJK character or full-width punctuation mark is 1; a Latin letter is about 0.6, a space about 0.3; the second of two full-width punctuation marks in a row is 0.5): a control 7, a select option 12, the name of one value of a pair 5 (it shares a short track with the value, and the pair's own label is not drawn beside it), a Subject 18, an action's button 20 and a Section 22. Each is the room the narrowest place that kind of label is drawn leaves, measured in the sidebar (`docs/label-limits.md`). The limits are `LABEL_LIMITS` in `src/label-limits.ts`, exported from `dialstudio/store` with `estimateLabelWidth`.
+A label is kept short and natural: an explanation goes in the hint, not the label. Each kind has a limit on how wide it is drawn, counted in CJK characters (one CJK character or full-width punctuation mark is 1; a Latin letter is about 0.6, a space about 0.3; the second of two full-width punctuation marks in a row is 0.5): a control 7, a select option 12, the name of one value of a pair 5 (it shares a short track with the value, and the pair's own label is not drawn beside it), a Subject 18, an action's button 20 and a Section 22. Each is the room the narrowest place that kind of label is drawn leaves, measured in the sidebar (`docs/label-limits.md`). The limits are `LABEL_LIMITS` in `src/label-limits.ts`, exported from `mallestudio/store` with `estimateLabelWidth`.
 
-- Every command that writes a label (`add`, `label`, `move --section`, `section --rename`, `copy`, a new Subject, a select's option labels) refuses one over its limit with the limit, the label's width and, for a control or button, the `--hint` (or `dialstudio hint`) to put the explanation in. The command line estimates the width from the characters, since it has no browser. A Subject label that is not English (a new Subject, `copy --label`, `label <subject>`) is refused with one line and an English example made from the key, and nothing is written:
+- Every command that writes a label (`add`, `label`, `move --section`, `section --rename`, `copy`, a new Subject, a select's option labels) refuses one over its limit with the limit, the label's width and, for a control or button, the `--hint` (or `mallestudio hint`) to put the explanation in. The command line estimates the width from the characters, since it has no browser. A Subject label that is not English (a new Subject, `copy --label`, `label <subject>`) is refused with one line and an English example made from the key, and nothing is written:
 
   ```
   error: footer: the label "页脚" is not English, and a Subject label is English only (letters, digits, spaces and ASCII punctuation); write it in English, for example "Footer"
@@ -567,16 +567,16 @@ When a tuned control leaves the code (an agent's refactor, an edit undone later)
 
 Entries are per value key, like `values`: a pair's two values are each a slider over its own range, with `pair` naming the pair, and the pair's own key holds its lock's state. A color keeps a token reference as the reference (`var(--brand)`), a Transition its whole value.
 
-When the code declares a control of a retired key again with the same type (a pair's value counts as a slider), the value comes back as the current value, in the page and the sidebar and then in `values`, and its entry goes. It is reconciled like any kept value ([the rules above](#controllers)): clamped to a narrowed range and snapped to the step, back to the default when its dropdown option or color token is gone, a locked pair made equal. Declared again with another type, it does not come back and stays retired. `dialstudio add` of a retired key does the same: with a compatible type the file takes the retired value back (`back from retired: card.size = 70`), and the page reconciles it against the new default. A value retired from a file without `declared` comes back only as the same kind of data (a number as a number). A file without `defaults` cannot tell tuned from untouched, so all its removed values are retired. There is one entry per key: a tuned value of the same key retired later replaces it. Retiring and coming back are not steps of undo.
+When the code declares a control of a retired key again with the same type (a pair's value counts as a slider), the value comes back as the current value, in the page and the sidebar and then in `values`, and its entry goes. It is reconciled like any kept value ([the rules above](#controllers)): clamped to a narrowed range and snapped to the step, back to the default when its dropdown option or color token is gone, a locked pair made equal. Declared again with another type, it does not come back and stays retired. `mallestudio add` of a retired key does the same: with a compatible type the file takes the retired value back (`back from retired: card.size = 70`), and the page reconciles it against the new default. A value retired from a file without `declared` comes back only as the same kind of data (a number as a number). A file without `defaults` cannot tell tuned from untouched, so all its removed values are retired. There is one entry per key: a tuned value of the same key retired later replaces it. Retiring and coming back are not steps of undo.
 
-The page retires values whenever it meets the new code: on load, on a hot update, and when the file changes on disk. So an agent's `dialstudio set` written to the file as it was before the page retired a value does not bring the value back into `values`: the page retires it again. The page's writes and changes made elsewhere are merged entry by entry in `retired` as in `values`, so neither undoes the other.
+The page retires values whenever it meets the new code: on load, on a hot update, and when the file changes on disk. So an agent's `mallestudio set` written to the file as it was before the page retired a value does not bring the value back into `values`: the page retires it again. The page's writes and changes made elsewhere are merged entry by entry in `retired` as in `values`, so neither undoes the other.
 
-`dialstudio list` and `get` show a Subject's retired values after its controls, one `retired` line each with the declaration its control had (`--json`: `retired` on the Subject, absent when it has none); `set` on one says it is retired. Nothing deletes a retired value except `dialstudio discard`, which the command line never runs by itself; an agent asks first, since a discarded value cannot come back. `dialstudio save` writes only declared values into the source, so retired values stay in the file.
+`mallestudio list` and `get` show a Subject's retired values after its controls, one `retired` line each with the declaration its control had (`--json`: `retired` on the Subject, absent when it has none); `set` on one says it is retired. Nothing deletes a retired value except `mallestudio discard`, which the command line never runs by itself; an agent asks first, since a discarded value cannot come back. `mallestudio save` writes only declared values into the source, so retired values stay in the file.
 
 ```sh
-dialstudio discard card.size       # card.size discarded (was 70)
-dialstudio discard card            # every retired value of card, one line each; or: card has no retired values
-dialstudio discard card hero.gap   # several at once, checked before anything is written; --json reports each
+mallestudio discard card.size       # card.size discarded (was 70)
+mallestudio discard card            # every retired value of card, one line each; or: card has no retired values
+mallestudio discard card hero.gap   # several at once, checked before anything is written; --json reports each
 ```
 
 ```
@@ -588,15 +588,15 @@ card "Card"
 
 ### From the command line
 
-`dialstudio list`, `get` and `set` read and change these files, from the project folder or any folder in it (or with `--root <project>`). A control is named `<subject>.<control>`, the Subject key followed by the control key. None of them changes the code; [`dialstudio save`](#saving) is the one command that writes current values into it as defaults.
+`mallestudio list`, `get` and `set` read and change these files, from the project folder or any folder in it (or with `--root <project>`). A control is named `<subject>.<control>`, the Subject key followed by the control key. None of them changes the code; [`mallestudio save`](#saving) is the one command that writes current values into it as defaults.
 
 ```sh
-dialstudio list [<text>]                # every Subject, Section and control; <text> keeps the ones whose label, key or Section contains it
-dialstudio list --brief card             # inspect structure, labels and capacity without values
-dialstudio get card.radius              # card.radius = 32 (default 24)
-dialstudio set card.radius 40           # card.radius 32 → 40
-dialstudio set card:圆角 40             # the same control by its exact label in Card
-dialstudio set card.radius 40 card.visible false   # several at once, all or none
+mallestudio list [<text>]                # every Subject, Section and control; <text> keeps the ones whose label, key or Section contains it
+mallestudio list --brief card             # inspect structure, labels and capacity without values
+mallestudio get card.radius              # card.radius = 32 (default 24)
+mallestudio set card.radius 40           # card.radius 32 → 40
+mallestudio set card:圆角 40             # the same control by its exact label in Card
+mallestudio set card.radius 40 card.visible false   # several at once, all or none
 ```
 
 `set` accepts an exact `<subject>:<label>` as well as a key. Quote the whole argument when the label contains spaces. The label must identify exactly one live control in that Subject. Ambiguous labels list the candidate keys. Missing or retired-only labels stop the entire command. Output uses the canonical key in either case. Naming the same control by label and key with conflicting values rejects the whole command. Repeating the same parsed value reports it once.
@@ -612,7 +612,7 @@ card "Card"
     radius "圆角" = 32 (default 24) slider 0..64 step 1 hint "卡片四角的半径"
 ```
 
-`--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Transitions take JSON; text and image controls take any string. A color takes a color, or one of the page's color tokens by name, `dialstudio set card.tint --brand` (or `var(--brand)`), which is kept as the reference `var(--brand)`; `list` shows a color's tokens (`color tokens --brand|--ink`). The tokens are the names the page last listed in the Subject file: a name it does not have is refused with the nearest name or the list, and so is a token for a file the page has not listed tokens in yet (open the page once). A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
+`--json` gives the same structured: each Subject has `sections`, and each control `label`, `hint` and `section` (null when it has none). `set` checks each value against the declaration: a slider value outside its range, a value of the wrong type, an option that does not exist or an unknown key is refused with one line saying why, exit code 1, and nothing is written. A slider value off its step is rounded and the output says so. Transitions take JSON; text and image controls take any string. A color takes a color, or one of the page's color tokens by name, `mallestudio set card.tint --brand` (or `var(--brand)`), which is kept as the reference `var(--brand)`; `list` shows a color's tokens (`color tokens --brand|--ink`). The tokens are the names the page last listed in the Subject file: a name it does not have is refused with the nearest name or the list, and so is a token for a file the page has not listed tokens in yet (open the page once). A Subject whose file has no `declared` yet (written before this version) is checked against the type of its defaults only.
 
 When the page is running with the Vite plugin or through the dev proxy (Next.js, a site without a bundler), the dev server sees the file change: the page shows the new value at once, without a reload or a hot update, and the control flashes briefly. A control the user is dragging, or changed a moment ago and not yet written, keeps the user's value, which then goes back to the file; the command's other values still apply. When the page is not running, `set` just writes the file, and the page reads it on its next load.
 
@@ -623,7 +623,7 @@ When the page is running with the Vite plugin or through the dev proxy (Next.js,
 Use `batch` for one request that mixes value and layout edits, or a known sequence of organizing commands. Supply one JSON array. Each step is an array of strings beginning with `list`, `get`, `set`, `move`, `label`, `hint` or `section`. Quote numeric values too.
 
 ```sh
-dialstudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"],["get","card.radius"]]'
+mallestudio batch '[["label","card.radius","圆角"],["set","card:圆角","20"],["get","card.radius"]]'
 ```
 
 The second step sees the new label and the third sees the new value. Text replies appear in order after success. Put `--root`, `--work` and `--json` on `batch` itself. JSON output is an array of the individual JSON replies. A text step may use `--brief` on `list` or an organizing command.
@@ -638,10 +638,10 @@ For custom preset interfaces (the timeline's Versions menu uses these), use `Dia
 
 ### Adding controls and Subjects
 
-`dialstudio add` adds a control in one step: it puts the declaration into the config of the Subject with that key in the source (found by key, in `.js`, `.jsx`, `.ts`, `.tsx` and inline `<script>`, never by line), writes the label, hint and Section into the Subject's file with its value, default and declaration, and prints the path to read the value by. What is left is wiring the value into the component. If the source or Subject changes before publication, the command stops so the next attempt can use the new contents.
+`mallestudio add` adds a control in one step: it puts the declaration into the config of the Subject with that key in the source (found by key, in `.js`, `.jsx`, `.ts`, `.tsx` and inline `<script>`, never by line), writes the label, hint and Section into the Subject's file with its value, default and declaration, and prints the path to read the value by. What is left is wiring the value into the component. If the source or Subject changes before publication, the command stops so the next attempt can use the new contents.
 
 ```sh
-dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint 卡片投影的模糊半径
+mallestudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint 卡片投影的模糊半径
 # added card.shadow slider 12 (0..40 step 1) "阴影" in section "外观" (src/Card.tsx:9)
 # in code: card.shadow
 ```
@@ -663,46 +663,46 @@ dialstudio add card.shadow slider 12 0 40 --label 阴影 --section 外观 --hint
 
 A config the command cannot change, such as one built by a function call, is refused with the line to write into it by hand; then `--no-code` records the label, Section and value without touching the source. A config held in a constant, also an imported one, is changed where the constant is defined.
 
-A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTROLS_PER_SECTION` and `MAX_SECTIONS_PER_SUBJECT` in `src/capacity.ts`, exported from `dialstudio/store`): a full Subject with one full Section open fits the sidebar at 1280×720 without scrolling (`docs/label-limits.md`); `add` refuses a control that would go past either.
+A Section holds at most 12 controls and a Subject at most 8 Sections (`MAX_CONTROLS_PER_SECTION` and `MAX_SECTIONS_PER_SUBJECT` in `src/capacity.ts`, exported from `mallestudio/store`): a full Subject with one full Section open fits the sidebar at 1280×720 without scrolling (`docs/label-limits.md`); `add` refuses a control that would go past either.
 
-A new Subject goes beside an existing one, in the same component or scope, or after the imports of a vanilla module that imports `dialstudio/vanilla`:
+A new Subject goes beside an existing one, in the same component or scope, or after the imports of a vanilla module that imports `mallestudio/vanilla`:
 
 ```sh
-dialstudio add footer --label Footer --beside hero    # const footer = useDialKit('Footer', {}, { id: 'footer' }); after hero's
-dialstudio add panel --label Panel --file src/scene.js # in a file with one Subject, or a vanilla module
+mallestudio add footer --label Footer --beside hero    # const footer = useDialKit('Footer', {}, { id: 'footer' }); after hero's
+mallestudio add panel --label Panel --file src/scene.js # in a file with one Subject, or a vanilla module
 ```
 
 A React file with no Subject yet is refused with the line to put in the component, since a hook must go inside one. The variable is the key, or the key with `Params` after it when the file already uses that name.
 
-The running page follows: the Subject file reaches it as with `set`, and the source change as a hot update (React Fast Refresh, Next.js) or a reload (a module that accepts no hot update). `dialstudio serve` reloads its pages when any of the site's files changes (not `dialstudio/`, dot-files or `node_modules`), since a site without a bundler has no hot update; where the system cannot watch a folder tree it says so once and pages must be reloaded by hand.
+The running page follows: the Subject file reaches it as with `set`, and the source change as a hot update (React Fast Refresh, Next.js) or a reload (a module that accepts no hot update). `mallestudio serve` reloads its pages when any of the site's files changes (not `dialstudio/`, dot-files or `node_modules`), since a site without a bundler has no hot update; where the system cannot watch a folder tree it says so once and pages must be reloaded by hand.
 
 ### Organizing
 
-In `move`, give the Subject on the first key. Later bare keys refer to that Subject, including the anchor for `--before` or `--after`. For example, `dialstudio move card.shadow tint --section 外观` has the same effect as spelling out both paths. A move across Subjects is refused.
+In `move`, give the Subject on the first key. Later bare keys refer to that Subject, including the anchor for `--before` or `--after`. For example, `mallestudio move card.shadow tint --section 外观` has the same effect as spelling out both paths. A move across Subjects is refused.
 
 For scripted changes, place `--brief` immediately after `move`, `label`, `hint` or `section`. The command prints `ok` on success and keeps the usual exit code and full error message on refusal. Use the normal reply to see the change or `--json` for structured output. Combining `--brief` and `--json` is an error.
 
 Moving, ordering, relabelling and Sections are data (docs/adr/0003): these commands change only `structure` in the Subject's file, never the source, so a running page's sidebar follows at once with no reload or hot update, and no value changes.
 
 ```sh
-dialstudio move card.shadow card.tint --section 外观      # moved card.shadow, card.tint into section "外观"
-dialstudio move card.shadow --section 外观 --before card.tint   # or --after; a new label makes the Section
-dialstudio move card.tint --after shadow                   # without --section: within the Section of shadow
-dialstudio move card.visible --no-section                  # back among the controls in no Section
-dialstudio label card.radius 圆角                           # card.radius "半径" → "圆角"
-dialstudio hint card.radius 卡片四角的半径                   # no text removes the hint
-dialstudio section card 外观 --rename 样式                   # card section "外观" → "样式"
-dialstudio section card 样式 --before 形状 --collapsed       # reorder; start collapsed (--expanded: start open)
+mallestudio move card.shadow card.tint --section 外观      # moved card.shadow, card.tint into section "外观"
+mallestudio move card.shadow --section 外观 --before card.tint   # or --after; a new label makes the Section
+mallestudio move card.tint --after shadow                   # without --section: within the Section of shadow
+mallestudio move card.visible --no-section                  # back among the controls in no Section
+mallestudio label card.radius 圆角                           # card.radius "半径" → "圆角"
+mallestudio hint card.radius 卡片四角的半径                   # no text removes the hint
+mallestudio section card 外观 --rename 样式                   # card section "外观" → "样式"
+mallestudio section card 样式 --before 形状 --collapsed       # reorder; start collapsed (--expanded: start open)
 ```
 
 Controls in no Section keep the order the code declares them in, so only controls in a Section can be ordered. A Section is made by putting a control in it and goes away with its last control. A Subject's own label is declared in the source with its key, so `label` takes controls only: given a Subject, it checks the label (English, within its width) and says where to write it. `--json` gives each result as an object.
 
 Every change is checked against the limits: one that would leave a Section with more than 12 controls or a Subject with more than 8 Sections is refused with one line saying why, and nothing is written. A file already past a limit by hand can still be emptied out. `list` marks what is at a limit or past it, on the Subject line (`(8 Sections: full)`, `(9 Sections: over the limit of 8)`) and the Section line (`(12 controls: full)`), and shows `collapsed` after a Section that starts collapsed; `--json` has `capacity` (`"full"`, `"over"` or null) on each Subject and Section.
 
-`dialstudio copy` makes a Subject with the same controls:
+`mallestudio copy` makes a Subject with the same controls:
 
 ```sh
-dialstudio copy hero heroHover --label "Hero hover"
+mallestudio copy hero heroHover --label "Hero hover"
 # copied hero to heroHover "Hero hover" (src/App.tsx:14)
 # in code: heroHover
 ```
@@ -714,9 +714,9 @@ It declares the new key right after the original's declaration, in the same comp
 An archived Subject's values apply as always, but the workbench's sidebar leaves it out: it has no button in the initials bar and its controls are not shown. It is `"archived": true` under `structure` in its file, so it is kept with the values in git, and nothing else changes: restoring puts it back where it was, with the values it has.
 
 ```sh
-dialstudio archive card            # card "Card" archived
-dialstudio restore card            # card "Card" restored
-dialstudio archive card hero       # several at once; --json reports each
+mallestudio archive card            # card "Card" archived
+mallestudio restore card            # card "Card" restored
+mallestudio archive card hero       # several at once; --json reports each
 ```
 
 `list` still lists an archived Subject, with `archived` after its label (`card "Card" archived`; `--json` has `archived` on each Subject), and `get` and `set` work on it as on any other; a running page follows at once.
@@ -727,14 +727,14 @@ Archiving and restoring are these commands only, like every other structure chan
 
 Save can write a changed Seed and tuning that differs from both effective and declared defaults. Finish pending generation on the development page first. The CLI and [Save changes](#save-changes) button use the same writer.
 
-A changed rule map is separately eligible, even with no value edits. Save updates the Seed’s `rules` in shared source, preserving `derive`. Saving an empty override over existing rules removes them. After a successful rule edit the selected Work follows source again. An override identical to the mirrored source map needs no rule edit. Use `dialstudio variants ink clear` for Ink to remove that override.
+A changed rule map is separately eligible, even with no value edits. Save updates the Seed’s `rules` in shared source, preserving `derive`. Saving an empty override over existing rules removes them. After a successful rule edit the selected Work follows source again. An override identical to the mirrored source map needs no rule edit. Use `mallestudio variants ink clear` for Ink to remove that override.
 
 Check the `<subject>.<seedKey>.rules` report entry. Save refuses unsafe source edits and conflicting effective rules in another Work with the same Subject. Inspect both Works before deciding whether they should share rules. Other eligible edits can succeed independently.
 
 ```sh
-dialstudio save card               # eligible changes in card
-dialstudio save card hero          # several Subjects
-dialstudio save --all              # every Subject with a file; --json reports each
+mallestudio save card               # eligible changes in card
+mallestudio save card hero          # several Subjects
+mallestudio save --all              # every Subject with a file; --json reports each
 ```
 
 ```
@@ -750,11 +750,11 @@ Each eligible value is written where the Subject's code declares it (found by th
 
 A value whose declaration can't be written is never skipped silently: it gets a `not saved:` line saying why, its default stays as it was in the source and in the file, and the command exits 1 after writing the rest (see [What is not written](#what-is-not-written)). The usual reasons are a config built by a function, a value read from a name other code also reads, one known only when the code runs (a parameter), an uploaded image, and a default the code changed since the page last wrote the file (open the page once, then save again). `--json` gives each Subject as `{ subject, label, files, saved, notSaved }`, every entry with its `path`, `from` and `to`, and a `reason` for what was not saved.
 
-A running page follows: the source change arrives as a hot update (React) or a reload (a module that accepts no hot update, a site served by `dialstudio serve`), and keeps its current values. Ungoverned controls move their targets to the saved values. Generated controls keep their Seed defaults as the targets for Detent and Reset. When the page is not running, the next load reads the same. Saving is not a step of undo.
+A running page follows: the source change arrives as a hot update (React) or a reload (a module that accepts no hot update, a site served by `mallestudio serve`), and keeps its current values. Ungoverned controls move their targets to the saved values. Generated controls keep their Seed defaults as the targets for Detent and Reset. When the page is not running, the next load reads the same. Saving is not a step of undo.
 
 ## Save changes
 
-**Save changes** writes the values you tuned into the source file that declares the panel or timeline. It is the sidebar's entry to [saving](#saving), in the workbench and in the floating panel alike, and saves the Subject shown, as `dialstudio save <subject>` does: the same writer, the same rules, every control type. A web page is not allowed to change files on your computer, so the button needs a small helper that runs alongside your dev server. You add one line to your project once; after that the helper starts and stops with your dev server, and the button is there whenever Dialstudio is. (`dialstudio save` writes the files itself and needs no helper.)
+**Save changes** writes the values you tuned into the source file that declares the panel or timeline. It is the sidebar's entry to [saving](#saving), in the workbench and in the floating panel alike, and saves the Subject shown, as `mallestudio save <subject>` does: the same writer, the same rules, every control type. A web page is not allowed to change files on your computer, so the button needs a small helper that runs alongside your dev server. You add one line to your project once; after that the helper starts and stops with your dev server, and the button is there whenever Dialstudio is. (`mallestudio save` writes the files itself and needs no helper.)
 
 Saving is on by default. Without the helper, or with saving turned off, the panel offers **Copy prompt**, which copies the values with an instruction for an AI agent to apply. When no helper is connected, the copied prompt ends with a short paragraph asking the agent to add the helper line for your setup, unless saving was turned off on purpose.
 
@@ -767,7 +767,7 @@ Add the line for your setup, then restart the dev server.
 ```ts
 // vite.config.ts
 import { defineConfig } from "vite";
-import { dialkit } from "dialstudio/vite";
+import { dialkit } from "mallestudio/vite";
 
 export default defineConfig({
   plugins: [dialkit()],
@@ -780,7 +780,7 @@ Keep your framework's own plugins in the list; `dialkit()` can go anywhere in it
 
 ```ts
 // nuxt.config.ts
-import { dialkit } from "dialstudio/vite";
+import { dialkit } from "mallestudio/vite";
 
 export default defineNuxtConfig({
   vite: { plugins: [dialkit()] },
@@ -790,7 +790,7 @@ export default defineNuxtConfig({
 ```js
 // astro.config.mjs
 import { defineConfig } from "astro/config";
-import { dialkit } from "dialstudio/vite";
+import { dialkit } from "mallestudio/vite";
 
 export default defineConfig({
   vite: { plugins: [dialkit()] },
@@ -802,7 +802,7 @@ export default defineConfig({
 ```ts
 // next.config.ts
 import type { NextConfig } from "next";
-import { withDialKit } from "dialstudio/next";
+import { withDialKit } from "mallestudio/next";
 
 const nextConfig: NextConfig = {
   // your config
@@ -811,13 +811,13 @@ const nextConfig: NextConfig = {
 export default withDialKit(nextConfig);
 ```
 
-In a CommonJS `next.config.js`, use `const { withDialKit } = require("dialstudio/next")` and `module.exports = withDialKit(nextConfig)`. `withDialKit` also accepts a config function. The helper starts only with `next dev`; `next build` and `next start` get your config unchanged.
+In a CommonJS `next.config.js`, use `const { withDialKit } = require("mallestudio/next")` and `module.exports = withDialKit(nextConfig)`. `withDialKit` also accepts a config function. The helper starts only with `next dev`; `next build` and `next start` get your config unchanged.
 
 **webpack** 5 and **Rspack**:
 
 ```js
 // webpack.config.js or rspack.config.js
-import { dialkit } from "dialstudio/webpack";
+import { dialkit } from "mallestudio/webpack";
 
 export default {
   // ...
@@ -827,12 +827,12 @@ export default {
 
 The helper starts when the compiler watches in development mode, and stops with it. `rspack dev` and `rspack serve` use development mode unless your config sets another. `webpack serve` uses production mode unless the config says otherwise, so set `mode: "development"` in your webpack config; without it the helper does not start, and the terminal says so. A production build, or a build that doesn't watch, gets nothing.
 
-`withDialKit` also starts the [workbench's dev proxy](#the-workbench-with-nextjs-and-without-a-bundler), whatever `save` says. `withDialKit(nextConfig, options)` and `dialkit(options)` from `dialstudio/webpack` also accept `root`, the folder the helper may write under (default: the folder `next dev` runs in, or the compiler's `context`), and `port`, a fixed port for the helper on `127.0.0.1` (default: the port the project used last, or a free one).
+`withDialKit` also starts the [workbench's dev proxy](#the-workbench-with-nextjs-and-without-a-bundler), whatever `save` says. `withDialKit(nextConfig, options)` and `dialkit(options)` from `mallestudio/webpack` also accept `root`, the folder the helper may write under (default: the folder `next dev` runs in, or the compiler's `context`), and `port`, a fixed port for the helper on `127.0.0.1` (default: the port the project used last, or a free one).
 
-**Anything else**: the `dialstudio` command is a fallback for setups without a plugin, and it works only in some of them. Put it in front of your dev command, in the `dev` script of `package.json`. If the script was `"dev": "my-dev-server --port 8080"`, it becomes:
+**Anything else**: the `mallestudio` command is a fallback for setups without a plugin, and it works only in some of them. Put it in front of your dev command, in the `dev` script of `package.json`. If the script was `"dev": "my-dev-server --port 8080"`, it becomes:
 
 ```json
-"dev": "dialstudio -- my-dev-server --port 8080"
+"dev": "mallestudio -- my-dev-server --port 8080"
 ```
 
 The helper starts first, runs your command, and stops when it exits. It hands the page its address only through the `DIALKIT_WRITER` environment variable of your dev command. The page finds it only if your bundler makes `process.env.DIALKIT_WRITER` available to browser code, or if the page sets `globalThis.DIALKIT_WRITER` to that value itself. Vite doesn't pass it, and webpack and Rspack don't without a plugin, so use their plugins above. If the page can't see the variable, there is no **Save changes** button and the panel offers Copy prompt only.
@@ -841,10 +841,10 @@ The helper starts first, runs your command, and stops when it exits. It hands th
 
 Start the dev server. The terminal prints one line from Dialstudio:
 
-- `[dialstudio] Save changes is on: …` followed by where it saves. The panel shows **Save changes**.
-- `[dialstudio] Save changes is off (<why>); the panel offers Copy prompt only.` The reason names what turned it off: the option as your setup spells it, such as `dialkit({ save: false })` or `--no-save`; `DIALKIT_SAVE=0`; with Vite, a version that is too old or `legacy.skipWebSocketTokenCheck`; with webpack or Rspack, `the compiler's mode is not "development"`; or `could not start the source writer` followed by the error.
+- `[mallestudio] Save changes is on: …` followed by where it saves. The panel shows **Save changes**.
+- `[mallestudio] Save changes is off (<why>); the panel offers Copy prompt only.` The reason names what turned it off: the option as your setup spells it, such as `dialkit({ save: false })` or `--no-save`; `DIALKIT_SAVE=0`; with Vite, a version that is too old or `legacy.skipWebSocketTokenCheck`; with webpack or Rspack, `the compiler's mode is not "development"`; or `could not start the source writer` followed by the error.
 
-No line at all means the helper line is not in the config that is running. After each save the terminal prints `[dialstudio] saved 2 values to src/App.tsx`, followed by anything it skipped and why.
+No line at all means the helper line is not in the config that is running. After each save the terminal prints `[mallestudio] saved 2 values to src/App.tsx`, followed by anything it skipped and why.
 
 ### Turn it off
 
@@ -855,13 +855,13 @@ Pass `save: false` to turn saving off for everyone who uses the project:
 | Vite, Nuxt, Astro | `dialkit({ save: false })` |
 | Next.js | `withDialKit(nextConfig, { save: false })` |
 | webpack, Rspack | `dialkit({ save: false })` |
-| `dialstudio` command | `dialstudio --no-save -- <dev command>` |
+| `mallestudio` command | `mallestudio --no-save -- <dev command>` |
 
 To turn it off only for yourself, without changing shared config, set `DIALKIT_SAVE` to `0`, `false`, or `off` when you start the dev server, for example `DIALKIT_SAVE=0 npm run dev`. The variable wins over the option. Off means no helper runs at all, and the panel shows Copy prompt only.
 
 ### Remove it
 
-When you remove Dialstudio, remove the helper too: delete `dialkit()` or `withDialKit(…)` and its import from your config (for Next.js, export `nextConfig` directly again), or take `dialstudio --` out of your dev script. Nothing else was added to your project.
+When you remove Dialstudio, remove the helper too: delete `dialkit()` or `withDialKit(…)` and its import from your config (for Next.js, export `nextConfig` directly again), or take `mallestudio --` out of your dev script. Nothing else was added to your project.
 
 ### Toolbar
 
@@ -909,7 +909,7 @@ A config object used by several declarations is edited once, which changes all o
 
 ### What is not written
 
-These always go to Copy prompt instead (and `dialstudio save` lists each with why):
+These always go to Copy prompt instead (and `mallestudio save` lists each with why):
 
 - Uploaded images (`data:` URLs).
 - Configs built by code rather than written as an object, such as one returned by a function, passed in as a parameter, or imported from a package.
@@ -941,28 +941,28 @@ Known limits:
 
 No **Save changes** button, only Copy prompt:
 
-- **The helper line is missing.** Check the terminal when the dev server starts. No `[dialstudio]` line means the config that is running doesn't include it, or the dev server wasn't restarted after you added it.
+- **The helper line is missing.** Check the terminal when the dev server starts. No `[mallestudio]` line means the config that is running doesn't include it, or the dev server wasn't restarted after you added it.
 - **Saving is turned off.** The terminal says `Save changes is off` and why. Look for `save: false` in the config, `--no-save` in the dev script, or `DIALKIT_SAVE` in your environment.
 - **Vite is too old.** The terminal prints a warning with the version it needs. Update Vite.
-- **The page isn't on localhost.** With Next.js, webpack, Rspack, or the `dialstudio` command, Save appears only on pages opened at `localhost`, `127.0.0.1`, or `[::1]`, not at a network address. With Vite, a page opened from another device shows Save, but saving is refused unless you set `allowRemote`.
+- **The page isn't on localhost.** With Next.js, webpack, Rspack, or the `mallestudio` command, Save appears only on pages opened at `localhost`, `127.0.0.1`, or `[::1]`, not at a network address. With Vite, a page opened from another device shows Save, but saving is refused unless you set `allowRemote`.
 - **webpack or Rspack isn't in development mode.** The helper starts only for a watching compiler in development mode; otherwise the terminal says `Save changes is off (the compiler's mode is not "development")`. `webpack serve` needs `mode: "development"` in the config.
-- **The `dialstudio` command can't reach the page.** Your bundler doesn't pass `process.env.DIALKIT_WRITER` to browser code. Use the plugin for your setup if there is one.
+- **The `mallestudio` command can't reach the page.** Your bundler doesn't pass `process.env.DIALKIT_WRITER` to browser code. Use the plugin for your setup if there is one.
 - **Dialstudio is loaded from outside your project with Vite**, such as from a CDN or only from another package. Import the helper's client yourself in a client entry: `import "virtual:dialkit/source-writer";`. It builds to an empty module in production.
 
 Save is there but reads **Couldn't save** or **Saved 3 of 4**: hover it, or check the terminal, for the reason. The usual ones are a file type Save can't write, two panels with the same name (add an `id`), or a file edited since the page loaded it (reload and save again).
 
 ## Migrating from DialKit
 
-`dialstudio migrate` moves a project that uses DialKit to Dialstudio. It reads the panels from the running page, not from the code, so it sees configs built at run time and the values tuned in the browser.
+`mallestudio migrate` moves a project that uses DialKit to Dialstudio. It reads the panels from the running page, not from the code, so it sees configs built at run time and the values tuned in the browser.
 
-1. Run `npx dialstudio migrate --export-script`, paste the script it prints into the console of the DialKit page that shows the panels, and keep the `dialkit-export.json` it saves. It holds each panel's controls and the values this browser kept in its storage. Run it on every page with panels; the command takes several files and merges them by panel id.
-2. Run `npx dialstudio migrate dialkit-export.json` in the project. It writes the plan, `dialstudio/migrate-plan.json`, and says what needs deciding. For each panel the plan lists its Subjects (key and English label) and, for each DialKit path, the control it becomes: Subject, key, Section and label, with the full DialKit label kept as the hint when it is over the [limit](#label-limits). Folders become Sections. A Section over 12 controls, or a Subject over 8 Sections, is split by meaning, never by order: by the element the code applies the values to (`<Robot x={v.x}>`, an element by its `ref`, or `ball.style.left = …`), else by the start the labels or Section names share (`顶灯 亮度`; `真手位置`, `真手光照`), else by the first word the English keys share (`techX`). The code's element wins whenever it groups anything; otherwise whichever of the others groups the most, and what is still too much is tried with the rest. Each new Subject or Section gets its reason under `reasons` in the plan, keyed by Subject key or `subject/Section`. A Subject named from the code or the keys gets an English key and label (`stageRobot`, "Robot"); one named only by Chinese Section names is numbered (`hands2`) and its label is left to give. Controls nothing tells apart, and one thing with more controls than a Section holds (or more Sections than a Subject holds), get `"section": "?"` or `"subject": "?"` (undecided): the run lists them, and nothing is written until each one is given a Subject and Section in the plan. A control new to an edited plan whose proposed Subject is no longer in it is undecided too. Keys come from the English key the code writes beside each label, in a spec a config is built from (`light: ['灯光', { power: ['亮度', 0.5, 0, 1] }]` gives `灯光.亮度` the key `lightPower`; the spec may be in a file that does not mention DialKit), else from the names the code reads values by, else from the DialKit key. A play or replay button becomes `{ "replay": true }`; a button given a playback key or label in the plan (`replay`, `播放`), which the page would refuse, is listed until it is made `{ "replay": true }` or renamed. A pad becomes `{ "drop": "…" }`, which is left out and reported. Edit the plan and run again: each run keeps the decisions already made. When nothing is left to decide, the run lists the files `--write` would change and what it would leave to do by hand, and writes nothing but the plan.
-3. Run `npx dialstudio migrate dialkit-export.json --write` when nothing is left to decide. It writes one Subject file per Subject, with its values, Sections, labels and hints. Where it can follow the code, it changes it: imports move to `dialstudio`, the config becomes flat with the plan's keys, the label and `id` are set, `persist` goes, reads follow the new keys, the replay button's action becomes `usePlaybarReplay` (the ↺ in the title bar), and `theme` and `versions` go from `<DialRoot>` and `createDialRoot({ … })` (`DialKit.createDialRoot` on a page without a bundler) (Dialstudio is dark only and keeps no versions). It refuses a Subject whose file already exists.
+1. Run `npx mallestudio migrate --export-script`, paste the script it prints into the console of the DialKit page that shows the panels, and keep the `dialkit-export.json` it saves. It holds each panel's controls and the values this browser kept in its storage. Run it on every page with panels; the command takes several files and merges them by panel id.
+2. Run `npx mallestudio migrate dialkit-export.json` in the project. It writes the plan, `dialstudio/migrate-plan.json`, and says what needs deciding. For each panel the plan lists its Subjects (key and English label) and, for each DialKit path, the control it becomes: Subject, key, Section and label, with the full DialKit label kept as the hint when it is over the [limit](#label-limits). Folders become Sections. A Section over 12 controls, or a Subject over 8 Sections, is split by meaning, never by order: by the element the code applies the values to (`<Robot x={v.x}>`, an element by its `ref`, or `ball.style.left = …`), else by the start the labels or Section names share (`顶灯 亮度`; `真手位置`, `真手光照`), else by the first word the English keys share (`techX`). The code's element wins whenever it groups anything; otherwise whichever of the others groups the most, and what is still too much is tried with the rest. Each new Subject or Section gets its reason under `reasons` in the plan, keyed by Subject key or `subject/Section`. A Subject named from the code or the keys gets an English key and label (`stageRobot`, "Robot"); one named only by Chinese Section names is numbered (`hands2`) and its label is left to give. Controls nothing tells apart, and one thing with more controls than a Section holds (or more Sections than a Subject holds), get `"section": "?"` or `"subject": "?"` (undecided): the run lists them, and nothing is written until each one is given a Subject and Section in the plan. A control new to an edited plan whose proposed Subject is no longer in it is undecided too. Keys come from the English key the code writes beside each label, in a spec a config is built from (`light: ['灯光', { power: ['亮度', 0.5, 0, 1] }]` gives `灯光.亮度` the key `lightPower`; the spec may be in a file that does not mention DialKit), else from the names the code reads values by, else from the DialKit key. A play or replay button becomes `{ "replay": true }`; a button given a playback key or label in the plan (`replay`, `播放`), which the page would refuse, is listed until it is made `{ "replay": true }` or renamed. A pad becomes `{ "drop": "…" }`, which is left out and reported. Edit the plan and run again: each run keeps the decisions already made. When nothing is left to decide, the run lists the files `--write` would change and what it would leave to do by hand, and writes nothing but the plan.
+3. Run `npx mallestudio migrate dialkit-export.json --write` when nothing is left to decide. It writes one Subject file per Subject, with its values, Sections, labels and hints. Where it can follow the code, it changes it: imports move to `mallestudio`, the config becomes flat with the plan's keys, the label and `id` are set, `persist` goes, reads follow the new keys, the replay button's action becomes `usePlaybarReplay` (the ↺ in the title bar), and `theme` and `versions` go from `<DialRoot>` and `createDialRoot({ … })` (`DialKit.createDialRoot` on a page without a bundler) (Dialstudio is dark only and keeps no versions). It refuses a Subject whose file already exists.
    - Reads are followed under another name (`const dials = v`, `const shape = v.外形`) and when the values are taken apart (`const { 外形: shape, 显示 } = v`).
    - In `next.config` and `vite.config`, the report gives the file, line, target and suggested change for each DialKit alias it recognizes. It follows the exported config to Next's `turbopack.resolveAlias` or Vite's `resolve.alias` (object or `find`/`replacement` array). Review the targets in the report before running with `--write`. A local file may contain project logic as well as a stand-in for DialKit.
-   - `--write` can remove a simple alias to a file inside the project if Dialstudio exports the corresponding entry, the mapping is unambiguous and no remaining import needs it. It leaves the target file, other aliases and the condition selecting a table in place. Let the new imports resolve to `dialstudio` and `dialstudio/styles.css` directly. Dialstudio's production build already omits the panel and its styles and reads current values from the Subject files.
+   - `--write` can remove a simple alias to a file inside the project if Dialstudio exports the corresponding entry, the mapping is unambiguous and no remaining import needs it. It leaves the target file, other aliases and the condition selecting a table in place. Let the new imports resolve to `mallestudio` and `mallestudio/styles.css` directly. Dialstudio's production build already omits the panel and its styles and reads current values from the Subject files.
    - Values handed on whole with `useDialKit` (to a component, a function, or returned from a hook) keep the nested shape DialKit gave them: the call is wrapped in a function the command writes into the file, such as `lensShape(useDialKit(…))`, so the code that takes them reads them as before. The report names it. To read the new keys there instead, change that code and remove the function.
-   - A page without a bundler that loads a DialKit build kept in the project (`<script src="vendor/dialkit/browser.global.js">` and its stylesheet) gets Dialstudio's build in a `dialstudio` folder beside it, and its tags point there. The panels in the page's own scripts are migrated like any other. The build is only swapped when every panel the page declares has been migrated, since Dialstudio takes only flat configs.
+   - A page without a bundler that loads a DialKit build kept in the project (`<script src="vendor/dialkit/browser.global.js">` and its stylesheet) gets Dialstudio's build in a `mallestudio` folder beside it, and its tags point there. The panels in the page's own scripts are migrated like any other. The build is only swapped when every panel the page declares has been migrated, since Dialstudio takes only flat configs.
 
 The command then lists what is left to do by hand, one line each, with the file and line and what to change. That covers:
 
@@ -973,13 +973,13 @@ The command then lists what is left to do by hand, one line each, with the file 
 - one call that declares a panel per id built at run time (`` id: `state-${id}` ``), matched to the panels exported from it, with the Subject key each id becomes (a read of `` `dialkit:state-${id}` `` is matched to them too);
 - values handed on whole from `createDialKit`;
 - a page whose DialKit build stays until its panels are migrated, and a copy of DialKit no page loads any more;
-- aliases in shared objects, plugin inputs, spreads and assignments in Next's webpack hook, as well as computed targets, custom resolvers, exact regular expressions and possible conflicts. A plugin can change the configuration it receives. Check which mapping wins for `dialstudio` before removing the old alias. Keep project imports such as a feature flag on their original path.
-- imports still using DialKit, including paths built at run time and stylesheet imports. Install Dialstudio alongside DialKit until those imports have moved. For example, change `@import 'dialkit/styles.css'` to `@import 'dialstudio/styles.css'` before dropping the old alias and dependency.
+- aliases in shared objects, plugin inputs, spreads and assignments in Next's webpack hook, as well as computed targets, custom resolvers, exact regular expressions and possible conflicts. A plugin can change the configuration it receives. Check which mapping wins for `mallestudio` before removing the old alias. Keep project imports such as a feature flag on their original path.
+- imports still using DialKit, including paths built at run time and stylesheet imports. Install Dialstudio alongside DialKit until those imports have moved. For example, change `@import 'dialkit/styles.css'` to `@import 'mallestudio/styles.css'` before dropping the old alias and dependency.
 - code that reads DialKit's `dialkit:` localStorage, with the Subject file that now holds the values and their new keys;
 - code or stylesheets that reach into DialKit's panel by its classes (`.dialkit-root`, `querySelector('.dialkit-color-popover')`): in the workbench the controls are in its sidebar, outside the page's document, so they find nothing there;
 - other code that names `dialkit`;
 - a symbolic link to a file or folder outside the project that uses DialKit. The command checks for panel declarations but never edits the linked files. An exported panel declared only there gets no plan or Subject. An external stylesheet is identified by name only. Check its imports before removing aliases or uninstalling DialKit.
-- the `dialstudio` dependency and the bundler setup (`withDialKit` or the Vite plugin);
+- the `mallestudio` dependency and the bundler setup (`withDialKit` or the Vite plugin);
 - stored values for panels that were not exported.
 
 ### Check a migrated page
@@ -1002,26 +1002,28 @@ Open the same URL in a browser. Pick a visibility toggle such as `card.visible`,
 
 1. **Live rendering.** With the card visible, pause any animation and note the toggle's current value. Switch it off and confirm the card disappears on the same frame without a reload.
 2. **File sync.** Check that `values.visible` in the copy's `dialstudio/works/default/card.json` changes from `true` to `false` automatically. If only the file changes, check the stage URL for the page's live rendering switch.
-3. **Restore.** Even if a check fails, return the toggle to its recorded value. Confirm the file value and the picture at the same frame both match their starting state. Never use **Save changes** or `dialstudio save` during this check. They make current values the defaults.
+3. **Restore.** Even if a check fails, return the toggle to its recorded value. Confirm the file value and the picture at the same frame both match their starting state. Never use **Save changes** or `mallestudio save` during this check. They make current values the defaults.
 
 ## Agent Skill
 
-The package ships a Skill for coding agents in `skills/dialstudio/` (issue #25). Its files are Markdown:
+The package ships a Skill for coding agents in `skills/mallestudio/` (issue #25). Its files are Markdown:
 
 - `SKILL.md`: the frontmatter (`name`, and the `description` an agent matches requests against), then the Variants exploration workflow, the steps for adding a control (look, tidy, choose, name, add, wire), the table of which control serves which need, the grouping rules with the recommended Section words, the tidy check (what to reorganize without asking, what to ask about first), the naming rules, and when to save.
 - `commands.md`: the command line cheat sheet, which `SKILL.md` points to.
-- `install.md`: what to do when the user says 装上 Dialstudio: run [`dialstudio init`](#setting-a-project-up), fix what a failed step names, start the dev server and hand over the workbench address (issue #26).
+- `install.md`: what to do when the user says 装上 Dialstudio: run [`mallestudio init`](#setting-a-project-up), fix what a failed step names, start the dev server and hand over the workbench address (issue #26).
 
 The label limits and Section capacities it quotes are `LABEL_LIMITS` (`src/label-limits.ts`) and `MAX_CONTROLS_PER_SECTION` / `MAX_SECTIONS_PER_SUBJECT` (`src/cli/rules.ts`); `scripts/test-cli-skill.mjs` fails when they drift apart.
 
 ```sh
-npx dialstudio install-skill
-# installed the Dialstudio skill for Claude Code in /Users/me/.claude/skills/dialstudio
+npx mallestudio install-skill
+# installed the Dialstudio skill for Claude Code in /Users/me/.claude/skills/mallestudio
 # wrote the entry note for Codex in /Users/me/.codex/AGENTS.md
 # skipped pi: no /Users/me/.pi/agent
 ```
 
-It copies the folder to Claude Code's user-level skills (`~/.claude/skills/dialstudio`, or under `CLAUDE_CONFIG_DIR`), replacing an earlier copy, so a new session can use it. Codex (`~/.codex`, or `CODEX_HOME`) and pi (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`) read one global `AGENTS.md` instead: each gets a short note there, between `<!-- dialstudio:begin -->` and `<!-- dialstudio:end -->`, telling the agent to read the installed `SKILL.md` when a project uses Dialstudio. The rest of the file is kept, and running the command again rewrites the note in place. An agent that is not set up on the computer is skipped. A `skills/dialstudio` folder holding another skill is refused, and nothing is written.
+It copies the folder to Claude Code's user-level skills (`~/.claude/skills/mallestudio`, or under `CLAUDE_CONFIG_DIR`), replacing an earlier copy, so a new session can use it. Codex (`~/.codex`, or `CODEX_HOME`) and pi (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`) read one global `AGENTS.md` instead: each gets a short note there, between `<!-- mallestudio:begin -->` and `<!-- mallestudio:end -->`, telling the agent to read the installed `SKILL.md` when a project uses Dialstudio. The rest of the file is kept, and running the command again rewrites the note in place. An agent that is not set up on the computer is skipped. A `skills/mallestudio` folder holding another skill is refused, and nothing is written.
+
+If you installed the Skill before the package rename, check for a second copy in `~/.claude/skills/dialstudio` and notes between `<!-- dialstudio:begin -->` and `<!-- dialstudio:end -->` in the agent files above. After confirming they belong to this fork and saving any local edits, remove those old entries so agents follow one set of commands. The new installer leaves them untouched.
 
 ### Evaluating the Skill
 
@@ -1031,12 +1033,14 @@ The user reviewed and approved all 48 cases in `eval/skill/cases.json`, includin
 
 ## Setting a project up
 
-`dialstudio init [<dir>]` (issue #26) sets up a Vite, Next.js or bundler-free project in one command and checks the workbench opens. Run it from the project's root folder:
+**Upgrading a local fork installation.** Replace the old package dependency with `mallestudio` and update package imports in both the app and bundler config before running `init`. Keep the `dialstudio/` data directory and `/__dialstudio` route. For plain HTML, `init` updates the local script and stylesheet URLs generated by the previous installer. Check any custom paths yourself.
+
+`mallestudio init [<dir>]` (issue #26) sets up a Vite, Next.js or bundler-free project in one command and checks the workbench opens. Run it from the project's root folder:
 
 ```sh
-npx dialstudio init
+npx mallestudio init
 # project: Vite (React), npm
-# ✓ install   npm install dialstudio motion
+# ✓ install   npm install mallestudio motion
 # ✓ wire      added dialkit() to the plugins in vite.config.ts
 # ✓ folder    created dialstudio/works/default/ for the Subject files
 # ✓ workbench http://localhost:51234/__dialstudio opens
@@ -1046,14 +1050,14 @@ npx dialstudio init
 | Step | Vite | Next.js | No bundler |
 | --- | --- | --- | --- |
 | detect | `vite` in `package.json`, or a `vite.config.*` | `next` in `package.json` | an `index.html`, neither of the others |
-| install | the package, and `motion` when `react` is a dependency, with the package manager its lock file names (npm, pnpm, yarn, bun); skipped when `package.json` lists them | same | the vanilla browser build and its styles copied into `vendor/dialstudio/`; no `package.json` needed |
-| wire | `dialkit()` from `dialstudio/vite` added to the config's `plugins` (a `vite.config.mjs` is created when there is none) | the exported config wrapped in `withDialKit(…)` from `dialstudio/next` (a `next.config.mjs` is created when there is none) | `<link>` and `<script>` for `vendor/dialstudio/` in `index.html`'s `<head>` |
+| install | the package, and `motion` when `react` is a dependency, with the package manager its lock file names (npm, pnpm, yarn, bun); skipped when `package.json` lists them | same | the vanilla browser build and its styles copied into `vendor/mallestudio/`; no `package.json` needed |
+| wire | `dialkit()` from `mallestudio/vite` added to the config's `plugins` (a `vite.config.mjs` is created when there is none) | the exported config wrapped in `withDialKit(…)` from `mallestudio/next` (a `next.config.mjs` is created when there is none) | `<link>` and `<script>` for `vendor/mallestudio/` in `index.html`'s `<head>` |
 | folder | `dialstudio/works/default/` | same | same |
-| workbench | the dev server started on a free port, the workbench page, its script and the page fetched through it, the server stopped | same, with `next dev` | same, with `dialstudio serve` |
+| workbench | the dev server started on a free port, the workbench page, its script and the page fetched through it, the server stopped | same, with `next dev` | same, with `mallestudio serve` |
 
-Each line says what the step did (`✓`) or that it was already done (`-`), so running init again changes nothing; when nothing needed doing it prints `already set up: nothing changed`. A project that depends on `dialkit` is refused: move it with [`dialstudio migrate`](#migrating-from-dialkit). So is one built with another bundler (webpack, Rspack, Parcel, Create React App, Astro and others): add its plugin by hand ([setup](#setup)). When a step cannot be done, init stops there with `error: init stopped at <step>: <reason>` and exit code 1: a failed install shows the package manager's last output, a config it cannot read names the edit to make by hand, a dev server that fails shows its last output. The steps before stay done; fix the cause and run init again.
+Each line says what the step did (`✓`) or that it was already done (`-`), so running init again changes nothing; when nothing needed doing it prints `already set up: nothing changed`. A project that depends on `dialkit` is refused: move it with [`mallestudio migrate`](#migrating-from-dialkit). So is one built with another bundler (webpack, Rspack, Parcel, Create React App, Astro and others): add its plugin by hand ([setup](#setup)). When a step cannot be done, init stops there with `error: init stopped at <step>: <reason>` and exit code 1: a failed install shows the package manager's last output, a config it cannot read names the edit to make by hand, a dev server that fails shows its last output. The steps before stay done; fix the cause and run init again.
 
-`--package <spec>` installs `<spec>` instead of `dialstudio` from npm: a version, a folder or a `.tgz` from `npm pack`. `--no-start` skips the workbench step.
+`--package <spec>` installs `<spec>` instead of `mallestudio` from npm: a version, a folder or a `.tgz` from `npm pack`. `--no-start` skips the workbench step.
 
 ## Panel state
 
@@ -1062,7 +1066,7 @@ Each line says what the step did (`✓`) or that it was already done (`-`), so r
 For code that only has a panel ID:
 
 ```ts
-import { DialStore } from "dialstudio";
+import { DialStore } from "mallestudio";
 
 DialStore.setPanelOpen("card", true);
 DialStore.togglePanelOpen("card");
@@ -1122,8 +1126,8 @@ The interface font, Chakra Petch (400, 500, 600), is loaded from Google Fonts fo
 In vanilla, each control takes a host element and props:
 
 ```js
-import { mountSlider } from "dialstudio/vanilla";
-import "dialstudio/vanilla/styles.css";
+import { mountSlider } from "mallestudio/vanilla";
+import "mallestudio/vanilla/styles.css";
 
 const host = document.querySelector(".dialkit-root");
 const props = { label: "Radius", value: 24, min: 0, max: 64, step: 1, onChange };
@@ -1144,7 +1148,7 @@ The matching component name (`Slider` here) aliases the mount function in vanill
 Types are exported from the same entry as the adapter. TypeScript infers values from inline configs; use `satisfies` to preserve types for a separate config:
 
 ```ts
-import type { DialConfig, ResolvedValues } from "dialstudio";
+import type { DialConfig, ResolvedValues } from "mallestudio";
 
 const config = {
   radius: [24, 0, 64],

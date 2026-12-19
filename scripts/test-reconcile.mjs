@@ -226,7 +226,7 @@ try {
 
   // 12. A file changed elsewhere while the page is open: a value the file changes, sitting at the file's own default,
   //     follows this page's default (as above); a value the file has as the page already shows it stays, though the
-  //     file's default for it differs. `dialstudio save` (Ticket #15) writes the new defaults before the hot update
+  //     file's default for it differs. `mallestudio save` (Ticket #15) writes the new defaults before the hot update
   //     brings them to the page; following would take the value back to the old default for a moment.
   {
     const id = `s${next++}`;

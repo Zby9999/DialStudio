@@ -1,7 +1,7 @@
 // Playback belongs in the play bar (GLOSSARY: Play bar), or for replay only the workbench's own title bar button (#58),
 // never in a sidebar button a page declares (Ticket #24). Agents kept
 // making "replay" a button; these names are refused when a button is declared in code, labelled in a
-// Subject's file, or added with `dialstudio add`. Shared by the page and the command line, so both agree.
+// Subject's file, or added with `mallestudio add`. Shared by the page and the command line, so both agree.
 
 const WORDS = ['播放', '暂停', '继续', '重播', 'replay', 'play', 'pause'];
 

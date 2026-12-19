@@ -1,6 +1,6 @@
 import React, { useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { useDialKit, useDialKitController } from 'dialstudio';
+import { useDialKit, useDialKitController } from 'mallestudio';
 
 function Print() {
   const ink = useDialKitController('Ink', {

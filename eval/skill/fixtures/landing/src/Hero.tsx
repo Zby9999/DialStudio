@@ -1,4 +1,4 @@
-import { useDialKit } from 'dialstudio';
+import { useDialKit } from 'mallestudio';
 
 // The title rises in once when the page loads (a CSS keyframe animation, not driven by time).
 export function Hero() {

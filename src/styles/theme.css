@@ -2973,7 +2973,7 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
 /* ---------------------------------------------------------------------------
    Save changes and Copy prompt (source-actions.ts). Panel toolbar: a wide Save
    changes and a square Copy prompt; Copy prompt alone fills the row. Timeline dock: two icon buttons.
-   Save changes shows while dialstudio/vite is connected; Copy prompt is primary
+   Save changes shows while mallestudio/vite is connected; Copy prompt is primary
    alone or while it offers a copy, and quiet beside Save otherwise.
    --------------------------------------------------------------------------- */
 
@@ -3388,7 +3388,7 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
   height: 14px;
 }
 
-/* A value that came from elsewhere (an agent's `dialstudio set`): a short ring on the control. */
+/* A value that came from elsewhere (an agent's `mallestudio set`): a short ring on the control. */
 .dialkit-pair-value[data-dial-flash] > *,
 .dialkit-control[data-dial-flash] > * {
   animation: dialkit-flash 900ms ease-out;

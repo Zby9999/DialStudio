@@ -48,7 +48,7 @@ fs.writeFileSync(main, fs.readFileSync(main, 'utf8')
 const server = await createServer({ root: project, configFile: false, logLevel: 'error',
   server: { host: '127.0.0.1', port: 0 }, plugins: [dialkit()],
   resolve: { alias: ['vanilla/styles.css', 'styles.css', 'vanilla', ''].map(name => ({
-    find: name ? 'dialstudio/' + name : 'dialstudio',
+    find: name ? 'mallestudio/' + name : 'mallestudio',
     replacement: path.join(root, 'dist', name.endsWith('.css') ? name : name + '/index.js'),
   })) },
 });

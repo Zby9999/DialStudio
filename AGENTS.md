@@ -10,7 +10,7 @@ A personal hard fork of DialKit 2.3.0. Read `GLOSSARY.md` for the vocabulary and
 
 ## The user's tuned values
 
-The `values` in `showcase/dialstudio/works/**` are values the user tuned in the workbench. Agents never write, swap, restore, `git checkout`, `git restore` or `git stash` those files, to run tests or for any other reason. Tests only read them and take the values as last committed (`scripts/lib/committed-subject.mjs`). Change a Subject's structure only through the `dialstudio` CLI. Making tuned values the defaults (`npm run appearance:save`) needs the user's consent.
+The `values` in `showcase/dialstudio/works/**` are values the user tuned in the workbench. Agents never write, swap, restore, `git checkout`, `git restore` or `git stash` those files, to run tests or for any other reason. Tests only read them and take the values as last committed (`scripts/lib/committed-subject.mjs`). Change a Subject's structure only through the `mallestudio` CLI. Making tuned values the defaults (`npm run appearance:save`) needs the user's consent.
 
 ## Agent skills
 

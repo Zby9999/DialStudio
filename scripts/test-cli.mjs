@@ -1,4 +1,4 @@
-// Run after npm run build. The command line's seam (Spec, Testing Decisions): `dialstudio list|get|set` on a copy
+// Run after npm run build. The command line's seam (Spec, Testing Decisions): `mallestudio list|get|set` on a copy
 // of a fixture project (scripts/fixtures/cli-project), asserting what it prints and what the Subject files hold.
 // No dev server runs here: this is the "page not running" case, where `set` writes the file itself.
 import assert from 'node:assert/strict';
@@ -23,18 +23,18 @@ function run(args, cwd = project) {
 }
 function ok(args, cwd) {
   const result = run(args, cwd);
-  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
-  assert.equal(result.err, '', `dialstudio ${args.join(' ')} prints nothing to stderr`);
+  assert.equal(result.code, 0, `mallestudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
+  assert.equal(result.err, '', `mallestudio ${args.join(' ')} prints nothing to stderr`);
   return result.out;
 }
 function fails(args, message, code = 1) {
   const before = fs.readdirSync(works).map((name) => fs.readFileSync(path.join(works, name), 'utf8'));
   const result = run(args);
-  assert.equal(result.code, code, `dialstudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
-  assert.equal(result.out, '', `dialstudio ${args.join(' ')} prints nothing to stdout`);
-  assert.equal(result.err, message + '\n', `dialstudio ${args.join(' ')} says why in one line`);
+  assert.equal(result.code, code, `mallestudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.out, '', `mallestudio ${args.join(' ')} prints nothing to stdout`);
+  assert.equal(result.err, message + '\n', `mallestudio ${args.join(' ')} says why in one line`);
   const after = fs.readdirSync(works).map((name) => fs.readFileSync(path.join(works, name), 'utf8'));
-  assert.deepEqual(after, before, `dialstudio ${args.join(' ')} leaves every file as it was`);
+  assert.deepEqual(after, before, `mallestudio ${args.join(' ')} leaves every file as it was`);
 }
 
 let passed = 0;
@@ -186,14 +186,14 @@ try {
     fails(['set', 'hero.originX', '2'], 'error: hero.originX: 2 is outside -1..1');
     fails(['set', 'hero.enter', 'fast'], 'error: hero.enter expects a transition as JSON, e.g. {"type":"spring","visualDuration":0.3,"bounce":0.2}');
     fails(['set', 'hero.sise', '3'], 'error: hero has no control "sise"; did you mean hero.size?');
-    fails(['set', 'hero.zzz', '3'], 'error: hero has no control "zzz" (see: dialstudio list hero)');
+    fails(['set', 'hero.zzz', '3'], 'error: hero has no control "zzz" (see: mallestudio list hero)');
     fails(['set', 'heor.size', '3'], 'error: no Subject "heor"; did you mean hero?');
     fails(['set', 'zzz.size', '3'], 'error: no Subject "zzz" (Subjects: backdrop, hero, legacy)');
     fails(['set', 'hero', '3'], 'error: "hero" is a Subject; name a control, e.g. hero.size');
     fails(['get', 'hero.sise'], 'error: hero has no control "sise"; did you mean hero.size?');
     // All or nothing: a bad pair stops the good one too.
     fails(['set', 'hero.size', '10', 'hero.size', '120'], 'error: hero.size: 120 is outside 0..100');
-    fails(['set', 'hero.size'], 'error: hero.size has no value; usage: dialstudio set <subject.control> <value> [<subject.control> <value>...]', 2);
+    fails(['set', 'hero.size'], 'error: hero.size has no value; usage: mallestudio set <subject.control> <value> [<subject.control> <value>...]', 2);
   });
 
   test('set: an exact label changes only the named Subject and reports the control key', () => {
@@ -208,8 +208,8 @@ try {
   test('set: labels with spaces and punctuation mix with keys and keep canonical JSON paths', () => {
     fs.writeFileSync(path.join(works, 'alt.json'), JSON.stringify({ values: { 'ink:visible': false } }));
     ok(['label', 'hero.tint', 'Ink: A.B']);
-    fails(['set', 'hero:ink: A.B', '#224466'], 'error: hero has no control labelled "ink: A.B" (see: dialstudio list hero)');
-    fails(['set', 'hero:tint', '#224466'], 'error: hero has no control labelled "tint" (see: dialstudio list hero)');
+    fails(['set', 'hero:ink: A.B', '#224466'], 'error: hero has no control labelled "ink: A.B" (see: mallestudio list hero)');
+    fails(['set', 'hero:tint', '#224466'], 'error: hero has no control labelled "tint" (see: mallestudio list hero)');
     const out = ok(['set', 'hero:Ink: A.B', '#224466', 'alt.ink:visible', 'true', '--json']);
     assert.deepEqual(JSON.parse(out), [
       { path: 'hero.tint', from: 'oklch(0.7 0.1 200)', to: '#224466' },
@@ -240,7 +240,7 @@ try {
     fs.writeFileSync(path.join(works, 'old.json'), JSON.stringify({
       values: {}, retired: { size: { value: 70, default: 40 } }, structure: { controls: { size: { label: '大小' } } },
     }));
-    fails(['set', 'old:大小', '14'], 'error: old has only retired values labelled "大小" (see: dialstudio list old)');
+    fails(['set', 'old:大小', '14'], 'error: old has only retired values labelled "大小" (see: mallestudio list old)');
   });
 
   test('set: value names follow the same lock as keys, including refusals', () => {
@@ -248,13 +248,13 @@ try {
     assert.equal(ok(['set', 'paired:左', '18']), 'paired.spaceLeft 24 → 18 (locked: paired.spaceRight too)\n');
     assert.deepEqual(file('paired').values, { spaceLeft: 18, spaceRight: 18, spacing: true });
     fails(['set', 'paired:左', '12', 'paired.spaceRight', '16'],
-      'error: paired.spacing is locked, so paired.spaceLeft and paired.spaceRight stay equal; give them one value, or unlock first: dialstudio set paired.spacing unlocked');
+      'error: paired.spacing is locked, so paired.spaceLeft and paired.spaceRight stay equal; give them one value, or unlock first: mallestudio set paired.spacing unlocked');
   });
 
   test('the existing forms still work: --help lists the subcommands, and `-- <command>` runs it', () => {
     const help = ok(['--help']);
-    assert.match(help, /dialstudio set .*<subject:label>/);
-    for (const form of ['dialstudio list', 'dialstudio get', 'dialstudio set', 'dialstudio [--no-save]']) assert.ok(help.includes(form), `--help mentions ${form}`);
+    assert.match(help, /mallestudio set .*<subject:label>/);
+    for (const form of ['mallestudio list', 'mallestudio get', 'mallestudio set', 'mallestudio [--no-save]']) assert.ok(help.includes(form), `--help mentions ${form}`);
     const wrapped = run(['--no-save', '--', process.execPath, '-e', 'process.exit(3)']);
     assert.equal(wrapped.code, 3, 'the wrapped command runs and its exit code passes through');
   });

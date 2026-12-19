@@ -4,8 +4,8 @@
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { motion } from 'motion/react';
-import { DialRoot, useDialKit, usePlaybarReplay } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit, usePlaybarReplay } from 'mallestudio';
+import 'mallestudio/styles.css';
 import './showcase.css';
 import { useKeptAppearance } from './use-appearance';
 

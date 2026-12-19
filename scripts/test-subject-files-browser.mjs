@@ -1,5 +1,5 @@
 // Run after npm run build. Current values live in the project's dialstudio/ folder (docs/adr/0002):
-// a Vite + React page (scripts/fixtures/subject-files) on a real dev server with dialstudio/vite,
+// a Vite + React page (scripts/fixtures/subject-files) on a real dev server with mallestudio/vite,
 // driven headlessly. Dragging a slider writes the Subject's JSON file, writes are coalesced and
 // never cause a hot update, a reload or a dev server restart reads the file back, an edit to the
 // file shows up in the open page, and nothing goes to browser storage.
@@ -32,9 +32,9 @@ async function startServer() {
     plugins: [dialkit()],
     resolve: {
       alias: [
-        { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-        { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-        { find: /^dialstudio$/, replacement: dist('index.js') },
+        { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+        { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+        { find: /^mallestudio$/, replacement: dist('index.js') },
       ],
     },
   });

@@ -1,6 +1,6 @@
 import { CSSProperties } from 'react';
-import { useDialKit, DialRoot } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { useDialKit, DialRoot } from 'mallestudio';
+import 'mallestudio/styles.css';
 
 const features = [
   'Light and dark mode. System preference detection',

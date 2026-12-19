@@ -1,7 +1,7 @@
 // Run after npm run build. The Skill eval's checker (issue #28): given a case from eval/skill/cases.json and the
 // project before and after an agent worked on it, does the result match the reviewed answer (control type, Subject,
 // Section), and did the agent leave alone what it must not touch? The "after" projects here are made the way an agent
-// makes them: by running the real `dialstudio` commands, or editing the code, on a copy of the case's fixture.
+// makes them: by running the real `mallestudio` commands, or editing the code, on a copy of the case's fixture.
 // eval/skill/recorded/ adds after-states recorded by the runner (eval-skill.mjs). No agent runs here.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -31,7 +31,7 @@ function project(id, answer) {
     tryDialstudio,
     dialstudio(...args) {
       const result = tryDialstudio(...args);
-      assert.equal(result.status, 0, `dialstudio ${args.join(' ')}: ${result.stderr}${result.stdout}`);
+      assert.equal(result.status, 0, `mallestudio ${args.join(' ')}: ${result.stderr}${result.stdout}`);
     },
     edit(file, from, to) {
       const full = path.join(dir, file);
@@ -113,7 +113,7 @@ try {
 
   test('a scrubbable play bar wired in the code passes a playback case', () => {
     const p = project('playback-scrub');
-    p.edit('src/scene.js', "import { createDialKit, createDialRoot } from 'dialstudio/vanilla';", "import { createDialKit, createDialRoot, createPlaybar } from 'dialstudio/vanilla';");
+    p.edit('src/scene.js', "import { createDialKit, createDialRoot } from 'mallestudio/vanilla';", "import { createDialKit, createDialRoot, createPlaybar } from 'mallestudio/vanilla';");
     p.edit('src/scene.js', 'requestAnimationFrame(loop);\n', 'createPlaybar({ duration: DURATION, onTime: draw });\n');
     const result = p.check();
     passes(result);
@@ -141,7 +141,7 @@ try {
 
   test('replay in the title bar passes a case for an animation that can only restart', () => {
     const p = project('playback-replay-entrance');
-    p.edit('src/Hero.tsx', "import { useDialKit } from 'dialstudio';", "import { useDialKit, usePlaybarReplay } from 'dialstudio';\nimport { useState } from 'react';");
+    p.edit('src/Hero.tsx', "import { useDialKit } from 'mallestudio';", "import { useDialKit, usePlaybarReplay } from 'mallestudio';\nimport { useState } from 'react';");
     p.edit('src/Hero.tsx', "  }, { id: 'hero' });\n", "  }, { id: 'hero' });\n  const [run, setRun] = useState(0);\n  usePlaybarReplay(() => setRun((n) => n + 1));\n");
     passes(p.check());
   });

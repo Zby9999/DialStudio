@@ -128,7 +128,7 @@ async function checkMovieCover(browser, project, address) {
     </style></head><body>
     <video muted playsinline preload="${preload}" src="/clip.mp4"></video>`;
   fs.writeFileSync(path.join(project, 'movie.html'), moviePage('metadata') + `
-    <script src="/vendor/dialstudio/browser.global.js"></script>
+    <script src="/vendor/mallestudio/browser.global.js"></script>
     <script>
       const movie = document.querySelector('video');
       const reel = DialKit.createDialKit('Reel', { frame: { type: 'seed', default: 7 } }, { id: 'reel' });
@@ -210,7 +210,7 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const clip = await recordClip(browser);
   fs.cpSync(path.join(import.meta.dirname, 'fixtures/vanilla-host'), project, { recursive: true });
-  const vendor = path.join(project, 'vendor/dialstudio');
+  const vendor = path.join(project, 'vendor/mallestudio');
   fs.mkdirSync(vendor, { recursive: true });
   for (const file of ['browser.global.js', 'styles.css']) fs.copyFileSync(path.join(root, 'dist/vanilla', file), path.join(vendor, file));
   fs.writeFileSync(path.join(project, 'clip.mp4'), clip);

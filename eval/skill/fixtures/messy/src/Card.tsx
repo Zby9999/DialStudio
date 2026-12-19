@@ -1,4 +1,4 @@
-import { useDialKit } from 'dialstudio';
+import { useDialKit } from 'mallestudio';
 
 // A profile card. Its sidebar grew one control at a time and was never tidied.
 export function Card() {

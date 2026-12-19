@@ -32,7 +32,7 @@ export function labelErrors(id: string, name: string, controls: readonly Control
   const check = (kind: LabelKind, label: string, where: string, hintable = false) => {
     const width = measure(kind, label);
     if (width === null || !isOverLimit(kind, width)) return;
-    const hint = hintable ? `dialstudio hint ${where} ${JSON.stringify(label)}` : undefined;
+    const hint = hintable ? `mallestudio hint ${where} ${JSON.stringify(label)}` : undefined;
     errors.push(`${where}: ${overLimitMessage(kind, label, width, hint)}`);
   };
   // The Subject's label, declared in the code with its key and mirrored into its file, is English only.

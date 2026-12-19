@@ -22,15 +22,15 @@ function run(args) {
 }
 function ok(args) {
   const result = run(args);
-  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
-  assert.equal(result.err, '', `dialstudio ${args.join(' ')} prints nothing to stderr`);
+  assert.equal(result.code, 0, `mallestudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
+  assert.equal(result.err, '', `mallestudio ${args.join(' ')} prints nothing to stderr`);
   return result.out;
 }
 function fails(args, message, code = 1) {
   const before = fs.readdirSync(works).map((name) => fs.readFileSync(path.join(works, name), 'utf8'));
   const result = run(args);
-  assert.equal(result.code, code, `dialstudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
-  assert.equal(result.err, `error: ${message}\n`, `dialstudio ${args.join(' ')} says why`);
+  assert.equal(result.code, code, `mallestudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.err, `error: ${message}\n`, `mallestudio ${args.join(' ')} says why`);
   assert.deepEqual(fs.readdirSync(works).map((name) => fs.readFileSync(path.join(works, name), 'utf8')), before, 'nothing written');
 }
 
@@ -88,12 +88,12 @@ try {
   });
 
   test('refusals: no Subject, an unknown Subject, a control path', () => {
-    fails(['archive'], 'usage: dialstudio archive <subject>...', 2);
+    fails(['archive'], 'usage: mallestudio archive <subject>...', 2);
     fails(['restore', 'nope'], run(['get', 'nope']).err.replace(/^error: /, '').trimEnd());
-    fails(['archive', 'hero.size'], 'archive takes Subjects, not controls: dialstudio archive hero', 2);
+    fails(['archive', 'hero.size'], 'archive takes Subjects, not controls: mallestudio archive hero', 2);
   });
 
-  console.log(`dialstudio archive/restore: ${passed} checks passed`);
+  console.log(`mallestudio archive/restore: ${passed} checks passed`);
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }

@@ -3,8 +3,8 @@
 // page with several Subjects, so the bar comes and goes as the stage changes page.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit } from 'mallestudio';
+import 'mallestudio/styles.css';
 import './showcase.css';
 import { useKeptAppearance } from './use-appearance';
 

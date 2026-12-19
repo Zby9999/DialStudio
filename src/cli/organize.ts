@@ -1,10 +1,10 @@
-// Organizing a Subject (Ticket #10): `dialstudio move|label|hint|section`. Each changes only `structure` in the
+// Organizing a Subject (Ticket #10): `mallestudio move|label|hint|section`. Each changes only `structure` in the
 // Subject's file (docs/adr/0003), never the source, so nothing is hot-updated: a running page's dev server pushes the
 // file and the sidebar follows at once, as for `set`. Copying a Subject declares a new key, so it is in add.ts.
 //
-//   dialstudio move hero.tint gap --section 外观 [--before|--after <control>]   (or --no-section)
-//   dialstudio label hero.size 字号          dialstudio hint hero.size 主标题的字号   (no text: remove it)
-//   dialstudio section hero 布局 [--rename 排版] [--before|--after <Section>] [--collapsed|--expanded]
+//   mallestudio move hero.tint gap --section 外观 [--before|--after <control>]   (or --no-section)
+//   mallestudio label hero.size 字号          mallestudio hint hero.size 主标题的字号   (no text: remove it)
+//   mallestudio section hero 布局 [--rename 排版] [--before|--after <Section>] [--collapsed|--expanded]
 //
 // A Section is made by putting a control in it (move, or add --section) and goes away with its last control. Every
 // change is checked against the capacity limits (src/cli/rules.ts) on the Sections as the sidebar will show them.
@@ -16,13 +16,13 @@ import { CommandError, findSubject, isRecord, subjectLocation, resolveControl, t
 export const ORGANIZE_COMMANDS = ['move', 'label', 'hint', 'section'] as const;
 export type OrganizeCommand = (typeof ORGANIZE_COMMANDS)[number];
 
-export const ORGANIZE_USAGE = `  dialstudio move <subject.control> [<control>...] (--section <Section> | --no-section) [--before|--after <control>]
+export const ORGANIZE_USAGE = `  mallestudio move <subject.control> [<control>...] (--section <Section> | --no-section) [--before|--after <control>]
                                                     put controls in a Section (a new label makes one), in order
                                                     later keys can omit the Subject (hero.tint gap)
                                                     without --section, --before/--after reorders within a Section
-  dialstudio label <subject.control> <label>        change what the sidebar calls a control
-  dialstudio hint <subject.control> [<hint>]        set the hint shown on hover; no text removes it
-  dialstudio section <subject> <Section> [--rename <label>] [--before|--after <Section>] [--collapsed|--expanded]
+  mallestudio label <subject.control> <label>        change what the sidebar calls a control
+  mallestudio hint <subject.control> [<hint>]        set the hint shown on hover; no text removes it
+  mallestudio section <subject> <Section> [--rename <label>] [--before|--after <Section>] [--collapsed|--expanded]
                                                     rename or reorder a Section, or have it start collapsed
                                                     (--expanded: start open again, the default)`;
 
@@ -88,12 +88,12 @@ function shown(subject: Subject, structure: Json): SectionData[] {
 function refuseValueOfPair(control: Control): void {
   if (control.pair === null) return;
   const pair = control.path.slice(0, -control.key.length) + control.pair;
-  throw new CommandError(`${control.path} is a value of the pair ${pair}; move the pair: dialstudio move ${pair} …`);
+  throw new CommandError(`${control.path} is a value of the pair ${pair}; move the pair: mallestudio move ${pair} …`);
 }
 
 // ---------- move ----------
 
-const MOVE_USAGE = 'dialstudio move <subject.control>... (--section <Section> | --no-section) [--before|--after <control>]';
+const MOVE_USAGE = 'mallestudio move <subject.control>... (--section <Section> | --no-section) [--before|--after <control>]';
 
 function move({ subjects, args, json, stage }: OrganizeRequest): string {
   const { positional, values, flags } = parseFlags(args, ['--section', '--before', '--after'], ['--no-section'], MOVE_USAGE);
@@ -172,7 +172,7 @@ function move({ subjects, args, json, stage }: OrganizeRequest): string {
 // ---------- label, hint ----------
 
 function label({ subjects, args, json, stage }: OrganizeRequest): string {
-  const usage = 'dialstudio label <subject.control> <label>';
+  const usage = 'mallestudio label <subject.control> <label>';
   const { positional } = parseFlags(args, [], [], usage);
   if (positional.length === 2 && !positional[0].includes('.')) {
     const subject = findSubject(subjects, positional[0]);
@@ -183,14 +183,14 @@ function label({ subjects, args, json, stage }: OrganizeRequest): string {
   if (positional.length !== 2) throw new CommandError(`usage: ${usage}`, 2);
   const { subject, control } = resolveControl(subjects, positional[0]);
   // One value of a pair shows its name in a short track: the limit of a value's name.
-  const text = checkLabel(control.pair === null ? labelKindOf(control.type) : 'valueName', positional[1], control.path, (said) => `dialstudio hint ${control.path} ${JSON.stringify(said)}`);
+  const text = checkLabel(control.pair === null ? labelKindOf(control.type) : 'valueName', positional[1], control.path, (said) => `mallestudio hint ${control.path} ${JSON.stringify(said)}`);
   setWords(stage, subject, control, { label: text }, `relabelling ${control.path}`);
   if (json) return JSON.stringify({ path: control.path, label: text, from: control.label }) + '\n';
   return `${control.path} ${control.label === null ? '(no label)' : JSON.stringify(control.label)} → ${JSON.stringify(text)}\n`;
 }
 
 function hint({ subjects, args, json, stage }: OrganizeRequest): string {
-  const usage = 'dialstudio hint <subject.control> [<hint>]';
+  const usage = 'mallestudio hint <subject.control> [<hint>]';
   const { positional } = parseFlags(args, [], [], usage);
   if (positional.length < 1 || positional.length > 2) throw new CommandError(`usage: ${usage} (quote a hint with spaces)`, 2);
   const { subject, control } = resolveControl(subjects, positional[0]);
@@ -219,7 +219,7 @@ function setWords(stage: StageSubjectEdit, subject: Subject, control: Control, c
 
 // ---------- section ----------
 
-const SECTION_USAGE = 'dialstudio section <subject> <Section> [--rename <label>] [--before|--after <Section>] [--collapsed|--expanded]';
+const SECTION_USAGE = 'mallestudio section <subject> <Section> [--rename <label>] [--before|--after <Section>] [--collapsed|--expanded]';
 
 function section({ subjects, args, json, stage }: OrganizeRequest): string {
   const { positional, values, flags } = parseFlags(args, ['--rename', '--before', '--after'], ['--collapsed', '--expanded'], SECTION_USAGE);
@@ -241,7 +241,7 @@ function section({ subjects, args, json, stage }: OrganizeRequest): string {
     const entry = sections.find((candidate) => isRecord(candidate) && candidate.label === label);
     if (entry && subject.sections.some((candidate) => candidate.label === label)) return entry;
     const known = subject.sections.map((candidate) => candidate.label);
-    throw new CommandError(`${subject.key} has no section ${JSON.stringify(label)}${known.length ? ` (sections: ${known.join(', ')})` : ' (it has none yet: dialstudio move <controls> --section <Section> makes one)'}`);
+    throw new CommandError(`${subject.key} has no section ${JSON.stringify(label)}${known.length ? ` (sections: ${known.join(', ')})` : ' (it has none yet: mallestudio move <controls> --section <Section> makes one)'}`);
   };
   const entry = find(name);
   const said: string[] = [];

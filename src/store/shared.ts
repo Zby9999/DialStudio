@@ -1,6 +1,6 @@
 /**
  * One instance per page, however many copies of DialKit's code are loaded.
- * Framework entries, `dialstudio/store`, and the ESM and CJS builds each bundle
+ * Framework entries, `mallestudio/store`, and the ESM and CJS builds each bundle
  * their own copy of a store class, but they must all see the same state.
  */
 export function pageSingleton<T>(name: string, create: () => T): T {
@@ -14,7 +14,7 @@ const said = new Set<string>();
 function once(say: (text: string) => void, message: string): void {
   if (said.has(message)) return;
   said.add(message);
-  say(`[dialstudio] ${message}`);
+  say(`[mallestudio] ${message}`);
 }
 
 /** Config mistakes surface once, however often the config is parsed. */
@@ -37,7 +37,7 @@ export function callListeners<A extends unknown[]>(
     try {
       listener(...args);
     } catch (error) {
-      console.error('[dialstudio] A subscriber threw:', error);
+      console.error('[mallestudio] A subscriber threw:', error);
     }
   }
 }

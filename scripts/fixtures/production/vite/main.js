@@ -2,8 +2,8 @@
 // (scripts/lib/host-checks.mjs), its floating panel, and a play bar clock, built with `vite build`.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit, usePlaybar } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit, usePlaybar } from 'mallestudio';
+import 'mallestudio/styles.css';
 
 function App() {
   const hero = useDialKit('Hero', { size: [40, 0, 100, 1], gap: [8, 0, 32, 1] }, { id: 'hero' });

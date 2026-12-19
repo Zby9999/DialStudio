@@ -1,4 +1,4 @@
-// What `dialstudio migrate` reads about a DialKit project from its running page (issue #32): every panel the page
+// What `mallestudio migrate` reads about a DialKit project from its running page (issue #32): every panel the page
 // registered, with its controls as DialKit parsed them, its defaults and its current values, and every DialKit entry
 // the browser keeps in localStorage. The page itself is the only place that knows a config built at run time, and the
 // browser the only place that holds the values tuned in it; the command reads neither (agents cannot reach a browser
@@ -65,7 +65,7 @@ export const EXPORT_SCRIPT = `(() => {
     link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     link.download = 'dialkit-export.json';
     link.click();
-    console.log('[dialstudio] saved dialkit-export.json: ' + data.panels.length + ' panels, ' + Object.keys(storage).length + ' stored in this browser' +
+    console.log('[mallestudio] saved dialkit-export.json: ' + data.panels.length + ' panels, ' + Object.keys(storage).length + ' stored in this browser' +
       (data.panels.length ? '' : '. No DialKit panel is on this page: open the page that shows them (in development, with the panel switched on) and run this again.'));
   }
   return data;
@@ -81,10 +81,10 @@ export function readExports(files: string[]): DialKitExport {
     try {
       data = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (error) {
-      throw new CommandError(`${file}: not a DialKit export (${error instanceof Error ? error.message : error}); make one with: dialstudio migrate --export-script`);
+      throw new CommandError(`${file}: not a DialKit export (${error instanceof Error ? error.message : error}); make one with: mallestudio migrate --export-script`);
     }
     if (!isRecord(data) || data.format !== 'dialkit-export' || !Array.isArray(data.panels)) {
-      throw new CommandError(`${file}: not a DialKit export; make one with: dialstudio migrate --export-script`);
+      throw new CommandError(`${file}: not a DialKit export; make one with: mallestudio migrate --export-script`);
     }
     if (typeof data.url === 'string') urls.push(data.url);
     for (const panel of data.panels as unknown[]) {

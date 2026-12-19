@@ -27,10 +27,10 @@ const server = await createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/vanilla$/, replacement: dist('vanilla/index.js') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/vanilla$/, replacement: dist('vanilla/index.js') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
 });
@@ -265,7 +265,7 @@ try {
     const hostMessages = [];
     page.on('console', (message) => hostMessages.push(message.text()));
     await frame().evaluate(() => document.documentElement.setAttribute('data-dialstudio-aspect', 'wide'));
-    await until(() => hostMessages.some((text) => text.includes('[dialstudio] the stage aspect is width:height') && text.includes('"wide"')), 'an attribute that is not an aspect warns');
+    await until(() => hostMessages.some((text) => text.includes('[mallestudio] the stage aspect is width:height') && text.includes('"wide"')), 'an attribute that is not an aspect warns');
     await assertFillsArea(bench, 'an attribute that is not an aspect');
     await page.close();
 
@@ -276,7 +276,7 @@ try {
     await odd.frame().locator('#size').waitFor();
     await until(async () => (await odd.frame().evaluate(() => typeof window.__setAspect === 'function')), 'the page ran');
     await odd.frame().evaluate(() => window.__setAspect('0:4'));
-    await until(() => messages.some((text) => text.includes('[dialstudio] the stage aspect is width:height') && text.includes('"0:4"')), 'a declaration that is not an aspect warns');
+    await until(() => messages.some((text) => text.includes('[mallestudio] the stage aspect is width:height') && text.includes('"0:4"')), 'a declaration that is not an aspect warns');
     await assertFillsArea(odd, 'not an aspect');
     await odd.page.close();
 

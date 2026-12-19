@@ -53,7 +53,7 @@ export type Subject = {
   /**
    * Tuned values of controls that left the code (issue #74), in the file's order, each as a control with the
    * declaration it had (a pair's value as a slider naming its pair). They apply to nothing until the code declares
-   * the control again; `dialstudio discard` deletes them.
+   * the control again; `mallestudio discard` deletes them.
    */
   retired: Control[];
   /** The file as read, so a write keeps every field it does not change. */
@@ -231,12 +231,12 @@ export function resolveControl(subjects: Subject[], name: string): { subject: Su
   const control = subject.controls.find((candidate) => candidate.key === key);
   if (control) return { subject, control };
   if (subject.retired.some((candidate) => candidate.key === key)) {
-    throw new CommandError(`${name} is retired: its control is no longer in the code. It comes back when the code declares it again; dialstudio discard ${name} deletes it`);
+    throw new CommandError(`${name} is retired: its control is no longer in the code. It comes back when the code declares it again; mallestudio discard ${name} deletes it`);
   }
   const near = nearest(key, subject.controls.map((candidate) => candidate.key));
   throw new CommandError(near
     ? `${subject.key} has no control "${key}"; did you mean ${subject.key}.${near}?`
-    : `${subject.key} has no control "${key}" (see: dialstudio list ${subject.key})`);
+    : `${subject.key} has no control "${key}" (see: mallestudio list ${subject.key})`);
 }
 
 export function findSubject(subjects: Subject[], key: string): Subject {

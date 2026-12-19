@@ -1,9 +1,9 @@
-// Run after npm run build. `dialstudio add` against a running page (Ticket #9): a Vite dev server with dialstudio/vite
+// Run after npm run build. `mallestudio add` against a running page (Ticket #9): a Vite dev server with mallestudio/vite
 // serves a copy of scripts/fixtures/cli-live, open in the workbench, driven headlessly. After one command the new
 // control is in the sidebar with its label, hint and Section, nobody reloading anything; the same for a new Subject.
 // (The fixture's modules accept no hot update, so Vite reloads the stage's page by itself; with React Fast Refresh it
 // is a hot update instead. Either way the sidebar follows.) Then the same on a site with no bundler served by
-// `dialstudio serve` (scripts/fixtures/vanilla-host), which reloads its pages when one of the site's files changes.
+// `mallestudio serve` (scripts/fixtures/vanilla-host), which reloads its pages when one of the site's files changes.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -33,11 +33,11 @@ const server = await createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
-      { find: /^dialstudio\/vanilla$/, replacement: dist('vanilla/index.js') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
+      { find: /^mallestudio\/vanilla$/, replacement: dist('vanilla/index.js') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
 });
@@ -49,7 +49,7 @@ function dialstudio(...args) {
 }
 function dialstudioIn(cwd, ...args) {
   const result = spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
-  assert.equal(result.status, 0, `dialstudio ${args.join(' ')} succeeds (${result.stderr})`);
+  assert.equal(result.status, 0, `mallestudio ${args.join(' ')} succeeds (${result.stderr})`);
   return result.stdout;
 }
 async function until(check, message, timeout = 10_000) {
@@ -99,7 +99,7 @@ try {
   await until(() => row('card', 'shadow').count(), 'the vanilla control is in the sidebar without a manual reload');
   await sidebar.getByText('阴影', { exact: true }).waitFor();
 
-  assert.equal(dialstudio('add', 'panel', '--label', 'Panel', '--beside', 'card'), 'added Subject panel "Panel" (vanilla.js:6)\nadd controls: dialstudio add panel.<control> <type> ... --label <label>\n');
+  assert.equal(dialstudio('add', 'panel', '--label', 'Panel', '--beside', 'card'), 'added Subject panel "Panel" (vanilla.js:6)\nadd controls: mallestudio add panel.<control> <type> ... --label <label>\n');
   await until(() => fs.existsSync(path.join(project, 'dialstudio/works/default/panel.json')) && readFile('panel').declared, 'the new Subject has a file');
   dialstudio('add', 'panel.size', 'slider', '10', '0', '20', '--label', '尺寸');
   await until(async () => {
@@ -169,10 +169,10 @@ try {
   await night.close();
   console.log('Named Add and Copy share declarations across two workbenches and isolate labels and current values on disk.');
 
-  // A site with no bundler, served by `dialstudio serve`: no hot update, the page reloads itself.
+  // A site with no bundler, served by `mallestudio serve`: no hot update, the page reloads itself.
   const site = fs.mkdtempSync(path.join(scratch, 'cli-add-site-'));
   fs.cpSync(path.join(root, 'scripts/fixtures/vanilla-host'), site, { recursive: true });
-  const vendor = path.join(site, 'vendor/dialstudio');
+  const vendor = path.join(site, 'vendor/mallestudio');
   fs.mkdirSync(vendor, { recursive: true });
   fs.copyFileSync(path.join(root, 'dist/vanilla/browser.global.js'), path.join(vendor, 'browser.global.js'));
   fs.copyFileSync(path.join(root, 'dist/vanilla/styles.css'), path.join(vendor, 'styles.css'));
@@ -181,7 +181,7 @@ try {
   serve.stdout.on('data', (chunk) => { output += chunk; });
   serve.stderr.on('data', (chunk) => { output += chunk; });
   try {
-    await until(() => /Workbench: (\S+)/.test(output), `dialstudio serve did not start:\n${output}`);
+    await until(() => /Workbench: (\S+)/.test(output), `mallestudio serve did not start:\n${output}`);
     await bench.goto(/Workbench: (\S+)/.exec(output)[1]);
     await row('hero', 'size').waitFor();
     await until(() => fs.existsSync(path.join(site, 'dialstudio/works/default/hero.json')), 'the site\'s Subject has a file');

@@ -1,4 +1,4 @@
-// Run after npm run build. `dialstudio migrate` (issue #98) on a panel over capacity that mixes two things on screen
+// Run after npm run build. `mallestudio migrate` (issue #98) on a panel over capacity that mixes two things on screen
 // (scripts/fixtures/migrate-split, generated: a robot and a ball whose folders are interleaved, lights with a top and a
 // floor lamp in one 14-control folder, and 13 grain controls nothing tells apart). The plan splits by meaning, gives
 // each group its reason, and leaves what it cannot place undecided ("?").

@@ -3,8 +3,8 @@
 // `?none`: the same page with no replay, for "no button, no replay".
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit, usePlaybarReplay } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit, usePlaybarReplay } from 'mallestudio';
+import 'mallestudio/styles.css';
 
 const replays = !new URLSearchParams(location.search).has('none');
 window.__replays = 0;

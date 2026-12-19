@@ -24,7 +24,7 @@ export interface DialRootOptions {
   productionEnabled?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
-/** The panel toolbar's Save changes (while dialstudio/vite is connected) and Copy prompt. */
+/** The panel toolbar's Save changes (while mallestudio/vite is connected) and Copy prompt. */
 export function mountPanelToolbar(host: HTMLElement, id: string, hookName = 'createDialKit') {
   const actionsHost = element('span', 'dialkit-actions-host');
   host.append(actionsHost);

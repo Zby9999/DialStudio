@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { DialTimeline, useDialTimeline, type TimelineConfig } from 'dialstudio';
+import { DialTimeline, useDialTimeline, type TimelineConfig } from 'mallestudio';
 
 const ORBIT_RADIUS_PERCENT = 39;
 

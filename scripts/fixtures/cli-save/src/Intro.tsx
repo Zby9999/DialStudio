@@ -1,6 +1,6 @@
-import { useDialTimeline } from 'dialstudio';
+import { useDialTimeline } from 'mallestudio';
 
-// A timeline with an id has a file too, but it is not a Subject `dialstudio save` writes: its dock saves it.
+// A timeline with an id has a file too, but it is not a Subject `mallestudio save` writes: its dock saves it.
 export function Intro() {
   const intro = useDialTimeline('Intro', {
     duration: 2,
