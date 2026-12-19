@@ -98,7 +98,8 @@ export function mountSelectControl(host: HTMLElement, initial: SelectControlProp
   const options = () => props.options.map(option => typeof option === 'string' ? { value: option, label: option.replace(/\b\w/g, c => c.toUpperCase()) } : option);
   const menu = popupMenu(trigger, 'dialkit-select-dropdown', 'select', popup => {
     popup.replaceChildren(...options().map(option => {
-      const b = element('button', 'dialkit-select-option', option.label);
+      const b = element('button', 'dialkit-select-option');
+      b.append(element('span', '', option.label));
       b.dataset.selected = String(option.value === props.value);
       b.addEventListener('click', () => {
         props.onChange(option.value);

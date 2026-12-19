@@ -73,7 +73,7 @@ const ERRORS = {
   angle: `hero.angle: the label "静止时的上下角度（度，正数从上往下看）" is 19 wide, over the 7 a control label may be ${RULE}${hint('hero.angle', '静止时的上下角度（度，正数从上往下看）')}`,
   section: `hero section "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置": the label "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置" is 25 wide, over the 22 a Section label may be ${RULE} shorten it`,
   shuffle: `hero.shuffle: the label "重新打乱所有方块的颜色并且按照新的顺序重新排列" is 23 wide, over the 20 a button label may be ${RULE}${hint('hero.shuffle', '重新打乱所有方块的颜色并且按照新的顺序重新排列')}`,
-  option: `hero.shape option "b": the label "带圆角的长方形卡片的样式" is 12 wide, over the 11 an option label may be ${RULE} shorten it`,
+  option: `hero.shape option "b": the label "带圆角的长方形卡片默认样式" is 13 wide, over the 12 an option label may be ${RULE} shorten it`,
   // English letters are measured in the page's font, so the width is not a whole number known in advance.
   poster: /Subject "poster": the label "Homepage poster headline for the spring launch" is \d+(\.\d)? wide, over the 18 a Subject label may be \(a CJK character counts 1\); shorten it/,
   banner: `Subject "banner": the label "横幅" is not English, and a Subject label is English only (letters, digits, spaces and ASCII punctuation); write it in English, for example "Banner"`,

@@ -23,7 +23,6 @@ import { clipAnchorRect, isFloatingControlTarget, returnFocusToClip, type Anchor
 import { startPointerGesture, type StopGesture } from '../../pointer-gesture';
 import { clampDockHeight, isTimeInView, pressClipFromKey, resizeDockFromKey, seekFromKey, startClipDrag, startScrubGesture, wheelTimeline } from '../../timeline/adapter';
 import { isDevDefault } from '../../env';
-import { loadUiFont } from '../../load-ui-font';
 import { findControl } from '../../shortcut-utils';
 import { eventOrigin, eventWithin } from '../../dom-root';
 import { ControlRenderer } from '../ControlRenderer';
@@ -127,7 +126,6 @@ function DialTimelineDock({
   }, [defaultVisible, onVisibilityChange, visible]);
 
   useEffect(() => {
-    loadUiFont();
     setMounted(true);
   }, []);
 

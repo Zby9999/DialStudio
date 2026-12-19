@@ -2,6 +2,7 @@
 // slider; later the paired control, #22) draws a dot at its default and holds a drag there for a short
 // stretch of pointer travel: the detent. Controls without a track get a reset button while they are off
 // their default. Shared by the React and vanilla renderers; nothing here knows about either.
+import { decimalsForStep } from './numeric';
 import { DialStore, cloneDialValue, sameDialValue, type ControlMeta, type DialValue } from './store/DialStore';
 
 /** A host can also be serving a site with an older vendored browser script. */
@@ -94,9 +95,26 @@ export function dotUnderText(fraction: number, width: number, spans: readonly Te
   return spans.some(([start, end]) => end > start && centre + half > start && centre - half < end);
 }
 
-/** The span an element of the track covers, by its layout box (its offsetParent is the track). */
-export function textSpan(el: HTMLElement | null | undefined): TextSpan {
-  return el ? [el.offsetLeft, el.offsetLeft + el.offsetWidth] : [0, 0];
+/** Reserve the widest fixed-point reading. Units are spoken via aria-valuetext, never drawn in the pill. */
+export function sliderValueWidth(min: number, max: number, step: number): string {
+  const precision = decimalsForStep(step, min, max);
+  return `${Math.max(min.toFixed(precision).length, max.toFixed(precision).length)}ch`;
+}
+
+/** Layout coordinates ignore the track's stretch transform. Exclude the editable pill's padding. */
+export function sliderLayout(track: HTMLElement, label: HTMLElement, value: HTMLElement) {
+  const width = track.offsetWidth;
+  const style = getComputedStyle(value);
+  const start = value.offsetLeft + parseFloat(style.paddingLeft);
+  const end = value.offsetLeft + value.offsetWidth - parseFloat(style.paddingRight);
+  const spans: TextSpan[] = [[label.offsetLeft, label.offsetLeft + label.offsetWidth], [start, end]];
+  // Keep the handle's existing 8px buffer beyond the label and the whole hover pill.
+  const buffer = 8;
+  return {
+    width, spans,
+    leftThreshold: width ? (10 + buffer + label.offsetWidth) / width * 100 : 30,
+    rightThreshold: width ? (width - 12 - buffer - value.offsetWidth) / width * 100 : 78,
+  };
 }
 
 /** Whether a slider sits exactly on its default: its handle then covers the dot and turns darker (theme.css). */

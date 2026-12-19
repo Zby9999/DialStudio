@@ -123,7 +123,7 @@ export function SelectControl({ label, value, options, onChange }: SelectControl
                     setIsOpen(false);
                   }}
                 >
-                  {option.label}
+                  <span>{option.label}</span>
                 </button>
               ))}
             </motion.div>

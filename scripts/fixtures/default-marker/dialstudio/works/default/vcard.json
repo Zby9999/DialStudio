@@ -52,6 +52,18 @@
       "floor": {
         "label": "下限"
       },
+      "boundary": {
+        "label": "距离随机"
+      },
+      "right": {
+        "label": "右端"
+      },
+      "left": {
+        "label": "左端"
+      },
+      "digits": {
+        "label": "位数"
+      },
       "accent": {
         "label": "Accent"
       },

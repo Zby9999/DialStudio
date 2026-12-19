@@ -8,7 +8,7 @@ The label limits (`LABEL_LIMITS` in `src/label-limits.ts`) and the capacity (`MA
 
 Widths are in CJK characters: one CJK character is drawn 1em wide, so it counts 1 at any font size (see `estimateLabelWidth`).
 
-Taken on 2026-12-06 in the Compact (Slate) look, dark only, with the theme defaults of PR #97 and the 300px sidebar of PR #102: labels 400 12px, Section titles 600 12px, a lone panel's title 600 15px.
+Taken on 2026-12-19 in the Compact (Slate) look, dark only, with the theme defaults of PR #97 and the 300px sidebar of PR #102: labels 400 12px, Section titles 600 12px, a lone panel's title 600 15px.
 
 ## Window sizes
 
@@ -40,11 +40,11 @@ The room is the most CJK characters a label can have in the narrowest place that
 
 | Where | Room | Measured against |
 | --- | --- | --- |
-| Colour | 7 | its value drawn in full before the swatch, at its widest: `rgba(255,255,255,0.125)`, 144px |
-| Select | 14 / 7 / 6 | an option of 4 / 11 / 12 characters as its value, beside the chevron |
+| Colour | 7 | its value drawn in full before the swatch, at its widest: `rgba(255,255,255,0.125)`, 150px |
+| Select | 15 / 7 / 6 | an option of 4 / 12 / 13 characters as its value, beside the chevron |
 | Image | 14 | the file name ("Dunes") shown in full |
 | Text | 16 | the field keeps 63px, as much as a colour's hex value takes |
-| Slider | 18 | a four-character value, `-100`, 38.6px |
+| Slider | 18 | a four-character value, `-100`, 42.8px |
 | Checkbox | 20 | the row |
 | Value of a pair | 5 | the narrower track (123.5px, beside a lock) and a four-character value |
 | Button | 20 | one line of a button the width of the panel |
@@ -59,7 +59,7 @@ The workbench does not draw a Subject's label: its initials bar shows the initia
 | Kind | Before | Now | Follows from |
 | --- | --- | --- | --- |
 | Control | 6 | 7 | the narrowest control: a colour |
-| Option | 6 | 11 | the widest option that still leaves a select room for a control label (7 with an option of 11, 6 with 12) and fits the dropdown (21) |
+| Option | 6 | 12 | the widest option that still leaves a select room for a control label (7 with an option of 12, 6 with 13) and fits the dropdown (21) |
 | Value of a pair | 3 | 5 | the narrower track of a pair |
 | Button | 4 | 20 | one line of an action's button |
 | Section | 6 | 22 | a Section's title row |
@@ -93,4 +93,4 @@ The count assumes plain rows. A control drawn taller than one row (a transition'
 - **A text field's value** has no width of its own: it fills what its label leaves. The 63px it keeps beside a 7-wide label is what was measured, not something the CSS enforces.
 - **Controls in no Section** sit above the Sections and are not counted by the capacity. A Subject with 8 full Sections and loose controls scrolls.
 - **The margin at 1280×720 is 3px.** A viewport lower than 720 (a Dock that is always shown, a bookmarks bar) scrolls a full Subject by a row or so.
-- **The option limit gives way to the control limit.** The dropdown holds 21, but a select draws its option beside its label, and 11 is the widest that still leaves room for a 7-wide label.
+- **The option limit gives way to the control limit.** The dropdown holds 21, but a select draws its option beside its label, and 12 is the widest that still leaves room for a 7-wide label.

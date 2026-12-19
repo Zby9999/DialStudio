@@ -43,10 +43,10 @@ const entry = `
 let browser;
 try {
   await build({ stdin: { contents: entry, resolveDir: root }, bundle: true, outfile: join(scratch, 'view.js') });
-  const theme = await readFile(join(root, 'src/styles/theme.css'), 'utf8');
+  const theme = await readFile(join(root, 'dist/styles.css'), 'utf8');
   const html = join(scratch, 'index.html');
   await writeFile(html, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-    <style>${theme.replace(/^@import.*$/m, '')} body { margin: 0; }</style><body><script src="view.js"></script>`);
+    <style>${theme} body { margin: 0; }</style><body><script src="view.js"></script>`);
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const page = await browser.newPage({ viewport: { width: 1080, height: 720 }, hasTouch: true });
   const errors = [];
