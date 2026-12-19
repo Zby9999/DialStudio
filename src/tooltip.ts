@@ -55,8 +55,8 @@ function place(tip: HTMLElement, target: Element, view: Window) {
   }
   left = Math.max(EDGE_PX, Math.min(left, vw - EDGE_PX - w));
   top = Math.max(EDGE_PX, Math.min(top, vh - EDGE_PX - h));
-  tip.style.left = `${Math.round(left)}px`;
-  tip.style.top = `${Math.round(top)}px`;
+  // Reposition the shared overlay without moving its layout box between Tab stops.
+  tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   tip.dataset.side = side;
 }
 
@@ -77,6 +77,7 @@ export function installTooltips(doc: Document | undefined = typeof document === 
     if (tip?.isConnected) return tip;
     tip = doc.createElement('div');
     tip.className = 'dialkit-root dialkit-tooltip';
+    tip.style.left = tip.style.top = '0';
     tip.setAttribute('role', 'tooltip');
     tip.setAttribute('aria-hidden', 'true');
     doc.body.appendChild(tip);

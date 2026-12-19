@@ -59,6 +59,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--dialst
    sidebar has no panel (no Dialstudio on the page yet, or every Subject archived). */
 .dialstudio-sidebar-header { display: flex; justify-content: flex-end; padding: 8px 8px 0; }
 .dialstudio-sidebar-header:empty { display: none; }
+/* The sidebar grows from the right edge when the initials arrive. Its
+   contents keep the document's reading order. The fallback collapse button
+   sits where the title bar will put it, outside the panel's flow. */
+@media (min-width: 621px) {
+  .dialstudio-sidebar { direction: rtl; }
+  .dialstudio-sidebar > * { direction: ltr; }
+}
+.dialstudio-sidebar-header { position: absolute; top: 0; right: 0; z-index: 5; }
+.dialstudio-sidebar-content:empty { padding: 0; }
+.dialstudio-sidebar-content:has(.dialstudio-sidebar-note) { padding-top: 34px; }
+/* The standalone writer connects asynchronously. Leave Save its square
+   and the toolbar gap until the connection resolves. */
+.dialstudio-sidebar[data-writer] [data-action="copy"]:first-child {
+  margin-left: calc(var(--dial-row-height) + 4px);
+}
 .dialstudio-sidebar-content { padding: 0 8px 8px; }
 .dialstudio-collapse-slot { display: contents; }
 /* The title bar's tools are square; the collapse button goes to the right end. */
@@ -158,6 +173,9 @@ export function workbenchHtml(base: string): string {
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="${attr(dir + WORKBENCH_STYLES)}">
 <style>${LAYOUT}${variantsStyles}</style>
+<!-- Start decoding the workbench faces before the asynchronous Studio manifest
+     and stage decide which weights are visible. -->
+<script>for (const face of document.fonts) face.load()</script>
 <script type="module" src="${attr(dir + WORKBENCH_SCRIPT)}"></script>
 </head>
 <body>
