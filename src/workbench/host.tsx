@@ -6,6 +6,7 @@
 import { bindStage, releaseStage } from './forward';
 import { bindVariants } from './stage-variants';
 import { mountStudio } from './studio';
+import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { listenForShortcuts } from '../shortcut-utils';
 import { SOURCE_WRITER_EVENT } from '../writer/protocol';
@@ -206,6 +207,7 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork, back
       content.textContent = 'A Work must use the same origin as the workbench.';
       return;
     }
+    sidebar.toggleAttribute('data-writer', Boolean((win as Window & { DIALKIT_WRITER?: unknown }).DIALKIT_WRITER));
     if (back) win.addEventListener('keydown', escape);
     if (stage.hasAttribute('data-dialstudio-snapshot')) return;
     markStage();
@@ -241,12 +243,16 @@ function mountPage(container: HTMLElement, base: string, work?: StudioWork, back
       relayWriter();
       // The page's own DialRoot draws nothing in the stage, so these are the only shortcut listeners there.
       stopShortcuts = listenForShortcuts(win);
-      root = createRoot(content);
+      const sidebarRoot = createRoot(content);
+      root = sidebarRoot;
       // Older vendored builds can support Seed selection without read-only rendering.
       if (typeof DialStore.getSeeds === 'function' && typeof DialStore.renderVariant === 'function') {
         variants = bindVariants(stage, stageArea, tools, DialStore);
       }
-      root.render(<WorkbenchSidebar playbar={stagePlaybar} collapse={collapse} onSubject={variants?.choose} />);
+      // Commit the initials and the Variants strip at the same stage width.
+      flushSync(() => sidebarRoot.render(
+        <WorkbenchSidebar playbar={stagePlaybar} collapse={collapse} onSubject={variants?.choose} />
+      ));
     };
     relayWriter();
     bind();

@@ -25,3 +25,5 @@ The five default triage labels, unchanged. See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+Run `npm run test:ui:gates` for the built workbench browser gates. They fail closed on missing metrics, browser errors or any shift above `CLS = 0`.
