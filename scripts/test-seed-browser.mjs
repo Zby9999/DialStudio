@@ -401,7 +401,7 @@ try {
   listPrint();
   vite = await createServer({ root: project, configFile: false, logLevel: 'error',
     server: { host: '127.0.0.1', port: 0 }, plugins: [dialkit()],
-    resolve: { alias: [{ find: /^dialstudio$/, replacement: path.join(root, 'dist/index.js') }] },
+    resolve: { alias: [{ find: /^mallestudio$/, replacement: path.join(root, 'dist/index.js') }] },
   });
   await vite.listen();
   const address = vite.resolvedUrls.local[0] + '__dialstudio';

@@ -1,12 +1,12 @@
 // Run after npm run build. Next.js (Ticket #19): scripts/fixtures/next-host, a minimal App Router app whose
-// next.config wraps its config in withDialKit (dialstudio/next), run with `next dev` (Turbopack) and driven
+// next.config wraps its config in withDialKit (mallestudio/next), run with `next dev` (Turbopack) and driven
 // headlessly. withDialKit starts the dev proxy beside `next dev`; through it the workbench works, a drag is
-// kept in dialstudio/, `dialstudio set` reaches the running page, and the Subject file is the same text as
+// kept in dialstudio/, `mallestudio set` reaches the running page, and the Subject file is the same text as
 // on Vite and bundler-free sites (scripts/lib/host-checks.mjs). Next's hot updates pass through the proxy.
 //
 // The app's own dependencies (next, react, motion; pinned in its package-lock.json) are installed once into
 // .test-projects/next-host/node_modules, which needs the network the first time; the built package is
-// copied in beside them as node_modules/dialstudio on every run.
+// copied in beside them as node_modules/mallestudio on every run.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

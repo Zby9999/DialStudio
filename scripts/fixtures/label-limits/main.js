@@ -4,8 +4,8 @@
 // label, in the code, is not English (Ticket #64), so the page reports that too.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit } from 'mallestudio';
+import 'mallestudio/styles.css';
 
 function App() {
   const hero = useDialKit('Hero', {

@@ -16,6 +16,8 @@ The [test suite](../scripts/test-benchmark-speed.mjs) runs one repetition. A wro
 
 ## Individual requests on 2026-12-13
 
+The recorded run predates the `mallestudio` package rename. New traces count one more token for the CLI name in each tool request.
+
 Node v24.21.0 on darwin arm64 (Apple M2 Pro) · 21 runs per task · `o200k_base`
 
 Each triple gives **calls / tool tokens / milliseconds**. Each ratio divides the upstream total by the Dialstudio total. Above 1× favors Dialstudio. A category sums ten independent requests and the median time of each one.
@@ -73,7 +75,7 @@ This additional request changes Hero, Background, CTA, Card, Banner and Panel to
 
 | Workflow | Calls / tokens / median ms | p95 ms | Time ratio | Repetitions above 10× |
 | --- | ---: | ---: | ---: | ---: |
-| dialstudio | 1 / 97 / 34.182 | 36.05 | — | — |
+| Dialstudio | 1 / 97 / 34.182 | 36.05 | — | — |
 | 2.2.1 | 12 / 2125 / 325.331 | 330.69 | 9.518× | 2 / 21 |
 | 2.3.0 | 12 / 2125 / 325.393 | 332.83 | 9.519× | 2 / 21 |
 | 2.2.1 grouped | 2 / 2464 / 54.419 | 57.34 | 1.592× | 0 / 21 |
@@ -83,7 +85,7 @@ The speedup with separate file calls varies between runs. Giving the upstream to
 
 ## Persistence and other checks
 
-All ten value changes persisted with **zero extra agent calls**. Reopening the files showed unchanged defaults and source. When the user chooses **Save changes** in the sidebar, the [browser test](../scripts/test-save-browser.mjs) verifies the source and defaults update with zero agent commands. Asking an agent to perform [Save](../GLOSSARY.md) explicitly took one `dialstudio save hero` call. The source default became 64 and the current value stayed at 64.
+All ten value changes persisted with **zero extra agent calls**. Reopening the files showed unchanged defaults and source. When the user chooses **Save changes** in the sidebar, the [browser test](../scripts/test-save-browser.mjs) verifies the source and defaults update with zero agent commands. Asking an agent to perform [Save](../GLOSSARY.md) explicitly took one `mallestudio save hero` call. The source default became 64 and the current value stayed at 64.
 
 Separate probes cover a locked pair, an archived Subject that remains archived after a change, and a rejected out-of-range edit that leaves the project untouched. A [bundler-free site](../scripts/fixtures/vanilla-host) with vendored scripts and no package manifest exercises `DialKit.createDialKit` directly. The probe adds a blur slider, wires it into the page, sets it by label and moves it to a Section, keeping the tuned size and original defaults. The [browser test](../scripts/test-cli-add-browser.mjs) also adds a control while the native site is running. The [undo browser test](../scripts/test-undo-browser.mjs) checks one multi-Subject batch, redo, rapid independent commands and a file edit during a drag. These checks have no matched offline baseline and contribute no ratios.
 

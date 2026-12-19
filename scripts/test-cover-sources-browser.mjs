@@ -28,9 +28,9 @@ for (const host of ['optimized', 'forwarded', 'worker', 'vite-style', 'proxy-sty
   const hero = id => file('dialstudio/works/' + id + '/hero.json');
   const works = ['one', 'two'].map(id => ({ id, title: id, url: '/' + id + '.html?print=1#top' }));
   fs.cpSync(path.join(import.meta.dirname, 'fixtures/vanilla-host'), project, { recursive: true });
-  fs.mkdirSync(file('vendor/dialstudio'), { recursive: true });
+  fs.mkdirSync(file('vendor/mallestudio'), { recursive: true });
   for (const asset of ['browser.global.js', 'styles.css']) {
-    fs.copyFileSync(path.join(root, 'dist/vanilla', asset), file('vendor/dialstudio/' + asset));
+    fs.copyFileSync(path.join(root, 'dist/vanilla', asset), file('vendor/mallestudio/' + asset));
   }
   const ink = green => fs.writeFileSync(file('ink.js'), 'self.green = ' + green + ';');
   ink(72);

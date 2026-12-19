@@ -1,4 +1,4 @@
-import { useDialKit } from 'dialstudio';
+import { useDialKit } from 'mallestudio';
 
 // A glass settings panel whose look has been tuned in detail: its 外观 Section is full.
 export function Panel() {

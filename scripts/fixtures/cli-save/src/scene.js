@@ -1,4 +1,4 @@
-import { createDialKit, createDialRoot } from 'dialstudio/vanilla';
+import { createDialKit, createDialRoot } from 'mallestudio/vanilla';
 
 const scene = createDialKit('Scene', {
   blur: [4, 0, 20],

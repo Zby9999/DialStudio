@@ -1,5 +1,5 @@
 // Run after npm run build. Organizing from the command line against a running page (Ticket #10): a Vite dev server
-// with dialstudio/vite serves a copy of scripts/fixtures/structure, open in the workbench, driven headlessly.
+// with mallestudio/vite serves a copy of scripts/fixtures/structure, open in the workbench, driven headlessly.
 // `move`, `label`, `hint` and `section --rename` change the sidebar at once, with no reload, no hot update and no
 // value changed; a Section set to start collapsed (`section --collapsed`) starts closed in the sidebar, React and
 // vanilla, and `--expanded` brings back the default, open.
@@ -31,11 +31,11 @@ const server = await createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
-      { find: /^dialstudio\/vanilla$/, replacement: dist('vanilla/index.js') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
+      { find: /^mallestudio\/vanilla$/, replacement: dist('vanilla/index.js') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
 });
@@ -44,7 +44,7 @@ const base = server.resolvedUrls.local[0];
 
 function dialstudio(...args) {
   const result = spawnSync(process.execPath, [cli, ...args], { cwd: project, encoding: 'utf8' });
-  assert.equal(result.status, 0, `dialstudio ${args.join(' ')} succeeds (${result.stderr})`);
+  assert.equal(result.status, 0, `mallestudio ${args.join(' ')} succeeds (${result.stderr})`);
   return result.stdout;
 }
 async function until(check, message, timeout = 10_000) {

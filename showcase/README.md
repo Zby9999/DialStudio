@@ -47,7 +47,7 @@ The timeline dock at the bottom of the stage (`Intro`) animates the card and the
 | Hint on hover | Card / 尺寸形状 (大小), Card / 摆放 (位置), Card / 外观 (底色, 翻面), Card / 动效, Caption / 文字 (备注), Grid / 布局 (间距), Grid / 内边距, Grid / 方块 (深浅差), Grid / 按钮组 (复原), Backdrop / 网点 (大小) |
 | A Section that starts collapsed | Card / 阴影 |
 | Two Subjects with the same initial (#12) | Card and Caption: the initials bar shows "Car" and "Cap" |
-| An archived Subject (#13) | Backdrop: `structure.archived` is `true` in its file, so it is in neither the initials bar nor the sidebar, yet its values still draw the dots. The sidebar has no archive or restore button (#77): `dialstudio restore backdrop` brings it back, `dialstudio archive <subject>` archives one |
+| An archived Subject (#13) | Backdrop: `structure.archived` is `true` in its file, so it is in neither the initials bar nor the sidebar, yet its values still draw the dots. The sidebar has no archive or restore button (#77): `mallestudio restore backdrop` brings it back, `mallestudio archive <subject>` archives one |
 | The workbench's own look (#50) | Appearance |
 | A page with one Subject (no initials bar) | `lone.html`, Subject Single |
 | Play bar as a clock (#24) | `playbar.html`, Subject Orbit |
@@ -56,11 +56,11 @@ The timeline dock at the bottom of the stage (`Intro`) animates the card and the
 | Fixed stage aspect (#18) | `poster.html`, Subject Poster |
 | Timeline dock | The main page, `Intro` |
 
-Sections, labels, hints and "starts collapsed" are data, written to `dialstudio/works/default/<key>.json` with the `dialstudio` command (`move`, `label`, `hint`, `section`, `add … action`, `archive`), never by hand (ADR 0003). Current values are kept there too and committed to git, as in a product (ADR 0002).
+Sections, labels, hints and "starts collapsed" are data, written to `dialstudio/works/default/<key>.json` with the `mallestudio` command (`move`, `label`, `hint`, `section`, `add … action`, `archive`), never by hand (ADR 0003). Current values are kept there too and committed to git, as in a product (ADR 0002).
 
 ## The workbench and the other pages
 
-The initials bar beside the sidebar has a button per Subject; clicking one switches the Subject the sidebar shows, hovering shows the full label, and the choice survives a reload (kept in the host page's `localStorage`, key `dialstudio.workbench.subject`). The top bar's "One Subject only" opens `lone.html`, which has a single Subject, so the initials bar is not shown; going back brings the bar back as the page changes.
+The initials bar beside the sidebar has a button per Subject; clicking one switches the Subject the sidebar shows, hovering shows the full label, and the choice survives a reload (kept in the host page's `localStorage`, key `mallestudio.workbench.subject`). The top bar's "One Subject only" opens `lone.html`, which has a single Subject, so the initials bar is not shown; going back brings the bar back as the page changes.
 
 "Play bar: scrub" opens `playbar.html`: the page renders at the time the play bar gives it (`usePlaybar`), and the bar at the bottom of the stage plays, pauses, replays, scrubs and jumps on click; Space and the arrow keys work too. "Play bar: replay only" opens `replay.html`: the page is a CSS animation that gives only a replay callback (`usePlaybarReplay`), so there is no play bar, only a replay button in the title bar.
 

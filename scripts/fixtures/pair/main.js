@@ -1,8 +1,8 @@
 // A Vite + React page for test-pair-browser.mjs, opened in the workbench. The component reads each value of a pair by its own key.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit } from 'mallestudio';
+import 'mallestudio/styles.css';
 import { CONFIG } from './config.js';
 
 function Box() {

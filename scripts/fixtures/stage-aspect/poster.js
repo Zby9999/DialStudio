@@ -2,8 +2,8 @@
 // `window.__setAspect(next)` changes the declaration (null: none) and `window.__setClock(true)` adds a play bar.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit, usePlaybar, useStageAspect } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit, usePlaybar, useStageAspect } from 'mallestudio';
+import 'mallestudio/styles.css';
 
 const params = new URLSearchParams(location.search);
 window.__load = Math.random();

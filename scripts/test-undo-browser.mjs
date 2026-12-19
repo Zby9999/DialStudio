@@ -1,8 +1,8 @@
 // Run after npm run build. Undo and redo (Ticket #16). A Vite page (scripts/fixtures/undo) in the workbench declares two
 // Subjects: hero (two sliders, a text field, a toggle) and box (a locked pair). Driven headlessly with a real pointer and
 // real keys. Checks: after a drag, Cmd+Z takes the value back to where it was before the drag in one press, and the
-// value is kept in the Subject file; Cmd+Shift+Z brings it back; a value an agent set with `dialstudio set` is undone
-// too; a drag on a locked pair, which moves both values, is one step; the reset button and a color token choice are one step each, as is one `dialstudio set` however many Subjects it changes; the keys work with
+// value is kept in the Subject file; Cmd+Shift+Z brings it back; a value an agent set with `mallestudio set` is undone
+// too; a drag on a locked pair, which moves both values, is one step; the reset button and a color token choice are one step each, as is one `mallestudio set` however many Subjects it changes; the keys work with
 // focus in the sidebar and in the stage, and a text field keeps its own undo.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
 import assert from 'node:assert/strict';
@@ -34,9 +34,9 @@ const server = await createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
 });
@@ -45,7 +45,7 @@ const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
 
 function dialstudio(...args) {
   const result = spawnSync(process.execPath, [cli, ...args], { cwd: project, encoding: 'utf8' });
-  assert.equal(result.status, 0, `dialstudio ${args.join(' ')} succeeds (${result.stderr})`);
+  assert.equal(result.status, 0, `mallestudio ${args.join(' ')} succeeds (${result.stderr})`);
   return result.stdout;
 }
 async function until(check, message, timeout = 5000) {
@@ -258,7 +258,7 @@ try {
   await undo();
   await until(async () => (await values('hero')).tint === '#ff0000' && (await values('hero')).size === startSize, 'a third reaches the step before them');
 
-  // 10. One `dialstudio set` that changes two Subjects is one step: one Cmd+Z takes both back, one Cmd+Shift+Z redoes both.
+  // 10. One `mallestudio set` that changes two Subjects is one step: one Cmd+Z takes both back, one Cmd+Shift+Z redoes both.
   // Two commands run straight after each other (as with `&&`) are two steps.
   await page.waitForTimeout(300);
   const heroBefore = (await values('hero')).gap;

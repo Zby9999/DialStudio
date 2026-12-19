@@ -1,5 +1,5 @@
-// `dialstudio list|get|set`: read and change current values (Ticket #7); `dialstudio add` (src/cli/add.ts, Ticket #9);
-// `dialstudio save` (src/cli/save.ts, Ticket #15) makes current values the code's defaults. Output is short, one line per
+// `mallestudio list|get|set`: read and change current values (Ticket #7); `mallestudio add` (src/cli/add.ts, Ticket #9);
+// `mallestudio save` (src/cli/save.ts, Ticket #15) makes current values the code's defaults. Output is short, one line per
 // control, so an agent reads a whole answer in one go; `--json` gives the same structured.
 //
 // `set` writes the Subject's file. When the page is running, its dev server sees the file change and pushes
@@ -24,12 +24,12 @@ export const COMMANDS = [...FILE_COMMANDS, 'variants', 'batch', 'add', 'copy', .
 export async function commandUsage() {
   const { ADD_USAGE, COPY_USAGE } = await import('./add');
   const { SAVE_USAGE } = await import('./save');
-  return `  dialstudio list [--brief] [<text>] [--json]       every Subject, Section and control: key "label" = value (default) type and range;
+  return `  mallestudio list [--brief] [<text>] [--json]       every Subject, Section and control: key "label" = value (default) type and range;
                                                     --brief keeps the structure for a tidy check and omits current values
                                                     <text> keeps the ones whose label, key or Section contains it
-  dialstudio get <subject[.control]>... [--json]    current and default values
-  dialstudio set <subject.control> <value>...       change values (all or none) by key or exact <subject:label>
-  dialstudio batch '<JSON array of commands>'       list, get, set, move, label, hint and section together. Each command
+  mallestudio get <subject[.control]>... [--json]    current and default values
+  mallestudio set <subject.control> <value>...       change values (all or none) by key or exact <subject:label>
+  mallestudio batch '<JSON array of commands>'       list, get, set, move, label, hint and section together. Each command
                                                     is an array of strings. Check all steps before writing any file.
 ${VARIANTS_USAGE}
 ${ADD_USAGE}
@@ -41,7 +41,7 @@ ${SAVE_USAGE}
 ${DISCARD_USAGE}
   options: --root <project> (default: the nearest folder with dialstudio/works or dialstudio/studio.json)
            --work <id> (required when the Studio has no "default" Work; put it on batch itself)
-           -- ends global options (e.g. dialstudio set -- hero.title --work=night)`;
+           -- ends global options (e.g. mallestudio set -- hero.title --work=night)`;
 }
 
 export type CommandResult = { code: number; out: string; err: string };
@@ -207,7 +207,7 @@ function list(subjects: Subject[], args: string[], json: boolean, brief: boolean
 }
 
 function get(subjects: Subject[], args: string[], json: boolean): string {
-  if (!args.length) throw new CommandError('get needs <subject> or <subject.control>; see: dialstudio list', 2);
+  if (!args.length) throw new CommandError('get needs <subject> or <subject.control>; see: mallestudio list', 2);
   const lines: string[] = [];
   const items: unknown[] = [];
   for (const name of args) {
@@ -238,11 +238,11 @@ function resolveSetControl(subjects: Subject[], name: string): { subject: Subjec
     throw new CommandError(`${subject.key} has multiple controls labelled ${JSON.stringify(label)} (use a key: ${paths})`);
   }
   const reason = subject.retired.some((control) => control.label === label) ? 'only retired values' : 'no control';
-  throw new CommandError(`${subject.key} has ${reason} labelled ${JSON.stringify(label)} (see: dialstudio list ${subject.key})`);
+  throw new CommandError(`${subject.key} has ${reason} labelled ${JSON.stringify(label)} (see: mallestudio list ${subject.key})`);
 }
 
 function set(subjects: Subject[], args: string[], json: boolean, stage: StageSubjectEdit): string {
-  const usage = 'usage: dialstudio set <subject.control> <value> [<subject.control> <value>...]';
+  const usage = 'usage: mallestudio set <subject.control> <value> [<subject.control> <value>...]';
   if (!args.length) throw new CommandError(usage, 2);
   if (args.length % 2) throw new CommandError(`${args[args.length - 1]} has no value; ${usage}`, 2);
   // Check everything before writing anything.
@@ -336,7 +336,7 @@ function keepPairsLocked(subject: Subject, values: Record<string, Control['value
     const path = (key: string) => `${subject.key}.${key}`;
     if (a in values && b in values) {
       if (!sameJson(values[a], values[b])) {
-        throw new CommandError(`${pair.path} is locked, so ${path(a)} and ${path(b)} stay equal; give them one value, or unlock first: dialstudio set ${pair.path} unlocked`);
+        throw new CommandError(`${pair.path} is locked, so ${path(a)} and ${path(b)} stay equal; give them one value, or unlock first: mallestudio set ${pair.path} unlocked`);
       }
     } else if (a in values || b in values) {
       const [from, to] = a in values ? [a, b] : [b, a];

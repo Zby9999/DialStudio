@@ -33,7 +33,7 @@ async function until(check, message, timeout = 5000) {
 
 function dialstudio(copy, ...args) {
   const result = spawnSync(process.execPath, [cli, ...args, '--root', copy.showcase], { encoding: 'utf8' });
-  assert.equal(result.status, 0, `dialstudio ${args.join(' ')}: ${result.stderr}`);
+  assert.equal(result.status, 0, `mallestudio ${args.join(' ')}: ${result.stderr}`);
 }
 
 let passed = 0;

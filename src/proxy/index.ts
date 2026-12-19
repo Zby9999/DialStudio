@@ -2,12 +2,12 @@
 // not Vite. One small HTTP server on this computer that
 //   - serves the workbench's host page at /__dialstudio, the same files the Vite plugin serves;
 //   - keeps every Subject's file under `dialstudio/` (../vite/subject-files.ts, shared with Vite): pages
-//     write through it and hear about changes made elsewhere (`dialstudio set`, a person, git) through it;
+//     write through it and hear about changes made elsewhere (`mallestudio set`, a person, git) through it;
 //   - puts the page half of that (client.ts) at the top of every HTML page it passes on;
 //   - and for everything else either forwards the request, WebSocket upgrades included, to the project's
 //     own dev server (Next.js: withDialKit starts it next to `next dev`), or serves the folder's files
-//     itself (a site with no bundler: `dialstudio serve`). Such a site has no hot update, so when one of its
-//     files changes (an edit, or `dialstudio add` declaring a control) its open pages reload (watchServedFiles).
+//     itself (a site with no bundler: `mallestudio serve`). Such a site has no hot update, so when one of its
+//     files changes (an edit, or `mallestudio add` declaring a control) its open pages reload (watchServedFiles).
 // The host page and the page then come from one origin, so the host page reaches the page's store directly.
 //
 // Who may use it: the server listens on loopback only, refuses a peer that is not this computer and a Host
@@ -83,7 +83,7 @@ export function injectionPoint(html: string): number {
 }
 
 export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy> {
-  if (!options.target === !options.serve) throw new Error('dialstudio proxy: give either target or serve');
+  if (!options.target === !options.serve) throw new Error('mallestudio proxy: give either target or serve');
   const logger = options.logger ?? consoleLogger;
   const root = path.resolve(options.root);
   const served = options.serve ? fs.realpathSync(path.resolve(options.serve)) : null;
@@ -174,7 +174,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       return;
     }
     fs.promises.readFile(path.join(distDir(), entry[0])).then((body) => send(200, entry[1], body), (error) => {
-      logger.error(`[dialstudio] couldn't serve the workbench's ${entry[0]}: ${error instanceof Error ? error.message : error}`);
+      logger.error(`[mallestudio] couldn't serve the workbench's ${entry[0]}: ${error instanceof Error ? error.message : error}`);
       res.writeHead(500).end();
     });
   };
@@ -183,7 +183,7 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
   const receiveWrite = (req: http.IncomingMessage, res: http.ServerResponse) => {
     const origin = req.headers.origin;
     if (req.method !== 'POST' || !/^application\/json\b/i.test(req.headers['content-type'] ?? '') || !origin || origin !== `http://${req.headers.host}`) {
-      logger.warn(`[dialstudio] refused a Subject write from ${origin ?? 'a request without an Origin'}`);
+      logger.warn(`[mallestudio] refused a Subject write from ${origin ?? 'a request without an Origin'}`);
       res.writeHead(403).end();
       req.resume();
       return;
@@ -207,26 +207,26 @@ export async function startDevProxy(options: DevProxyOptions): Promise<DevProxy>
       try {
         message = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       } catch {
-        logger.warn('[dialstudio] ignored a Subject write that is not JSON');
+        logger.warn('[mallestudio] ignored a Subject write that is not JSON');
         return;
       }
       const { event, data } = (message ?? {}) as { event?: unknown; data?: unknown };
       const files = studio.forMessage(data);
       if (!files) {
-        logger.warn('[dialstudio] ignored a message for an unknown or unsafe Work');
+        logger.warn('[mallestudio] ignored a message for an unknown or unsafe Work');
         return;
       }
       if (event === SUBJECT_SYNC_EVENT) {
         // The EventSource carries no page id, so the answer goes to every page and only the one it names takes it.
-        answerSubjectSync(files, data, (snapshot) => broadcast(SUBJECT_SNAPSHOT_EVENT, snapshot), (text) => logger.error(`[dialstudio] ${text}`));
+        answerSubjectSync(files, data, (snapshot) => broadcast(SUBJECT_SNAPSHOT_EVENT, snapshot), (text) => logger.error(`[mallestudio] ${text}`));
         return;
       }
       const write = event === SUBJECT_WRITE_EVENT ? parseSubjectWrite(data, files.work) : `unknown event ${JSON.stringify(event)}`;
       if (typeof write === 'string') {
-        logger.warn(`[dialstudio] ignored a Subject write: ${write}`);
+        logger.warn(`[mallestudio] ignored a Subject write: ${write}`);
         return;
       }
-      keepSubjectWrite(files, write, (change) => studio.publish(files.work, change), (text) => logger.error(`[dialstudio] ${text}`));
+      keepSubjectWrite(files, write, (change) => studio.publish(files.work, change), (text) => logger.error(`[mallestudio] ${text}`));
     });
   };
 
@@ -367,7 +367,7 @@ function injectInto(body: NodeJS.ReadableStream & { destroy?(): void }, res: htt
     res.end();
   });
   body.on('error', (error: Error) => {
-    logger.warn(`[dialstudio] a page broke off while passing it on: ${error.message}`);
+    logger.warn(`[mallestudio] a page broke off while passing it on: ${error.message}`);
     res.destroy();
   });
 }
@@ -417,7 +417,7 @@ function forward(req: http.IncomingMessage, res: http.ServerResponse, port: numb
         res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' });
         res.end(`dialstudio: the dev server on port ${port} did not answer (${error.code ?? error.message})\n`);
       } else res.destroy();
-      if (error.code !== 'ECONNRESET') logger.warn(`[dialstudio] could not reach the dev server on port ${port}: ${error.message}`);
+      if (error.code !== 'ECONNRESET') logger.warn(`[mallestudio] could not reach the dev server on port ${port}: ${error.message}`);
     });
     if (prior) {
       const cancel = () => upstream.destroy();
@@ -514,7 +514,7 @@ function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: str
   const stream = fs.createReadStream(file, range);
   res.on('close', () => stream.destroy());
   stream.on('error', (error) => {
-    logger.warn(`[dialstudio] couldn't read ${file}: ${error.message}`);
+    logger.warn(`[mallestudio] couldn't read ${file}: ${error.message}`);
     res.destroy();
   }).pipe(res);
 }
@@ -524,7 +524,7 @@ function serveFile(req: http.IncomingMessage, res: http.ServerResponse, dir: str
  * call `onChange` once a burst of changes settles. Where the platform cannot watch a folder tree, nothing reloads.
  */
 function watchServedFiles(dir: string, studio: string, logger: Logger, onChange: () => void): () => void {
-  const off = (why: string) => logger.warn(`[dialstudio] pages won't reload when the site's files change (${why}); reload them by hand`);
+  const off = (why: string) => logger.warn(`[mallestudio] pages won't reload when the site's files change (${why}); reload them by hand`);
   const skip = [path.resolve(studio), fs.existsSync(studio) ? fs.realpathSync(studio) : null].filter(Boolean) as string[];
   let timer: NodeJS.Timeout | null = null;
   let watcher: fs.FSWatcher | null = null;

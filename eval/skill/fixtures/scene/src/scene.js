@@ -1,4 +1,4 @@
-import { createDialKit, createDialRoot } from 'dialstudio/vanilla';
+import { createDialKit, createDialRoot } from 'mallestudio/vanilla';
 
 // A burst of particles. `draw(t)` renders the frame at `t` seconds from the start, so any moment can be drawn.
 const particles = createDialKit('Particles', {

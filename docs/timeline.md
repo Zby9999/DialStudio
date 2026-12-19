@@ -11,7 +11,7 @@ See the [quick start](../README.md#timeline) for a complete React example. Every
 | React | `useDialTimeline` | `timeline.card.current` | `<DialTimeline />` |
 | Vanilla | `createDialTimeline` | `timeline.values.card.current` | `createDialTimelineRoot()` |
 
-Import from your adapter's entry. Mount one dock to display all registered timelines. Import `dialstudio/styles.css`, or `dialstudio/vanilla/styles.css` for vanilla.
+Import from your adapter's entry. Mount one dock to display all registered timelines. Import `mallestudio/styles.css`, or `mallestudio/vanilla/styles.css` for vanilla.
 
 ```ts
 useDialTimeline(name, config, options);
@@ -37,7 +37,7 @@ Every clip requires `at`, its start time in seconds. Choose one shape:
 - Only `at` and optional `duration` for a timing marker with no animated values.
 
 ```ts
-import type { TimelineConfig } from "dialstudio";
+import type { TimelineConfig } from "mallestudio";
 
 const config = {
   card: {
@@ -80,7 +80,7 @@ When `duration` is omitted, Dialstudio uses the transition's duration or spring 
 Each step becomes a segment in the clip's row. Its `to` values animate from the previous state; unspecified properties hold their previous values.
 
 ```ts
-import type { TimelineConfig } from "dialstudio";
+import type { TimelineConfig } from "mallestudio";
 
 const config = {
   path: {
@@ -103,7 +103,7 @@ Declare every animated property in `from`. Each step can supply its own transiti
 Use `props` when properties need different durations, curves, or delays:
 
 ```ts
-import type { TimelineConfig } from "dialstudio";
+import type { TimelineConfig } from "mallestudio";
 
 const config = {
   float: {
@@ -139,7 +139,7 @@ Click the composite bar to expand the property rows. Drag a property's bar to ed
 Nest clips one level to group them into a collapsible layer. The returned values follow the same nesting:
 
 ```ts
-import type { TimelineConfig } from "dialstudio";
+import type { TimelineConfig } from "mallestudio";
 
 const config = {
   circle: {
@@ -179,7 +179,7 @@ The dock sits at the bottom of the viewport and works independently of the param
 | `visible` | Uncontrolled | Set visibility from the host app |
 | `onVisibilityChange` | — | Receive visibility changes |
 | `defaultOpen` | `true` | Start timeline sections expanded |
-| `productionEnabled` | Development only (vanilla browser build: while `dialstudio serve` serves the page) | Render the editor |
+| `productionEnabled` | Development only (vanilla browser build: while `mallestudio serve` serves the page) | Render the editor |
 
 The toolbar includes play/pause, replay, the version menu, collapse, and icon buttons for **Copy prompt** and, when the [save helper](reference.md#save-changes) is running, **Save changes**. When `DialRoot` is also mounted, its timeline button shows or hides the dock. Visibility does not affect playback. In vanilla, use `dock.setVisible(boolean)` or controlled `dock.update({ visible, onVisibilityChange })`.
 
@@ -210,4 +210,4 @@ Values Save can't write are copied as a prompt for exactly those values, and the
 
 Before removing Dialstudio, replace those sampled bindings with your production animation code. Hiding or removing the dock alone leaves the timeline running. Dialstudio samples springs and Bézier curves for scrubbing; its spring preview is not guaranteed to match every frame of another animation runtime.
 
-`formatClock(seconds, tenths?)` is available from `dialstudio`, `dialstudio/vanilla`, and `dialstudio/timeline` for custom clock displays.
+`formatClock(seconds, tenths?)` is available from `mallestudio`, `mallestudio/vanilla`, and `mallestudio/timeline` for custom clock displays.

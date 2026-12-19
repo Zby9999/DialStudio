@@ -1,7 +1,7 @@
 // Run after npm run build. Retired values on the command line (issue #74), on a copy of scripts/fixtures/cli-save
 // whose card Subject had its size and its padding pair removed from the code: the page moved their tuned values to
-// `retired` in the file. `list` and `get` show them, `set` on one says where it went, `dialstudio discard` deletes
-// them by Subject or by key (and nothing else does), and `dialstudio save` never writes them into the source.
+// `retired` in the file. `list` and `get` show them, `set` on one says where it went, `mallestudio discard` deletes
+// them by Subject or by key (and nothing else does), and `mallestudio save` never writes them into the source.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -44,14 +44,14 @@ function run(args) {
 }
 function ok(args) {
   const result = run(args);
-  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stdout: ${result.out}, stderr: ${result.err})`);
-  assert.equal(result.err, '', `dialstudio ${args.join(' ')} prints nothing to stderr`);
+  assert.equal(result.code, 0, `mallestudio ${args.join(' ')} exits 0 (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.err, '', `mallestudio ${args.join(' ')} prints nothing to stderr`);
   return result.out;
 }
 function fails(args, message, code = 1) {
   const before = fs.readFileSync(cardPath(), 'utf8');
   const result = run(args);
-  assert.equal(result.code, code, `dialstudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.code, code, `mallestudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
   assert.equal(result.err, `error: ${message}\n`);
   assert.equal(fs.readFileSync(cardPath(), 'utf8'), before, 'nothing written');
 }
@@ -93,7 +93,7 @@ try {
   });
 
   test('set on a retired value says it is retired and how to clear it', () => {
-    fails(['set', 'card.size', '50'], 'card.size is retired: its control is no longer in the code. It comes back when the code declares it again; dialstudio discard card.size deletes it');
+    fails(['set', 'card.size', '50'], 'card.size is retired: its control is no longer in the code. It comes back when the code declares it again; mallestudio discard card.size deletes it');
   });
 
   test('discard by key deletes that retired value only, and says so', () => {
@@ -117,7 +117,7 @@ try {
   test('discard refuses a key that is not retired, and needs a name; nothing is written', () => {
     fails(['discard', 'card.visible'], 'card.visible is not retired; retired in card: size, padding, padLeft, padRight');
     fails(['discard', 'card.sise'], 'card.sise is not retired; did you mean card.size?');
-    fails(['discard'], 'usage: dialstudio discard <subject>|<subject.control>...', 2);
+    fails(['discard'], 'usage: mallestudio discard <subject>|<subject.control>...', 2);
     fails(['discard', 'card.size', 'card.nope'], 'card.nope is not retired; retired in card: size, padding, padLeft, padRight');
   });
 

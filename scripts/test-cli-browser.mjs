@@ -1,5 +1,5 @@
-// Run after npm run build. `dialstudio set` against a running page (Ticket #7): a Vite dev server with
-// dialstudio/vite serves scripts/fixtures/cli-live (a React page and a vanilla page), driven headlessly.
+// Run after npm run build. `mallestudio set` against a running page (Ticket #7): a Vite dev server with
+// mallestudio/vite serves scripts/fixtures/cli-live (a React page and a vanilla page), driven headlessly.
 // The command changes the file; the open page shows the new value without a reload or a hot update and
 // highlights that control; a control the user is dragging keeps the user's value.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
@@ -35,11 +35,11 @@ const server = await createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
-      { find: /^dialstudio\/vanilla$/, replacement: dist('vanilla/index.js') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
+      { find: /^mallestudio\/vanilla$/, replacement: dist('vanilla/index.js') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
   build: { rollupOptions: { input: { main: path.join(project, 'index.html'), vanilla: path.join(project, 'vanilla.html') } } },
@@ -49,7 +49,7 @@ const base = server.resolvedUrls.local[0];
 
 function dialstudio(...args) {
   const result = spawnSync(process.execPath, [cli, ...args], { cwd: project, encoding: 'utf8' });
-  assert.equal(result.status, 0, `dialstudio ${args.join(' ')} succeeds (${result.stderr})`);
+  assert.equal(result.status, 0, `mallestudio ${args.join(' ')} succeeds (${result.stderr})`);
   return result.stdout;
 }
 async function until(check, message, timeout = 5000) {

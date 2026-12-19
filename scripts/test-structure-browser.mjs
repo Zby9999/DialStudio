@@ -1,4 +1,4 @@
-// Run after npm run build. Structure is data (Ticket #8, docs/adr/0003): a Vite dev server with dialstudio/vite
+// Run after npm run build. Structure is data (Ticket #8, docs/adr/0003): a Vite dev server with mallestudio/vite
 // serves scripts/fixtures/structure (a React page, a vanilla page and a page of broken declarations), driven
 // headlessly. Sections, labels and hints come from the Subject's file; changing them there changes the sidebar
 // without a reload or a hot update and without touching any value; values are reached by the flat path whatever
@@ -40,11 +40,11 @@ const server = await createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
-      { find: /^dialstudio\/vanilla$/, replacement: dist('vanilla/index.js') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
+      { find: /^mallestudio\/vanilla$/, replacement: dist('vanilla/index.js') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
 });
@@ -205,7 +205,7 @@ try {
     await broken.goto(new URL(`errors.html?case=${name}`, base).href);
     await until(() => thrown.some((text) => expected.test(text)), `${name}: the declaration fails in development, naming where`);
     const error = thrown.find((text) => expected.test(text));
-    assert.ok(error.startsWith('SubjectDeclarationError: [dialstudio] '), `${name}: a SubjectDeclarationError (${error})`);
+    assert.ok(error.startsWith('SubjectDeclarationError: [mallestudio] '), `${name}: a SubjectDeclarationError (${error})`);
     if (name.startsWith('vanilla') || name === 'duplicate-later') assert.match(error, /errors\.js/, `${name}: the stack points at the declaring call`);
     await broken.close();
   }

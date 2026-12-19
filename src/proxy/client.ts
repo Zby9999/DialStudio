@@ -13,7 +13,7 @@ import { WORKBENCH_PATH } from '../workbench/protocol';
 
 export const EVENTS_PATH = `/${WORKBENCH_PATH}/events`;
 export const WRITE_PATH = `/${WORKBENCH_PATH}/write`;
-/** Sent when a served site's own files change (`dialstudio serve` only): the page reloads, as a bundler's dev server would. */
+/** Sent when a served site's own files change (`mallestudio serve` only): the page reloads, as a bundler's dev server would. */
 export const SOURCE_CHANGED_EVENT = 'dialstudio:source-changed';
 
 export function proxyClientCode(subjects: Record<string, string>): string {
@@ -47,7 +47,7 @@ const channel = (() => {
     cache: 'no-store',
     keepalive: body.length < 60000,
   }).then(response => {
-    if (response.status === 413) console.error('[dialstudio] This selection is too large for the proxy. Changes were not saved.');
+    if (response.status === 413) console.error('[mallestudio] This selection is too large for the proxy. Changes were not saved.');
   }, () => {});
   return {
     send(event, data) {

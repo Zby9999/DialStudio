@@ -1,5 +1,5 @@
-// The build side of current values in production (Ticket #20, ./values.ts): what dialstudio/vite and withDialKit
-// (dialstudio/next) put in a production build. Node and browser alike: no store, no DOM.
+// The build side of current values in production (Ticket #20, ./values.ts): what mallestudio/vite and withDialKit
+// (mallestudio/next) put in a production build. Node and browser alike: no store, no DOM.
 
 /** The environment variable the build sets to the production payload; the bundler replaces it with the text. */
 export const PRODUCTION_VALUES_ENV = 'DIALSTUDIO_VALUES';

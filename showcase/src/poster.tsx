@@ -3,8 +3,8 @@
 // out in viewport units, so it scales with the stage. Opened directly, the page fills the window as any page does.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit, useStageAspect } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit, useStageAspect } from 'mallestudio';
+import 'mallestudio/styles.css';
 import './showcase.css';
 import { useKeptAppearance } from './use-appearance';
 

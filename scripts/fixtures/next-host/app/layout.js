@@ -1,4 +1,4 @@
-import 'dialstudio/styles.css';
+import 'mallestudio/styles.css';
 
 export const metadata = { title: 'Next.js fixture' };
 

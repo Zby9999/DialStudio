@@ -1,4 +1,4 @@
-// Run after npm run build. `dialstudio migrate` on what migrating three real projects from scratch still left to do
+// Run after npm run build. `mallestudio migrate` on what migrating three real projects from scratch still left to do
 // by hand (issue #100; scripts/fixtures/migrate-gaps, synthetic): English keys written beside each label in a spec the
 // config is built from at run time, an action keyed by a playback name the page would refuse, DialRoot's `theme` and
 // `versions` (gone in Dialstudio), a DialKit page that is a link to a file outside the project, one call declaring a

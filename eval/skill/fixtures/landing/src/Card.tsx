@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDialKit } from 'dialstudio';
+import { useDialKit } from 'mallestudio';
 
 // A feature card that flips over (a CSS animation) when clicked.
 export function Card() {

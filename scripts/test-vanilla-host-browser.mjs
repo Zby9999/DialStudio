@@ -1,6 +1,6 @@
 // Run after npm run build. A site with no bundler (Ticket #19): scripts/fixtures/vanilla-host, plain HTML and
-// scripts with the vendored vanilla browser build and no package.json, served by `dialstudio serve` (the dev
-// proxy in src/proxy) and driven headlessly. The workbench works, a drag is kept in dialstudio/, `dialstudio
+// scripts with the vendored vanilla browser build and no package.json, served by `mallestudio serve` (the dev
+// proxy in src/proxy) and driven headlessly. The workbench works, a drag is kept in dialstudio/, `mallestudio
 // set` reaches the running page, and the Subject file is the same text as on Vite and Next.js
 // (scripts/lib/host-checks.mjs). Also: what the server refuses.
 // DIALKIT_PLAYWRIGHT may point to an existing Playwright installation.
@@ -22,7 +22,7 @@ const scratch = path.join(root, '.test-projects');
 fs.mkdirSync(scratch, { recursive: true });
 const project = fs.mkdtempSync(path.join(scratch, 'vanilla-host-'));
 fs.cpSync(path.join(root, 'scripts/fixtures/vanilla-host'), project, { recursive: true });
-const vendor = path.join(project, 'vendor/dialstudio');
+const vendor = path.join(project, 'vendor/mallestudio');
 fs.mkdirSync(vendor, { recursive: true });
 fs.copyFileSync(path.join(root, 'dist/vanilla/browser.global.js'), path.join(vendor, 'browser.global.js'));
 fs.copyFileSync(path.join(root, 'dist/vanilla/styles.css'), path.join(vendor, 'styles.css'));
@@ -62,7 +62,7 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const start = Date.now();
   while (!/Workbench: (\S+)/.test(output)) {
-    if (server.exitCode !== null || Date.now() - start > 10_000) assert.fail(`dialstudio serve did not start:\n${output}`);
+    if (server.exitCode !== null || Date.now() - start > 10_000) assert.fail(`mallestudio serve did not start:\n${output}`);
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   const workbench = /Workbench: (\S+)/.exec(output)[1];
@@ -99,7 +99,7 @@ try {
 
   writer = await startWriter({ root: project, origin, token: false });
   await checkAliasChange(bench, origin, writer.port);
-  console.log(`Bundler-free site: dialstudio serve gives the workbench and Subject files; a drag is kept, set reaches the page in ${latency} ms without a reload, values survive a reload, the file matches the other hosts, foreign requests are refused`);
+  console.log(`Bundler-free site: mallestudio serve gives the workbench and Subject files; a drag is kept, set reaches the page in ${latency} ms without a reload, values survive a reload, the file matches the other hosts, foreign requests are refused`);
 } finally {
   await browser?.close();
   await writer?.close();

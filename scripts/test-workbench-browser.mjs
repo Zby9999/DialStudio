@@ -1,5 +1,5 @@
 // Run after npm run build. The workbench (docs/adr/0004): a Vite + React page
-// (scripts/fixtures/workbench) on a real dev server with dialstudio/vite, opened at /__dialstudio and
+// (scripts/fixtures/workbench) on a real dev server with mallestudio/vite, opened at /__dialstudio and
 // driven headlessly. The page runs in the stage, a same-origin iframe; the sidebar sits beside it and
 // never covers it. Checks that the stage is the page's real viewport (viewport units, position: fixed,
 // a width breakpoint) with the sidebar in and out, that the sidebar drives the page's one store with no
@@ -32,9 +32,9 @@ const server = await createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
 });

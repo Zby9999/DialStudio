@@ -5,7 +5,7 @@ const externalPackageStorePlugin = {
   name: 'external-package-store',
   setup(build: { onResolve: (options: { filter: RegExp }, callback: () => { path: string; external: boolean }) => void }) {
     build.onResolve({ filter: /^(\.\.?\/)+store\/DialStore$/ }, () => ({
-      path: 'dialstudio/store',
+      path: 'mallestudio/store',
       external: true,
     }));
   },
@@ -103,7 +103,7 @@ export default defineConfig([
     },
     onSuccess: 'node scripts/copy-styles.mjs',
   },
-  // Production entries (Ticket #20): the `production` export condition of `dialstudio` and `dialstudio/vanilla`.
+  // Production entries (Ticket #20): the `production` export condition of `mallestudio` and `mallestudio/vanilla`.
   {
     entry: { index: 'src/production/index.ts', vanilla: 'src/production/vanilla.ts' },
     outDir: 'dist/production',
@@ -131,7 +131,7 @@ export default defineConfig([
   },
   // Save changes, Node side. dist/host holds the source rewriter (with the parser bundled, so users
   // install nothing more), the shared host rules and the standalone writer, once. The entries users
-  // import (dialstudio/vite, dialstudio/next, dialstudio/webpack, dialstudio/writer) and the `dialstudio` CLI are
+  // import (mallestudio/vite, mallestudio/next, mallestudio/webpack, mallestudio/writer) and the `mallestudio` CLI are
   // thin and load it from there (nodeHostExternal). Node only, dev server only.
   {
     entry: { 'host/index': 'src/host/index.ts' },

@@ -11,7 +11,7 @@
     "isolatedModules": true,
     "types": [],
     "baseUrl": ".",
-    "paths": { "dialstudio": ["../dist/index.d.ts"] }
+    "paths": { "mallestudio": ["../dist/index.d.ts"] }
   },
   "include": ["src"]
 }

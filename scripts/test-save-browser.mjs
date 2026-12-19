@@ -1,7 +1,7 @@
-// Run after npm run build. Saving (Ticket #15) against a running page: a Vite dev server with dialstudio/vite serves a
+// Run after npm run build. Saving (Ticket #15) against a running page: a Vite dev server with mallestudio/vite serves a
 // copy of scripts/fixtures/save, open in the workbench, driven headlessly. The page's Subject files start with values
-// off their defaults. Changing values (dragging, `dialstudio set`, a reset, undo) never touches the source. After
-// `dialstudio save`, and after the sidebar's Save changes, each control's default dot sits at its value and the reset
+// off their defaults. Changing values (dragging, `mallestudio set`, a reset, undo) never touches the source. After
+// `mallestudio save`, and after the sidebar's Save changes, each control's default dot sits at its value and the reset
 // buttons are gone, with the values unchanged; the source and the Subject file's `defaults` say the same; a value whose
 // declaration can't be written keeps its default and is reported. React takes the source change as a hot update (as
 // Fast Refresh does: its values never leave what they were), vanilla as a reload.
@@ -38,11 +38,11 @@ const server = await createServer({
   plugins: [dialkit()],
   resolve: {
     alias: [
-      { find: /^dialstudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
-      { find: /^dialstudio\/vanilla$/, replacement: dist('vanilla/index.js') },
-      { find: /^dialstudio\/styles\.css$/, replacement: dist('styles.css') },
-      { find: /^dialstudio\/store$/, replacement: dist('store/index.js') },
-      { find: /^dialstudio$/, replacement: dist('index.js') },
+      { find: /^mallestudio\/vanilla\/styles\.css$/, replacement: dist('vanilla/styles.css') },
+      { find: /^mallestudio\/vanilla$/, replacement: dist('vanilla/index.js') },
+      { find: /^mallestudio\/styles\.css$/, replacement: dist('styles.css') },
+      { find: /^mallestudio\/store$/, replacement: dist('store/index.js') },
+      { find: /^mallestudio$/, replacement: dist('index.js') },
     ],
   },
 });
@@ -121,7 +121,7 @@ try {
   assert.equal(source('card.js'), original('card.js'), 'no change to a value touched the source');
   assert.equal(source('main.js'), original('main.js'));
 
-  // dialstudio save, with the page running: a hot update brings the new defaults; the values never move.
+  // mallestudio save, with the page running: a hot update brings the new defaults; the values never move.
   await store(() => {
     const dial = globalThis[Symbol.for('dialkit.v2.DialStore')];
     window.__seen = [];
@@ -250,7 +250,7 @@ try {
   console.log('Named workbench Save visibly refuses stale source after CLI Add, then saves the drag without losing Add.');
 
   assert.deepEqual(errors, [], 'no page errors');
-  console.log('Save: no value change touches the source; dialstudio save and the sidebar\'s Save changes move the default dots and remove the reset buttons (React hot update, vanilla reload), the file\'s defaults follow, a value that can\'t be saved is reported');
+  console.log('Save: no value change touches the source; mallestudio save and the sidebar\'s Save changes move the default dots and remove the reset buttons (React hot update, vanilla reload), the file\'s defaults follow, a value that can\'t be saved is reported');
 } finally {
   await browser.close();
   await server.close();

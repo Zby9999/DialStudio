@@ -1,19 +1,19 @@
-// `dialstudio discard <subject>|<subject.control>...` (issue #74): delete retired values for good. A retired value is
+// `mallestudio discard <subject>|<subject.control>...` (issue #74): delete retired values for good. A retired value is
 // a tuned value whose control left the code; the page keeps it under `retired` in the Subject's file and puts it back
 // when the code declares the control again. Nothing else deletes one: the command line never does it by itself, and
 // an agent asks the person first. Only `retired` in the file changes.
 import { CommandError, findSubject, nearest, type StageSubjectEdit, type Control, type Json, type Subject } from './subjects';
 
-export const DISCARD_USAGE = `  dialstudio discard <subject>|<subject.control>... delete retired values (tuned values of controls no longer in the
+export const DISCARD_USAGE = `  mallestudio discard <subject>|<subject.control>... delete retired values (tuned values of controls no longer in the
                                                     code) of a Subject, or one by key; they cannot come back after`;
 
 export function discard(subjects: Subject[], args: string[], json: boolean, show: (control: Control) => string, stage: StageSubjectEdit): string {
-  if (!args.length) throw new CommandError('usage: dialstudio discard <subject>|<subject.control>...', 2);
+  if (!args.length) throw new CommandError('usage: mallestudio discard <subject>|<subject.control>...', 2);
   // Check everything before writing anything.
   const chosen = new Map<Subject, Set<string>>();
   const empty: Subject[] = [];
   for (const arg of args) {
-    if (arg.startsWith('--')) throw new CommandError(`unknown option ${arg}; usage: dialstudio discard <subject>|<subject.control>...`, 2);
+    if (arg.startsWith('--')) throw new CommandError(`unknown option ${arg}; usage: mallestudio discard <subject>|<subject.control>...`, 2);
     const dot = arg.indexOf('.');
     const subject = findSubject(subjects, dot < 0 ? arg : arg.slice(0, dot));
     const keys = chosen.get(subject) ?? new Set<string>();

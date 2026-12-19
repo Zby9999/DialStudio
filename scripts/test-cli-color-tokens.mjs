@@ -1,5 +1,5 @@
 // Run after npm run build. Color tokens on the command line (Ticket #23), on a copy of scripts/fixtures/cli-project
-// with no browser open: `dialstudio set` sets a color to one of the page's color tokens by name, keeping the reference
+// with no browser open: `mallestudio set` sets a color to one of the page's color tokens by name, keeping the reference
 // `var(--name)`; the tokens it knows are the ones the page last mirrored into the Subject file
 // (`declared.controls.<key>.tokens`); an unknown name, a page with none, and a file the page never wrote them into are
 // each refused with a line that says why. `list` shows a color's tokens.
@@ -29,16 +29,16 @@ function run(args) {
 }
 function ok(args) {
   const result = run(args);
-  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
-  assert.equal(result.err, '', `dialstudio ${args.join(' ')} prints nothing to stderr`);
+  assert.equal(result.code, 0, `mallestudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
+  assert.equal(result.err, '', `mallestudio ${args.join(' ')} prints nothing to stderr`);
   return result.out;
 }
 function fails(args, message) {
   const before = fs.readFileSync(heroPath, 'utf8');
   const result = run(args);
-  assert.equal(result.code, 1, `dialstudio ${args.join(' ')} exits 1 (stdout: ${result.out}, stderr: ${result.err})`);
-  assert.equal(result.err, `error: ${message}\n`, `dialstudio ${args.join(' ')} says why`);
-  assert.equal(fs.readFileSync(heroPath, 'utf8'), before, `dialstudio ${args.join(' ')} changes nothing`);
+  assert.equal(result.code, 1, `mallestudio ${args.join(' ')} exits 1 (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.err, `error: ${message}\n`, `mallestudio ${args.join(' ')} says why`);
+  assert.equal(fs.readFileSync(heroPath, 'utf8'), before, `mallestudio ${args.join(' ')} changes nothing`);
 }
 
 let passed = 0;

@@ -6,7 +6,7 @@
 // its caption, the tile grid, the backdrop behind them), and each of its Sections is one direction of tuning that
 // thing. Every control acts on its own Subject's thing and nothing else; `data-thing` marks each one, and
 // scripts/test-showcase-browser.mjs holds the page to it. Sections, labels and hints are data, not code
-// (docs/adr/0003): see "structure" in showcase/dialstudio/works/default/*.json, written with the dialstudio command.
+// (docs/adr/0003): see "structure" in showcase/dialstudio/works/default/*.json, written with the mallestudio command.
 import { StrictMode, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -20,8 +20,8 @@ import {
   type DialValue,
   type TimelineConfig,
   type TransitionConfig,
-} from 'dialstudio';
-import 'dialstudio/styles.css';
+} from 'mallestudio';
+import 'mallestudio/styles.css';
 import './showcase.css';
 import { hostDocument } from './theme';
 import { useAppearanceSubject } from './use-appearance';
@@ -103,8 +103,8 @@ const gridConfig = {
 } satisfies SubjectConfig;
 
 // Backdrop: the dot pattern behind everything on the stage. Archived (#13): `"archived": true` in its file keeps it
-// out of the initials bar and the sidebar, yet its values still draw the dots. `dialstudio restore backdrop` brings
-// it back and `dialstudio archive <subject>` archives another; the sidebar has no button for either (#77).
+// out of the initials bar and the sidebar, yet its values still draw the dots. `mallestudio restore backdrop` brings
+// it back and `mallestudio archive <subject>` archives another; the sidebar has no button for either (#77).
 const backdropConfig = {
   dot: [1, 0, 4, 0.5],
   spacing: [20, 8, 48, 1],

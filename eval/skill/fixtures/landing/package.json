@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "scripts": { "dev": "vite" },
-  "dependencies": { "dialstudio": "*", "react": "^18.2.0", "react-dom": "^18.2.0" }
+  "dependencies": { "mallestudio": "*", "react": "^18.2.0", "react-dom": "^18.2.0" }
 }

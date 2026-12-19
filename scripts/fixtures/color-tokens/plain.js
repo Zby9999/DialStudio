@@ -1,6 +1,6 @@
 // A page without color variables on its root: the color control has only its own picker.
-import { createDialKit, createDialRoot } from 'dialstudio/vanilla';
-import 'dialstudio/vanilla/styles.css';
+import { createDialKit, createDialRoot } from 'mallestudio/vanilla';
+import 'mallestudio/vanilla/styles.css';
 import { CONFIG } from './config.js';
 
 const paint = createDialKit('Paint', CONFIG, { id: 'ppaint' });

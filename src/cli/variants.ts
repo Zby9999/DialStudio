@@ -4,14 +4,14 @@ import { isSeed, missingVariantDefault, SEED_RANGE, type SeedRules } from '../se
 import { currentSeed, provisional } from './seed';
 import { CommandError, findSubject, isRecord, sameJson, type Control, type Json, type StageSubjectEdit, type Subject } from './subjects';
 
-export const VARIANTS_USAGE = `  dialstudio variants <subject> [--sample <seed,...>] [--work <id>] [--json]
+export const VARIANTS_USAGE = `  mallestudio variants <subject> [--sample <seed,...>] [--work <id>] [--json]
                                                     inspect rules and sample generated values before page-only derive
-  dialstudio variants <subject> set [--replace] (<key>=<rule>... | --rules '<json>')
+  mallestudio variants <subject> set [--replace] (<key>=<rule>... | --rules '<json>')
                                                     merge by key or replace all. Quote 'size=20..44/2!24,30',
                                                     'mode=day,night', 'visible=*!false' (* uses all choices)
                                                     set --replace --rules '{}' disables all rules, keeping derive
-  dialstudio variants <subject> drop <key>...       remove keys from the effective rules
-  dialstudio variants <subject> clear               remove the override and follow source rules again`;
+  mallestudio variants <subject> drop <key>...       remove keys from the effective rules
+  mallestudio variants <subject> clear               remove the override and follow source rules again`;
 
 export function variantInfo(subject: Subject) {
   const seed = subject.controls.find(c => c.type === 'seed');
@@ -123,7 +123,7 @@ export function variants(subjects: Subject[], args: string[], json: boolean, sta
   if (!name || (action === '--sample' && rest.length !== 1)) throw new CommandError(VARIANTS_USAGE, 2);
   let subject = findSubject(subjects, name);
   let info = variantInfo(subject);
-  if (!info) throw new CommandError(`${name} has no Seed. Use dialstudio add ${name}.pattern seed 0 --label 图案`);
+  if (!info) throw new CommandError(`${name} has no Seed. Use mallestudio add ${name}.pattern seed 0 --label 图案`);
   if (action !== undefined && action !== '--sample') {
     subject = applyRules(subject, info.seedKey, editRules(subject, info.effectiveRules, action, rest), stage);
     info = variantInfo(subject)!;

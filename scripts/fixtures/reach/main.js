@@ -2,8 +2,8 @@
 // Section starts collapsed, so its controls take two clicks.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit } from 'mallestudio';
+import 'mallestudio/styles.css';
 
 const twelve = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`size${i + 1}`, [i, 0, 20, 1]]));
 

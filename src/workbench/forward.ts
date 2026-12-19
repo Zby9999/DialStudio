@@ -40,7 +40,7 @@ export function releaseStage(): void {
 
 function target(name: StoreName): object {
   const store = current[name];
-  if (!store) throw new Error(`[dialstudio] the stage has no ${name} yet`);
+  if (!store) throw new Error(`[mallestudio] the stage has no ${name} yet`);
   return store;
 }
 

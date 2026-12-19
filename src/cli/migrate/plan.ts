@@ -1,4 +1,4 @@
-// The plan of `dialstudio migrate` (issue #32): what each DialKit panel becomes, as a file people and agents edit
+// The plan of `mallestudio migrate` (issue #32): what each DialKit panel becomes, as a file people and agents edit
 // (`dialstudio/migrate-plan.json`). The command fills in what it can work out: Subject keys from panel ids, English
 // keys from the code, Sections from folders, short labels with the full one kept as the hint, a split by meaning
 // where a Subject or a Section would be over capacity (group.ts). What it cannot work out it leaves empty or

@@ -114,7 +114,7 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
         cover.image.src = src;
       } catch (error) {
         if (!stale()) cover.key = undefined;
-        if (worker === current) console.warn('[dialstudio] Could not draw a variant', error);
+        if (worker === current) console.warn('[mallestudio] Could not draw a variant', error);
       }
     }
     busy = false;
@@ -186,7 +186,7 @@ export function variantRenderer(stage: HTMLIFrameElement, tools: HTMLElement, in
         next.stop();
         requested = undefined;
       }
-      console.warn('[dialstudio] Could not preview a variant', error);
+      console.warn('[mallestudio] Could not preview a variant', error);
     });
   }
 

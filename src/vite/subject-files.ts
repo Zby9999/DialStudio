@@ -38,7 +38,7 @@ export interface SubjectFiles {
   /**
    * Keep a Subject's file. Resolves with its compact text, or null when this write needs no immediate broadcast.
    * `base` is what the page believes the file holds (compact text, null for no file). When the file holds
-   * something else, someone wrote it in between (`dialstudio set` mid-drag). If the file already matches the
+   * something else, someone wrote it in between (`mallestudio set` mid-drag). If the file already matches the
    * request, confirm it so the sender can advance its base. Otherwise return the file with `external` for merging.
    */
   write(subject: string, text: string, base?: string | null, beforePublish?: () => void): Promise<{ text: string | null; external: boolean; writtenAt?: number | null } | null>;

@@ -1,4 +1,4 @@
-// `dialstudio` in a production build (Ticket #20): the package's `production` export condition, which Vite, webpack
+// `mallestudio` in a production build (Ticket #20): the package's `production` export condition, which Vite, webpack
 // and Next.js pick for a production build. The hooks and stores are the same as in development and read the
 // current values the build put in (./values.ts); everything that draws the workbench (the floating panel, the
 // timeline dock, the controls, the interface fonts) is left out, so it renders nothing.

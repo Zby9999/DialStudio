@@ -1,4 +1,4 @@
-import { useDialKit } from 'dialstudio';
+import { useDialKit } from 'mallestudio';
 
 // Read by other code too, so a save never replaces these names.
 export const GAP = 8;

@@ -1,7 +1,7 @@
 // The Node half of Save changes in one module: the shared host rules and save (shared.ts), the
 // standalone writer (../writer/server.ts, state.ts, host.ts) and what the browser client and
 // the writer agree on (../writer/protocol.ts). Built once as dist/host/index.{js,cjs}; the
-// Node entries (dialstudio/vite, dialstudio/next, dialstudio/webpack, dialstudio/writer, the CLI) import
+// Node entries (mallestudio/vite, mallestudio/next, mallestudio/webpack, mallestudio/writer, the CLI) import
 // it from there instead of each bundling the parser again (see tsup.config.ts).
 export * from './shared';
 export { createFsHost, type FsHostOptions } from '../writer/host';

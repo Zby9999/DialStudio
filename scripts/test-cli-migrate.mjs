@@ -1,6 +1,6 @@
-// Run after npm run build. `dialstudio migrate` (issue #32) on a copy of a small DialKit project
+// Run after npm run build. `mallestudio migrate` (issue #32) on a copy of a small DialKit project
 // (scripts/fixtures/migrate): a panel with Chinese keys and folders in a literal config, a playback button, and a
-// panel built at run time from a spec, exported with the script `dialstudio migrate --export-script` prints.
+// panel built at run time from a spec, exported with the script `mallestudio migrate --export-script` prints.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -124,8 +124,8 @@ try {
     fillKeys();
     run(['dialkit-export.json', '--write']);
     const code = read('src/Card.tsx');
-    assert.ok(code.includes("import { DialRoot, useDialKit, usePlaybarReplay } from 'dialstudio';"), code);
-    assert.ok(code.includes("import 'dialstudio/styles.css';"), code);
+    assert.ok(code.includes("import { DialRoot, useDialKit, usePlaybarReplay } from 'mallestudio';"), code);
+    assert.ok(code.includes("import 'mallestudio/styles.css';"), code);
     assert.ok(code.includes(`    'Card',
     {
       radius: [12, 0, 40, 1],
@@ -157,8 +157,8 @@ try {
     assert.ok(!out.includes('card-feel.ts'), `a comment that says DialKit is not reported: ${out}`);
     assert.ok(!out.includes('re-opens'), `prose that says dialkit is not reported: ${out}`);
     assert.ok(out.includes('card "Card": 5 controls in 2 Sections') && out.includes('lamp "Lamp": 2 controls in 1 Section'), out);
-    assert.ok(out.includes('package.json: replace the dialkit dependency (dependencies) with dialstudio'), out);
-    assert.equal(read('src/Scene.tsx'), scene.replace('from "dialkit"', 'from "dialstudio"'), 'only the import changes');
+    assert.ok(out.includes('package.json: replace the dialkit dependency (dependencies) with mallestudio'), out);
+    assert.equal(read('src/Scene.tsx'), scene.replace('from "dialkit"', 'from "mallestudio"'), 'only the import changes');
   });
 
   test('--write: a config also read elsewhere is reported and left as it was', () => {
@@ -167,7 +167,7 @@ try {
     const lamp = read('src/Lamp.tsx');
     const out = run(['dialkit-export.json', '--write']).out;
     assert.ok(out.includes("src/Lamp.tsx:9: lamp's config LAMP_DIALS is read elsewhere too (line 14), so it is not changed"), out);
-    assert.equal(read('src/Lamp.tsx'), lamp.replace('from "dialkit"', 'from "dialstudio"'));
+    assert.equal(read('src/Lamp.tsx'), lamp.replace('from "dialkit"', 'from "mallestudio"'));
     assert.deepEqual(subject('lamp').values, { power: 1, mode: 'warm' }, 'its Subject file is written all the same');
   });
 

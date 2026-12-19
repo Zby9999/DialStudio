@@ -1,6 +1,6 @@
 // Run after npm run build. The page's half of the Subject-file bridge (subjectBridgeCode in src/vite/client.ts, the
 // Vite and proxy hosts alike), run in a sandbox with a fake channel to the dev server: when an agent's
-// `dialstudio set` lands while the page's cleanup of a removed control (Ticket #6) is still waiting to be written,
+// `mallestudio set` lands while the page's cleanup of a removed control (Ticket #6) is still waiting to be written,
 // the two are merged and the removed control's value does not come back from the agent's copy of the file, even when
 // the agent set that very control (it is no longer declared, so there is nothing for its value to apply to).
 import assert from 'node:assert/strict';

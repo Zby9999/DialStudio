@@ -166,7 +166,7 @@ export type PanelConfig = {
   kind?: 'timeline';
   /** In development: each label of the Subject over its limit (Ticket #11), to show above its controls. */
   labelErrors?: string[];
-  /** Archived (Ticket #13, `structure.archived` in its file, set by `dialstudio archive`): its values apply, the workbench's sidebar leaves it out. The page never writes it (#77). */
+  /** Archived (Ticket #13, `structure.archived` in its file, set by `mallestudio archive`): its values apply, the workbench's sidebar leaves it out. The page never writes it (#77). */
   archived?: true;
 };
 
@@ -203,7 +203,7 @@ export type SubjectFile = {
   values: Record<string, DialValue>;
   defaults?: Record<string, DialValue>;
   /**
-   * Sections, labels and hints (src/store/structure.ts, docs/adr/0003). Until the `dialstudio` commands for it
+   * Sections, labels and hints (src/store/structure.ts, docs/adr/0003). Until the `mallestudio` commands for it
    * exist (#9, #10), people edit it by hand; the page only reads it, and writes back what it read.
    */
   structure?: unknown;
@@ -227,7 +227,7 @@ type SubjectFileChange = {
 
 /**
  * The page's way to the Subject files of the current work, installed on the page by the dev server's
- * client (`dialstudio/vite`) before any panel registers. The files are the only place current values
+ * client (`mallestudio/vite`) before any panel registers. The files are the only place current values
  * are kept: without a bridge (a production build, a page no dev server serves) values live in memory.
  */
 export interface SubjectFileBridge {
@@ -561,7 +561,7 @@ function isTextConfigValue(value: unknown): value is TextConfig {
 /** Thrown in development when a Subject's declaration breaks a rule of docs/adr/0003. */
 export class SubjectDeclarationError extends Error {
   constructor(message: string) {
-    super(`[dialstudio] ${message}`);
+    super(`[mallestudio] ${message}`);
     this.name = 'SubjectDeclarationError';
   }
 }
@@ -602,7 +602,7 @@ export function checkSubjectDeclaration(call: string, label: unknown, config: Di
     }
     if (hasType(value, 'pad')) throw new SubjectDeclarationError(removedPadMessage(key, control, value as unknown as Record<string, unknown>));
     if (control === '_collapsed' || (isRecord(value) && !isLeafConfigValue(value))) {
-      throw new SubjectDeclarationError(`${key}.${control} is a group of controls in code. Sections are data, not code (docs/adr/0003): declare its controls directly in ${call}, then put them in a Section with dialstudio move ${key}.<control> --section <Section> (it writes "structure" in dialstudio/works/default/${key}.json).`);
+      throw new SubjectDeclarationError(`${key}.${control} is a group of controls in code. Sections are data, not code (docs/adr/0003): declare its controls directly in ${call}, then put them in a Section with mallestudio move ${key}.<control> --section <Section> (it writes "structure" in dialstudio/works/default/${key}.json).`);
     }
     if (isPairConfigValue(value)) checkPairDeclaration(key, control, value, config);
   }
@@ -618,7 +618,7 @@ function removedPadMessage(subject: string, control: string, pad: Record<string,
     return `[${tuple.map((part) => JSON.stringify(part)).join(', ')}]`;
   };
   const [x, y] = [`${control}X`, `${control}Y`];
-  return `${subject}.${control}: the XY pad (type: 'pad') was removed. Use a pair: ${control}: { type: 'pair', of: { ${x}: ${axis(pad.x)}, ${y}: ${axis(pad.y)} } }, read as ${subject}.${x} and ${subject}.${y}. Name the two values with dialstudio label ${subject}.${x} 水平 and dialstudio label ${subject}.${y} 垂直.`;
+  return `${subject}.${control}: the XY pad (type: 'pad') was removed. Use a pair: ${control}: { type: 'pair', of: { ${x}: ${axis(pad.x)}, ${y}: ${axis(pad.y)} } }, read as ${subject}.${x} and ${subject}.${y}. Name the two values with mallestudio label ${subject}.${x} 水平 and mallestudio label ${subject}.${y} 垂直.`;
 }
 
 /** A pair names exactly two values, each a key of its own that nothing else in the Subject uses, over a numeric range. */
@@ -792,7 +792,7 @@ class DialStoreClass {
     const existingPanel = this.panels.get(id);
     if (existingPanel && existingPanel.kind !== options.kind) {
       console.warn(
-        `[dialstudio] Panel id "${id}" cannot be shared by a timeline and a standard panel; ` +
+        `[mallestudio] Panel id "${id}" cannot be shared by a timeline and a standard panel; ` +
         `the most recent registration controls where it renders.`
       );
     }
@@ -2141,7 +2141,7 @@ class DialStoreClass {
     if (isDevDefault && subjectFileBridge() && FILE_KEY.test(id)) {
       const unlabeled = [...declared, ...members].filter((control) => control.type !== 'folder' && control.type !== 'seed' && !arrangement.words.get(control.path)?.label).map((control) => control.path);
       if (unlabeled.length) {
-        warnOnce(`Subject "${id}": ${unlabeled.join(', ')} ${unlabeled.length === 1 ? 'has' : 'have'} no label, so the key is shown. Labels are data (docs/adr/0003): add them with dialstudio label ${id}.<control> <label> ("structure.controls" in ${where}).`);
+        warnOnce(`Subject "${id}": ${unlabeled.join(', ')} ${unlabeled.length === 1 ? 'has' : 'have'} no label, so the key is shown. Labels are data (docs/adr/0003): add them with mallestudio label ${id}.<control> <label> ("structure.controls" in ${where}).`);
       }
     }
     return { controls, controlsByPath: index(controls) };
@@ -2222,7 +2222,7 @@ class DialStoreClass {
 
   /**
    * Undo the last step of value changes on this page (Ticket #16): the user's drags and clicks and an agent's
-   * `dialstudio set` alike, across every Subject. The values put back are kept in the Subject files as any change
+   * `mallestudio set` alike, across every Subject. The values put back are kept in the Subject files as any change
    * is. False when there was nothing to undo.
    */
   undo(): boolean {
@@ -2290,7 +2290,7 @@ class DialStoreClass {
     return this.heldControls.has(`${panelId}\0${path}`);
   }
 
-  /** Controls whose value just came from the Subject's file rather than this page (an agent's `dialstudio set`). */
+  /** Controls whose value just came from the Subject's file rather than this page (an agent's `mallestudio set`). */
   subscribeExternalChanges(listener: (panelId: string, paths: string[]) => void): () => void {
     this.externalChangeListeners.add(listener);
     return () => this.externalChangeListeners.delete(listener);
@@ -2513,7 +2513,7 @@ function declaredSubject(panel: PanelConfig, declared: ControlMeta[], tokens: (n
       if (control.type === 'folder') visit(control.children ?? []);
       else if (control.type !== 'action') {
         controls[control.path] = declaredControl(control);
-        // The tokens it offers, as the page has them now: what `dialstudio set` checks a token against.
+        // The tokens it offers, as the page has them now: what `mallestudio set` checks a token against.
         if (control.type === 'color') controls[control.path].tokens = tokenNames(tokens(control.tokens));
       }
     }

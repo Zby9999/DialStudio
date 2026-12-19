@@ -9,7 +9,7 @@ const baseConfig = JSON.stringify({ transition: { type: 'easing', duration: 0.5,
 const scrollConfig = `Object.fromEntries(Array.from({length:32},(_,i)=>['Test slider '+(i+1),[50,0,100]]))`;
 const config = `({...${baseConfig}, ...(new URLSearchParams(location.search).has('scroll') ? ${scrollConfig} : {})})`;
 const sources = {
-  vanilla: `import {createDialKit,createDialRoot,mountShortcutsMenu} from 'dialstudio/vanilla';
+  vanilla: `import {createDialKit,createDialRoot,mountShortcutsMenu} from 'mallestudio/vanilla';
     const kit=createDialKit('Vanilla',${config},{id:'fixture',defaultCollapsed:true,onAction:action=>{document.querySelector('[data-action]').textContent=action},shortcuts:{radius:{key:'r'}}});
     const app=document.getElementById('app');
     for(const [label,action] of [['Open panel',()=>kit.setOpen(true)],['Close panel',()=>kit.setOpen(false)],['Reset values',()=>kit.resetValues()]]){const button=document.createElement('button');button.textContent=label;button.onclick=action;app.append(button);}
@@ -18,16 +18,16 @@ const sources = {
     kit.subscribe(values=>{output.textContent=JSON.stringify(values);img.src=values.cover;});
     const help=document.createElement('div');help.className='dialkit-root';app.append(help);mountShortcutsMenu(help,{panelId:'fixture'});
     createDialRoot({target:app,position:new URLSearchParams(location.search).get('position')||'bottom-right',mode:new URLSearchParams(location.search).has('inline')?'inline':'popover'});`,
-  react: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DialRoot, ShortcutsMenu, useDialKitController} from 'dialstudio';
+  react: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {DialRoot, ShortcutsMenu, useDialKitController} from 'mallestudio';
     function App(){const kit=useDialKitController('React',${config},{id:'fixture',defaultCollapsed:true,onAction:action=>{document.querySelector('[data-action]').textContent=action},shortcuts:{radius:{key:'r'}}});return <><button onClick={()=>kit.setOpen(true)}>Open panel</button><button onClick={()=>kit.setOpen(false)}>Close panel</button><button onClick={()=>kit.resetValues()}>Reset values</button><output aria-label="Values">{JSON.stringify(kit.values)}</output><img alt="Selected cover" src={kit.values.cover} width="180"/><div className="dialkit-root"><ShortcutsMenu panelId="fixture"/></div><DialRoot position={new URLSearchParams(location.search).get("position") || "bottom-right"} mode={new URLSearchParams(location.search).has('inline') ? 'inline' : 'popover'} productionEnabled/></>};createRoot(document.getElementById('app')).render(<App/>);`,
 };
 for (const [framework, original] of Object.entries(sources)) {
-  const entryName = framework === 'react' ? 'dialstudio' : `dialstudio/${framework}`;
+  const entryName = framework === 'react' ? 'mallestudio' : `mallestudio/${framework}`;
   const extra = `import {DialStore} from '${entryName}'; if(new URLSearchParams(location.search).has('multiple')) DialStore.registerPanel('second','Second panel',{speed:1,...(new URLSearchParams(location.search).has('scroll') ? ${scrollConfig} : {})});`;
   const source = extra + original;
   const entry = resolve(out, `${framework}.tsx`);
   await writeFile(entry, source);
   await build({ entryPoints: [entry], bundle: true, format: 'esm', outfile: resolve(out, `${framework}.js`), conditions: ['browser'], alias: { react: resolve('node_modules/react'), 'react-dom': resolve('node_modules/react-dom') }, define: { 'process.env.NODE_ENV': '"development"' } });
-  await writeFile(resolve(out, `${framework}.html`), `<!doctype html><html><head><meta charset="utf-8"><title>${framework} controls</title><link rel="stylesheet" href="/node_modules/dialstudio/dist/styles.css"><style>*{box-sizing:border-box}body{margin:24px;background:#171717;color:#ddd;font:13px system-ui}#app>button{margin-right:8px}output{display:block;margin:16px 0;max-width:550px;overflow-wrap:anywhere}</style></head><body><output aria-label="Last action" data-action>None</output><div id="app"></div><script type="module" src="./${framework}.js"></script></body></html>`);
+  await writeFile(resolve(out, `${framework}.html`), `<!doctype html><html><head><meta charset="utf-8"><title>${framework} controls</title><link rel="stylesheet" href="/node_modules/mallestudio/dist/styles.css"><style>*{box-sizing:border-box}body{margin:24px;background:#171717;color:#ddd;font:13px system-ui}#app>button{margin-right:8px}output{display:block;margin:16px 0;max-width:550px;overflow-wrap:anywhere}</style></head><body><output aria-label="Last action" data-action>None</output><div id="app"></div><script type="module" src="./${framework}.js"></script></body></html>`);
 }
 console.log('Framework fixtures: /control-fixtures/{react,vanilla}.html');

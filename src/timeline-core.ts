@@ -400,7 +400,7 @@ function collectClipEntries(config: TimelineConfig): ClipParseEntry[] {
   for (const [key, value] of Object.entries(config)) {
     if (key === 'duration') continue;
     if (RESERVED_KEYS.has(key)) {
-      console.warn(`[dialstudio] Timeline key "${key}" collides with a reserved key and was skipped.`);
+      console.warn(`[mallestudio] Timeline key "${key}" collides with a reserved key and was skipped.`);
       continue;
     }
     if (isClipConfig(value)) {
@@ -411,13 +411,13 @@ function collectClipEntries(config: TimelineConfig): ClipParseEntry[] {
           entries.push({ path: `${key}.${childKey}`, childKey, group: key, clip: childClip });
         } else {
           console.warn(
-            `[dialstudio] Timeline clip "${key}.${childKey}" is missing a numeric "at" and was skipped.`
+            `[mallestudio] Timeline clip "${key}.${childKey}" is missing a numeric "at" and was skipped.`
           );
         }
       }
     } else {
       console.warn(
-        `[dialstudio] Timeline entry "${key}" is neither a clip (needs a numeric "at") nor a group of clips and was skipped.`
+        `[mallestudio] Timeline entry "${key}" is neither a clip (needs a numeric "at") nor a group of clips and was skipped.`
       );
     }
   }
@@ -480,11 +480,11 @@ export function parseTimelineConfig(config: TimelineConfig): ParsedTimeline {
     };
     if (raw.props && (raw.steps?.length || raw.from || raw.to)) {
       console.warn(
-        `[dialstudio] Timeline clip "${path}": "props" is mutually exclusive with from/to/steps — using "props".`
+        `[mallestudio] Timeline clip "${path}": "props" is mutually exclusive with from/to/steps — using "props".`
       );
     } else if (raw.steps?.length && raw.to) {
       console.warn(
-        `[dialstudio] Timeline clip "${path}": "to" is ignored when "steps" is present — each leg's "to" defines its targets.`
+        `[mallestudio] Timeline clip "${path}": "to" is ignored when "steps" is present — each leg's "to" defines its targets.`
       );
     }
 
@@ -519,7 +519,7 @@ export function parseTimelineConfig(config: TimelineConfig): ParsedTimeline {
       tracks = [];
       for (const [prop, track] of Object.entries(clip.props)) {
         if (TRACK_RESERVED.has(prop) || /^step\d+$/.test(prop)) {
-          console.warn(`[dialstudio] Timeline property "${prop}" collides with a clip field and was skipped.`);
+          console.warn(`[mallestudio] Timeline property "${prop}" collides with a clip field and was skipped.`);
           continue;
         }
         const trackDuration = defaultTrackDuration(track, defaultCurve);
@@ -535,7 +535,7 @@ export function parseTimelineConfig(config: TimelineConfig): ParsedTimeline {
         const fromValue = track.from ?? (hasTrackSteps ? undefined : track.to);
         if (hasTrackSteps && fromValue === undefined) {
           console.warn(
-            `[dialstudio] Timeline clip "${path}": track "${prop}" has steps but no "from" — declare its starting value.`
+            `[mallestudio] Timeline clip "${path}": track "${prop}" has steps but no "from" — declare its starting value.`
           );
         }
         if (fromValue !== undefined) {
@@ -599,7 +599,7 @@ export function parseTimelineConfig(config: TimelineConfig): ParsedTimeline {
           for (const prop of Object.keys(stepTo)) {
             if (!running || !(prop in running)) {
               console.warn(
-                `[dialstudio] Timeline clip "${path}": property "${prop}" first animates in step ${stepIndex + 1} with no starting value — declare it in "from".`
+                `[mallestudio] Timeline clip "${path}": property "${prop}" first animates in step ${stepIndex + 1} with no starting value — declare it in "from".`
               );
             }
           }

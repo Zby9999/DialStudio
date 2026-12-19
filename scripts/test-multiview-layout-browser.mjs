@@ -64,7 +64,7 @@ async function checkBoard(ratios, viewport = desktop) {
 
 try {
   fs.cpSync(path.join(root, 'scripts/fixtures/vanilla-host'), project, { recursive: true });
-  const vendor = path.join(project, 'vendor/dialstudio');
+  const vendor = path.join(project, 'vendor/mallestudio');
   fs.mkdirSync(vendor, { recursive: true });
   fs.mkdirSync(path.dirname(manifest));
   for (const asset of ['browser.global.js', 'styles.css']) {

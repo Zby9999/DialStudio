@@ -63,7 +63,7 @@ async function exercise(react) {
     }
     server = await createServer({ root: project, configFile: false, logLevel: 'error',
       server: { host: '127.0.0.1', port: 0 }, plugins: [dialkit()],
-      resolve: { alias: [{ find: /^dialstudio$/, replacement: path.join(root, 'dist/index.js') }] },
+      resolve: { alias: [{ find: /^mallestudio$/, replacement: path.join(root, 'dist/index.js') }] },
     });
     await server.listen();
     return server.resolvedUrls.local[0] + '__dialstudio';

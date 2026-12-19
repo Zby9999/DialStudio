@@ -2,7 +2,7 @@
 // chosen Subject's Sections beside it (Ticket #12). A lone Subject gets no bar.
 //
 // Archived Subjects (Ticket #13) are left out of the bar and the sidebar; their values still apply on the page.
-// Archiving and restoring are `dialstudio archive|restore` only (#77, docs/adr/0003): the sidebar has no entry for
+// Archiving and restoring are `mallestudio archive|restore` only (#77, docs/adr/0003): the sidebar has no entry for
 // either. An independent timeline remains accessible even with every Subject archived.
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DialRoot } from '../components/DialRoot';

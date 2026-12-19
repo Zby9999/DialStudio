@@ -1,6 +1,6 @@
 // The clock page in plain JavaScript: createPlaybar calls onTime with the time to draw.
-import { createDialKit, createDialRoot, createPlaybar, createPlaybarReplay } from 'dialstudio/vanilla';
-import 'dialstudio/styles.css';
+import { createDialKit, createDialRoot, createPlaybar, createPlaybarReplay } from 'mallestudio/vanilla';
+import 'mallestudio/styles.css';
 
 const app = document.getElementById('app');
 app.innerHTML = '<output id="time"></output><output id="runs">0</output><div id="ball"></div>';

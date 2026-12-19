@@ -37,7 +37,7 @@ try {
     <div id="root"></div><script type="module" src="/account.tsx"></script>`);
   vite = await createServer({ root: project, configFile: false, logLevel: 'error',
     plugins: [dialkit()], server: { host: '127.0.0.1', port: 0 },
-    resolve: { alias: [{ find: /^dialstudio$/, replacement: path.join(root, 'dist/index.js') }] } });
+    resolve: { alias: [{ find: /^mallestudio$/, replacement: path.join(root, 'dist/index.js') }] } });
   await vite.listen();
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const page = await browser.newPage({ viewport: { width: 1400, height: 960 } });

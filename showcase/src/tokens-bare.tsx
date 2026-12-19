@@ -2,8 +2,8 @@
 // the picker only (Ticket #23). Linked from tokens.html.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKit } from 'mallestudio';
+import 'mallestudio/styles.css';
 import { useKeptAppearance } from './use-appearance';
 
 function Bare() {

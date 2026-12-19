@@ -1,4 +1,4 @@
-// `dialstudio save <subject>... | --all` (Ticket #15): make current values the code's new defaults. Saving is the
+// `mallestudio save <subject>... | --all` (Ticket #15): make current values the code's new defaults. Saving is the
 // one explicit operation that changes defaults (GLOSSARY: Save), and the one use of the source writer (docs/adr/0002):
 // nothing else in Dialstudio writes a default into the source.
 //
@@ -23,7 +23,7 @@ import { lockState } from '../pair';
 import { createFsHost } from '../writer/host';
 import { CommandError, checkUnchanged, findSubject, isRecord, sameJson, writeSubjectChanges, type Control, type Json, type Subject, type Work } from './subjects';
 
-export const SAVE_USAGE = `  dialstudio save <subject>... | --all [--json]     make current values the code's defaults: write them into the
+export const SAVE_USAGE = `  mallestudio save <subject>... | --all [--json]     make current values the code's defaults: write them into the
                                                     source where they are declared; each value that can't be
                                                     written is reported with why (exit code 1)`;
 
@@ -34,12 +34,12 @@ type Report = { subject: string; label: string | null; files: string[]; saved: S
 
 /** The report, and how many values were not saved (the command exits 1 when any were not). */
 export async function save(work: Work, subjects: Subject[], args: string[], json: boolean): Promise<{ out: string; notSaved: number }> {
-  const usage = 'usage: dialstudio save <subject>... | --all';
+  const usage = 'usage: mallestudio save <subject>... | --all';
   const all = args.includes('--all');
   const names = args.filter((arg) => arg !== '--all');
   for (const arg of names) {
     if (arg.startsWith('--')) throw new CommandError(`unknown option ${arg}; ${usage}`, 2);
-    if (arg.includes('.')) throw new CommandError(`save takes Subjects, not controls: a Subject's values are saved together (dialstudio save ${arg.split('.')[0]})`, 2);
+    if (arg.includes('.')) throw new CommandError(`save takes Subjects, not controls: a Subject's values are saved together (mallestudio save ${arg.split('.')[0]})`, 2);
   }
   if (all === names.length > 0) throw new CommandError(names.length ? `name Subjects or --all, not both; ${usage}` : `name the Subjects to save, or --all; ${usage}`, 2);
   const targets = all ? subjects : [...new Set(names)].map((key) => findSubject(subjects, key));
@@ -103,7 +103,7 @@ async function saveSubject(work: Work, subject: Subject): Promise<Report> {
   // A timeline with an id has a Subject file too, but its dock's Save changes is what saves it.
   const timeline = result.site ? null : await timelineSite(host, subject.key);
   if (timeline) {
-    const why = `a timeline (useDialTimeline or createDialTimeline, ${where(timeline.file)}:${timeline.line}): save it with Save changes in the timeline dock; dialstudio save writes Subjects declared with useDialKit or createDialKit`;
+    const why = `a timeline (useDialTimeline or createDialTimeline, ${where(timeline.file)}:${timeline.line}): save it with Save changes in the timeline dock; mallestudio save writes Subjects declared with useDialKit or createDialKit`;
     entries = entries.map((entry) => ({ path: entry.path, status: 'skipped', reason: why }));
     result.site = timeline;
   }

@@ -1,6 +1,6 @@
 // The same with the vanilla adapter: one Subject, one slider.
-import { createDialKit, createDialRoot } from 'dialstudio/vanilla';
-import 'dialstudio/vanilla/styles.css';
+import { createDialKit, createDialRoot } from 'mallestudio/vanilla';
+import 'mallestudio/vanilla/styles.css';
 
 const card = createDialKit('Card', { radius: [12, 0, 48, 1] }, { id: 'card' });
 card.subscribe((values) => { document.getElementById('radius').textContent = String(values.radius); }, true);

@@ -1,4 +1,4 @@
-import { useDialKit } from 'dialstudio';
+import { useDialKit } from 'mallestudio';
 
 // A soft glow behind the page, with a grain texture on top.
 export function Background() {

@@ -399,7 +399,7 @@ try {
     const server = url !== '/react.html' ? await startDevProxy({ root: project, serve: project }) : await createServer({
       root: project, configFile: false, logLevel: 'error', plugins: [dialkit()],
       server: { host: '127.0.0.1', port: 0 },
-      resolve: { alias: [{ find: /^dialstudio$/, replacement: path.join(root, 'dist/index.js') }] },
+      resolve: { alias: [{ find: /^mallestudio$/, replacement: path.join(root, 'dist/index.js') }] },
     });
     try {
       if (!server.workbench) await server.listen();

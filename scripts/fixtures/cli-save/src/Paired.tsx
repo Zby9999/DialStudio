@@ -1,4 +1,4 @@
-import { useDialKit } from 'dialstudio';
+import { useDialKit } from 'mallestudio';
 
 // One of the pair's values comes from a parameter, so it can't be saved, and the lock and the other value go with it.
 export function Paired({ inset }: { inset: number }) {

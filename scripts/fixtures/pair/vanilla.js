@@ -1,6 +1,6 @@
 // The same Subject on the vanilla adapter, opened directly: the floating panel is the vanilla renderer.
-import { createDialKit, createDialRoot } from 'dialstudio/vanilla';
-import 'dialstudio/vanilla/styles.css';
+import { createDialKit, createDialRoot } from 'mallestudio/vanilla';
+import 'mallestudio/vanilla/styles.css';
 import { CONFIG } from './config.js';
 
 const box = createDialKit('Box', CONFIG, { id: 'vbox' });

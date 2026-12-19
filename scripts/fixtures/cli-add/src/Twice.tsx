@@ -1,4 +1,4 @@
-import { useDialKit } from 'dialstudio';
+import { useDialKit } from 'mallestudio';
 
 export function Left() {
   const twin = useDialKit('Twin', { gap: [4, 0, 10] }, { id: 'twin' });

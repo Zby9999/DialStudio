@@ -1,8 +1,8 @@
 // The "Appearance" Subject in the showcase's pages (src/appearance.ts has the variables). The main page declares it;
 // the other pages take its kept values without showing it, so the play bar's page, say, shows the tuned look too.
 import { useEffect } from 'react';
-import { useDialKit, type SubjectConfig } from 'dialstudio';
-import themeCss from 'dialstudio/styles.css?raw';
+import { useDialKit, type SubjectConfig } from 'mallestudio';
+import themeCss from 'mallestudio/styles.css?raw';
 import { appearanceConfig, appearanceCss, keptValues, readTheme, type AppearanceValues } from './appearance';
 import { hostDocument } from './theme';
 

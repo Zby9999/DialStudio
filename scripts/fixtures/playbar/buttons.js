@@ -1,8 +1,8 @@
 // Playback buttons in the sidebar, one per `?case=`: each must fail in development, pointing at the play bar.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { DialRoot, useDialKit } from 'dialstudio';
-import { createDialKit } from 'dialstudio/vanilla';
+import { DialRoot, useDialKit } from 'mallestudio';
+import { createDialKit } from 'mallestudio/vanilla';
 
 const which = new URLSearchParams(location.search).get('case');
 const react = {

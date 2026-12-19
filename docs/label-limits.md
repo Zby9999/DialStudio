@@ -1,6 +1,6 @@
 # Label limits and capacity, as measured
 
-The label limits (`LABEL_LIMITS` in `src/label-limits.ts`) and the capacity (`MAX_CONTROLS_PER_SECTION` and `MAX_SECTIONS_PER_SUBJECT` in `src/capacity.ts`) are the sidebar as drawn (Issue #34). This page has the measurements and how each number follows from them. The command line, the check in the page during development and `dialstudio migrate` all read these constants.
+The label limits (`LABEL_LIMITS` in `src/label-limits.ts`) and the capacity (`MAX_CONTROLS_PER_SECTION` and `MAX_SECTIONS_PER_SUBJECT` in `src/capacity.ts`) are the sidebar as drawn (Issue #34). This page has the measurements and how each number follows from them. The command line, the check in the page during development and `mallestudio migrate` all read these constants.
 
 ## How it is measured
 

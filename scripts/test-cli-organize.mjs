@@ -24,8 +24,8 @@ function run(args) {
 }
 function ok(args) {
   const result = run(args);
-  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
-  assert.equal(result.err, '', `dialstudio ${args.join(' ')} prints nothing to stderr`);
+  assert.equal(result.code, 0, `mallestudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
+  assert.equal(result.err, '', `mallestudio ${args.join(' ')} prints nothing to stderr`);
   return result.out;
 }
 /** Every file of the project, by path. */
@@ -45,10 +45,10 @@ const sourceFiles = () => Object.fromEntries(Object.entries(snapshot()).filter((
 function fails(args, message, code = 1) {
   const before = snapshot();
   const result = run(args);
-  assert.equal(result.code, code, `dialstudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
-  assert.equal(result.out, '', `dialstudio ${args.join(' ')} prints nothing to stdout`);
-  assert.equal(result.err, `error: ${message}\n`, `dialstudio ${args.join(' ')} says why`);
-  assert.deepEqual(snapshot(), before, `dialstudio ${args.join(' ')} leaves the source and every Subject file as they were`);
+  assert.equal(result.code, code, `mallestudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.out, '', `mallestudio ${args.join(' ')} prints nothing to stdout`);
+  assert.equal(result.err, `error: ${message}\n`, `mallestudio ${args.join(' ')} says why`);
+  assert.deepEqual(snapshot(), before, `mallestudio ${args.join(' ')} leaves the source and every Subject file as they were`);
 }
 /** Each Section of a Subject as `label: key key`, loose controls first as `-: key key`. */
 const sections = (subject) => {
@@ -157,7 +157,7 @@ try {
   test('move: refused with the reason when it names nothing to move, mixes Subjects, or points at a control elsewhere', () => {
     fails(['move', 'hero.size'], 'say where hero.size goes: --section <Section>, --no-section, or --before/--after <control>', 2);
     fails(['move', 'card', 'radius', '--section', '布局'], '"card" is a Subject; name a control, e.g. card.radius');
-    fails(['move', 'hero.nope', '--section', '布局'], 'hero has no control "nope" (see: dialstudio list hero)');
+    fails(['move', 'hero.nope', '--section', '布局'], 'hero has no control "nope" (see: mallestudio list hero)');
     fails(['move', 'hero.size', 'gpa', '--section', '布局'], 'hero has no control "gpa"; did you mean hero.gap?');
     fails(['move', 'hero.size', 'card.radius', '--section', '布局'], 'move controls of one Subject at a time (hero.size, card.radius)', 2);
     fails(['move', 'hero.size', 'gap', 'card.radius', '--section', '布局'], 'move controls of one Subject at a time (hero.size, gap, card.radius)', 2);
@@ -206,10 +206,10 @@ try {
     assert.deepEqual(sourceFiles(), code, 'the source is not touched');
     assert.deepEqual(file('hero').values, values, 'no value changed');
 
-    fails(['label', 'hero.size'], 'usage: dialstudio label <subject.control> <label>', 2);
+    fails(['label', 'hero.size'], 'usage: mallestudio label <subject.control> <label>', 2);
     fails(['label', 'hero.size', ' '], 'hero.size: the label is empty');
     fails(['label', 'hero', 'Hero title'], 'a Subject\'s label is declared in the source with its key (useDialKit("Hero title", …, { id: "hero" })); change it there');
-    fails(['hint', 'hero.nope', '说明'], 'hero has no control "nope" (see: dialstudio list hero)');
+    fails(['hint', 'hero.nope', '说明'], 'hero has no control "nope" (see: mallestudio list hero)');
   });
 
   test('section: rename, reorder, and start collapsed or open; only the structure changes', () => {
@@ -273,7 +273,7 @@ try {
   test('copy: refused with the reason, changing nothing', () => {
     fails(['copy', 'hero', 'heroHover', '--label', 'Another'], 'Subject "heroHover" already exists (src/App.tsx:14)');
     fails(['copy', 'hero', 'heroPress'], 'heroPress needs --label <English label>: the name people see in the sidebar', 2);
-    fails(['copy', 'hero'], 'usage: dialstudio copy <subject> <new key> --label <English label>', 2);
+    fails(['copy', 'hero'], 'usage: mallestudio copy <subject> <new key> --label <English label>', 2);
     fails(['copy', 'hero', '2x', '--label', 'Two'], 'Subject key "2x" must be up to 64 letters, digits, "-" and "_", starting with a letter');
     fails(['copy', 'heor', 'heroPress', '--label', 'Press'], 'no Subject "heor"; did you mean hero?');
     fails(['copy', 'hero', 'heroPress', '--label', ''], 'heroPress: the Subject label is empty');

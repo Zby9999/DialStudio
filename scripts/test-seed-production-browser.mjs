@@ -91,9 +91,9 @@ try {
   const empty = read('ink');
   write('index.html', '<!doctype html><body><output></output><script src="/vendor.js"></script><script>' + plain + '</script>');
   write('vanilla.html', '<!doctype html><body><output></output><script type="module" src="/vanilla.js"></script>');
-  write('vanilla.js', "import * as DialKit from 'dialstudio/vanilla';" + plain);
+  write('vanilla.js', "import * as DialKit from 'mallestudio/vanilla';" + plain);
   write('print.jsx', `import React from 'react';
-    import { useDialKit, DialRoot } from 'dialstudio';
+    import { useDialKit, DialRoot } from 'mallestudio';
     const config = ${config};
     const format = ${values};
     export function Print() {
@@ -119,7 +119,7 @@ try {
     else fs.unlinkSync(file('ink'));
     const before = snapshot();
     const bundle = options => build({ root: project, configFile: false, logLevel: 'error', plugins: [dialkit()],
-      ssr: { noExternal: ['dialstudio'] }, build: options });
+      ssr: { noExternal: ['mallestudio'] }, build: options });
     await bundle({ ssr: 'server.jsx', outDir: 'ssr-' + name });
     const serverDir = path.join(project, 'ssr-' + name);
     assert.deepEqual(workbenchCodeIn(serverDir), []);

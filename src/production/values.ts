@@ -1,7 +1,7 @@
 // Current values in production (Ticket #20, docs/adr/0002): what a production page reads instead of the dev
 // server's Subject file bridge. The store reads Subject files through `globalThis[Symbol.for(SUBJECT_FILES_KEY)]`
 // (SubjectFileBridge); in production that is a read-only bridge over values taken from the same files:
-// - bundled builds: put in at build time by dialstudio/vite and withDialKit (dialstudio/next) as
+// - bundled builds: put in at build time by mallestudio/vite and withDialKit (mallestudio/next) as
 //   `process.env.DIALSTUDIO_VALUES`, which the bundler replaces with the text (./payload.ts);
 // - the vanilla browser build without a dev server (a static host): read from the site's files at run time
 //   (installSiteFiles).

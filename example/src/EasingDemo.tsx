@@ -1,8 +1,8 @@
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { motion } from 'motion/react';
-import { DialRoot, useDialKitController } from 'dialstudio';
-import 'dialstudio/styles.css';
+import { DialRoot, useDialKitController } from 'mallestudio';
+import 'mallestudio/styles.css';
 import './easing-demo.css';
 
 function Demo() {

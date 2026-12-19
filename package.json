@@ -1,5 +1,5 @@
 {
-  "name": "dialstudio",
+  "name": "mallestudio",
   "version": "0.1.0",
   "description": "A workbench for tuning design parameters beside the page, in React and plain JavaScript. Hard fork of DialKit 2.3.0.",
   "type": "module",
@@ -105,7 +105,10 @@
     }
   },
   "bin": {
-    "dialstudio": "./dist/writer/cli.js"
+    "mallestudio": "./dist/writer/cli.js"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "files": [
     "dist",

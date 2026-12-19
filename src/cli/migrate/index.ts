@@ -1,9 +1,9 @@
-// `dialstudio migrate` (issue #32): move a DialKit project to Dialstudio.
+// `mallestudio migrate` (issue #32): move a DialKit project to Dialstudio.
 //
-//   dialstudio migrate --export-script         the script to run in the DialKit page's console; it saves
+//   mallestudio migrate --export-script         the script to run in the DialKit page's console; it saves
 //                                              dialkit-export.json (its panels, and the values this browser kept)
-//   dialstudio migrate <export.json>...        plan the migration and say what needs deciding
-//   dialstudio migrate <export.json>... --write
+//   mallestudio migrate <export.json>...        plan the migration and say what needs deciding
+//   mallestudio migrate <export.json>... --write
 //                                              write the Subject files and change the code, then list what is left
 //                                              to do by hand
 //
@@ -23,8 +23,8 @@ import type { Hints } from './group';
 import { checkPlan, isPlaced, makePlan, PLAN_FILE, type Notes, type Plan } from './plan';
 import { appliedTo, applyEdits, buildFile, builderOf, quoter, rewriteModule, reads, scan, suggestedKeys, writtenKeys, configValue, untouchable, type Site, type SiteEdit, type TextEdit } from './source';
 
-export const MIGRATE_USAGE = `  dialstudio migrate --export-script               the script to run in a DialKit page's console: saves its panels and stored values
-  dialstudio migrate <export.json>... [--write]     plan moving a DialKit project to Dialstudio (${PLAN_FILE}); --write does it`;
+export const MIGRATE_USAGE = `  mallestudio migrate --export-script               the script to run in a DialKit page's console: saves its panels and stored values
+  mallestudio migrate <export.json>... [--write]     plan moving a DialKit project to Dialstudio (${PLAN_FILE}); --write does it`;
 
 export type MigrateResult = { code: number; out: string; err: string };
 
@@ -41,7 +41,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
     else if (arg.startsWith('-')) throw new CommandError(`unknown option ${arg}\nusage:\n${MIGRATE_USAGE}`, 2);
     else files.push(path.resolve(cwd, arg));
   }
-  if (!files.length) throw new CommandError(`migrate needs the file the export script saved; get the script with: dialstudio migrate --export-script\nusage:\n${MIGRATE_USAGE}`, 2);
+  if (!files.length) throw new CommandError(`migrate needs the file the export script saved; get the script with: mallestudio migrate --export-script\nusage:\n${MIGRATE_USAGE}`, 2);
 
   const exported = readExports(files);
   const panels = exported.panels.filter((panel) => panel.kind !== 'timeline');
@@ -234,7 +234,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
   for (const page of found.pages) {
     const installed = page.tags.filter((t) => !t.copy);
     for (const tag of installed) {
-      manual.push(`${rel(page.file)}:${tag.line}: loads ${page.text.slice(tag.start, tag.end)}, DialKit's installed build: once dialstudio is installed, load node_modules/dialstudio/dist/vanilla/${buildFile(tag.kind)} in its place`);
+      manual.push(`${rel(page.file)}:${tag.line}: loads ${page.text.slice(tag.start, tag.end)}, DialKit's installed build: once mallestudio is installed, load node_modules/mallestudio/dist/vanilla/${buildFile(tag.kind)} in its place`);
     }
     const kept = page.tags.filter((t) => t.copy);
     if (!kept.length) continue;
@@ -249,7 +249,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
       ];
       const others = kept.filter((t) => t !== script).map((t) => `line ${t.line}`);
       const into = [...new Set(kept.map((t) => rel(path.dirname(t.target!))))].join(', ');
-      manual.push(`${rel(page.file)}:${script.line}: loads the DialKit build kept in ${copies.map(rel).join(', ')}; it stays while ${where.join(', ')} ${where.length === 1 ? 'is' : 'are'} left to do by hand. Then copy ${[...new Set(kept.map((t) => buildFile(t.kind)))].sort().join(' and ')} from node_modules/dialstudio/dist/vanilla to ${into}, and load them here${others.length ? ` and at ${others.join(', ')}` : ''} in its place`);
+      manual.push(`${rel(page.file)}:${script.line}: loads the DialKit build kept in ${copies.map(rel).join(', ')}; it stays while ${where.join(', ')} ${where.length === 1 ? 'is' : 'are'} left to do by hand. Then copy ${[...new Set(kept.map((t) => buildFile(t.kind)))].sort().join(' and ')} from node_modules/mallestudio/dist/vanilla to ${into}, and load them here${others.length ? ` and at ${others.join(', ')}` : ''} in its place`);
       continue;
     }
     tagEdits.set(page.file, kept.map((t) => ({ start: t.start, end: t.end, text: t.next! })));
@@ -280,7 +280,7 @@ export function migrate(argv: string[], cwd: string): MigrateResult {
   for (const copy of found.copies) {
     if (stillLoaded.has(copy)) continue;
     const loaded = found.pages.some((page) => page.tags.some((t) => t.copy === copy));
-    manual.push(`${rel(copy)}: a copy of DialKit kept in the project, which ${loaded ? 'no page loads now: delete it' : 'no page here loads: delete it once nothing else does (load node_modules/dialstudio/dist/vanilla/browser.global.js in its place)'}`);
+    manual.push(`${rel(copy)}: a copy of DialKit kept in the project, which ${loaded ? 'no page loads now: delete it' : 'no page here loads: delete it once nothing else does (load node_modules/mallestudio/dist/vanilla/browser.global.js in its place)'}`);
   }
   const changedFiles = writes.filter((w) => !w.file.startsWith(path.join(root, STUDIO_DIR))).map((w) => rel(w.file));
   const exportedSites = new Set([...siteOf.values(), ...families.keys()]);
@@ -367,7 +367,7 @@ function storageFix(root: string, file: string, key: string, op: 'reads' | 'writ
   if (family.length) {
     const subjects = family.flatMap((p) => Object.keys(plan.panels[p.id].subjects));
     const keys = shortList([...new Set(family.flatMap((p) => Object.entries(plan.panels[p.id].controls).flatMap(([from, e]) => (isPlaced(e) ? [`${from} → ${e.key}`] : []))))], 4);
-    return `${op} ${JSON.stringify(`${key}…`)}, where DialKit kept the values of ${shortList(family.map((p) => p.id), 3)} in the browser; Dialstudio keeps them in ${shortList(subjects.map((s) => slashes(path.relative(root, subjectFile(root, s)))), 3)}, by new keys (${keys}): ${op === 'writes' ? 'set them with npx dialstudio set <subject>.<key> <value>, or with setValue on the page' : "read the file of each panel's Subject in its place"}`;
+    return `${op} ${JSON.stringify(`${key}…`)}, where DialKit kept the values of ${shortList(family.map((p) => p.id), 3)} in the browser; Dialstudio keeps them in ${shortList(subjects.map((s) => slashes(path.relative(root, subjectFile(root, s)))), 3)}, by new keys (${keys}): ${op === 'writes' ? 'set them with npx mallestudio set <subject>.<key> <value>, or with setValue on the page' : "read the file of each panel's Subject in its place"}`;
   }
   if (!panel && elsewhere.has(id)) return `${kept}; ${id} is declared in ${elsewhere.get(id)}, outside the project, and is not migrated here: leave this until that project is migrated, then read the Subject file it writes`;
   if (!panel) {
@@ -386,7 +386,7 @@ function storageFix(root: string, file: string, key: string, op: 'reads' | 'writ
   const where = `Dialstudio keeps them in ${files.map((f) => f.shown).join(', ')}, by new keys (${keys})`;
   if (op === 'writes') {
     const [from, first] = placed[0] ?? [];
-    const example = first ? `npx dialstudio set ${first.subject}.${first.key} <value>` : 'npx dialstudio set';
+    const example = first ? `npx mallestudio set ${first.subject}.${first.key} <value>` : 'npx mallestudio set';
     return `${kept}; ${where}, and does not read this: set values with ${example}${from ? ` (for ${from})` : ''}, or with setValue on a page that declares it`;
   }
   return `${kept}; ${where}: import it (${files.map((f) => `import ${f.subject} from '${f.spec}'`).join('; ')}) and read ${files.map((f) => `${f.subject}.values`).join(', ')}, or read useDialKit(…, { id: ${files.map((f) => `'${f.subject}'`).join(' / ')} }) on a page that declares it`;
@@ -444,14 +444,14 @@ function projectSteps(root: string, needsDialKit: boolean): string[] {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     for (const field of ['dependencies', 'devDependencies']) {
       if (pkg[field]?.dialkit) steps.push(needsDialKit
-        ? `package.json: install dialstudio and keep dialkit (${field}) until the remaining imports have moved`
-        : `package.json: replace the dialkit dependency (${field}) with dialstudio, and install`);
+        ? `package.json: install mallestudio and keep dialkit (${field}) until the remaining imports have moved`
+        : `package.json: replace the dialkit dependency (${field}) with mallestudio, and install`);
     }
   } catch {
     // no package.json: a site without a bundler
   }
-  if (findConfig(root, 'next')) steps.push('next.config: wrap the config in withDialKit from dialstudio/next, so the workbench and the Subject files are served');
-  else if (findConfig(root, 'vite')) steps.push('vite.config: add dialkit() from dialstudio/vite to the plugins');
-  else if (!fs.existsSync(path.join(root, 'package.json'))) steps.push('serve the site with: dialstudio serve');
+  if (findConfig(root, 'next')) steps.push('next.config: wrap the config in withDialKit from mallestudio/next, so the workbench and the Subject files are served');
+  else if (findConfig(root, 'vite')) steps.push('vite.config: add dialkit() from mallestudio/vite to the plugins');
+  else if (!fs.existsSync(path.join(root, 'package.json'))) steps.push('serve the site with: mallestudio serve');
   return steps;
 }

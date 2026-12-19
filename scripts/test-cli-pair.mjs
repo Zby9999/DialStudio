@@ -1,6 +1,6 @@
 // Run after npm run build. The paired control on the command line (Ticket #22), on a copy of scripts/fixtures/cli-add:
-// `dialstudio add` declares a pair in the source and records its two values, their names and the lock in the Subject
-// file; `dialstudio set` sets each value on its own or both at once, and keeps a locked pair's values equal; the
+// `mallestudio add` declares a pair in the source and records its two values, their names and the lock in the Subject
+// file; `mallestudio set` sets each value on its own or both at once, and keeps a locked pair's values equal; the
 // pair's label and each value's name are held to their label limits; organizing treats the pair as one control.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -23,8 +23,8 @@ function run(args) {
 }
 function ok(args) {
   const result = run(args);
-  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
-  assert.equal(result.err, '', `dialstudio ${args.join(' ')} prints nothing to stderr`);
+  assert.equal(result.code, 0, `mallestudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
+  assert.equal(result.err, '', `mallestudio ${args.join(' ')} prints nothing to stderr`);
   return result.out;
 }
 function snapshot() {
@@ -42,9 +42,9 @@ function snapshot() {
 function fails(args, message, code = 1) {
   const before = snapshot();
   const result = run(args);
-  assert.equal(result.code, code, `dialstudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
-  assert.equal(result.err, `error: ${message}\n`, `dialstudio ${args.join(' ')} says why`);
-  assert.deepEqual(snapshot(), before, `dialstudio ${args.join(' ')} changes nothing`);
+  assert.equal(result.code, code, `mallestudio ${args.join(' ')} exits ${code} (stdout: ${result.out}, stderr: ${result.err})`);
+  assert.equal(result.err, `error: ${message}\n`, `mallestudio ${args.join(' ')} says why`);
+  assert.deepEqual(snapshot(), before, `mallestudio ${args.join(' ')} changes nothing`);
 }
 
 let passed = 0;
@@ -126,7 +126,7 @@ try {
     assert.equal(ok(['set', 'hero.padRight', '40']), 'hero.padRight 10 → 40 (locked: hero.padLeft too)\n');
     assert.deepEqual([file('hero').values.padLeft, file('hero').values.padRight], [40, 40]);
     assert.equal(ok(['set', 'hero.padLeft', '12', 'hero.padRight', '12']), 'hero.padLeft 40 → 12\nhero.padRight 40 → 12\n');
-    fails(['set', 'hero.padLeft', '1', 'hero.padRight', '2'], 'hero.padding is locked, so hero.padLeft and hero.padRight stay equal; give them one value, or unlock first: dialstudio set hero.padding unlocked');
+    fails(['set', 'hero.padLeft', '1', 'hero.padRight', '2'], 'hero.padding is locked, so hero.padLeft and hero.padRight stay equal; give them one value, or unlock first: mallestudio set hero.padding unlocked');
     assert.equal(ok(['set', 'hero.padding', 'unlocked', 'hero.padLeft', '1', 'hero.padRight', '2']), 'hero.padding true → false\nhero.padLeft 12 → 1\nhero.padRight 12 → 2\n');
     fails(['set', 'hero.margin', 'locked'], 'hero.margin has no lock; set its values: hero.marginTop, hero.marginBottom');
   });
@@ -134,13 +134,13 @@ try {
   test('organize: a value is named like a control but moves only with its pair', () => {
     ok(['label', 'hero.padLeft', '起']);
     assert.deepEqual(file('hero').structure.controls.padLeft, { label: '起' });
-    fails(['label', 'hero.padLeft', '起点的位置坐标'], 'hero.padLeft: the label "起点的位置坐标" is 7 wide, over the 5 the name of one value of a pair may be (a CJK character counts 1); shorten it and put the explanation in the hint: dialstudio hint hero.padLeft "起点的位置坐标"');
-    fails(['move', 'hero.padLeft', '--no-section'], 'hero.padLeft is a value of the pair hero.padding; move the pair: dialstudio move hero.padding …');
+    fails(['label', 'hero.padLeft', '起点的位置坐标'], 'hero.padLeft: the label "起点的位置坐标" is 7 wide, over the 5 the name of one value of a pair may be (a CJK character counts 1); shorten it and put the explanation in the hint: mallestudio hint hero.padLeft "起点的位置坐标"');
+    fails(['move', 'hero.padLeft', '--no-section'], 'hero.padLeft is a value of the pair hero.padding; move the pair: mallestudio move hero.padding …');
     ok(['move', 'hero.padding', '--no-section']);
     assert.deepEqual(file('hero').structure.sections, [{ label: '布局', controls: ['size'] }]);
   });
 
-  console.log(`dialstudio pair: ${passed} checks passed`);
+  console.log(`mallestudio pair: ${passed} checks passed`);
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
 }

@@ -319,7 +319,7 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
       return () => listeners.delete(listener);
     },
   };
-  // A change made elsewhere (an agent's \`dialstudio set\`, another page): it wins over this page's writes in
+  // A change made elsewhere (an agent's \`mallestudio set\`, another page): it wins over this page's writes in
   // flight, which the server refuses, but this page's changes not yet on disk are kept and written again.
   const adopt = (subject, text, writtenAt, commandId, selecting) => {
     // Reconnect or a refusal can report the last confirmed file, including
@@ -360,11 +360,11 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
   const announceChanges = changes => {
     if (!changes.length) return;
     for (const listener of [...batchListeners]) {
-      try { listener(changes); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
+      try { listener(changes); } catch (error) { console.error('[mallestudio] A subscriber threw:', error); }
     }
     for (const { subject, file, writtenAt, commandId } of changes) {
       for (const listener of [...listeners]) {
-        try { listener(subject, file, writtenAt, commandId); } catch (error) { console.error('[dialstudio] A subscriber threw:', error); }
+        try { listener(subject, file, writtenAt, commandId); } catch (error) { console.error('[mallestudio] A subscriber threw:', error); }
       }
     }
   };

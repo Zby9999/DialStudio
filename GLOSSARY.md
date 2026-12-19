@@ -85,7 +85,7 @@ The value a control has in effect right now. Every change is kept automatically,
 _Avoid_: 已存值 (stored value), persist 值 (persisted value)
 
 **Retired value (退役值)**:
-A tuned current value whose control left the code, kept under `retired` in the Subject's file with the default and declaration it had. It applies to nothing and is not shown in the sidebar; when the code declares a control of that key and type again, it becomes the current value again. An untouched generated value is not kept. A value tuned away from its previous Seed default is kept even when it equals the declared default. Only `dialstudio discard` deletes one, so removing a control from the code never loses what was tuned.
+A tuned current value whose control left the code, kept under `retired` in the Subject's file with the default and declaration it had. It applies to nothing and is not shown in the sidebar; when the code declares a control of that key and type again, it becomes the current value again. An untouched generated value is not kept. A value tuned away from its previous Seed default is kept even when it equals the declared default. Only `mallestudio discard` deletes one, so removing a control from the code never loses what was tuned.
 _Avoid_: 留存值 (留存 means a current value being kept), 已删除的值 (deleted value), 回收站 (recycle bin), 归档 (归档 is Archive, for Subjects)
 
 **Save (保存)**:

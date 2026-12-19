@@ -13,7 +13,7 @@ function translated({ subjects, sources }) {
   for (const [id, { structure, declared, values }] of Object.entries(subjects)) {
     const file = sourceFile(id);
     const receiver = receiverFor(id);
-    let text = result[file].replace("'dialstudio", "'dialkit");
+    let text = result[file].replace("'mallestudio", "'dialkit");
     const entries = [];
     const grouped = new Set(structure.sections.flatMap(section => section.controls));
     function entry(key, section) {

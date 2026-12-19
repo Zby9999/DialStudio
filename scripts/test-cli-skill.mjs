@@ -1,4 +1,4 @@
-// Run after npm run build. `dialstudio install-skill` (issue #25): installs the companion Skill (skills/dialstudio) into
+// Run after npm run build. `mallestudio install-skill` (issue #25): installs the companion Skill (skills/mallestudio) into
 // the user-level Claude Code skills folder and writes an entry note pointing at it into the global instructions of the
 // other agents found (Codex, pi). Always against a temporary HOME, never the real one.
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { LABEL_LIMITS, MAX_CONTROLS_PER_SECTION, MAX_SECTIONS_PER_SUBJECT } from
 
 const root = path.resolve(import.meta.dirname, '..');
 const cli = path.join(root, 'dist/writer/cli.js');
-const source = path.join(root, 'skills/dialstudio');
+const source = path.join(root, 'skills/mallestudio');
 const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dialstudio-skill-')));
 
 let home;
@@ -27,7 +27,7 @@ function run(args, env = {}) {
 }
 function ok(args, env) {
   const result = run(args, env);
-  assert.equal(result.code, 0, `dialstudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
+  assert.equal(result.code, 0, `mallestudio ${args.join(' ')} exits 0 (stderr: ${result.err})`);
   assert.equal(result.err, '', 'nothing on stderr');
   return result.out;
 }
@@ -42,15 +42,15 @@ function test(name, body) {
 }
 
 try {
-  test('the Skill source has a SKILL.md named dialstudio with a description', () => {
+  test('the Skill source has a SKILL.md named mallestudio with a description', () => {
     const skill = read(source, 'SKILL.md');
-    assert.match(skill, /^---\nname: dialstudio\ndescription: \S.*\n---\n/);
+    assert.match(skill, /^---\nname: mallestudio\ndescription: \S.*\n---\n/);
   });
 
-  test('installs every Skill file into ~/.claude/skills/dialstudio, and says where', () => {
+  test('installs every Skill file into ~/.claude/skills/mallestudio, and says where', () => {
     freshHome();
     const out = ok(['install-skill']);
-    const target = path.join(home, '.claude/skills/dialstudio');
+    const target = path.join(home, '.claude/skills/mallestudio');
     assert.deepEqual(fs.readdirSync(target).sort(), skillFiles);
     for (const name of skillFiles) assert.equal(read(target, name), read(source, name), name);
     assert.ok(out.includes(`installed the Dialstudio skill for Claude Code in ${target}\n`), out);
@@ -60,7 +60,7 @@ try {
     freshHome('.codex', '.pi/agent');
     fs.writeFileSync(path.join(home, '.codex/AGENTS.md'), '# Mine\n\nKeep this.\n');
     const out = ok(['install-skill']);
-    const skill = path.join(home, '.claude/skills/dialstudio/SKILL.md');
+    const skill = path.join(home, '.claude/skills/mallestudio/SKILL.md');
     const codex = read(home, '.codex/AGENTS.md');
     assert.ok(codex.startsWith('# Mine\n\nKeep this.\n'), codex);
     assert.ok(codex.includes(skill), `the note points at the installed Skill: ${codex}`);
@@ -73,14 +73,14 @@ try {
   test('running it again replaces the Skill and the notes instead of adding a second copy', () => {
     freshHome('.codex');
     ok(['install-skill']);
-    const target = path.join(home, '.claude/skills/dialstudio');
+    const target = path.join(home, '.claude/skills/mallestudio');
     fs.writeFileSync(path.join(target, 'stale.md'), 'from an older version');
     fs.appendFileSync(path.join(home, '.codex/AGENTS.md'), '\nAfter.\n');
     const before = read(home, '.codex/AGENTS.md');
     ok(['install-skill']);
     assert.deepEqual(fs.readdirSync(target).sort(), skillFiles, 'a file the Skill no longer has goes');
     assert.equal(read(home, '.codex/AGENTS.md'), before, 'the note is rewritten in place, once');
-    assert.equal(read(home, '.codex/AGENTS.md').split('<!-- dialstudio:begin -->').length, 2);
+    assert.equal(read(home, '.codex/AGENTS.md').split('<!-- mallestudio:begin -->').length, 2);
   });
 
   test('an agent that is not set up is skipped, not created', () => {
@@ -98,14 +98,14 @@ try {
     const codex = path.join(home, 'codex-home');
     fs.mkdirSync(codex);
     ok(['install-skill'], { CLAUDE_CONFIG_DIR: claude, CODEX_HOME: codex });
-    assert.ok(fs.existsSync(path.join(claude, 'skills/dialstudio/SKILL.md')));
-    assert.ok(read(codex, 'AGENTS.md').includes(path.join(claude, 'skills/dialstudio/SKILL.md')));
+    assert.ok(fs.existsSync(path.join(claude, 'skills/mallestudio/SKILL.md')));
+    assert.ok(read(codex, 'AGENTS.md').includes(path.join(claude, 'skills/mallestudio/SKILL.md')));
     assert.ok(!fs.existsSync(path.join(home, '.claude')));
   });
 
   test('refuses to replace a skill folder of the same name that is not Dialstudio, and writes nothing', () => {
     freshHome('.codex');
-    const target = path.join(home, '.claude/skills/dialstudio');
+    const target = path.join(home, '.claude/skills/mallestudio');
     fs.mkdirSync(target, { recursive: true });
     fs.writeFileSync(path.join(target, 'SKILL.md'), '---\nname: something-else\n---\n');
     const result = run(['install-skill']);

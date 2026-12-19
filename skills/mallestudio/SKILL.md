@@ -1,6 +1,6 @@
 ---
-name: dialstudio
-description: Guide Variants style exploration (探索风格, 换一批, 收窄范围) with adjustable Seed ranges, compare Covers and refine a starting point. Add, change, organize or save the tuning controls of a project that uses Dialstudio (a `dialstudio/` folder, `useDialKit`, `createDialKit`, the `dialstudio` command). Use when the user asks for a parameter, slider, colour, toggle, pair or play bar to tune something on the page, asks where something is tuned, asks to tidy the sidebar, asks to set Dialstudio up (装上 Dialstudio), or says 保存 / save.
+name: mallestudio
+description: Guide Variants style exploration (探索风格, 换一批, 收窄范围) with adjustable Seed ranges, compare Covers and refine a starting point. Add, change, organize or save the tuning controls of a project that uses Dialstudio (a `dialstudio/` folder, `useDialKit`, `createDialKit`, the `mallestudio` command). Use when the user asks for a parameter, slider, colour, toggle, pair or play bar to tune something on the page, asks where something is tuned, asks to tidy the sidebar, asks to set Dialstudio up (装上 Dialstudio), or says 保存 / save.
 ---
 
 # Dialstudio
@@ -11,23 +11,23 @@ A **Subject** is one thing on screen. It groups controls into one level of **Sec
 
 ## Guide a Variants session
 
-1. **Choose what should vary.** Run `dialstudio list` for the intended Work. Pick 3–6 controls that change the character of the image. For lettering, try size, spacing and weight. Leave positioning alone if moving the text might crop it.
+1. **Choose what should vary.** Run `mallestudio list` for the intended Work. Pick 3–6 controls that change the character of the image. For lettering, try size, spacing and weight. Leave positioning alone if moving the text might crop it.
 2. **Set safe limits.** Use at most one Seed per Subject. Start with [rules on existing keys](commands.md#variants). For coordinated palettes or shapes, use a pure synchronous `derive(seed)` in the declaration. Its valid values win over rules. For a Pair declared locked, target one member for both.
-3. **Show the range.** Run `dialstudio variants ink --sample 7,8,9` for the Ink example. Explain what varies and invite a comparison. “Size runs from 20 to 44 px in steps of 2, spacing is 0, 2 or 4 px, and weight is 400 or 700. Hover over 7 and 9. Which spacing reads better?” Pause motion to compare at the same time.
-4. **Refine one round at a time.** For smaller type, try `dialstudio variants ink set 'size=24..32/2'`. Use `dialstudio variants ink drop weight` to stop varying weight or `dialstudio variants ink set 'weight=700'` to target 700. Dropping a rule restores the declared default on fresh choices unless a locked Pair or `derive` supplies the value. Existing tuning survives rule changes. Use `set --replace --rules` with a complete JSON map to swap dimensions or `dialstudio variants ink clear` to follow source again. Repeat the sample and describe what changed. These edits update Covers and live previews for this Work without editing source or reloading. Pass the same `--work` throughout a named Work session.
+3. **Show the range.** Run `mallestudio variants ink --sample 7,8,9` for the Ink example. Explain what varies and invite a comparison. “Size runs from 20 to 44 px in steps of 2, spacing is 0, 2 or 4 px, and weight is 400 or 700. Hover over 7 and 9. Which spacing reads better?” Pause motion to compare at the same time.
+4. **Refine one round at a time.** For smaller type, try `mallestudio variants ink set 'size=24..32/2'`. Use `mallestudio variants ink drop weight` to stop varying weight or `mallestudio variants ink set 'weight=700'` to target 700. Dropping a rule restores the declared default on fresh choices unless a locked Pair or `derive` supplies the value. Existing tuning survives rule changes. Use `set --replace --rules` with a complete JSON map to swap dimensions or `mallestudio variants ink clear` to follow source again. Repeat the sample and describe what changed. These edits update Covers and live previews for this Work without editing source or reloading. Pass the same `--work` throughout a named Work session.
 5. **Let the user choose.** Hover previews without selecting. Click a Cover, then tune the selected result. Only the current Seed combination and its tuning persist. Returning through Variants recalls other choices in this tab. A CLI Seed switch starts from defaults across the Work. [Save](#defaults-and-saving) only on request.
 
-Samples omit page callbacks. Check `dialstudio get ink.size --json` after selecting. If `derivePending` is true, open the development page and check again. The dot, 12 CSS px drag Detent and reset follow `effectiveDefault`.
+Samples omit page callbacks. Check `mallestudio get ink.size --json` after selecting. If `derivePending` is true, open the development page and check again. The dot, 12 CSS px drag Detent and reset follow `effectiveDefault`.
 
 ## Adding a control
 
 Do these in order for every control you add.
 
-1. **Look.** Run `dialstudio list` (or `dialstudio list <text>`). Done when you know which Subject the new control belongs to and every Section that Subject already has.
+1. **Look.** Run `mallestudio list` (or `mallestudio list <text>`). Done when you know which Subject the new control belongs to and every Section that Subject already has.
 2. **Tidy first.** Apply the [tidy check](#tidy-check) to that Subject. Done when every finding is either fixed with a command or put to the user as a question.
 3. **Choose the control** from [Choosing a control](#choosing-a-control). Done when the need maps to exactly one row of the table.
 4. **Name it** by the [naming rules](#naming). Done when the key, label, Section and hint are written down.
-5. **Add it:** `dialstudio add <subject.control> <type> … --label <label> --section <Section> [--hint <hint>]`. A new Subject first: `dialstudio add <subject> --label <English label> --beside <subject>` (or `--file <file>`). On `error:`, read the one line, fix the cause, run it again.
+5. **Add it:** `mallestudio add <subject.control> <type> … --label <label> --section <Section> [--hint <hint>]`. A new Subject first: `mallestudio add <subject> --label <English label> --beside <subject>` (or `--file <file>`). On `error:`, read the one line, fix the cause, run it again.
 6. **Wire it.** Read the value by the `in code:` path the command printed and use it in the component. Done when the page uses the value and the typecheck passes.
 
 ## Choosing a control
@@ -51,7 +51,7 @@ Do these in order for every control you add.
 ## Grouping
 
 - **A Subject is one thing you can point at on screen**: the title, the background, the card, the particles. Its label is English.
-- **One state is one Subject.** A hover state, a pressed state, a mobile layout of the same thing each get their own Subject: `dialstudio copy hero heroHover --label "Hero hover"` gives the same controls with values of their own.
+- **One state is one Subject.** A hover state, a pressed state, a mobile layout of the same thing each get their own Subject: `mallestudio copy hero heroHover --label "Hero hover"` gives the same controls with values of their own.
 - **A Section is one direction of adjustment** inside a Subject. Pick its label from this list first, in this order:
 
   | Section | Holds |
@@ -81,8 +81,8 @@ Before every add, look at the Subject through `list` and fix what you find. Move
 Some fixes remove something. Ask the user first, with the exact items, and wait for a yes before doing any of it:
 
 - taking a control out of the code: delete its key from the config by hand (its tuned value is retired, not lost, but the control leaves the sidebar);
-- `dialstudio discard` (a retired value cannot come back);
-- moving a control to another Subject: `dialstudio add` it to the other Subject (`copy` for a new state), wire the new path, then delete the old key from the first Subject's config in the code by hand;
+- `mallestudio discard` (a retired value cannot come back);
+- moving a control to another Subject: `mallestudio add` it to the other Subject (`copy` for a new state), wire the new path, then delete the old key from the first Subject's config in the code by hand;
 - removing a Subject, or archiving one the user has not called done.
 
 Check the user's wording before changing an existing control. Include the outcome in your final reply, even when nobody can answer now.
@@ -100,8 +100,8 @@ Check the user's wording before changing an existing control. Include the outcom
 
 ## Defaults and saving
 
-Use `dialstudio set` for tuning. Only when asked, run `dialstudio save <subject>` (or `--all` for all Subjects). Save can change shared source rules, a changed Seed and tuning that differs from both declared and effective defaults. A successful rule edit removes this Work’s override. Report saved items and every refusal with its reason. Never change another Work to bypass a conflict.
+Use `mallestudio set` for tuning. Only when asked, run `mallestudio save <subject>` (or `--all` for all Subjects). Save can change shared source rules, a changed Seed and tuning that differs from both declared and effective defaults. A successful rule edit removes this Work’s override. Report saved items and every refusal with its reason. Never change another Work to bypass a conflict.
 
 ## Installing
 
-When the user says 装上 Dialstudio, or the project has no `dialstudio/` folder or `dialstudio` package yet, follow [install.md](install.md).
+When the user says 装上 Dialstudio, or the project has no `dialstudio/` folder or `mallestudio` package yet, follow [install.md](install.md).
