@@ -42,9 +42,9 @@ try {
     const { values, defaults } = committedSubject(committed, root); // as committed, not as tuned since (#93)
     assert.equal(Object.keys(values).length, 61, 'the file has a value for every control');
     assert.equal(write(values, defaults), original);
-    assert.match(block(original, '.dialkit-root'), /--dial-font-value: 'Curly Mono'/);
-    const tuned = write({ fontValue: 'var(--dial-font-ui)' }, { fontValue: 'monospace' });
-    assert.match(block(tuned, '.dialkit-root'), /--dial-font-value: var\(--dial-font-ui\);/);
+    assert.match(block(original, '.dialkit-root'), /--dial-font-value: var\(--dial-font-ui\);/);
+    const tuned = write({ fontValue: 'monospace' }, { fontValue: 'var(--dial-font-ui)' });
+    assert.match(block(tuned, '.dialkit-root'), /--dial-font-value: monospace;/);
   });
 
   test('each value lands in its block, as CSS', () => {

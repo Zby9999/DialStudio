@@ -7,8 +7,7 @@ const { chromium } = await import(process.env.DIALKIT_PLAYWRIGHT || 'playwright'
 const { PNG } = createRequire(import.meta.url)('playwright-core/lib/utilsBundle');
 const scale = 4;
 const production = readFileSync('dist/production/styles.css', 'utf8');
-assert.equal(production.replace(/\/\*.*?\*\//gs, '').trim(), '');
-assert.doesNotMatch(production, /woff2|Curly Mono|@font-face|base64/);
+assert.equal(production, '');
 assert.equal(readFileSync('dist/styles.css', 'utf8'), readFileSync('dist/vanilla/styles.css', 'utf8'));
 
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -34,24 +33,39 @@ try {
   ` });
   for (const weight of [400, 500, 600]) {
     const widths = await page.evaluate(async weight => {
-      const font = `${weight} 12px "Curly Mono"`;
+      const font = `${weight} 12px "Chakra Petch"`;
       const faces = await document.fonts.load(font, '0123456789');
       if (!faces.some(face => face.weight === String(weight) && face.status === 'loaded')) throw Error(`Missing ${font}`);
       const span = document.createElement('span');
       span.style.font = font;
       document.body.append(span);
-      const widths = [...'0123456789'].map(digit => {
-        span.textContent = digit;
-        return span.getBoundingClientRect().width;
-      });
+      function measure(samples) {
+        return samples.map(sample => {
+          span.textContent = sample;
+          return span.getBoundingClientRect().width;
+        });
+      }
+      const proportional = measure(['0', '1']);
+      span.style.fontVariantNumeric = 'tabular-nums';
+      const digits = measure([...'0123456789']);
+      const integers = measure(['111', '888']);
+      const decimals = measure(['0.11', '0.77', '0.85']);
+      const signed = measure(['-1,111', '-8,888']);
       span.remove();
-      return widths;
+      return { proportional, digits, integers, decimals, signed };
     }, weight);
-    assert.ok(widths[0] > 0 && new Set(widths).size === 1, `weight ${weight}: ${widths}`);
+    const { proportional, ...tabular } = widths;
+    assert.ok(proportional[1] > 0 && proportional[1] < proportional[0], `weight ${weight}: ${proportional}`);
+    for (const [group, samples] of Object.entries(tabular)) {
+      assert.ok(samples[0] > 0 && new Set(samples).size === 1, `weight ${weight} ${group}: ${samples}`);
+    }
   }
   await page.evaluate(() => document.fonts.ready);
-
+  assert.equal(await page.evaluate(() => document.fonts.size), 3);
   async function ink(selector, row = selector) {
+    if (selector === '.dialkit-slider-value' || selector === '.dialkit-slider-input') {
+      assert.equal(await page.locator(selector).evaluate(el => getComputedStyle(el).fontVariantNumeric), 'tabular-nums');
+    }
     const text = await page.locator(selector).boundingBox();
     const box = await page.locator(row).boundingBox();
     const clip = { x: Math.floor(text.x), y: box.y, width: Math.ceil(text.width), height: box.height };
@@ -85,7 +99,7 @@ try {
   await page.locator('.dialkit-select-trigger').click();
   await ink('.dialkit-select-option');
   assert.deepEqual(requests, [], 'no font or other network requests');
-  console.log('Offline Curly Mono, aligned numeric and Chinese ink, and Select spacing passed.');
+  console.log('Offline Chakra Petch, aligned numeric and Chinese ink, and Select spacing passed.');
 } finally {
   await browser.close();
 }

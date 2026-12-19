@@ -40,11 +40,11 @@ The room is the most CJK characters a label can have in the narrowest place that
 
 | Where | Room | Measured against |
 | --- | --- | --- |
-| Colour | 7 | its value drawn in full before the swatch, at its widest: `rgba(255,255,255,0.125)`, 150px |
+| Colour | 7 | its value drawn in full before the swatch, at its widest: `rgba(255,255,255,0.125)`, 142.7px |
 | Select | 15 / 7 / 6 | an option of 4 / 12 / 13 characters as its value, beside the chevron |
 | Image | 14 | the file name ("Dunes") shown in full |
 | Text | 16 | the field keeps 63px, as much as a colour's hex value takes |
-| Slider | 18 | a four-character value, `-100`, 42.8px |
+| Slider | 18 | a four-character value, `-100`, 41.8px |
 | Checkbox | 20 | the row |
 | Value of a pair | 5 | the narrower track (123.5px, beside a lock) and a four-character value |
 | Button | 20 | one line of a button the width of the panel |

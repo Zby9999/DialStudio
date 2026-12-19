@@ -4,7 +4,7 @@ import { observeTextSize } from '../text-autosize';
 import { createPanelSectionTransition, observePanelHeader } from '../panel-size';
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
-import { atDefault, defaultDotLeft, defaultFraction, detentValue, dotUnderText, sliderLayout, sliderValueWidth } from '../default-marker';
+import { atDefault, defaultDotLeft, defaultFraction, detentValue, dotUnderText, sliderLayout, sliderValueSample } from '../default-marker';
 import type { ShortcutConfig } from '../store/DialStore';
 import { element, icon, svg, type Mounted } from './dom';
 import { animateSpring } from './animation';
@@ -360,7 +360,7 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     label.replaceChildren(labelText);
     appendShortcut(label, props.shortcut, props.shortcutActive);
     display.textContent = formatted();
-    display.style.width = sliderValueWidth(min, max, step);
+    display.dataset.sample = sliderValueSample(min, max, step);
     const active = hovered || interacting;
     const { width, spans, leftThreshold, rightThreshold } = sliderLayout(track, label, display);
     const dodge = pct < leftThreshold || pct > rightThreshold;

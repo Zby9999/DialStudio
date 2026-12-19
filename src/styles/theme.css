@@ -1,25 +1,4 @@
 @font-face {
-  font-family: 'Curly Mono';
-  src: url('./fonts/CurlyMono-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Curly Mono';
-  src: url('./fonts/CurlyMono-Medium.woff2') format('woff2');
-  font-weight: 500;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Curly Mono';
-  src: url('./fonts/CurlyMono-SemiBold.woff2') format('woff2');
-  font-weight: 600;
-  font-display: swap;
-}
-
-@font-face {
   font-family: 'Chakra Petch';
   src: url('./fonts/ChakraPetch-Regular.woff2') format('woff2');
   font-weight: 400;
@@ -125,10 +104,10 @@
   --dial-shadow-dropdown: 0 8px 24px rgba(0, 0, 0, 0.4);
 
   /* Type. Labels and values are separate so values can take another weight, family and figure style.
-     Chakra Petch and Curly Mono are bundled. CJK falls back to system-ui. */
+     Chakra Petch is bundled. CJK falls back to system-ui. */
   --dial-font-ui: 'Chakra Petch', system-ui, sans-serif;
-  --dial-font-mono: 'Curly Mono', ui-monospace, monospace;
-  --dial-font-value: 'Curly Mono', ui-monospace, monospace;
+  --dial-font-mono: var(--dial-font-ui);
+  --dial-font-value: var(--dial-font-ui);
   --dial-font-numeric: tabular-nums;   /* font-variant-numeric of values */
   --dial-font-size-title: 15px;
   --dial-font-size-label: 12px;
@@ -735,10 +714,19 @@
   border-radius: 999px;
 }
 
-/* Centre Curly Mono's digit ink in both 17px line boxes. */
+/* Reserve the widest reading without counting punctuation as a full digit. */
+.dialkit-slider-value::before {
+  content: attr(data-sample);
+  display: block;
+  height: 0;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+/* Centre Chakra Petch digit ink in both 17px line boxes. */
 .dialkit-slider-value,
 .dialkit-slider-input {
-  transform: translateY(-1px);
+  transform: translateY(0.25px);
 }
 
 .dialkit-slider-value-editable {
@@ -1572,7 +1560,8 @@
   transition: background-color 0.15s;
   color: var(--dial-text-label);
   /* A full rgba() reading must fit beside a seven-character label. */
-  font: var(--dial-font-weight-value) calc(var(--dial-font-size-label) - 2px) var(--dial-font-value);
+  font: var(--dial-font-weight-value) var(--dial-font-size-caption) var(--dial-font-value);
+  font-variant-numeric: var(--dial-font-numeric);
   text-align: right;
   text-overflow: ellipsis;
 }
@@ -1708,7 +1697,7 @@
 .dialkit-color-formats .dialkit-segmented-pill { top: 0; bottom: 0; left: 0; width: calc(100% / 3); transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1); }
 .dialkit-color-format { flex: 1 1 0; min-width: 0; white-space: nowrap; }
 .dialkit-color-format:hover { color: var(--dial-text-primary); }
-.dialkit-color-css-input { display: block; width: 100%; height: var(--dial-row-height); padding: 0 var(--dial-control-padding-x); border: 0; border-radius: var(--dial-radius); background: var(--dial-surface); outline: none; color: var(--dial-text-label); font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value); }
+.dialkit-color-css-input { display: block; width: 100%; height: var(--dial-row-height); padding: 0 var(--dial-control-padding-x); border: 0; border-radius: var(--dial-radius); background: var(--dial-surface); outline: none; color: var(--dial-text-label); font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value); font-variant-numeric: var(--dial-font-numeric); }
 .dialkit-color-css-input:focus { color: var(--dial-text-focus); }
 /* Keep the CSS field above the token hit areas even when the row gap is tuned to zero. */
 .dialkit-color-popover > .dialkit-color-css-input { z-index: 1; }
@@ -2273,7 +2262,7 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
   font-family: var(--dial-font-value);
   font-size: var(--dial-font-size-label);
   font-weight: var(--dial-font-weight-value);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: var(--dial-font-numeric);
   color: var(--dial-text-label);
   white-space: nowrap;
 }
@@ -2499,7 +2488,7 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
   font-family: var(--dial-font-mono);
   font-size: var(--dial-font-size-micro);
   line-height: 18px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: var(--dial-font-numeric);
   color: var(--dial-text-tertiary);
   white-space: nowrap;
 }
@@ -2633,7 +2622,7 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
 .dialkit-timeline-clip-duration {
   font-family: var(--dial-font-mono);
   font-size: var(--dial-font-size-micro);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: var(--dial-font-numeric);
   color: var(--dial-slate-700);
   white-space: nowrap;
   pointer-events: none;
@@ -2753,8 +2742,7 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
   font-family: var(--dial-font-mono);
   font-size: var(--dial-font-size-micro);
   font-weight: var(--dial-font-weight-title);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
+  font-variant-numeric: var(--dial-font-numeric);
   line-height: 16px;
   text-align: center;
   white-space: nowrap;
@@ -3109,7 +3097,7 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: var(--dial-font-numeric);
   line-height: 1;
 }
 
@@ -3431,7 +3419,7 @@ html[data-dialstudio-sidebar-closed] .dialkit-timeline {
   color: var(--dial-text-primary);
   /* Tabular figures where the face has them; the readout's width is pinned either way (src/playbar/bar.ts). */
   font: var(--dial-font-size-caption)/1 var(--dial-font-mono);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: var(--dial-font-numeric);
   user-select: none;
   -webkit-user-select: none;
 }

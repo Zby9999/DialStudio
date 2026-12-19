@@ -35,6 +35,11 @@ async function flow(page) {
   await sizeSlider(page).waitFor();
 }
 
+function checkFonts(fonts) {
+  assert.deepEqual(fonts.map(([family, weight, status]) => [family.replaceAll('"', ''), weight, status]).sort(),
+    ['400', '500', '600'].map(weight => ['Chakra Petch', weight, 'loaded']));
+}
+
 async function layout(page, url, id) {
   const cdp = await throttle(page);
   assert.equal((await page.goto(url)).status(), 200);
@@ -49,7 +54,7 @@ async function layout(page, url, id) {
   const expected = await stage(page).innerText();
   const cold = await read(page);
   const fonts = await page.evaluate(() => window.snapshot().fonts);
-  assert.ok(fonts.length && fonts.every(([, , status]) => status === 'loaded'), 'Cold fonts: ' + JSON.stringify(fonts));
+  checkFonts(fonts);
   console.log('layout', page.viewportSize().width, { cls: cold.cls, lcp: cold.lcp });
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: false });
   await cdp.send('Network.emulateNetworkConditions', {
@@ -66,7 +71,7 @@ async function layout(page, url, id) {
   const warm = await read(page);
   const settled = await page.evaluate(() => window.snapshot());
   assert.equal(settled.work, id);
-  assert.ok(settled.fonts.length && settled.fonts.every(([, , status]) => status === 'loaded'), JSON.stringify(settled.fonts));
+  checkFonts(settled.fonts);
   assert.deepEqual(warm.dcl, settled, 'DCL fonts, theme and selected Work');
   assert.deepEqual(warm.fcp, settled, 'First contentful paint fonts, theme and selected Work');
   assert.deepEqual(warm.frame, settled, 'First frame fonts, theme and selected Work');

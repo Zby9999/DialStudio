@@ -86,9 +86,9 @@ async function check({ name, page, panel, store, subject }) {
   await slider.waitFor();
 
   await page.evaluate(() => document.fonts.ready);
-  assert.match(await slider.locator('.dialkit-slider-value').evaluate(el => getComputedStyle(el).fontFamily), /Curly Mono/);
+  assert.match(await slider.locator('.dialkit-slider-value').evaluate(el => getComputedStyle(el).fontFamily), /Chakra Petch/);
   assert.equal(await page.evaluate(() => [...document.fonts].some(face =>
-    face.family.includes('Curly Mono') && face.status === 'loaded')), true, `${name}: numeric font loaded`);
+    face.family.includes('Chakra Petch') && face.status === 'loaded')), true, `${name}: numeric font loaded`);
 
   // At 280px the 85% dot overlaps the pill padding but clears the digits.
   // At 90% the dot would clear one digit but overlap three. Reserve all three throughout.
@@ -347,10 +347,10 @@ try {
   await page.goto(`${origin}/theme.html`);
   for (const weight of [400, 500, 600]) {
     const loaded = await page.evaluate(async weight => {
-      const faces = await document.fonts.load(`${weight} 12px "Curly Mono"`);
+      const faces = await document.fonts.load(`${weight} 12px "Chakra Petch"`);
       return faces.some(face => face.weight === String(weight) && face.status === 'loaded');
     }, weight);
-    assert.ok(loaded, `Vite serves the source theme's Curly Mono ${weight}`);
+    assert.ok(loaded, `Vite serves the source theme's Chakra Petch ${weight}`);
   }
 
   // React, in the workbench sidebar.

@@ -96,9 +96,12 @@ export function dotUnderText(fraction: number, width: number, spans: readonly Te
 }
 
 /** Reserve the widest fixed-point reading. Units are spoken via aria-valuetext, never drawn in the pill. */
-export function sliderValueWidth(min: number, max: number, step: number): string {
+export function sliderValueSample(min: number, max: number, step: number): string {
   const precision = decimalsForStep(step, min, max);
-  return `${Math.max(min.toFixed(precision).length, max.toFixed(precision).length)}ch`;
+  const low = min.toFixed(precision);
+  const high = max.toFixed(precision);
+  // A minus sign takes less space than a digit. Prefer the positive endpoint on a tie.
+  return (low.length > high.length ? low : high).replace(/\d/g, '0');
 }
 
 /** Layout coordinates ignore the track's stretch transform. Exclude the editable pill's padding. */
