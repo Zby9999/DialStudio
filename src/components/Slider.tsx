@@ -4,7 +4,7 @@ import { motion, useMotionValue, useTransform, animate } from 'motion/react';
 import type { ShortcutConfig } from '../store/DialStore';
 import { decimalsForStep, roundValue, snapToDecile, formatSliderShortcut } from '../shortcut-utils';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
-import { atDefault, defaultDotLeft, defaultFraction, detentValue, dotUnderText, sliderLayout, sliderValueWidth } from '../default-marker';
+import { atDefault, defaultDotLeft, defaultFraction, detentValue, dotUnderText, sliderLayout, sliderValueSample } from '../default-marker';
 
 interface SliderProps {
   label: string;
@@ -456,7 +456,8 @@ export function Slider({
             onClick={handleValueClick}
             onPointerDown={(e) => isValueEditable && e.stopPropagation()}
             onMouseDown={(e) => isValueEditable && e.stopPropagation()}
-            style={{ width: sliderValueWidth(min, max, step), cursor: isValueEditable ? 'text' : 'default' }}
+            data-sample={sliderValueSample(min, max, step)}
+            style={{ cursor: isValueEditable ? 'text' : 'default' }}
           >
             {displayValue}
           </span>

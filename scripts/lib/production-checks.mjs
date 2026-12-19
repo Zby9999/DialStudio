@@ -29,9 +29,9 @@ export const WORKBENCH_MARKERS = [
   '__dialstudio',
   'fonts.googleapis.com',
   'Chakra',
+  // Also catch stale bundles with retired workbench fonts.
   'Geist',
-  'Curly Mono',
-  'CurlyMono-',
+  'Curly',
 ];
 
 /** Every text file under `dir` (JS, CSS, HTML) holding a workbench marker, as "file: marker". */

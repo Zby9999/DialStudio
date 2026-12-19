@@ -187,10 +187,16 @@ function measure(optionWidths) {
   /** How wide `text` is in `el`'s font, with `el`'s horizontal padding. */
   const textWidth = (el, text) => {
     const style = getComputedStyle(el);
-    const context = document.createElement('canvas').getContext('2d');
-    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    if ('fontVariantNumeric' in context) context.fontVariantNumeric = style.fontVariantNumeric;
-    return context.measureText(text).width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    // Canvas does not reliably support font-variant-numeric. Shape the sample like the control.
+    const sample = document.createElement('span');
+    sample.style.cssText = 'position: fixed; visibility: hidden; width: max-content; white-space: pre';
+    sample.style.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    sample.style.fontVariantNumeric = style.fontVariantNumeric;
+    sample.textContent = text;
+    document.body.append(sample);
+    const width = box(sample).width;
+    sample.remove();
+    return width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
   };
   const pad = css(panel, '--dial-control-padding-x') || 8;
 
