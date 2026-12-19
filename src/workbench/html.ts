@@ -2,7 +2,6 @@
 // control styles from beside it; the page itself goes in the stage. Shared by every way of serving it.
 import { variantsStyles } from './variants-styles';
 import { WORKBENCH_PATH } from './protocol';
-import { UI_FONT_ATTRIBUTE, UI_FONT_HREF } from '../ui-font';
 
 export const WORKBENCH_SCRIPT = 'browser.js';
 export const WORKBENCH_STYLES = 'styles.css';
@@ -157,7 +156,6 @@ export function workbenchHtml(base: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dialstudio</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="${attr(UI_FONT_HREF)}" ${UI_FONT_ATTRIBUTE}>
 <link rel="stylesheet" href="${attr(dir + WORKBENCH_STYLES)}">
 <style>${LAYOUT}${variantsStyles}</style>
 <script type="module" src="${attr(dir + WORKBENCH_SCRIPT)}"></script>

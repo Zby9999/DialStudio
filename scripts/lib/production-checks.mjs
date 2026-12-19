@@ -30,6 +30,8 @@ export const WORKBENCH_MARKERS = [
   'fonts.googleapis.com',
   'Chakra',
   'Geist',
+  'Curly Mono',
+  'CurlyMono-',
 ];
 
 /** Every text file under `dir` (JS, CSS, HTML) holding a workbench marker, as "file: marker". */

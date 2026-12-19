@@ -82,8 +82,8 @@ try {
       'hero.shuffle: the label "重新打乱所有方块的颜色并且按照新的顺序重新排列" is 23 wide, over the 20 a button label may be (a CJK character counts 1); shorten it and put the explanation in the hint: --label <short label> --hint "重新打乱所有方块的颜色并且按照新的顺序重新排列"');
     fails(['add', 'hero.angle', 'slider', '0', '0', '90', '--label', '角度', '--section', '标题文字在窄屏和宽屏两种情况下各自的排版和间距设置'],
       'hero.angle: the label "标题文字在窄屏和宽屏两种情况下各自的排版和间距设置" is 25 wide, over the 22 a Section label may be (a CJK character counts 1); shorten it');
-    fails(['add', 'hero.shape', 'select', 'a=圆形', 'b=带圆角的长方形卡片的样式', '--label', '形状'],
-      'hero.shape: the label "带圆角的长方形卡片的样式" is 12 wide, over the 11 an option label may be (a CJK character counts 1); shorten it');
+    fails(['add', 'hero.shape', 'select', 'a=圆形', 'b=带圆角的长方形卡片默认样式', '--label', '形状'],
+      'hero.shape: the label "带圆角的长方形卡片默认样式" is 13 wide, over the 12 an option label may be (a CJK character counts 1); shorten it');
     ok(['add', 'hero.shuffle', 'action', '--label', '打乱', '--no-code']);
   });
 

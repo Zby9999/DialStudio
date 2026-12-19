@@ -95,7 +95,7 @@ Check the user's wording before changing an existing control. Include the outcom
 ## Naming
 
 - **Key**: English, camelCase, letters and digits, starting with a letter (`padLeft`, `heroHover`). Unique in its Subject; a Subject key unique in the project. Keys never change, so choose them for what the value is, not where it sits.
-- **Label**: short and natural, what the user would call it, Chinese for controls, Sections, options and pair value names, English for Subjects. Widths in CJK characters (a Latin letter about 0.6): control 7, option 11, a pair's value name 5, Subject 18, action button 20, Section 22 (`LABEL_LIMITS` in `src/label-limits.ts`, measured in `docs/label-limits.md`). Each limit is only what fits: write the shortest natural label. Each value name of a pair says on its own what it is (上边距, not 上).
+- **Label**: short and natural, what the user would call it, Chinese for controls, Sections, options and pair value names, English for Subjects. Widths in CJK characters (a Latin letter about 0.6): control 7, option 12, a pair's value name 5, Subject 18, action button 20, Section 22 (`LABEL_LIMITS` in `src/label-limits.ts`, measured in `docs/label-limits.md`). Each limit is only what fits: write the shortest natural label. Each value name of a pair says on its own what it is (上边距, not 上).
 - **Hint**: every explanation, unit or caveat goes in `--hint`, never in the label.
 
 ## Defaults and saving

@@ -1,4 +1,44 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap');
+@font-face {
+  font-family: 'Curly Mono';
+  src: url('./fonts/CurlyMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Curly Mono';
+  src: url('./fonts/CurlyMono-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Curly Mono';
+  src: url('./fonts/CurlyMono-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Chakra Petch';
+  src: url('./fonts/ChakraPetch-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Chakra Petch';
+  src: url('./fonts/ChakraPetch-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Chakra Petch';
+  src: url('./fonts/ChakraPetch-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
 
 /* Dialstudio theme: Figma "DialStudio — Compact (Slate)", as tuned in the workbench.
 
@@ -85,10 +125,10 @@
   --dial-shadow-dropdown: 0 8px 24px rgba(0, 0, 0, 0.4);
 
   /* Type. Labels and values are separate so values can take another weight, family and figure style.
-     Chakra Petch 400/500/600 is loaded from Google Fonts for now (src/ui-font.ts); CJK falls back to system-ui. */
+     Chakra Petch and Curly Mono are bundled. CJK falls back to system-ui. */
   --dial-font-ui: 'Chakra Petch', system-ui, sans-serif;
-  --dial-font-mono: var(--dial-font-ui);   /* Timeline ticks, clips and playhead: the UI face, with tabular numerals */
-  --dial-font-value: var(--dial-font-ui);
+  --dial-font-mono: 'Curly Mono', ui-monospace, monospace;
+  --dial-font-value: 'Curly Mono', ui-monospace, monospace;
   --dial-font-numeric: tabular-nums;   /* font-variant-numeric of values */
   --dial-font-size-title: 15px;
   --dial-font-size-label: 12px;
@@ -678,7 +718,8 @@
   position: relative;
   flex-shrink: 0;
   margin-left: auto;
-  transform: translateY(0.5px);
+  box-sizing: content-box;
+  text-align: right;
   font-size: var(--dial-font-size-label);
   font-weight: var(--dial-font-weight-value);
   font-family: var(--dial-font-value);
@@ -692,6 +733,12 @@
   padding: 0 7px;
   margin-right: -4px;
   border-radius: 999px;
+}
+
+/* Centre Curly Mono's digit ink in both 17px line boxes. */
+.dialkit-slider-value,
+.dialkit-slider-input {
+  transform: translateY(-1px);
 }
 
 .dialkit-slider-value-editable {
@@ -1306,6 +1353,17 @@
   background: var(--dial-surface-active);
 }
 
+/* Keep the same line box and CJK baseline across sidebar rows. */
+.dialkit-slider-label-text,
+.dialkit-toggle-label,
+.dialkit-labeled-control-label,
+.dialkit-image-label,
+.dialkit-color-label,
+.dialkit-select-label {
+  line-height: 17px;
+  transform: translateY(0.5px);
+}
+
 .dialkit-select-label {
   font-size: var(--dial-font-size-label);
   font-weight: var(--dial-font-weight-label);
@@ -1327,9 +1385,7 @@
   white-space: nowrap;
   height: 17px;
   line-height: 17px;
-  padding: 0 7px;
-  border-radius: 999px;
-  transition: background-color 0.15s;
+  transform: translateY(0.5px);
 }
 
 .dialkit-select-chevron {
@@ -1376,6 +1432,11 @@
   cursor: pointer;
   text-align: left;
   transition: background 0.15s, color 0.15s;
+}
+
+.dialkit-select-option > span {
+  display: block;
+  transform: translateY(0.5px);
 }
 
 .dialkit-select-option:hover {
@@ -1503,14 +1564,15 @@
   max-width: 100%;
   field-sizing: content;
   height: 17px;
-  padding: 0 7px;
+  padding: 0 6px;
   border: 0;
   border-radius: 999px;
   outline: none;
   background: transparent;
   transition: background-color 0.15s;
   color: var(--dial-text-label);
-  font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value);
+  /* A full rgba() reading must fit beside a seven-character label. */
+  font: var(--dial-font-weight-value) calc(var(--dial-font-size-label) - 2px) var(--dial-font-value);
   text-align: right;
   text-overflow: ellipsis;
 }
@@ -1588,7 +1650,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  width: calc(4ch + 12px);
+  /* Five characters (0.904), a rounding pixel and the right inset. */
+  width: calc(5ch + 7px);
   padding-right: 6px;
   height: 18px;
   font: var(--dial-font-weight-value) var(--dial-font-size-label) var(--dial-font-value);
@@ -1996,7 +2059,7 @@
 .dialkit-shortcuts-row-key {
   font-size: var(--dial-font-size-caption);
   font-weight: var(--dial-font-weight-title);
-  font-family: ui-monospace, 'SF Mono', 'Courier New', monospace;
+  font-family: var(--dial-font-mono);
   color: var(--dial-text-secondary);
   background: var(--dial-surface-subtle);
   padding: 2px 6px;

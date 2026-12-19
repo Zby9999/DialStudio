@@ -1,10 +1,10 @@
 import { handleSliderKey } from '../control-keyboard';
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { motion, useMotionValue, useTransform, animate } from 'motion/react';
 import type { ShortcutConfig } from '../store/DialStore';
 import { decimalsForStep, roundValue, snapToDecile, formatSliderShortcut } from '../shortcut-utils';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
-import { atDefault, defaultDotLeft, defaultFraction, detentValue, dotUnderText, textSpan } from '../default-marker';
+import { atDefault, defaultDotLeft, defaultFraction, detentValue, dotUnderText, sliderLayout, sliderValueWidth } from '../default-marker';
 
 interface SliderProps {
   label: string;
@@ -53,14 +53,18 @@ export function Slider({
   const [isValueEditable, setIsValueEditable] = useState(false);
   const [showInput, setShowInput] = useState(false);
   const [inputValue, setInputValue] = useState('');
-  // The label's and value's widths are read while rendering (the handle dims on them, the default dot moves off
-  // them), so render again whenever the track or that text changes size, the first layout included.
-  const [, setTextLayout] = useState(0);
-  useEffect(() => {
-    const observer = new ResizeObserver(() => setTextLayout((n) => n + 1));
-    for (const el of [wrapperRef.current, labelRef.current]) if (el) observer.observe(el);
+  const [layout, setLayout] = useState<ReturnType<typeof sliderLayout>>();
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    const label = labelRef.current;
+    const display = valueSpanRef.current;
+    if (!track || !label || !display) return;
+    const measure = () => setLayout(sliderLayout(track, label, display));
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const el of [track, label, display]) observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [showInput, min, max, step]);
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const gestureRef = useRef<StopGesture | null>(null);
@@ -319,22 +323,7 @@ export function Slider({
 
   const displayValue = value.toFixed(decimalsForStep(step, min, max));
 
-  // Handle opacity: not active → 0, active → 0.5, dragging → 0.9
-  // Value dodge: fade when handle overlaps label (left) or value (right)
-  const HANDLE_BUFFER = 8;
-  const LABEL_CSS_LEFT = 10;
-  const VALUE_CSS_RIGHT = 12;
-  let leftThreshold = 30;
-  let rightThreshold = 78;
-  const trackWidth = wrapperRef.current?.offsetWidth;
-  if (trackWidth && trackWidth > 0) {
-    if (labelRef.current) {
-      leftThreshold = ((LABEL_CSS_LEFT + labelRef.current.offsetWidth + HANDLE_BUFFER) / trackWidth) * 100;
-    }
-    if (valueSpanRef.current) {
-      rightThreshold = ((trackWidth - VALUE_CSS_RIGHT - valueSpanRef.current.offsetWidth - HANDLE_BUFFER) / trackWidth) * 100;
-    }
-  }
+  const { leftThreshold = 30, rightThreshold = 78 } = layout ?? {};
   const valueDodge = percentage < leftThreshold || percentage > rightThreshold;
   // Compact (Slate): the handle always shows, dimmed where it would sit on the label or value.
   const handleOpacity = valueDodge
@@ -372,8 +361,7 @@ export function Slider({
 
   const defaultAt = defaultFraction(defaultValue, min, max);
   // Where the label's or value's text would cover the dot, it drops to the track's bottom edge instead (theme.css).
-  const dotDropped = defaultAt !== null && !!trackWidth
-    && dotUnderText(defaultAt, trackWidth, [textSpan(labelRef.current), textSpan(valueSpanRef.current)]);
+  const dotDropped = defaultAt !== null && !!layout && dotUnderText(defaultAt, layout.width, layout.spans);
 
   return (
     <div ref={wrapperRef} className="dialkit-slider-wrapper">
@@ -468,7 +456,7 @@ export function Slider({
             onClick={handleValueClick}
             onPointerDown={(e) => isValueEditable && e.stopPropagation()}
             onMouseDown={(e) => isValueEditable && e.stopPropagation()}
-            style={{ cursor: isValueEditable ? 'text' : 'default' }}
+            style={{ width: sliderValueWidth(min, max, step), cursor: isValueEditable ? 'text' : 'default' }}
           >
             {displayValue}
           </span>

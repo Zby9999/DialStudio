@@ -24,16 +24,16 @@ export const LABEL_LIMITS: Readonly<Record<LabelKind, number>> = {
   // A Section's title row: 263px, the panel less its chevron.
   section: 22,
   // The narrowest is a colour, whose value is drawn in full before its swatch: "rgba(255,255,255,0.125)", the widest
-  // a colour's value gets, takes 144px. A select, a text field, an image, a slider and a checkbox all leave more.
+  // a colour's value gets, takes 150px. A select, a text field, an image, a slider and a checkbox all leave more.
   control: 7,
   // An action is a button the width of the panel; its label wraps rather than running out, so one line of it.
   button: 20,
-  // An option is the value a select shows beside its label: with a 7-wide label the trigger has room for 11. Its
+  // An option is the value a select shows beside its label: with a 7-wide label the trigger has room for 12. Its
   // dropdown holds 21.
-  option: 11,
+  option: 12,
   // The name of one value of a paired control (#22), drawn inside its own short track beside the other's, with the
   // value after it, and no label for the pair beside it (#63), so it says on its own what it is ("上边距", not "上").
-  // The narrower track is 123.5px, in a row with a lock; beside a four-character value ("-100", 38.6px) it leaves 5.
+  // The narrower track is 123.5px, in a row with a lock; beside a four-character value ("-100", 42.8px) it leaves 5.
   valueName: 5,
 };
 

@@ -23,6 +23,9 @@ const scratch = path.join(root, '.test-projects');
 fs.mkdirSync(scratch, { recursive: true });
 const project = fs.mkdtempSync(path.join(scratch, 'default-marker-'));
 fs.cpSync(path.join(root, 'scripts/fixtures/default-marker'), project, { recursive: true });
+// Exercise Vite's relative font URLs independently of the embedded host and vanilla styles.
+fs.cpSync(path.join(root, 'src/styles'), path.join(project, 'styles'), { recursive: true });
+fs.writeFileSync(path.join(project, 'theme.html'), '<link rel="icon" href="data:,"><link rel="stylesheet" href="/styles/theme.css">');
 const subjectFile = (key) => JSON.parse(fs.readFileSync(path.join(project, `dialstudio/works/default/${key}.json`), 'utf8'));
 
 const dist = (entry) => path.join(root, 'dist', entry);
@@ -81,6 +84,41 @@ async function check({ name, page, panel, store, subject }) {
   const slider = panel.getByRole('slider', { name: 'Size', exact: true });
   const reset = (label) => panel.getByRole('button', { name: `Reset ${label} to default`, exact: true });
   await slider.waitFor();
+
+  await page.evaluate(() => document.fonts.ready);
+  assert.match(await slider.locator('.dialkit-slider-value').evaluate(el => getComputedStyle(el).fontFamily), /Curly Mono/);
+  assert.equal(await page.evaluate(() => [...document.fonts].some(face =>
+    face.family.includes('Curly Mono') && face.status === 'loaded')), true, `${name}: numeric font loaded`);
+
+  // At 280px the 85% dot overlaps the pill padding but clears the digits.
+  // At 90% the dot would clear one digit but overlap three. Reserve all three throughout.
+  for (const [key, dropped, max] of [['距离随机', false, 1], ['右端', true, 1], ['左端', true, 1], ['位数', true, 100]]) {
+    const row = panel.getByRole('slider', { name: key, exact: true });
+    await row.evaluate(el => { el.parentElement.style.width = '280px'; });
+    const mark = row.locator('.dialkit-slider-default');
+    const box = await row.boundingBox();
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + 10, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x, y);
+    assert.equal(await row.getAttribute('aria-valuenow'), '0');
+    const positions = new Set();
+    const sample = () => mark.evaluate(el => {
+      const { y, height } = el.getBoundingClientRect();
+      return [el.hasAttribute('data-under-text'), y, height].join(',');
+    });
+    for (let i = 0; i <= 100; i++) {
+      await page.mouse.move(box.x + i * box.width / 100, y);
+      positions.add(await sample());
+    }
+    await page.mouse.up();
+    assert.equal(await row.getAttribute('aria-valuenow'), String(max));
+    positions.add(await sample());
+
+    assert.equal(positions.size, 1, `${name}: ${key} marker moved during drag: ${[...positions]}`);
+    assert.equal(await mark.evaluate(el => el.hasAttribute('data-under-text')), dropped);
+    await row.evaluate(el => el.parentElement.style.removeProperty('width'));
+  }
 
   // 1. A dot on the track at the default, where the handle sits for that value; it stays put as the value moves.
   const track = await slider.boundingBox();
@@ -300,8 +338,20 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
+  page.on('request', request => {
+    if (/^https?:/.test(request.url()) && !request.url().startsWith(origin + '/')) errors.push(request.url());
+  });
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+
+  await page.goto(`${origin}/theme.html`);
+  for (const weight of [400, 500, 600]) {
+    const loaded = await page.evaluate(async weight => {
+      const faces = await document.fonts.load(`${weight} 12px "Curly Mono"`);
+      return faces.some(face => face.weight === String(weight) && face.status === 'loaded');
+    }, weight);
+    assert.ok(loaded, `Vite serves the source theme's Curly Mono ${weight}`);
+  }
 
   // React, in the workbench sidebar.
   await page.goto(`${origin}/__dialstudio`);

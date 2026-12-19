@@ -14,7 +14,6 @@ import { ReplayButton, useTitleBarReplay } from './ReplayButton';
 import { blockPanelDragClick, clampPanelOffset, getPanelCorner, getPanelDragHandle, getPanelDragOffset, getPanelDragStart, getPanelOriginX, getPanelOriginY, hasPanelDragMoved } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
 import { watchControlPresence } from '../control-presence';
-import { loadUiFont } from '../load-ui-font';
 import { useIsomorphicLayoutEffect } from '../hooks/useIsomorphicLayoutEffect';
 
 export type DialPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
@@ -71,7 +70,6 @@ function DialRootContent({ position = 'top-right', defaultOpen = true, mode = 'p
   // as a dock is mounted for that toggle to show and hide.
   useEffect(() => {
     const syncTimelines = () => setTimelineCount(TimelineUiStore.hasDock() ? TimelineStore.getTimelines().length : 0);
-    loadUiFont();
     setMounted(true);
     setPanels(DialStore.getPanels('panel'));
     syncTimelines();

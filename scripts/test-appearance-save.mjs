@@ -14,10 +14,10 @@ const theme = path.join(scratch, 'theme.css');
 const original = fs.readFileSync(path.join(root, 'src/styles/theme.css'), 'utf8');
 const committed = path.join(root, 'showcase/dialstudio/works/default/appearance.json');
 
-function write(values) {
+function write(values, defaults) {
   fs.writeFileSync(theme, original);
   const file = path.join(scratch, 'appearance.json');
-  fs.writeFileSync(file, JSON.stringify({ values }));
+  fs.writeFileSync(file, JSON.stringify({ values, defaults }));
   const result = spawnSync(process.execPath, [tsx, path.join(root, 'showcase/save-appearance.ts'), '--values', file, '--theme', theme], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   return fs.readFileSync(theme, 'utf8');
@@ -38,10 +38,13 @@ function test(name, body) {
 }
 
 try {
-  test('the committed values are theme.css as it is: writing them changes nothing', () => {
-    const values = committedSubject(committed, root).values; // as committed, not as tuned since (#93)
+  test('untuned committed values follow the current theme defaults', () => {
+    const { values, defaults } = committedSubject(committed, root); // as committed, not as tuned since (#93)
     assert.equal(Object.keys(values).length, 61, 'the file has a value for every control');
-    assert.equal(write(values), original);
+    assert.equal(write(values, defaults), original);
+    assert.match(block(original, '.dialkit-root'), /--dial-font-value: 'Curly Mono'/);
+    const tuned = write({ fontValue: 'var(--dial-font-ui)' }, { fontValue: 'monospace' });
+    assert.match(block(tuned, '.dialkit-root'), /--dial-font-value: var\(--dial-font-ui\);/);
   });
 
   test('each value lands in its block, as CSS', () => {

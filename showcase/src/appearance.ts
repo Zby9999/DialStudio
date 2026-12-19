@@ -172,10 +172,12 @@ export function writeTheme(css: string, values: AppearanceValues): string {
 }
 
 /** The values in a Subject file that the Subject can use, over `defaults`: one per variable, of the default's type. */
-export function keptValues(file: { values?: Record<string, unknown> } | null | undefined, defaults: AppearanceValues): AppearanceValues {
+export function keptValues(file: { values?: Record<string, unknown>; defaults?: Record<string, unknown> } | null | undefined, defaults: AppearanceValues): AppearanceValues {
   const values: AppearanceValues = { ...defaults };
   for (const { key } of APPEARANCE) {
     const value = file?.values?.[key];
+    // Like DialStore, carry only tuned values across a change of theme defaults.
+    if (value === file?.defaults?.[key]) continue;
     if (typeof value === typeof defaults[key]) values[key] = value as string | number | boolean;
   }
   return values;

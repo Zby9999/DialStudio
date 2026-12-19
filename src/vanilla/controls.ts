@@ -4,7 +4,7 @@ import { observeTextSize } from '../text-autosize';
 import { createPanelSectionTransition, observePanelHeader } from '../panel-size';
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
-import { atDefault, defaultDotLeft, defaultFraction, detentValue, dotUnderText, textSpan } from '../default-marker';
+import { atDefault, defaultDotLeft, defaultFraction, detentValue, dotUnderText, sliderLayout, sliderValueWidth } from '../default-marker';
 import type { ShortcutConfig } from '../store/DialStore';
 import { element, icon, svg, type Mounted } from './dom';
 import { animateSpring } from './animation';
@@ -360,9 +360,10 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     label.replaceChildren(labelText);
     appendShortcut(label, props.shortcut, props.shortcutActive);
     display.textContent = formatted();
+    display.style.width = sliderValueWidth(min, max, step);
     const active = hovered || interacting;
-    const width = wrapper.offsetWidth;
-    const dodge = width > 0 && (pct < (18 + label.offsetWidth) / width * 100 || pct > (width - 20 - display.offsetWidth) / width * 100);
+    const { width, spans, leftThreshold, rightThreshold } = sliderLayout(track, label, display);
+    const dodge = pct < leftThreshold || pct > rightThreshold;
     handle.style.opacity = String(dodge ? 0.15 : dragging ? 1 : active ? 0.8 : 0.6);
     handle.style.transform = `translateY(-50%) scale(1, ${active && dodge ? 0.75 : 1})`;
     handle.style.transition = 'opacity 150ms, transform 200ms';
@@ -378,7 +379,7 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     if (defaultAt !== null)
       dot.style.left = defaultDotLeft(defaultAt);
     // Where the label's or value's text would cover the dot, it drops to the track's bottom edge (theme.css).
-    dot.toggleAttribute('data-under-text', defaultAt !== null && dotUnderText(defaultAt, width, [textSpan(label), textSpan(display)]));
+    if (!editing) dot.toggleAttribute('data-under-text', defaultAt !== null && dotUnderText(defaultAt, width, spans));
     handle.toggleAttribute('data-at-default', atDefault(props.value, props.defaultValue));
     const signature = `${min}:${max}:${step}`;
     if (signature !== hashSignature) {
@@ -530,12 +531,15 @@ export function mountSlider(host: HTMLElement, initial: SliderProps): Mounted<Sl
     }
   });
   input.addEventListener('blur', () => finishEdit());
+  const observer = new ResizeObserver(render);
+  for (const el of [track, label, display]) observer.observe(el);
   render();
   return {
     update(next) {
       props = next;
       render();
     }, destroy() {
+      observer.disconnect();
       clearTimeout(timer);
       stopGesture?.(false);
       stopSpring();

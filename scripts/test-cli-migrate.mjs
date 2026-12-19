@@ -96,7 +96,7 @@ try {
     assert.ok(result.out.includes('Run again with --write'), result.out);
     assert.ok(result.out.includes('changes src/Card.tsx'), 'the files it would change: ' + result.out);
     assert.ok(/then left to do by hand:\n[^]*src\/Scene\.tsx:\d+: scene is split into scene, scene2/.test(result.out), 'what --write would leave to do by hand, before anything is written: ' + result.out);
-    assert.ok(result.out.includes('src/Lamp.tsx:9: the option label "暖色调的柔和光线带一点琥珀色" of lamp light.mode is wider than the 11 an option label may be; shorten it in the code'), result.out);
+    assert.ok(result.out.includes('src/Lamp.tsx:9: the option label "暖色调的柔和光线带一点琥珀色" of lamp light.mode is wider than the 12 an option label may be; shorten it in the code'), result.out);
     assert.equal(exists('dialstudio/works'), false);
   });
 
