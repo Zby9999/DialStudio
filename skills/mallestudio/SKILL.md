@@ -12,6 +12,8 @@ description: Set up mallestudio / MalleStudio (装上 mallestudio, 装上 Dialst
 3. **Stage.** Declare a fixed aspect with `useStageAspect` or `setStageAspect`. Let the host frame the page. Never wrap it in a custom Stage.
 4. **Data.** Use the `mallestudio` CLI for structure, labels, Sections, hints, current values and Variants rule overrides. Keep tuning in `dialstudio/` file sync. Never add a `localStorage` fallback.
 
+Run `mallestudio doctor --url <printed-workbench-url>` before handoff. Fix errors and rerun. For page-specific behavior use `isInWorkbench()` from `mallestudio` or `mallestudio/vanilla`, or `DialKit.isInWorkbench()` in HTML. It covers Stage and preview frames. Never guess private attributes.
+
 For 装上 mallestudio, 装上 Dialstudio or a new project, follow [install.md](install.md). For multiple Works or a fixed frame, see [Studio and Stage examples](install.md#studio-and-stage). For individual edits, see [commands](commands.md).
 
 ## Guide a Variants session

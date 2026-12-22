@@ -123,14 +123,14 @@ function parseArgs(args: string[], cwd: string) {
   return { dir: resolved, spec, start, skill };
 }
 
-function dependencies(pkg: Record<string, any> | null): Record<string, string> {
+export function dependencies(pkg: Record<string, any> | null): Record<string, string> {
   return { ...pkg?.devDependencies, ...pkg?.dependencies };
 }
 
 /** Bundlers init does not set up: a project with one of them and an index.html is not a site without a bundler. */
 const OTHER_BUNDLERS = ['webpack', '@rspack/core', 'parcel', 'react-scripts', 'astro', '@sveltejs/kit', 'nuxt', '@remix-run/dev', 'esbuild', 'rollup'];
 
-function detect(dir: string): Project {
+export function detect(dir: string, checkLegacy = true): Project {
   const pkgFile = path.join(dir, 'package.json');
   let pkg: Record<string, any> | null = null;
   if (fs.existsSync(pkgFile)) {
@@ -153,7 +153,7 @@ function detect(dir: string): Project {
   if (!kind) throw new StepError('detect', `${dir} is not a Vite or Next.js project and has no index.html`);
   // Older projects already have the plugin. Adding another binding would break their config.
   const config = kind === 'plain' ? null : findConfig(dir, kind);
-  if (config && /['"]dialstudio\/(vite|next)['"]/.test(fs.readFileSync(config, 'utf8'))) {
+  if (checkLegacy && config && /['"]dialstudio\/(vite|next)['"]/.test(fs.readFileSync(config, 'utf8'))) {
     throw new StepError('detect', `replace the old package imports with mallestudio in ${path.basename(config)} and your app, then run init again. Keep dialstudio/ for project data`);
   }
   const manager = fs.existsSync(path.join(dir, 'pnpm-lock.yaml')) ? 'pnpm'
@@ -234,7 +234,7 @@ function parseConfig(file: string, text: string, step: string): N {
 }
 
 /** The config's exported value: `export default <x>` or `module.exports = <x>`. */
-function exported(program: N): { node: N; esm: boolean } | null {
+export function exported(program: N): { node: N; esm: boolean } | null {
   for (const statement of program.body as N[]) {
     if (statement.type === 'ExportDefaultDeclaration') return { node: statement.declaration, esm: true };
     if (statement.type === 'ExpressionStatement' && statement.expression.type === 'AssignmentExpression') {
@@ -272,7 +272,7 @@ function resolveName(program: N, name: string): N | null {
 }
 
 /** The config object inside Vite's export: a literal, `defineConfig(<obj>)`, a function returning one, a variable. */
-function viteObject(program: N, node: N | null, depth = 0): N | null {
+export function viteObject(program: N, node: N | null, depth = 0): N | null {
   if (!node || depth > 4) return null;
   if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression' || node.type === 'ParenthesizedExpression') return viteObject(program, node.expression, depth + 1);
   if (node.type === 'ObjectExpression') return node;

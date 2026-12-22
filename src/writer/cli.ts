@@ -35,6 +35,8 @@ ${await commandUsage()}
 ${MIGRATE_USAGE}
 ${SKILL_USAGE}
 ${INIT_USAGE}
+  mallestudio doctor [--root <dir>] [--json] [--url <workbenchUrl>]
+                                                    check setup, layout and optional live Workbench
 ${SERVE_USAGE}
   mallestudio [--no-save] [--port <n>] [--origin <url>] [--root <dir>] [-- <dev command...>]
                                                     run the source writer, or a dev command with it`;
@@ -107,6 +109,11 @@ async function serve(argv: string[]) {
 
 async function main() {
   const [first, ...rest] = process.argv.slice(2);
+  if (first === 'doctor') {
+    const { doctor } = await import('../cli/doctor');
+    process.exitCode = await doctor(rest);
+    return;
+  }
   if (first === 'serve') {
     await serve(rest);
     return;

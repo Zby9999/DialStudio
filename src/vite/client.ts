@@ -289,6 +289,9 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
     if (selecting || (!theirs.seedState?.pending && !same(mine.seedState, base.seedState))) owned.seedState = mine.seedState;
     return { ...rest, ...owned, values: selecting ? mine.values : entries('values'), ...(Object.keys(retired).length ? { retired } : {}) };
   };
+  // The first Subject publishes even when its file is unchanged. Keep the
+  // hint in the dev transport so deployed pages never receive it.
+  let guided = false;
   const bridge = {
     selectedWork: selected ?? undefined,
     subjects: () => texts.keys(),
@@ -297,6 +300,10 @@ export function subjectBridgeCode(subjects: Record<string, string>, base = '/'):
       return text === undefined ? null : JSON.parse(text);
     },
     write(subject, file, nextGesture) {
+      if (!guided && typeof window !== 'undefined' && window.top === window && window.location?.pathname === ${scriptJson(base)}) {
+        guided = true;
+        console.info('[mallestudio] Standalone page. Open the Workbench for the sidebar and Stage: ' + window.location.origin + ${scriptJson(base + WORKBENCH_PATH)});
+      }
       const text = JSON.stringify(file);
       if (texts.get(subject) === text) return;
       // Never coalesce the end of one drag with the start of another.

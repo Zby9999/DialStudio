@@ -16,6 +16,10 @@
 
 3. **Start the command on the `done:` line from the target directory.** Keep it running and give the user the printed **Workbench** URL ending in `/__dialstudio`, including any Vite base path. The bare `/` opens only the page. Check the sidebar in the host and content inside `iframe[data-dialstudio-stage]`. Browser references inside it have a frame prefix. Leave frame detection to the library. An empty sidebar is expected before [adding a Subject](SKILL.md#adding-a-control).
 
+4. **Run `mallestudio doctor --url <printed-workbench-url>`.** Include the base path. Without a URL, the report warns that connectivity is unchecked, including after `init --no-start`. Resolve errors and repeat. Global Skill warnings are optional when the project copies are current.
+
+If a page needs to hide its own navigation inside the Stage or a preview, use `DialKit.isInWorkbench()` in plain HTML or import `isInWorkbench` from `mallestudio` or `mallestudio/vanilla`. It returns false on standalone pages, on the server and in production. Register Subjects in either context.
+
 ## Studio and Stage
 
 For eight independent optical plates, declare eight Works. Here are two entries for a shared renderer that reads the `plate` query parameter. Put the manifest in `dialstudio/studio.json` and use same-origin URLs including any base path.

@@ -1,10 +1,12 @@
 # MalleStudio commands
 
-Run from the project or any folder in it (`npx mallestudio …`, or `--root <project>`). A control is `<subject>.<control>`. Output is one line per item; `--json` gives the same structured. Check failures for `error:` and any partial Save results. `mallestudio --help` lists every option.
+Run setup commands from the project root. For doctor in another directory, pass `--root <project>`. Run tuning commands from the project or any folder in it (`npx mallestudio …`, or `--root <project>`). A control is `<subject>.<control>`. Output is one line per item; `--json` gives the same structured. Check failures for `error:` and any partial Save results. `mallestudio --help` lists every option.
 
 ## Set up
 
 ```sh
+mallestudio doctor [--root <dir>] [--json] [--url <workbenchUrl>]  # read-only, errors exit 1
+mallestudio install-skill --project  # refresh both project copies and the AGENTS.md entry
 mallestudio init                     # Vite, Next.js or no bundler: install, wire, make dialstudio/, check the workbench (install.md)
 ```
 
