@@ -41,3 +41,5 @@ export const ColorControl = nothing;
 export const ImageControl = nothing;
 export const PresetManager = nothing;
 export const ShortcutsMenu = nothing;
+
+export const isInWorkbench = (): boolean => false;

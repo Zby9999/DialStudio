@@ -39,6 +39,7 @@ function standIns(name: string, map: Record<string, string>) {
 const productionStandIns = standIns('production-stand-ins', {
   'src/env': 'src/production/env.ts',
   'src/store/label-check': 'src/production/label-check.ts',
+  'src/workbench/stage': 'src/production/stage.ts',
   'src/playbar/page': 'src/production/playbar-page.ts',
 });
 

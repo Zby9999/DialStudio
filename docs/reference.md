@@ -349,6 +349,18 @@ Snapshots are plain objects. Read them again after updates or use a subscription
 
 For a renderer that reads several Subjects, use `DialStore.subscribeSubjects([ink.id, paper.id], draw)` from `mallestudio/vanilla`. Call `draw()` once for the initial frame. After that the callback runs once per update, even when a Seed selection changes both Subjects. Read `ink.values` and `paper.values` inside the callback. Call the returned unsubscribe function when the renderer stops or its group changes.
 
+## Workbench detection
+
+Import `isInWorkbench` from `mallestudio` or `mallestudio/vanilla`. The browser build exposes `DialKit.isInWorkbench()`. The synchronous result is true inside the same-origin Stage or a read-only preview. It is false in the top-level host, standalone pages, unrelated frames, server rendering and production. It describes placement only and grants no write access.
+
+Use it for page-owned UI such as navigation. In React, read it after mounting if the page is server-rendered. Always register Subjects. The default root already suppresses its panel in the Stage.
+
+```js
+import { isInWorkbench } from "mallestudio/vanilla";
+
+document.querySelector("nav").hidden = isInWorkbench();
+```
+
 ## Stage aspect
 
 A page made for a fixed aspect, such as a 3:4 poster, declares it, and the workbench sizes the stage to it: the stage is the largest box of that aspect that fits the stage area (above the play bar, if the page has one), centred, with the surround colour (`--dialstudio-surround` in theme.css) around it. The stage is the page's viewport, so the page sees a 3:4 window, and `vw`, `vh`, `position: fixed` and media queries follow it. The aspect holds as the window, the sidebar (collapsed, expanded, a new width) or the play bar change the room. It is the page's, not a Subject's value: it is not in any Subject file and the command line does not see it.
@@ -1030,6 +1042,33 @@ If you installed the Skill before the package rename, check for a second copy in
 The user reviewed and approved all 48 cases in `eval/skill/cases.json`, including 18 hard cases, and froze the set as **v1** (#29). Each case pairs a rewritten or synthetic request with a fixture and an expected answer. The checker test and the runner verify the full set's count and SHA-256 before use.
 
 `npm run eval:skill` gives each case to a fresh agent that has only the Skill, installed by `install-skill` into a temporary HOME, and checks the result against the answer. It prints a result per case, then a summary with the cost. The agent signs in with `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The checker itself runs in `npm test` without an agent (`scripts/test-skill-eval-check.mjs`). See the [Skill eval guide](../eval/skill/README.md) for the case format, how to verify v1 and how the agent runs.
+
+## Workbench diagnostics
+
+```sh
+npx mallestudio doctor [--root <dir>] [--json] [--url <workbenchUrl>]
+```
+
+Run from the project directory or pass its path. Doctor reads files without executing project code or starting a server. JSON contains `root`, `ok` and `findings`. Each finding has an `id`, `status` (`pass`, `warn`, `error`), `file`, one-based `line` and `message`. File-wide checks use line 1. An error exits 1. Warnings alone exit 0.
+
+- Missing or stale project Skills or a broken managed entry in `AGENTS.md` require attention. Run `mallestudio install-skill --project` in the target directory. Optional user installations produce warnings and can be refreshed with `mallestudio install-skill`.
+- Run `mallestudio init` for missing wiring or data. Check the exported Vite plugins, Next.js wrapper or plain HTML script and stylesheet. Doctor recognizes static declarations and may require manual inspection of dynamic configs. Replace old package imports while retaining `dialstudio/`.
+- Remove inline roots used as sidebars, private frame checks, hidden toolbar rules and palette overrides. Use [Workbench detection](#workbench-detection). Review localStorage use for conflicting tuning data. Multiple Subjects can belong to one Work. Only add [a Studio manifest](#studio-manifest) when comparing independent Works.
+- Supply the printed Workbench URL to check HTTP 200 for the host and its JavaScript bundle. Without it, connectivity remains unchecked even if init ran earlier. A static pass cannot establish that the server is running.
+
+### Direct entry experiment
+
+In Chrome at 390 × 844 CSS pixels, a disposable plain HTML site registered one Subject and placed a Menu button at the top left. After first paint, we tried two links to the Workbench and compared them with console guidance. We measured the button’s movement and used `elementFromPoint(30, 12)` to check which element would receive a click.
+
+| Guidance | Button movement | CLS | Click target |
+| --- | ---: | ---: | --- |
+| Console link | 0 px | 0 | Menu button |
+| In-flow bar, 24 px high | 24 px | 0.00162 | Workbench link |
+| Fixed bar, 24 px high | 0 px | 0 | Workbench link |
+
+The fixed bar covered the button. A separate `location.replace` prototype changed the URL from `/` to `/__dialstudio` and moved the app from the top document into one Stage frame. That breaks direct-page selectors and restarts the app.
+
+The dev bridge therefore logs the Workbench link once on the first Subject publication at the top-level base path. It inserts no DOM and ships in no production bundle. A project that wants automatic opening can opt into the Workbench URL in its dev launcher. The library leaves direct navigation intact.
 
 ## Setting a project up
 

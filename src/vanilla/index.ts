@@ -32,3 +32,4 @@ export type { TimelineClipConfig, TimelineClipCss, TimelineClipLoop, TimelineCon
 export { createDialTimelineRoot, DialTimeline } from './DialTimeline';
 export type { DialTimelineHandle, DialTimelineOptions, DialTimelineProps } from './DialTimeline';
 export { DEFAULT_DETENT_PX } from '../default-marker';
+export { isInWorkbench } from '../workbench/stage';

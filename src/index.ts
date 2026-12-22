@@ -88,3 +88,4 @@ export type {
   PanelConfig,
 } from './store/DialStore';
 export { DEFAULT_DETENT_PX } from './default-marker';
+export { isInWorkbench } from './workbench/stage';

@@ -257,6 +257,10 @@ For several changes in one request, use `mallestudio batch '[["label","card.radi
 
 ### The workbench
 
+Run `npx mallestudio doctor` from the project root to check host wiring, agent setup and layout conflicts. Pass `--url <printed-workbench-url>` to verify the running host and its script. See [diagnostics](docs/reference.md#workbench-diagnostics).
+
+The host owns the sidebar. If page content depends on its surroundings, call `isInWorkbench()` from `mallestudio` or `mallestudio/vanilla` (plain HTML uses `DialKit.isInWorkbench()`). It returns true in the Stage and previews, false on standalone pages, during server rendering and in production.
+
 Open the address the dev server prints as `Workbench`:
 
 | Setup | Workbench |

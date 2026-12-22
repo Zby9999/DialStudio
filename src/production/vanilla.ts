@@ -60,3 +60,5 @@ export const ImageControl = inert;
 export const mountEasingVisualization = inert;
 export const EasingVisualization = inert;
 export const mountShortcutListener = inert;
+
+export const isInWorkbench = (): boolean => false;

@@ -12,7 +12,7 @@ const BEGIN = '<!-- mallestudio:begin -->';
 const END = '<!-- mallestudio:end -->';
 const PROJECT_SKILL = '.agents/skills/mallestudio';
 
-function agentDir(variable: string, ...fallback: string[]): string {
+export function agentDir(variable: string, ...fallback: string[]): string {
   const named = process.env[variable];
   return named ? path.resolve(named) : path.join(os.homedir(), ...fallback);
 }
@@ -32,7 +32,7 @@ function read(file: string): string | undefined {
   return fs.readFileSync(file, 'utf8');
 }
 
-function planNote(dir: string, skill: string) {
+export function planNote(dir: string, skill: string) {
   const file = path.join(dir, 'AGENTS.md');
   const before = read(file) ?? '';
   const newline = before.includes('\r\n') ? '\r\n' : '\n';
@@ -49,10 +49,10 @@ function planNote(dir: string, skill: string) {
   }
   const separator = !before || before.endsWith(newline + newline) ? '' : before.endsWith(newline) ? newline : newline + newline;
   const after = start < 0 ? before + separator + block + newline : before.slice(0, start) + block + before.slice(end + END.length);
-  return { file, changed: before !== after, write() { if (before !== after) fs.writeFileSync(file, after); } };
+  return { file, before, after, changed: before !== after, write() { if (before !== after) fs.writeFileSync(file, after); } };
 }
 
-function planCopy(base: string, { replaceLegacyFiles = false } = {}) {
+export function planCopy(base: string, { replaceLegacyFiles = false } = {}) {
   const source = fileURLToPath(new URL('../../skills/mallestudio/', import.meta.url));
   const files = fs.readdirSync(source);
   if (!files.includes('SKILL.md')) throw new CommandError(`the Skill's files are missing from the package (${source})`);
@@ -78,7 +78,7 @@ function planCopy(base: string, { replaceLegacyFiles = false } = {}) {
   // Never remove directories, links or additions to the new destinations.
   const stale = entries.filter(entry => replaceLegacyFiles && entry.isFile() && entry.name.endsWith('.md') && !files.includes(entry.name));
   const changed = updates.length + stale.length > 0;
-  return { target, changed, write() {
+  return { target, updates, changed, write() {
     if (!changed) return;
     fs.mkdirSync(target, { recursive: true });
     for (const { file, text } of updates) fs.writeFileSync(file, text);
