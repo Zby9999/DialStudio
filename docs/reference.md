@@ -1008,20 +1008,20 @@ Open the same URL in a browser. Pick a visibility toggle such as `card.visible`,
 
 The package ships a Skill for coding agents in `skills/mallestudio/` (issue #25). Its files are Markdown:
 
-- `SKILL.md`: the frontmatter (`name`, and the `description` an agent matches requests against), then the Variants exploration workflow, the steps for adding a control (look, tidy, choose, name, add, wire), the table of which control serves which need, the grouping rules with the recommended Section words, the tidy check (what to reorganize without asking, what to ask about first), the naming rules, and when to save.
+- `SKILL.md`: the frontmatter (`name`, and the `description` an agent matches requests against), then the Workbench layout contract, the Variants exploration workflow, the steps for adding a control (look, tidy, choose, name, add, wire), the table of which control serves which need, the grouping rules with the recommended Section words, the tidy check (what to reorganize without asking, what to ask about first), the naming rules, and when to save.
 - `commands.md`: the command line cheat sheet, which `SKILL.md` points to.
-- `install.md`: what to do when the user says 装上 Dialstudio: run [`mallestudio init`](#setting-a-project-up), fix what a failed step names, start the dev server and hand over the workbench address (issue #26).
+- `install.md`: Studio and Stage examples and what to do when the user says 装上 mallestudio: run [`mallestudio init`](#setting-a-project-up), fix what a failed step names, start the dev server and hand over the workbench address (issue #26).
 
 The label limits and Section capacities it quotes are `LABEL_LIMITS` (`src/label-limits.ts`) and `MAX_CONTROLS_PER_SECTION` / `MAX_SECTIONS_PER_SUBJECT` (`src/cli/rules.ts`); `scripts/test-cli-skill.mjs` fails when they drift apart.
 
 ```sh
 npx mallestudio install-skill
-# installed the Dialstudio skill for Claude Code in /Users/me/.claude/skills/mallestudio
-# wrote the entry note for Codex in /Users/me/.codex/AGENTS.md
-# skipped pi: no /Users/me/.pi/agent
+npx mallestudio install-skill --project [<dir>]
 ```
 
-It copies the folder to Claude Code's user-level skills (`~/.claude/skills/mallestudio`, or under `CLAUDE_CONFIG_DIR`), replacing an earlier copy, so a new session can use it. Codex (`~/.codex`, or `CODEX_HOME`) and pi (`~/.pi/agent`, or `PI_CODING_AGENT_DIR`) read one global `AGENTS.md` instead: each gets a short note there, between `<!-- mallestudio:begin -->` and `<!-- mallestudio:end -->`, telling the agent to read the installed `SKILL.md` when a project uses Dialstudio. The rest of the file is kept, and running the command again rewrites the note in place. An agent that is not set up on the computer is skipped. A `skills/mallestudio` folder holding another skill is refused, and nothing is written.
+The global command copies the package Skill to `~/.agents/skills/mallestudio` and `~/.claude/skills/mallestudio` (or under `CLAUDE_CONFIG_DIR`). An existing `~/.codex` or `CODEX_HOME` gets its own copy under `skills/mallestudio` and an `AGENTS.md` pointer to it. An existing `~/.pi/agent` or `PI_CODING_AGENT_DIR` gets a pointer to the shared copy. The installer checks every destination for conflicting skills before writing.
+
+`--project` limits installation to the given directory or the current directory. Like `init`, it copies the packaged files to `.agents/skills/mallestudio/` and `.claude/skills/mallestudio/` and maintains a relative pointer between `<!-- mallestudio:begin -->` and `<!-- mallestudio:end -->` in the project's `AGENTS.md`. Copies remain readable without access to the original package or a global directory. Claude Code needs its native project path for discovery. Commit both copies and the pointer together for discovery in fresh checkouts. Ignoring the copies requires each developer to reinstall it. Neither command changes Git settings. Rerun after upgrades to refresh the copy. Use `init --no-skill` to leave agent files alone.
 
 If you installed the Skill before the package rename, check for a second copy in `~/.claude/skills/dialstudio` and notes between `<!-- dialstudio:begin -->` and `<!-- dialstudio:end -->` in the agent files above. After confirming they belong to this fork and saving any local edits, remove those old entries so agents follow one set of commands. The new installer leaves them untouched.
 
@@ -1043,8 +1043,9 @@ npx mallestudio init
 # ✓ install   npm install mallestudio motion
 # ✓ wire      added dialkit() to the plugins in vite.config.ts
 # ✓ folder    created dialstudio/works/default/ for the Subject files
+# ✓ skill     project Skill .agents/skills/mallestudio/, .claude/skills/mallestudio/ and AGENTS.md installed
 # ✓ workbench http://localhost:51234/__dialstudio opens
-# done: start it with `npm run dev` and open the Workbench address it prints
+# done: start it with `npm run dev` and open the printed Workbench URL ending in /__dialstudio (avoid the bare /)
 ```
 
 | Step | Vite | Next.js | No bundler |
@@ -1053,6 +1054,7 @@ npx mallestudio init
 | install | the package, and `motion` when `react` is a dependency, with the package manager its lock file names (npm, pnpm, yarn, bun); skipped when `package.json` lists them | same | the vanilla browser build and its styles copied into `vendor/mallestudio/`; no `package.json` needed |
 | wire | `dialkit()` from `mallestudio/vite` added to the config's `plugins` (a `vite.config.mjs` is created when there is none) | the exported config wrapped in `withDialKit(…)` from `mallestudio/next` (a `next.config.mjs` is created when there is none) | `<link>` and `<script>` for `vendor/mallestudio/` in `index.html`'s `<head>` |
 | folder | `dialstudio/works/default/` | same | same |
+| skill | project Skill and marked entry in `AGENTS.md` unless `--no-skill` | same | same |
 | workbench | the dev server started on a free port, the workbench page, its script and the page fetched through it, the server stopped | same, with `next dev` | same, with `mallestudio serve` |
 
 Each line says what the step did (`✓`) or that it was already done (`-`), so running init again changes nothing; when nothing needed doing it prints `already set up: nothing changed`. A project that depends on `dialkit` is refused: move it with [`mallestudio migrate`](#migrating-from-dialkit). So is one built with another bundler (webpack, Rspack, Parcel, Create React App, Astro and others): add its plugin by hand ([setup](#setup)). When a step cannot be done, init stops there with `error: init stopped at <step>: <reason>` and exit code 1: a failed install shows the package manager's last output, a config it cannot read names the edit to make by hand, a dev server that fails shows its last output. The steps before stay done; fix the cause and run init again.

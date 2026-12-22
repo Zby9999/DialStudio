@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkCase, loadCases, snapshot } from './lib/skill-eval.mjs';
+import { optics, opticsSnapshot, checkOptics } from './lib/skill-optics.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const evalDir = path.join(root, 'eval/skill');
@@ -25,6 +26,7 @@ const cli = path.join(root, 'dist/writer/cli.js');
 
 const USAGE = `usage: npm run eval:skill -- [<case id>...] [--model <model>] [--jobs <n>] [--max-turns <n>] [--keep] [--agent <command>]
   <case id>     run only these cases (default: all of eval/skill/cases.json)
+  --optics      run the separate optical plates layout case instead of frozen v1
   --model       the model the agent runs on (default: claude's own default)
   --jobs        cases run at once (default 3)
   --max-turns   turns an agent may take on one case (default 40)
@@ -40,6 +42,7 @@ function parseArgs(argv) {
       return argv[++i];
     };
     if (arg === '--model') options.model = value();
+    else if (arg === '--optics') options.optics = true;
     else if (arg === '--jobs') options.jobs = Number(value());
     else if (arg === '--max-turns') options.maxTurns = Number(value());
     else if (arg === '--keep') options.keep = true;
@@ -177,7 +180,7 @@ const clock = (seconds) => (seconds >= 60 ? `${Math.floor(seconds / 60)}m${Strin
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (!fs.existsSync(cli)) throw new Error('dist/ is missing: run npm run build first');
-  const { cases: all, version } = loadCases(evalDir);
+  const { cases: all, version } = options.optics ? optics : loadCases(evalDir);
   const unknown = options.ids.filter((id) => !all.some((c) => c.id === id));
   if (unknown.length) throw new Error(`no case ${unknown.join(', ')}`);
   const cases = options.ids.length ? all.filter((c) => options.ids.includes(c.id)) : all;
@@ -213,9 +216,9 @@ async function main() {
         const before = snapshot(work);
         agent = await runAgent(options, evalCase, work, home, path.join(caseDir, 'transcript.jsonl'));
         // What the agent said at the end: the checker reads it for cases that want a question or a pointer.
-        const after = { ...snapshot(work), reply: agent.result ?? '' };
+        const after = { ...(options.optics ? opticsSnapshot(work) : snapshot(work)), reply: agent.result ?? '' };
         fs.writeFileSync(path.join(caseDir, 'after.json'), `${JSON.stringify({ case: evalCase.id, after }, null, 2)}\n`);
-        check = agent.error ? { pass: false, produced: [], problems: [{ kind: 'error', message: agent.error }] } : checkCase(evalCase, before, after);
+        check = agent.error ? { pass: false, produced: [], problems: [{ kind: 'error', message: agent.error }] } : options.optics ? checkOptics(after) : checkCase(evalCase, before, after);
       } catch (error) {
         check = { pass: false, produced: [], problems: [{ kind: 'error', message: `the runner failed: ${error.message}` }] };
       }

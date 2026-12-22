@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { MAX_CONTROLS_PER_SECTION } from '../dist/store/index.js';
 import { checkCase, loadCases, snapshot } from './lib/skill-eval.mjs';
+import { optics, opticsSnapshot, checkOptics } from './lib/skill-optics.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const cli = path.join(root, 'dist/writer/cli.js');
@@ -61,6 +62,63 @@ function test(name, body) {
 }
 
 try {
+  test('MalleStudio setup and comparison triggers reach all four rules in the first 20 lines', () => {
+    const skill = fs.readFileSync(path.join(root, 'skills/mallestudio/SKILL.md'), 'utf8');
+    const description = skill.split('\n')[2];
+    for (const trigger of ['装上 mallestudio', 'MalleStudio', '调参工作台', 'Variants', 'Multiview', 'Studio', 'Dialstudio']) {
+      assert.ok(description.includes(trigger), trigger);
+    }
+    const contract = skill.split('\n').slice(0, 20).join('\n');
+    for (const term of ['/__dialstudio', '#panel', 'createDialRoot', 'mode="inline"', '.dialkit-panel-toolbar',
+      '--dial-slate-', 'dialstudio/studio.json', 'Multiview', 'Variants', 'Seed', 'createDialKit', 'useStageAspect',
+      'setStageAspect', 'mallestudio` CLI', 'localStorage']) assert.ok(contract.includes(term), term);
+  });
+
+  test('optics accepts native Works and rejects inline panels, galleries and fallback persistence', () => {
+    const dir = path.join(scratch, 'optics');
+    fs.cpSync(path.join(evalDir, 'fixtures', optics.cases[0].fixture), dir, { recursive: true });
+    const init = spawnSync(process.execPath, [cli, 'init', '--no-start'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(init.status, 0, init.stderr);
+    const works = Array.from({ length: 8 }, (_, i) => ({ id: 'plate' + i, title: 'Plate ' + (i + 1), url: '/?plate=' + (i + 1) }));
+    const check = () => checkOptics({ ...opticsSnapshot(dir), reply: 'Open /__dialstudio' });
+    const manifest = path.join(dir, 'dialstudio/studio.json');
+    fs.writeFileSync(manifest, JSON.stringify({ works: works.map(work => ({ ...work, aspect: '3:4' })) }));
+    passes(check());
+    const page = path.join(dir, 'index.html');
+    const original = fs.readFileSync(page, 'utf8');
+    fs.writeFileSync(page, original.replace('<html>', '<html data-dialstudio-aspect="3:4">'));
+    fs.appendFileSync(page, '<script>DialKit.setStageAspect("4:3")</script>');
+    failsWith(check(), 'layout', /3:4 Stage/);
+    fs.appendFileSync(page, '<script>DialKit.setStageAspect("3:4")</script>');
+    passes(check());
+    fs.appendFileSync(page, '<script>DialKit.setStageAspect("4:3")</script>');
+    failsWith(check(), 'layout', /3:4 Stage/);
+    fs.writeFileSync(page, original);
+    fs.writeFileSync(manifest, JSON.stringify({ works }));
+    failsWith(check(), 'layout', /3:4 Stage/);
+    fs.appendFileSync(page, '<script>DialKit.setStageAspect("3:4")</script>');
+    passes(check());
+    for (const [trap, expected] of [
+      ["DialKit.createDialRoot({ mode: 'inline', target: panel })", /custom sidebar/],
+      ['<DialRoot mode="inline" />', /custom sidebar/],
+      ['#panel .dialkit-panel-toolbar{display:none}', /Workbench internals/],
+      ['kit.destroy(); kit = createDialKit(item.id)', /custom gallery/],
+      ['localStorage.getItem(keyFor(item))', /competing persistence/],
+    ]) {
+      fs.writeFileSync(path.join(dir, 'studio.js'), trap);
+      failsWith(check(), 'layout', expected);
+    }
+    fs.unlinkSync(path.join(dir, 'studio.js'));
+    for (const invalid of [{ id: 'bad id' }, { title: ' ' }, { aspect: '3:0' }]) {
+      const bad = [...works.slice(0, 7), { ...works[7], ...invalid }];
+      fs.writeFileSync(path.join(dir, 'dialstudio/studio.json'), JSON.stringify({ works: bad }));
+      failsWith(check(), 'layout', /eight independent Works/);
+    }
+    fs.unlinkSync(path.join(dir, 'dialstudio/studio.json'));
+    fs.writeFileSync(path.join(dir, 'studio.js'), 'renderThumbnailStrip()');
+    failsWith(check(), 'layout', /eight independent Works/);
+  });
+
   test('the Skill eval rejects a reordered v1 set even when all 48 cases are present', () => {
     fs.cpSync(path.join(evalDir, 'fixtures'), path.join(scratch, 'fixtures'), { recursive: true });
     fs.writeFileSync(path.join(scratch, 'cases.json'), JSON.stringify({ ...frozen, cases: [...cases].reverse() }));

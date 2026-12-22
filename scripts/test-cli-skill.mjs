@@ -1,6 +1,4 @@
-// Run after npm run build. `mallestudio install-skill` (issue #25): installs the companion Skill (skills/mallestudio) into
-// the user-level Claude Code skills folder and writes an entry note pointing at it into the global instructions of the
-// other agents found (Codex, pi). Always against a temporary HOME, never the real one.
+// Run after build. Exercise native discovery and project sync in a temporary HOME.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -47,25 +45,28 @@ try {
     assert.match(skill, /^---\nname: mallestudio\ndescription: \S.*\n---\n/);
   });
 
-  test('installs every Skill file into ~/.claude/skills/mallestudio, and says where', () => {
-    freshHome();
+  test('installs native copies for shared discovery, Claude Code and an existing Codex', () => {
+    freshHome('.codex');
     const out = ok(['install-skill']);
-    const target = path.join(home, '.claude/skills/mallestudio');
-    assert.deepEqual(fs.readdirSync(target).sort(), skillFiles);
-    for (const name of skillFiles) assert.equal(read(target, name), read(source, name), name);
-    assert.ok(out.includes(`installed the Dialstudio skill for Claude Code in ${target}\n`), out);
+    for (const base of ['.agents', '.claude', '.codex']) {
+      const target = path.join(home, base, 'skills/mallestudio');
+      assert.ok(fs.lstatSync(target).isDirectory());
+      assert.deepEqual(fs.readdirSync(target).sort(), skillFiles);
+      for (const name of skillFiles) assert.equal(read(target, name), read(source, name), name);
+      assert.ok(out.includes(`installed: ${target}\n`), out);
+    }
   });
 
   test('writes an entry note into the global instructions of Codex and pi, keeping what was there', () => {
     freshHome('.codex', '.pi/agent');
     fs.writeFileSync(path.join(home, '.codex/AGENTS.md'), '# Mine\n\nKeep this.\n');
     const out = ok(['install-skill']);
-    const skill = path.join(home, '.claude/skills/mallestudio/SKILL.md');
+    const skill = path.join(home, '.codex/skills/mallestudio/SKILL.md');
     const codex = read(home, '.codex/AGENTS.md');
     assert.ok(codex.startsWith('# Mine\n\nKeep this.\n'), codex);
     assert.ok(codex.includes(skill), `the note points at the installed Skill: ${codex}`);
     const pi = read(home, '.pi/agent/AGENTS.md');
-    assert.ok(pi.includes(skill), pi);
+    assert.ok(pi.includes(path.join(home, '.agents/skills/mallestudio/SKILL.md')), pi);
     assert.ok(out.includes(`wrote the entry note for Codex in ${path.join(home, '.codex/AGENTS.md')}\n`), out);
     assert.ok(out.includes(`wrote the entry note for pi in ${path.join(home, '.pi/agent/AGENTS.md')}\n`), out);
   });
@@ -99,7 +100,7 @@ try {
     fs.mkdirSync(codex);
     ok(['install-skill'], { CLAUDE_CONFIG_DIR: claude, CODEX_HOME: codex });
     assert.ok(fs.existsSync(path.join(claude, 'skills/mallestudio/SKILL.md')));
-    assert.ok(read(codex, 'AGENTS.md').includes(path.join(claude, 'skills/mallestudio/SKILL.md')));
+    assert.ok(read(codex, 'AGENTS.md').includes(path.join(codex, 'skills/mallestudio/SKILL.md')));
     assert.ok(!fs.existsSync(path.join(home, '.claude')));
   });
 
@@ -113,6 +114,89 @@ try {
     assert.equal(result.err, `error: ${target} holds another skill (something-else); move it away first\n`);
     assert.equal(read(target, 'SKILL.md'), '---\nname: something-else\n---\n');
     assert.ok(!fs.existsSync(path.join(home, '.codex/AGENTS.md')));
+  });
+
+  test('a foreign shared or Codex Skill blocks every global write', () => {
+    for (const base of ['.agents', '.codex']) {
+      freshHome('.codex', base + '/skills/mallestudio');
+      const file = path.join(home, base, 'skills/mallestudio/SKILL.md');
+      const original = '---\ndescription: foreign\n---\nname: mallestudio\n';
+      fs.writeFileSync(file, original);
+      assert.equal(run(['install-skill']).code, 1);
+      assert.equal(read(file), original);
+      assert.ok(!fs.existsSync(path.join(home, '.claude')));
+      assert.ok(!fs.existsSync(path.join(home, '.codex/AGENTS.md')));
+    }
+  });
+
+  test('project sync updates a marked block in place and leaves the home directory alone', () => {
+    freshHome();
+    const args = ['install-skill', '--project'];
+    const target = path.join(scratch, '.agents/skills/mallestudio');
+    const file = path.join(scratch, 'AGENTS.md');
+    fs.writeFileSync(file, 'Before\r\n<!-- mallestudio:begin -->\r\nold\r\n<!-- mallestudio:end -->\r\nAfter');
+    ok(args);
+    const note = read(file);
+    assert.ok(note.startsWith('Before\r\n<!-- mallestudio:begin -->\r\n'));
+    assert.ok(note.endsWith('<!-- mallestudio:end -->\r\nAfter'));
+    assert.ok(note.includes('.agents/skills/mallestudio/SKILL.md'));
+    assert.ok(!note.includes(scratch));
+    fs.writeFileSync(path.join(target, 'install.md'), 'stale');
+    ok([...args, scratch]);
+    for (const name of skillFiles) assert.equal(read(target, name), read(source, name));
+    for (const name of skillFiles) assert.equal(read(scratch, '.claude/skills/mallestudio', name), read(source, name));
+    assert.match(ok(args), /up to date/);
+    assert.equal(read(file), note);
+    assert.deepEqual(fs.readdirSync(home), []);
+    assert.equal(run([...args, '--typo']).code, 2);
+  });
+
+  test('project sync refuses foreign skills, linked paths and incomplete notes before writing', () => {
+    const args = ['install-skill', '--project'];
+    const dir = freshHome('.agents/skills/mallestudio');
+    const file = path.join(dir, '.agents/skills/mallestudio/SKILL.md');
+    const foreign = '---\nname: foreign\n---\n';
+    fs.writeFileSync(file, foreign);
+    assert.equal(run([...args, dir]).code, 1);
+    assert.equal(read(file), foreign);
+    assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')));
+    const project = freshHome();
+    fs.symlinkSync(dir, path.join(project, '.agents'), 'dir');
+    assert.equal(run([...args, project]).code, 1);
+    assert.ok(!fs.existsSync(path.join(dir, 'skills')));
+    const broken = freshHome();
+    fs.writeFileSync(path.join(broken, 'AGENTS.md'), '<!-- mallestudio:begin -->\nKeep');
+    assert.equal(run([...args, broken]).code, 1);
+    assert.ok(!fs.existsSync(path.join(broken, '.agents')));
+  });
+
+  test('case aliases are rejected before global cleanup and global additions survive upgrades', () => {
+    freshHome('.codex');
+    ok(['install-skill']);
+    const claude = path.join(home, '.claude/skills/mallestudio');
+    fs.renameSync(path.join(claude, 'SKILL.md'), path.join(claude, 'skill.md'));
+    assert.match(run(['install-skill']).err, /rename .*skill\.md to SKILL\.md/);
+    assert.equal(read(claude, 'skill.md'), read(source, 'SKILL.md'));
+    fs.renameSync(path.join(claude, 'skill.md'), path.join(claude, 'SKILL.md'));
+    for (const base of ['.agents', '.codex', '.claude']) {
+      const target = path.join(home, base, 'skills/mallestudio');
+      fs.mkdirSync(path.join(target, 'references'));
+      fs.writeFileSync(path.join(target, 'references/mine.md'), 'mine');
+      if (base !== '.claude') fs.writeFileSync(path.join(target, 'mine.md'), 'mine');
+      ok(['install-skill']);
+      assert.equal(read(target, 'references/mine.md'), 'mine');
+      if (base !== '.claude') assert.equal(read(target, 'mine.md'), 'mine');
+    }
+  });
+
+  test('a foreign project Claude Skill blocks both copies and the project note', () => {
+    const dir = freshHome('.claude/skills/mallestudio');
+    const file = path.join(dir, '.claude/skills/mallestudio/SKILL.md');
+    fs.writeFileSync(file, '---\nname: foreign\n---\n');
+    assert.equal(run(['install-skill', '--project', dir]).code, 1);
+    assert.ok(!fs.existsSync(path.join(dir, '.agents')));
+    assert.ok(!fs.existsSync(path.join(dir, 'AGENTS.md')));
+    assert.match(read(file), /name: foreign/);
   });
 
   test('the numbers the Skill quotes are the ones the command line enforces', () => {

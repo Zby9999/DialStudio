@@ -1,0 +1,11 @@
+<!doctype html>
+<html>
+<head><title>Optical plates</title></head>
+<body>
+  <main></main>
+  <script>
+    const plate = new URLSearchParams(location.search).get('plate') || '1';
+    document.querySelector('main').textContent = 'Plate ' + plate;
+  </script>
+</body>
+</html>

@@ -90,11 +90,54 @@ function npmInstall(dir) {
   assert.equal(result.status, 0, `npm install --offline in ${path.basename(dir)}: ${result.stderr}`);
 }
 
-function init(dir) {
-  const result = spawnSync(process.execPath, [cli, 'init', '--package', tarball], { cwd: dir, encoding: 'utf8', env: offline, timeout: 240_000 });
+function init(dir, ...args) {
+  const result = spawnSync(process.execPath, [cli, 'init', '--package', tarball, ...args], { cwd: dir, encoding: 'utf8', env: offline, timeout: 240_000 });
   assert.equal(result.status, 0, `init in ${path.basename(dir)}:\n${result.stdout}\n${result.stderr}`);
   assert.equal(result.stderr, '');
   return result.stdout;
+}
+
+function checkSkill(dir, output) {
+  assert.match(output, /done: .*Workbench URL ending in \/__dialstudio/);
+  const note = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
+  // The pinned Next.js dev server appends its own instructions on first startup.
+  const [block, ...rest] = note.split('<!-- mallestudio:end -->\n');
+  assert.equal(rest.length, 1, 'exactly one project Skill block');
+  assert.match(block, /^<!-- mallestudio:begin -->\n.*\.agents\/skills\/mallestudio\/SKILL\.md.*\n.*\/__dialstudio.*\n$/);
+  if (path.basename(dir) === 'next') {
+    assert.match(rest[0], /^\n<!-- BEGIN:nextjs-agent-rules -->[\s\S]+<!-- END:nextjs-agent-rules -->\n\n<!-- BEGIN:nextjs-agent-upgrade -->[\s\S]+<!-- END:nextjs-agent-upgrade -->\n$/);
+  } else assert.equal(rest[0], '');
+  for (const skill of ['.agents/skills/mallestudio', '.claude/skills/mallestudio']) {
+    for (const name of ['SKILL.md', 'install.md', 'commands.md']) {
+      const file = path.join(dir, skill, name);
+      assert.equal(fs.realpathSync(file), path.join(fs.realpathSync(dir), skill, name));
+      assert.deepEqual(fs.readFileSync(file), fs.readFileSync(path.join(installed, 'skills/mallestudio', name)));
+    }
+  }
+  // Compare every project file outside the package manager and framework caches.
+  function snapshot(at = dir) {
+    return Object.fromEntries(fs.readdirSync(at, { withFileTypes: true })
+      .filter(entry => !['node_modules', '.next'].includes(entry.name))
+      .map(entry => {
+        const file = path.join(at, entry.name);
+        return [entry.name, entry.isDirectory() ? snapshot(file) : [fs.statSync(file).mtimeMs, fs.readFileSync(file)]];
+      }));
+  }
+  const before = snapshot();
+  assert.match(init(dir), /already set up: nothing changed/);
+  assert.deepEqual(snapshot(), before);
+}
+
+{
+  const dir = path.join(work, 'opt-out');
+  write(dir, { 'index.html': '<head></head>' });
+  init(work, 'opt-out', '--no-skill', '--no-start');
+  for (const name of ['.agents', '.claude', 'AGENTS.md']) assert.ok(!fs.existsSync(path.join(dir, name)));
+  assert.ok(fs.existsSync(path.join(dir, 'dialstudio/works/default')));
+  const out = init(work, 'opt-out', '--no-start');
+  assert.doesNotMatch(out, /already set up/);
+  assert.ok(fs.existsSync(path.join(dir, '.agents/skills/mallestudio/SKILL.md')));
+  assert.ok(!fs.existsSync(path.join(work, '.agents')));
 }
 
 /** Start a dev server from `command` (a shell line), until it prints its Workbench address. */
@@ -158,9 +201,9 @@ try {
     });
     npmInstall(dir);
     const out = init(dir);
-    assert.match(out, /^project: Vite \(React\), npm\n✓ install   npm install \S+\.tgz\n✓ wire      added dialkit\(\) to the plugins in vite\.config\.js\n✓ folder    .*\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npm run dev`/);
+    assert.match(out, /^project: Vite \(React\), npm\n✓ install   npm install \S+\.tgz\n✓ wire      added dialkit\(\) to the plugins in vite\.config\.js\n✓ folder    .*\n✓ skill     project Skill .* installed\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npm run dev`/);
     assert.match(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'), /"mallestudio": "file:.*\.tgz"/);
-    assert.match(init(dir), /already set up: nothing changed/);
+    checkSkill(dir, out);
     // An agent's next step: a Subject on the page.
     write(dir, { 'main.js': `import { createElement } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { DialRoot, useDialKit } from 'mallestudio';\nimport 'mallestudio/styles.css';\nfunction App() {\n  const v = useDialKit('Card', { radius: [24, 0, 64] }, { id: 'card' });\n  return createElement('div', null, createElement('p', null, 'Hello from Vite ' + v.radius), createElement(DialRoot));\n}\ncreateRoot(document.getElementById('root')).render(createElement(App));\n` });
     const list = spawnSync(process.execPath, [cli, 'list'], { cwd: dir, encoding: 'utf8' });
@@ -184,8 +227,8 @@ try {
     });
     npmInstall(dir);
     const out = init(dir);
-    assert.match(out, /^project: Next\.js \(React\), npm\n✓ install   npm install \S+\.tgz\n✓ wire      created next\.config\.mjs with withDialKit\n✓ folder    .*\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npm run dev`/);
-    assert.match(init(dir), /already set up: nothing changed/);
+    assert.match(out, /^project: Next\.js \(React\), npm\n✓ install   npm install \S+\.tgz\n✓ wire      created next\.config\.mjs with withDialKit\n✓ folder    .*\n✓ skill     project Skill .* installed\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npm run dev`/);
+    checkSkill(dir, out);
     write(dir, {
       'app/card.js': `'use client';\nimport { DialRoot, useDialKit } from 'mallestudio';\nimport 'mallestudio/styles.css';\nexport function Card() {\n  const v = useDialKit('Card', { radius: [24, 0, 64] }, { id: 'card' });\n  return <><p>Hello from Next {v.radius}</p><DialRoot /></>;\n}\n`,
       'app/page.js': `import { Card } from './card';\nexport default function Page() {\n  return <Card />;\n}\n`,
@@ -207,10 +250,10 @@ try {
       'app.js': '',
     });
     const out = init(dir);
-    assert.match(out, /^project: a site without a bundler\n✓ install   copied the browser build into vendor\/mallestudio\/\n✓ wire      index\.html loads .*\n✓ folder    .*\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npx --package \S+\.tgz mallestudio serve`/);
+    assert.match(out, /^project: a site without a bundler\n✓ install   copied the browser build into vendor\/mallestudio\/\n✓ wire      index\.html loads .*\n✓ folder    .*\n✓ skill     project Skill .* installed\n✓ workbench http:\/\/\S+ opens\ndone: start it with `npx --package \S+\.tgz mallestudio serve`/);
     assert.ok(!fs.existsSync(path.join(dir, 'package.json')), 'no package.json is made');
     assert.equal(fs.readFileSync(path.join(dir, 'vendor/mallestudio/browser.global.js'), 'utf8'), fs.readFileSync(path.join(tool, 'node_modules/mallestudio/dist/vanilla/browser.global.js'), 'utf8'), 'the packed browser build');
-    assert.match(init(dir), /already set up: nothing changed/);
+    checkSkill(dir, out);
     write(dir, { 'app.js': `const kit = DialKit.createDialKit('Card', { radius: [24, 0, 64] }, { id: 'card' });\nDialKit.createDialRoot();\nkit.subscribe((v) => { document.getElementById('out').textContent = 'Hello from HTML ' + v.radius; });\n` });
     // What init's last line says, `npx --package <tgz> mallestudio serve`: the packed CLI.
     const server = await start(dir, `"${process.execPath}" "${cli}" serve`);

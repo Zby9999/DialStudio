@@ -112,12 +112,12 @@ try {
   await test('a site without a bundler: init starts mallestudio serve and checks the workbench; a second run changes nothing', async () => {
     const dir = project({ 'index.html': PLAIN_HTML, 'app.js': '' });
     const first = await ok(dir);
-    assert.match(first, /\n✓ workbench http:\/\/\S+\/__dialstudio opens\n/);
+    assert.match(first, /\n✓ skill     project Skill .* installed\n✓ workbench http:\/\/\S+\/__dialstudio opens\n/);
     assert.match(first, /\ndone: start it with `npx mallestudio serve`/);
     const before = snapshot(dir);
     const second = await ok(dir);
     assert.deepEqual(snapshot(dir), before, 'nothing changed');
-    assert.match(second, /\n- install   vendor\/mallestudio\/ is up to date\n- wire      index.html already loads Dialstudio\n- folder    dialstudio\/ is there\nalready set up: nothing changed\n✓ workbench /);
+    assert.match(second, /\n- install   vendor\/mallestudio\/ is up to date\n- wire      index.html already loads Dialstudio\n- folder    dialstudio\/ is there\n- skill     project Skill .* up to date\nalready set up: nothing changed\n✓ workbench /);
   });
 
   await test('Vite with React: installs mallestudio and motion, adds dialkit() to the plugins, the workbench opens', async () => {
@@ -131,7 +131,7 @@ try {
     const out = await ok(dir, ['--package', root]);
     assert.equal(read(dir, 'npm.log'), `install ${root} motion\n`);
     assert.equal(read(dir, 'vite.config.ts'), `import { defineConfig } from 'vite';\nimport { dialkit } from 'mallestudio/vite';\n\nexport default defineConfig({\n  server: { host: '127.0.0.1' },\n  plugins: [dialkit()],\n});\n`);
-    assert.match(out, /^project: Vite \(React\), npm\n✓ install   npm install \S+ motion\n✓ wire      added dialkit\(\) to the plugins in vite.config.ts\n✓ folder    created dialstudio\/works\/default\/ for the Subject files\n✓ workbench http:\/\/\S+\/__dialstudio opens\ndone: start it with `npm run dev`/);
+    assert.match(out, /^project: Vite \(React\), npm\n✓ install   npm install \S+ motion\n✓ wire      added dialkit\(\) to the plugins in vite.config.ts\n✓ folder    created dialstudio\/works\/default\/ for the Subject files\n✓ skill     project Skill .* installed\n✓ workbench http:\/\/\S+\/__dialstudio opens\ndone: start it with `npm run dev`/);
     const before = snapshot(dir);
     const again = await ok(dir, ['--package', root, '--no-start']);
     assert.deepEqual(snapshot(dir), { ...before, 'npm.log': before['npm.log'] }, 'no second install, no second plugin');
@@ -281,7 +281,7 @@ try {
     assert.match(skill, /装上 Dialstudio[^\n]*\[install\.md\]\(install\.md\)/);
     const install = read(root, 'skills/mallestudio/install.md');
     const steps = [...install.matchAll(/^ {3}\| `(\w+)` \|/gm)].map((m) => m[1]);
-    assert.deepEqual(steps, ['detect', 'install', 'wire', 'workbench']);
+    assert.deepEqual(steps, ['detect', 'install', 'wire', 'skill', 'workbench']);
     const source = read(root, 'src/cli/init.ts');
     for (const step of steps) assert.ok(source.includes(`step = '${step}'`) || source.includes(`'${step}'`), step);
   });

@@ -1,4 +1,4 @@
-# Dialstudio commands
+# MalleStudio commands
 
 Run from the project or any folder in it (`npx mallestudio …`, or `--root <project>`). A control is `<subject>.<control>`. Output is one line per item; `--json` gives the same structured. Check failures for `error:` and any partial Save results. `mallestudio --help` lists every option.
 

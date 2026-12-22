@@ -3,7 +3,7 @@
 //   mallestudio list|get|set|add ... Read and change current values, and add controls and Subjects (src/cli/commands.ts);
 //   mallestudio save ...           make current values the code's defaults (src/cli/save.ts).
 //   mallestudio migrate ...        move a DialKit project to Dialstudio (src/cli/migrate).
-//   mallestudio install-skill      install the agent Skill for this computer's agents (src/cli/skill.ts).
+//   mallestudio install-skill      install the agent Skill globally or for one project (src/cli/skill.ts).
 //   mallestudio init [<dir>]       set a Vite, Next.js or bundler-free project up and check the workbench opens (src/cli/init.ts).
 //   mallestudio serve [<dir>]       Serve a site that has no bundler, with the workbench and its Subject files
 //                                 (the dev proxy, src/proxy), until Ctrl-C.
