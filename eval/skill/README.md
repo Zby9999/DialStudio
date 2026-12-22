@@ -11,9 +11,13 @@ npm run eval:skill -- --model sonnet --jobs 4
 
 The [v1 results](results-v1.md) include all four runs, the Skill revision and every failed case.
 
+## Optical plates
+
+Run `npm run eval:skill -- --optics` separately. The plain HTML fixture asks for setup, eight independent plates and a fixed Stage. The checker uses the real CLI to validate the Studio manifest and flags inline panels, gallery remounts, theme overrides and competing browser storage. The result stays outside v1. Run `node scripts/test-skill-eval-check.mjs` after building to exercise accepted and rejected outputs without a model.
+
 ## Verifying v1
 
-The checker test and the runner both call `loadCases` before selecting any cases or starting an agent. It verifies the version, frozen status, count and SHA-256 against v1. Changes to the cases require user review and a new version.
+For v1, the checker test and the runner both call `loadCases` before selecting any cases or starting an agent. It verifies the version, frozen status, count and SHA-256 against v1. Changes to the cases require user review and a new version.
 
 `casesSha256` covers the UTF-8 bytes of `JSON.stringify(cases)`, preserving case and key order while excluding file formatting and top-level metadata. To reproduce it from the repository root, run
 
@@ -24,7 +28,8 @@ node -p "require('node:crypto').createHash('sha256').update(JSON.stringify(requi
 ## What is here
 
 - Each entry in `cases.json` has an `id`, an `area`, the `fixture` it runs on, the user's `request`, the reviewed `answer`, and `why` the answer is right. Cases marked `"hard": true` are requests where a literal reading leads to the wrong control. Examples include a pause button on a page that renders by time, two numbers that form a pair, and a request that implies removing a control.
-- `fixtures/`: four small synthetic projects, all made with the `mallestudio` command line, so each code file and its Subject files agree.
+- `fixtures/`: four small synthetic v1 projects, all made with the `mallestudio` command line, so each code file and its Subject files agree.
+  - `optics` is a fifth, independent fixture for `--optics`.
   - `landing`: React. Hero, Card, Background and CTA Subjects, plus a footer that has no Subject yet. It has `:root` colour tokens, and its animations are CSS that can only restart.
   - `scene`: plain JS, a canvas. Particles and Camera Subjects. `draw(t)` can render any moment.
   - `messy`: React. A Card Subject that was never tidied (controls in no Section, a 杂项 Section, a 其他设置 Section, a hover control) and a Banner Subject with two Sections for one direction and an explanation in a label.

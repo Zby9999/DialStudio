@@ -1,13 +1,18 @@
 ---
 name: mallestudio
-description: Guide Variants style exploration (探索风格, 换一批, 收窄范围) with adjustable Seed ranges, compare Covers and refine a starting point. Add, change, organize or save the tuning controls of a project that uses Dialstudio (a `dialstudio/` folder, `useDialKit`, `createDialKit`, the `mallestudio` command). Use when the user asks for a parameter, slider, colour, toggle, pair or play bar to tune something on the page, asks where something is tuned, asks to tidy the sidebar, asks to set Dialstudio up (装上 Dialstudio), or says 保存 / save.
+description: Set up mallestudio / MalleStudio (装上 mallestudio, 装上 Dialstudio, 调参工作台). Use for Dialstudio projects with dialstudio/, useDialKit or createDialKit. Compare Works in a Studio with Multiview, explore Seed styles in Variants (探索风格, 换一批, 收窄范围), add or organize sliders, colours, pairs and playback, find tuning controls, or save defaults (保存).
 ---
 
-# Dialstudio
+# MalleStudio
 
-**Variants** is the strip below the stage. Each Cover shows a style generated within ranges you choose. The Work’s Seeds together identify the choice. Browsing one Subject’s Seed keeps the others unchanged. Let the user browse styles in one **Work**, pick a starting point and fine-tune it. Use separate **Works** for independent pages or compositions to compare side by side in Multiview. Use a **Select** for a short list of named options.
+## Workbench and layout contract
 
-A **Subject** is one thing on screen. It groups controls into one level of **Sections**. Code declares keys, types, ranges and defaults. The [CLI](commands.md) manages current values, labels, hints, Sections and rule overrides in `dialstudio/works/<work>/<subject>.json`.
+1. **Host layout.** The Manager at `/__dialstudio` owns the sidebar, title and Subject bars, Play bar, Variants strip and Stage framing. Never build a `#panel` sidebar, fake it with `createDialRoot({ mode: 'inline' })` or `<DialRoot mode="inline" />`, hide `.dialkit-panel-toolbar` or override `--dial-slate-*` in page CSS.
+2. **Comparison.** Declare independent compositions, plates or pages as Works in `dialstudio/studio.json` for Multiview. Never build a thumbnail strip or destroy and remount `createDialKit` to switch plates. Use Variants (Seed) for styles within one Work. A Subject tunes one thing in that Work.
+3. **Stage.** Declare a fixed aspect with `useStageAspect` or `setStageAspect`. Let the host frame the page. Never wrap it in a custom Stage.
+4. **Data.** Use the `mallestudio` CLI for structure, labels, Sections, hints, current values and Variants rule overrides. Keep tuning in `dialstudio/` file sync. Never add a `localStorage` fallback.
+
+For 装上 mallestudio, 装上 Dialstudio or a new project, follow [install.md](install.md). For multiple Works or a fixed frame, see [Studio and Stage examples](install.md#studio-and-stage). For individual edits, see [commands](commands.md).
 
 ## Guide a Variants session
 
@@ -101,7 +106,3 @@ Check the user's wording before changing an existing control. Include the outcom
 ## Defaults and saving
 
 Use `mallestudio set` for tuning. Only when asked, run `mallestudio save <subject>` (or `--all` for all Subjects). Save can change shared source rules, a changed Seed and tuning that differs from both declared and effective defaults. A successful rule edit removes this Work’s override. Report saved items and every refusal with its reason. Never change another Work to bypass a conflict.
-
-## Installing
-
-When the user says 装上 Dialstudio, or the project has no `dialstudio/` folder or `mallestudio` package yet, follow [install.md](install.md).

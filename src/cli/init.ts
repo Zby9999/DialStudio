@@ -12,6 +12,7 @@
 //              `withDialKit(…)` from mallestudio/next. No bundler: the stylesheet and script tags in index.html's head.
 //              A config that does not exist yet is created.
 //   folder     dialstudio/works/default, where the Subject files go.
+//   skill      Sync the project Skill and AGENTS.md unless --no-skill was requested.
 //   workbench  Start the dev server on a free port, wait for the Workbench address it prints, fetch the workbench, its
 //              script and the page through it, and stop the server. `--no-start` skips this step.
 //
@@ -26,12 +27,14 @@ import { parse } from '@babel/parser';
 import MagicString from 'magic-string';
 import { STUDIO_DIR, DEFAULT_WORK } from '../writer/protocol';
 import { CommandError } from './subjects';
+import { installProjectSkill } from './skill';
 import { findConfig } from './config-files';
 import { WORKBENCH_SCRIPT } from '../workbench/html';
 
-export const INIT_USAGE = `  mallestudio init [<dir>] [--package <spec>] [--no-start]
+export const INIT_USAGE = `  mallestudio init [<dir>] [--package <spec>] [--no-start] [--no-skill]
                                                     set a project up (Vite, Next.js or no bundler): install, add the
                                                     plugin or script tags, make dialstudio/, check the workbench opens;
+                                                    --no-skill skips the project Skill and AGENTS.md entry;
                                                     --package installs <spec> (a version, a path or a .tgz) instead of mallestudio`;
 
 export type InitResult = { code: number; err: string };
@@ -79,13 +82,18 @@ export async function init(args: string[], cwd: string, log: (line: string) => v
     step = 'folder';
     const folder = makeFolder(project);
     report('folder', folder.done, folder.text);
+    if (options.skill) {
+      step = 'skill';
+      const skill = installProjectSkill(project.dir);
+      report('skill', skill.done, skill.text);
+    }
     if (!did.some(Boolean)) log('already set up: nothing changed');
     if (options.start) {
       step = 'workbench';
       const url = await checkWorkbench(project);
       log(`✓ workbench ${url} opens`);
     }
-    log(`done: start it with \`${devCommand(project, options.spec)}\` and open the Workbench address it prints`);
+    log(`done: start it with \`${devCommand(project, options.spec)}\` and open the printed Workbench URL ending in /__dialstudio (avoid the bare /)`);
     return { code: 0, err: '' };
   } catch (error) {
     const at = error instanceof StepError ? error.step : step;
@@ -98,9 +106,11 @@ function parseArgs(args: string[], cwd: string) {
   let dir: string | undefined;
   let spec = 'mallestudio';
   let start = true;
+  let skill = true;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--no-start') start = false;
+    else if (arg === '--no-skill') skill = false;
     else if (arg === '--package') {
       const value = args[++i];
       if (!value) throw new StepError('detect', '--package needs a value', 2);
@@ -110,7 +120,7 @@ function parseArgs(args: string[], cwd: string) {
   }
   const resolved = path.resolve(cwd, dir ?? '.');
   if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) throw new StepError('detect', `no folder ${resolved}`);
-  return { dir: resolved, spec, start };
+  return { dir: resolved, spec, start, skill };
 }
 
 function dependencies(pkg: Record<string, any> | null): Record<string, string> {

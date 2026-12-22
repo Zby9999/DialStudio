@@ -1,26 +1,39 @@
-# Installing Dialstudio in a project
+# Set up MalleStudio
 
-For "装上 Dialstudio" (set Dialstudio up) in a project. Do these in order.
+1. **Run `npx mallestudio init` in the project root.** For a local archive use `npx --package <tgz> mallestudio init --package <tgz>` with the absolute archive path. For a nested project, pass its directory after `init`.
 
-1. **Run init** from the project's root folder:
+   Init wires the Vite plugin, wraps the Next.js config or adds the vendored browser build to plain HTML. It creates `dialstudio/works/default/`, copies the Skill to `.agents/skills/mallestudio/` and `.claude/skills/mallestudio/`, and updates a marked pointer in the target’s `AGENTS.md`. Open that directory as the workspace. Use `--no-skill` to leave agent files alone. Run `mallestudio install-skill --project` to refresh just those files.
 
-   ```sh
-   npx mallestudio init
-   ```
-
-   Before the package is on npm, give the packed package the user has: `npx --package <tgz> mallestudio init --package <tgz>`, `<tgz>` being the absolute path of `mallestudio-<version>.tgz`. Done when it ends with `done:` and exit code 0.
-
-   It detects Vite, Next.js or a site without a bundler (an `index.html`), installs the package (with `motion` for React) or, without a bundler, copies the browser build into `vendor/mallestudio/`; adds `dialkit()` to the Vite config, wraps the Next.js config in `withDialKit(…)`, or puts the script and stylesheet tags in `index.html`; creates `dialstudio/works/default/`; starts the dev server, fetches the workbench and the page, and stops it. A `-` line is a step that was already done: running init again is safe. `already set up: nothing changed` means the project needed nothing.
-
-2. **On `error: init stopped at <step>: <reason>`**, fix the cause the reason names and run init again; the steps before it stay done.
+2. **Check for exit code 0.** Init starts a temporary server, checks the Workbench and stops it. Use `--no-start` to skip this check. On `error: init stopped at <step>`, fix the cause and rerun. Completed steps stay in place. A repeat should report `already set up: nothing changed`.
 
    | Step | Usual cause | Fix |
    | --- | --- | --- |
-   | `detect` | Not the project's root, or a DialKit project | `cd` to the folder with `package.json` or `index.html`; a DialKit project moves with `mallestudio migrate` |
-   | `install` | The package manager failed (shown below the line) | Fix what its output says; before publication, pass `--package <tgz>` |
-   | `wire` | A config init cannot read | Make the edit the message gives by hand, then run init again |
-   | `workbench` | Dependencies not installed, or the dev server failed (its last output is shown) | Install the dependencies, fix the dev server's own error |
+   | `detect` | Wrong directory or upstream DialKit | Check the root or use `mallestudio migrate` for DialKit |
+   | `install` | Package manager failed | Check its output and the archive path |
+   | `wire` | Unsupported config shape | Apply the edit printed by init |
+   | `skill` | Conflicting Skill or instructions | Preserve existing files and inspect the conflict. Use `--no-skill` for manual setup |
+   | `workbench` | Dev server failed | Install missing dependencies or fix the reported startup error |
 
-3. **Open it for the user.** Start the dev server with the command on init's `done:` line (in the background: it runs until stopped) and give the user the `Workbench:` address it prints. The workbench opens at `/__dialstudio`, under the configured base path for Vite. Done when the user has the address and the server is running.
+3. **Start the command on the `done:` line from the target directory.** Keep it running and give the user the printed **Workbench** URL ending in `/__dialstudio`, including any Vite base path. The bare `/` opens only the page. Check the sidebar in the host and content inside `iframe[data-dialstudio-stage]`. Browser references inside it have a frame prefix. Leave frame detection to the library. An empty sidebar is expected before [adding a Subject](SKILL.md#adding-a-control).
 
-The page has no Subjects yet: the sidebar says so until the first one is added. Continue with [Adding a control](SKILL.md#adding-a-control) when the user asks for one.
+## Studio and Stage
+
+For eight independent optical plates, declare eight Works. Here are two entries for a shared renderer that reads the `plate` query parameter. Put the manifest in `dialstudio/studio.json` and use same-origin URLs including any base path.
+
+```json
+{
+  "works": [
+    { "id": "prism", "title": "Prism", "url": "/?plate=prism", "aspect": "3:4" },
+    { "id": "cobalt", "title": "Cobalt", "url": "/?plate=cobalt", "aspect": "3:4" }
+  ]
+}
+```
+
+Compare in Multiview. Open `/__dialstudio?work=prism` and use `mallestudio list --work prism`. Keep the same `--work` on edits. Each Work has independent files in `dialstudio/works/<id>/`. Use [Variants](SKILL.md#guide-a-variants-session) to explore styles of Prism.
+
+Declare the page’s fixed width-to-height ratio in the page itself. In React call `useStageAspect("3:4")` from `mallestudio` inside the component. With the plain browser build use the global below. A bundled vanilla page imports `setStageAspect` from `mallestudio/vanilla`.
+
+```js
+const aspect = DialKit.setStageAspect("3:4");
+// When the page no longer needs this ratio, call aspect.destroy().
+```
