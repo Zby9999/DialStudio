@@ -1,6 +1,6 @@
 {
   "name": "mallestudio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A workbench for tuning design parameters beside the page, in React and plain JavaScript. Hard fork of DialKit 2.3.0.",
   "type": "module",
   "sideEffects": [
