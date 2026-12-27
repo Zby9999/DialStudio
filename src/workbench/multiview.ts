@@ -1,3 +1,4 @@
+import { iconElement } from '../dial-icon';
 import { createCamera } from './multiview-camera';
 import { layoutCovers } from './multiview-layout';
 
@@ -30,6 +31,15 @@ export const multiviewStyles = `
 .dialstudio-multiview-work:is(:hover, :focus-visible) .dialstudio-multiview-cover {
   box-shadow: 0 0 0 2px var(--dialstudio-surround), 0 0 0 3px var(--dial-focus-ring), var(--dial-shadow-dropdown);
 }
+.dialstudio-multiview-open {
+  position: absolute; top: var(--dial-control-padding-x); right: var(--dial-control-padding-x);
+  width: var(--dial-row-height); height: var(--dial-row-height); display: grid; place-items: center;
+  background: var(--dial-surface); color: var(--dial-text-primary); border-radius: var(--dial-radius); opacity: 0;
+}
+.dialstudio-multiview-open svg { width: 16px; height: 16px; }
+.dialstudio-multiview-open:hover { background: var(--dial-surface-hover); color: var(--dial-text-focus); }
+.dialstudio-multiview-work:is(:hover, :focus-visible) .dialstudio-multiview-open { opacity: 1; }
+.dialstudio-multiview-work[data-mini] .dialstudio-multiview-open { top: 3px; right: 3px; width: 20px; height: 20px; }
 .dialstudio-multiview-name {
   display: block; height: 15px; padding: 6px 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
@@ -40,6 +50,7 @@ export const multiviewStyles = `
 }
 @media (prefers-reduced-motion: no-preference) {
   .dialstudio-multiview-cover { transition: box-shadow 150ms; }
+  .dialstudio-multiview-open { transition: opacity 150ms, background-color 150ms; }
 }
 @media (forced-colors: active) {
   .dialstudio-multiview-work:focus-visible { outline: 2px solid Highlight; }
@@ -60,9 +71,12 @@ function makeTile(doc: Document, id: string) {
   image.hidden = true;
   image.onload = () => { image.hidden = false; };
   image.onerror = () => { image.hidden = true; };
+  const arrow = doc.createElement('span');
+  arrow.className = 'dialstudio-multiview-open';
+  arrow.append(iconElement('arrow-up-right', undefined, doc));
   const name = doc.createElement('span');
   name.className = 'dialstudio-multiview-name';
-  cover.append(image);
+  cover.append(image, arrow);
   button.append(cover, name);
   return { button, cover, image, name, aspect: 0, src: undefined as string | undefined };
 }
