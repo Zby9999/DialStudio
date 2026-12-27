@@ -179,8 +179,9 @@ try {
   near(pinched.x, 650 + (fit.x - 600) * 2);
   near(pinched.y, 400 + (fit.y - 400) * 2);
   await page.keyboard.press('0');
+  const arrow = a.locator('svg[data-icon="arrow-up-right"]');
   await a.hover();
-  assert.equal(await a.locator('.dialstudio-multiview-open').count(), 0);
+  assert.equal(await arrow.evaluate(el => getComputedStyle(el.parentElement).opacity), '1');
   const x = fit.x + fit.width / 2, y = fit.y + fit.height / 2;
   await page.mouse.down();
   await page.mouse.move(x + 36, y + 18, { steps: 5 });
